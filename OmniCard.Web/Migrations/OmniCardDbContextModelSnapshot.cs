@@ -300,6 +300,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<int?>("LocationId")
                         .HasColumnType("int");
 
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int?>("Page")
                         .HasColumnType("int");
 
