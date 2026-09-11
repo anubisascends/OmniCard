@@ -22,141 +22,6 @@ namespace OmniCard.Web.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
-            modelBuilder.Entity("OmniCard.Shared.Lists.CardList", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedUtc")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Game")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("CardLists");
-                });
-
-            modelBuilder.Entity("OmniCard.Shared.Lists.CardListItem", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<decimal?>("AddedMarketPrice")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<int>("CardListId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("CardName")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("CollectorNumber")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("FoilType")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("GameCardId")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("IsFoil")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsUnpriced")
-                        .HasColumnType("bit");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("int");
-
-                    b.Property<string>("SetCode")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Source")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CardListId");
-
-                    b.ToTable("CardListItems");
-                });
-
-            modelBuilder.Entity("OmniCard.Shared.Sales.Customer", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<string>("AddressLine1")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("AddressLine2")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("City")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Country")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("Email")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Notes")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Phone")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("PostalCode")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
-
-                    b.Property<string>("State")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("TcgPlayerUsername")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Name");
-
-                    b.ToTable("Customers");
-                });
-
             modelBuilder.Entity("OmniCard.Shared.Ebay.EbayListing", b =>
                 {
                     b.Property<int>("Id")
@@ -220,52 +85,6 @@ namespace OmniCard.Web.Migrations
                     b.HasIndex("Status");
 
                     b.ToTable("EbayListings");
-                });
-
-            modelBuilder.Entity("OmniCard.Shared.Scanning.FlagResolution", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<double?>("Confidence")
-                        .HasColumnType("float");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("FixType")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("FixedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<string>("FlagReason")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<int>("LotId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("OriginalData")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("ResolvedData")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<decimal>("ScanHash")
-                        .HasColumnType("decimal(20,0)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("LotId");
-
-                    b.ToTable("FlagResolutions");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Inventory.InventoryLot", b =>
@@ -394,7 +213,7 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("Movements");
                 });
 
-            modelBuilder.Entity("OmniCard.Shared.Sales.Listing", b =>
+            modelBuilder.Entity("OmniCard.Shared.Inventory.Product", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -402,56 +221,74 @@ namespace OmniCard.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("Channel")
+                    b.Property<string>("CardType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("CollectorNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Color")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("Foil")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("FoilType")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Game")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("GameCardId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("ImageUri")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal?>("LastMarketPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("ExternalRef")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime>("ListedAt")
+                    b.Property<DateTime?>("PriceUpdatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<decimal>("ListedPrice")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<int>("LotId")
-                        .HasColumnType("int");
-
-                    b.Property<string>("Note")
+                    b.Property<string>("Rarity")
                         .HasColumnType("nvarchar(max)");
-
-                    b.Property<int?>("OrderLineId")
-                        .HasColumnType("int");
-
-                    b.Property<int?>("OriginalLocationId")
-                        .HasColumnType("int");
-
-                    b.Property<DateTime?>("PickedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<int>("Quantity")
-                        .HasColumnType("int");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
-                    b.Property<string>("Status")
-                        .IsRequired()
+                    b.Property<string>("SetCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SetName")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Upc")
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("LotId");
+                    b.HasIndex("Upc");
 
-                    b.HasIndex("Status");
+                    b.HasIndex("Game", "Category");
 
-                    b.ToTable("Listings");
+                    b.HasIndex("Game", "GameCardId", "Foil", "FoilType");
+
+                    b.ToTable("Products");
                 });
 
-            modelBuilder.Entity("OmniCard.Shared.Tags.LotTag", b =>
+            modelBuilder.Entity("OmniCard.Shared.Lists.CardList", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -459,30 +296,74 @@ namespace OmniCard.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<int>("LotId")
-                        .HasColumnType("int");
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
 
-                    b.Property<int>("TagId")
-                        .HasColumnType("int");
+                    b.Property<string>("Game")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("TagId");
-
-                    b.ToTable("LotTags");
+                    b.ToTable("CardLists");
                 });
 
-            modelBuilder.Entity("OmniCard.Shared.Settings.MigrationState", b =>
+            modelBuilder.Entity("OmniCard.Shared.Lists.CardListItem", b =>
                 {
-                    b.Property<string>("Key")
-                        .HasColumnType("nvarchar(450)");
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
 
-                    b.Property<DateTime>("CompletedAt")
-                        .HasColumnType("datetime2");
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.HasKey("Key");
+                    b.Property<decimal?>("AddedMarketPrice")
+                        .HasColumnType("decimal(18,2)");
 
-                    b.ToTable("MigrationState");
+                    b.Property<int>("CardListId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CardName")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("CollectorNumber")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("FoilType")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("GameCardId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsFoil")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsUnpriced")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SetCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardListId");
+
+                    b.ToTable("CardListItems");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Matching.MismatchLog", b =>
@@ -540,6 +421,120 @@ namespace OmniCard.Web.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("MismatchLogs");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.Customer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AddressLine1")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("AddressLine2")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("City")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Country")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Phone")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("PostalCode")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("State")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("TcgPlayerUsername")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name");
+
+                    b.ToTable("Customers");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.Listing", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Channel")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("ExternalRef")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("ListedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("ListedPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int>("LotId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("OrderLineId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("OriginalLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("PickedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LotId");
+
+                    b.HasIndex("Status");
+
+                    b.ToTable("Listings");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Sales.Order", b =>
@@ -691,7 +686,7 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("OrderLines");
                 });
 
-            modelBuilder.Entity("OmniCard.Shared.Inventory.Product", b =>
+            modelBuilder.Entity("OmniCard.Shared.Scanning.FlagResolution", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -699,71 +694,42 @@ namespace OmniCard.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
-                    b.Property<string>("CardType")
-                        .HasColumnType("nvarchar(max)");
+                    b.Property<double?>("Confidence")
+                        .HasColumnType("float");
 
-                    b.Property<string>("Category")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("CollectorNumber")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Color")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<bool>("Foil")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("FoilType")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("Game")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("GameCardId")
-                        .HasColumnType("nvarchar(450)");
-
-                    b.Property<string>("ImageUri")
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<decimal?>("LastMarketPrice")
-                        .HasColumnType("decimal(18,2)");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<DateTime?>("PriceUpdatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
-                    b.Property<string>("Rarity")
+                    b.Property<string>("FixType")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<byte[]>("RowVersion")
-                        .IsConcurrencyToken()
-                        .ValueGeneratedOnAddOrUpdate()
-                        .HasColumnType("rowversion");
+                    b.Property<DateTime>("FixedAt")
+                        .HasColumnType("datetime2");
 
-                    b.Property<string>("SetCode")
+                    b.Property<string>("FlagReason")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("SetName")
+                    b.Property<int>("LotId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OriginalData")
+                        .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
-                    b.Property<string>("Upc")
-                        .HasColumnType("nvarchar(450)");
+                    b.Property<string>("ResolvedData")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<decimal>("ScanHash")
+                        .HasColumnType("decimal(20,0)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Upc");
+                    b.HasIndex("LotId");
 
-                    b.HasIndex("Game", "Category");
-
-                    b.HasIndex("Game", "GameCardId", "Foil", "FoilType");
-
-                    b.ToTable("Products");
+                    b.ToTable("FlagResolutions");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Scanning.ScanDiagnosticEvent", b =>
@@ -803,6 +769,107 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("ScanDiagnosticEvents");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Settings.MigrationState", b =>
+                {
+                    b.Property<string>("Key")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Key");
+
+                    b.ToTable("MigrationState");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Settings.User", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsAdmin")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsSystem")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("PasswordHash")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Username")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Username")
+                        .IsUnique();
+
+                    b.ToTable("Users");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Storage.DeckType", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<bool>("BasicLandsExempt")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("BuiltInKey")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("CommanderSlots")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DeckSizeMax")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DeckSizeMin")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Game")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("IsBuiltIn")
+                        .HasColumnType("bit");
+
+                    b.Property<int?>("MaxCopiesPerCard")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("Singleton")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BuiltInKey")
+                        .IsUnique()
+                        .HasFilter("[BuiltInKey] IS NOT NULL");
+
+                    b.HasIndex("Game", "Name")
+                        .IsUnique();
+
+                    b.ToTable("DeckTypes");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Storage.StorageContainer", b =>
                 {
                     b.Property<int>("Id")
@@ -824,8 +891,14 @@ namespace OmniCard.Web.Migrations
                     b.Property<int?>("CoverCardId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DeckTypeId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("ExcludeFromDeckCheck")
                         .HasColumnType("bit");
+
+                    b.Property<string>("Game")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit");
@@ -853,10 +926,33 @@ namespace OmniCard.Web.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("DeckTypeId");
+
                     b.HasIndex("Name")
                         .IsUnique();
 
                     b.ToTable("StorageContainers");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Tags.LotTag", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("LotId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TagId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TagId");
+
+                    b.ToTable("LotTags");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Tags.Tag", b =>
@@ -983,51 +1079,7 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("TradeSessions");
                 });
 
-            modelBuilder.Entity("OmniCard.Shared.Settings.User", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int");
-
-                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime2");
-
-                    b.Property<bool>("IsAdmin")
-                        .HasColumnType("bit");
-
-                    b.Property<bool>("IsSystem")
-                        .HasColumnType("bit");
-
-                    b.Property<string>("PasswordHash")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(max)");
-
-                    b.Property<string>("Username")
-                        .IsRequired()
-                        .HasColumnType("nvarchar(450)");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("Username")
-                        .IsUnique();
-
-                    b.ToTable("Users");
-                });
-
             modelBuilder.Entity("OmniCard.Shared.Ebay.EbayListing", b =>
-                {
-                    b.HasOne("OmniCard.Shared.Inventory.InventoryLot", "Lot")
-                        .WithMany()
-                        .HasForeignKey("LotId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
-                    b.Navigation("Lot");
-                });
-
-            modelBuilder.Entity("OmniCard.Shared.Scanning.FlagResolution", b =>
                 {
                     b.HasOne("OmniCard.Shared.Inventory.InventoryLot", "Lot")
                         .WithMany()
@@ -1052,6 +1104,25 @@ namespace OmniCard.Web.Migrations
                         .IsRequired();
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Scanning.FlagResolution", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Inventory.InventoryLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lot");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Storage.StorageContainer", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Storage.DeckType", null)
+                        .WithMany()
+                        .HasForeignKey("DeckTypeId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Tags.LotTag", b =>
