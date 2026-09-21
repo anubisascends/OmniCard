@@ -835,6 +835,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<int>("CommanderSlots")
                         .HasColumnType("int");
 
+                    b.Property<bool>("CopiesCountByCollectorNumber")
+                        .HasColumnType("bit");
+
                     b.Property<int?>("DeckSizeMax")
                         .HasColumnType("int");
 
