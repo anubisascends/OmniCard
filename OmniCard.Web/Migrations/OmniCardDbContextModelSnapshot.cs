@@ -116,6 +116,10 @@ namespace OmniCard.Web.Migrations
                     b.Property<bool>("IsTraded")
                         .HasColumnType("bit");
 
+                    b.Property<string>("Language")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
                     b.Property<int?>("LocationId")
                         .HasColumnType("int");
 
