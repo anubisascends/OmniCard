@@ -858,6 +858,80 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("Users");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Sites.Site", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Sites");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            IsDefault = true,
+                            Name = "Default",
+                            SortOrder = 0
+                        });
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sites.SiteAccessGrant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("PrincipalId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("PrincipalType")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<int>("SiteId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PrincipalType", "PrincipalId");
+
+                    b.HasIndex("SiteId", "PrincipalType", "PrincipalId")
+                        .IsUnique();
+
+                    b.ToTable("SiteAccessGrants");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Storage.DeckType", b =>
                 {
                     b.Property<int>("Id")
@@ -961,6 +1035,11 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("SheetSides")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("SiteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<int>("SlotsPerPage")
                         .HasColumnType("int");
 
@@ -976,6 +1055,8 @@ namespace OmniCard.Web.Migrations
 
                     b.HasIndex("Name")
                         .IsUnique();
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("StorageContainers");
                 });
@@ -1163,12 +1244,27 @@ namespace OmniCard.Web.Migrations
                     b.Navigation("Lot");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Sites.SiteAccessGrant", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Storage.StorageContainer", b =>
                 {
                     b.HasOne("OmniCard.Shared.Storage.DeckType", null)
                         .WithMany()
                         .HasForeignKey("DeckTypeId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Tags.LotTag", b =>
