@@ -330,6 +330,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<decimal?>("AddedMarketPrice")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<bool>("AwaitingPurchase")
+                        .HasColumnType("bit");
+
                     b.Property<int>("CardListId")
                         .HasColumnType("int");
 
