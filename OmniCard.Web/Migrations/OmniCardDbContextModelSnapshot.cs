@@ -307,11 +307,17 @@ namespace OmniCard.Web.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Language")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SourceUrl")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
@@ -368,6 +374,9 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<int?>("SourceLotId")
                         .HasColumnType("int");
+
+                    b.Property<string>("SubstituteForCardId")
+                        .HasColumnType("nvarchar(max)");
 
                     b.HasKey("Id");
 
