@@ -1014,6 +1014,10 @@ namespace OmniCard.Web.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
                     b.Property<bool>("IsAdmin")
                         .HasColumnType("bit");
 
@@ -1031,11 +1035,24 @@ namespace OmniCard.Web.Migrations
                     b.Property<int?>("RoleId")
                         .HasColumnType("int");
 
+                    b.Property<int>("SetupKeyFailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SetupKeyHash")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SetupKeyIssuedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Username")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique()
+                        .HasFilter("[Email] IS NOT NULL");
 
                     b.HasIndex("RoleId");
 
