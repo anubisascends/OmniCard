@@ -1,0 +1,385 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="33in" height="81in" viewBox="0 0 3300 8100">
+<defs>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@600;700;800&amp;family=Inter:wght@400;500;600&amp;family=Roboto:wght@400;500;700&amp;display=block');
+    .h { font-family: 'Montserrat', 'Segoe UI', sans-serif; font-weight: 800; }
+    .s { font-family: 'Montserrat', 'Segoe UI', sans-serif; font-weight: 700; }
+    .b { font-family: 'Inter', 'Segoe UI', sans-serif; font-weight: 500; }
+  </style>
+  <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#090D20"/>
+    <stop offset="0.45" stop-color="#121A40"/>
+    <stop offset="1" stop-color="#080B1C"/>
+  </linearGradient>
+  <radialGradient id="glowV" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#7C5CFF" stop-opacity="0.55"/>
+    <stop offset="1" stop-color="#7C5CFF" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="glowT" cx="0.5" cy="0.5" r="0.5">
+    <stop offset="0" stop-color="#2EE6D6" stop-opacity="0.22"/>
+    <stop offset="1" stop-color="#2EE6D6" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="brand" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#2EE6D6"/>
+    <stop offset="1" stop-color="#8B6BFF"/>
+  </linearGradient>
+  <linearGradient id="brandV" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2EE6D6"/>
+    <stop offset="1" stop-color="#7C5CFF"/>
+  </linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2EE6D6"/>
+    <stop offset="1" stop-color="#3B8BFF"/>
+  </linearGradient>
+  <linearGradient id="violet" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#9B7BFF"/>
+    <stop offset="1" stop-color="#C04CFD"/>
+  </linearGradient>
+  <linearGradient id="area" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#2EE6D6" stop-opacity="0.45"/>
+    <stop offset="1" stop-color="#2EE6D6" stop-opacity="0"/>
+  </linearGradient>
+  <pattern id="dots" width="90" height="90" patternUnits="userSpaceOnUse">
+    <circle cx="45" cy="45" r="4" fill="#FFFFFF" fill-opacity="0.07"/>
+  </pattern>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%">
+    <feDropShadow dx="0" dy="40" stdDeviation="45" flood-color="#000" flood-opacity="0.55"/>
+  </filter>
+
+  <linearGradient id="art0" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FF5C8A"/><stop offset="1" stop-color="#7A1E4A"/>
+  </linearGradient>
+  <linearGradient id="art1" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#3B8BFF"/><stop offset="1" stop-color="#16306E"/>
+  </linearGradient>
+  <linearGradient id="art2" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#FFC857"/><stop offset="1" stop-color="#7A4A10"/>
+  </linearGradient>
+  <linearGradient id="art3" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#2EE6D6"/><stop offset="1" stop-color="#0E5A5E"/>
+  </linearGradient>
+  <linearGradient id="art4" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#9B7BFF"/><stop offset="1" stop-color="#3A1F7A"/>
+  </linearGradient>
+</defs>
+<rect width="3300" height="8100" fill="url(#bg)"/>
+<rect width="3300" height="8100" fill="url(#dots)"/>
+<ellipse cx="1650.0" cy="2500" rx="1900" ry="1600" fill="url(#glowV)"/>
+<ellipse cx="1650.0" cy="5600" rx="1900" ry="1300" fill="url(#glowT)"/>
+<g transform="translate(560,590)">
+  <rect x="-115" y="-165" width="230" height="330" rx="32" fill="url(#violet)" transform="rotate(-16)"/>
+  <rect x="-115" y="-165" width="230" height="330" rx="32" fill="url(#teal)" transform="rotate(8) translate(40,10)"/>
+  <circle cx="0" cy="0" r="72" fill="none" stroke="#0B1130" stroke-width="34" transform="rotate(8) translate(40,10)"/>
+</g>
+<text x="800" y="735" class="h" font-size="400" letter-spacing="-8"><tspan fill="#FFFFFF">Omni</tspan><tspan fill="url(#brand)">Card</tspan></text>
+<text x="1650.0" y="1110" class="s" font-size="118" fill="#B8C6EE" text-anchor="middle" letter-spacing="6">THE ERP FOR TRADING CARDS</text>
+<g transform="translate(1650.0,3550) rotate(-30)" filter="url(#shadow)">
+<rect x="-350.0" y="-2130" width="700" height="980" rx="44" fill="#151D48" stroke="#FF5C8A" stroke-width="14"/>
+<rect x="-305.0" y="-2085" width="610" height="70" rx="16" fill="#FFFFFF" fill-opacity="0.12"/>
+<rect x="-305.0" y="-1990" width="610" height="440" rx="22" fill="url(#art0)"/>
+<circle cx="0" cy="-1770" r="135" fill="#FFFFFF" fill-opacity="0.18"/>
+<path d="M 0 -1865 L 80 -1770 L 0 -1675 L -80 -1770 Z" fill="#FFFFFF" fill-opacity="0.55"/>
+<rect x="-280.0" y="-1500" width="560" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1430" width="470" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1360" width="520" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="80.0" y="-1265" width="210" height="62" rx="31" fill="#FF5C8A"/>
+</g>
+<g transform="translate(1650.0,3550) rotate(-15)" filter="url(#shadow)">
+<rect x="-350.0" y="-2130" width="700" height="980" rx="44" fill="#151D48" stroke="#3B8BFF" stroke-width="14"/>
+<rect x="-305.0" y="-2085" width="610" height="70" rx="16" fill="#FFFFFF" fill-opacity="0.12"/>
+<rect x="-305.0" y="-1990" width="610" height="440" rx="22" fill="url(#art1)"/>
+<circle cx="0" cy="-1770" r="135" fill="#FFFFFF" fill-opacity="0.18"/>
+<path d="M 0 -1865 L 80 -1770 L 0 -1675 L -80 -1770 Z" fill="#FFFFFF" fill-opacity="0.55"/>
+<rect x="-280.0" y="-1500" width="560" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1430" width="470" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1360" width="520" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="80.0" y="-1265" width="210" height="62" rx="31" fill="#3B8BFF"/>
+</g>
+<g transform="translate(1650.0,3550) rotate(0)" filter="url(#shadow)">
+<rect x="-350.0" y="-2130" width="700" height="980" rx="44" fill="#151D48" stroke="#FFC857" stroke-width="14"/>
+<rect x="-305.0" y="-2085" width="610" height="70" rx="16" fill="#FFFFFF" fill-opacity="0.12"/>
+<rect x="-305.0" y="-1990" width="610" height="440" rx="22" fill="url(#art2)"/>
+<circle cx="0" cy="-1770" r="135" fill="#FFFFFF" fill-opacity="0.18"/>
+<path d="M 0 -1865 L 80 -1770 L 0 -1675 L -80 -1770 Z" fill="#FFFFFF" fill-opacity="0.55"/>
+<rect x="-280.0" y="-1500" width="560" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1430" width="470" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1360" width="520" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="80.0" y="-1265" width="210" height="62" rx="31" fill="#FFC857"/>
+</g>
+<g transform="translate(1650.0,3550) rotate(15)" filter="url(#shadow)">
+<rect x="-350.0" y="-2130" width="700" height="980" rx="44" fill="#151D48" stroke="#2EE6D6" stroke-width="14"/>
+<rect x="-305.0" y="-2085" width="610" height="70" rx="16" fill="#FFFFFF" fill-opacity="0.12"/>
+<rect x="-305.0" y="-1990" width="610" height="440" rx="22" fill="url(#art3)"/>
+<circle cx="0" cy="-1770" r="135" fill="#FFFFFF" fill-opacity="0.18"/>
+<path d="M 0 -1865 L 80 -1770 L 0 -1675 L -80 -1770 Z" fill="#FFFFFF" fill-opacity="0.55"/>
+<rect x="-280.0" y="-1500" width="560" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1430" width="470" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1360" width="520" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="80.0" y="-1265" width="210" height="62" rx="31" fill="#2EE6D6"/>
+</g>
+<g transform="translate(1650.0,3550) rotate(30)" filter="url(#shadow)">
+<rect x="-350.0" y="-2130" width="700" height="980" rx="44" fill="#151D48" stroke="#9B7BFF" stroke-width="14"/>
+<rect x="-305.0" y="-2085" width="610" height="70" rx="16" fill="#FFFFFF" fill-opacity="0.12"/>
+<rect x="-305.0" y="-1990" width="610" height="440" rx="22" fill="url(#art4)"/>
+<circle cx="0" cy="-1770" r="135" fill="#FFFFFF" fill-opacity="0.18"/>
+<path d="M 0 -1865 L 80 -1770 L 0 -1675 L -80 -1770 Z" fill="#FFFFFF" fill-opacity="0.55"/>
+<rect x="-280.0" y="-1500" width="560" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1430" width="470" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="-280.0" y="-1360" width="520" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.14"/>
+<rect x="80.0" y="-1265" width="210" height="62" rx="31" fill="#9B7BFF"/>
+</g>
+<clipPath id="dashClip"><rect width="1994" height="1079" rx="16"/></clipPath>
+<g transform="translate(250,2230) scale(1.4042)">
+<rect x="0" y="0" width="1994" height="1079" rx="16" fill="#000" filter="url(#shadow)"/>
+<g clip-path="url(#dashClip)">
+<rect width="1994" height="1079" fill="#121212"/>
+<rect width="1994" height="46" fill="#272727"/>
+<text x="23" y="29" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="18" font-weight="700" fill="#FFFFFF" text-anchor="start" >OmniCard</text>
+<rect x="1721" y="4" width="219" height="37" rx="4" fill="none" stroke="#6B6B6B" stroke-width="1.2"/>
+<text x="1735" y="27" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="14" font-weight="400" fill="#FFFFFF" text-anchor="start" >Magic: The Gathering</text>
+<path d="M1915 20 L1925 20 L1920 26 Z" fill="#FFFFFF"/>
+<circle cx="1964" cy="22" r="10" fill="#FFFFFF"/><circle cx="1964" cy="19" r="3.5" fill="#272727"/><path d="M1957 28 Q1964 22 1971 28" fill="#272727"/>
+<rect x="0" y="46" width="198" height="1033" fill="#161616"/>
+<line x1="198" y1="46" x2="198" y2="1079" stroke="#2E2E2E" stroke-width="1"/>
+<rect x="0" y="54" width="198" height="46" fill="#26303F"/>
+<rect x="18" y="69.0" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="82.0" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Dashboard</text>
+<rect x="18" y="115.2" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="128.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Scan</text>
+<rect x="18" y="161.4" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="174.4" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Collection</text>
+<rect x="18" y="207.6" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="220.6" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Locations</text>
+<rect x="18" y="253.8" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="266.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Sets</text>
+<rect x="18" y="300.0" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="313.0" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Inventory</text>
+<rect x="18" y="346.2" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="359.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Lists</text>
+<rect x="18" y="392.4" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="405.4" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Buy List</text>
+<rect x="18" y="438.6" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="451.6" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Intake</text>
+<rect x="18" y="484.8" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="497.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Trades</text>
+<rect x="18" y="531.0" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="544.0" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Import</text>
+<rect x="18" y="577.2" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="590.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Sales</text>
+<rect x="18" y="623.4" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="636.4" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Ship</text>
+<rect x="18" y="669.6" width="16" height="16" rx="3" fill="#E0E0E0"/>
+<text x="55" y="682.6" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Administration</text>
+<circle cx="36" cy="113" r="8" fill="#1FA3A3"/><text x="36" y="117" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="10" font-weight="400" fill="#FFFFFF" text-anchor="middle" >1</text>
+<line x1="0" y1="1019" x2="198" y2="1019" stroke="#2E2E2E" stroke-width="1"/>
+<circle cx="26" cy="1050" r="8" fill="none" stroke="#E0E0E0" stroke-width="2"/><text x="55" y="1055" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="15" font-weight="400" fill="#FFFFFF" text-anchor="start" >Help</text>
+<text x="223" y="101" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="32" font-weight="400" fill="#FFFFFF" text-anchor="start" >Dashboard</text>
+<rect x="386" y="78" width="102" height="22" rx="11" fill="none" stroke="#BDBDBD" stroke-width="1"/>
+<text x="437" y="93" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="middle" >Your own layout</text>
+<circle cx="1825" cy="89" r="7" fill="none" stroke="#E0E0E0" stroke-width="2"/>
+<rect x="1852" y="72" width="123" height="34" rx="4" fill="none" stroke="#3E6BB0" stroke-width="1.2"/>
+<text x="1929" y="94" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="500" fill="#90CAF9" text-anchor="middle" letter-spacing="0.6">CUSTOMIZE</text>
+<path d="M1866 84 h14 M1866 89 h14 M1866 94 h14" stroke="#90CAF9" stroke-width="1.6"/>
+<rect x="231" y="133" width="335" height="103" rx="6" fill="#1E1E1E"/>
+<text x="247" y="167" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="11" font-weight="500" fill="#B3B3B3" text-anchor="start" letter-spacing="1.2">TOTAL UNITS</text>
+<text x="247" y="202" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="23" font-weight="400" fill="#FFFFFF" text-anchor="start" >60,749</text>
+<rect x="583" y="133" width="335" height="103" rx="6" fill="#1E1E1E"/>
+<text x="599" y="167" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="11" font-weight="500" fill="#B3B3B3" text-anchor="start" letter-spacing="1.2">COST</text>
+<text x="599" y="202" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="23" font-weight="400" fill="#FFFFFF" text-anchor="start" >$391.08</text>
+<rect x="935" y="133" width="335" height="103" rx="6" fill="#1E1E1E"/>
+<text x="951" y="167" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="11" font-weight="500" fill="#B3B3B3" text-anchor="start" letter-spacing="1.2">MARKET</text>
+<text x="951" y="202" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="23" font-weight="400" fill="#FFFFFF" text-anchor="start" >$27,146.61</text>
+<rect x="1287" y="133" width="335" height="103" rx="6" fill="#1E1E1E"/>
+<text x="1303" y="167" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="11" font-weight="500" fill="#B3B3B3" text-anchor="start" letter-spacing="1.2">UNREALIZED</text>
+<text x="1303" y="202" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="23" font-weight="400" fill="#66BB6A" text-anchor="start" >$26,755.53</text>
+<rect x="1639" y="133" width="335" height="103" rx="6" fill="#1E1E1E"/>
+<text x="1655" y="167" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="11" font-weight="500" fill="#B3B3B3" text-anchor="start" letter-spacing="1.2">REALIZED PROFIT</text>
+<text x="1655" y="202" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="23" font-weight="400" fill="#66BB6A" text-anchor="start" >$1,354.03</text>
+<rect x="231" y="253" width="863" height="303" rx="6" fill="#1E1E1E"/>
+<text x="247" y="290" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="18" font-weight="500" fill="#FFFFFF" text-anchor="start" >By Game</text>
+<rect x="247" y="307" width="832" height="34" fill="#181818"/>
+<text x="263" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="start" >Group</text>
+<text x="699" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Units</text>
+<text x="863" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Cost</text>
+<text x="1063" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Market</text>
+<line x1="247" y1="372.5" x2="1079" y2="372.5" stroke="#333" stroke-width="1"/>
+<text x="263" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Magic: The Gathering</text>
+<text x="699" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >59,045</text>
+<text x="863" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$391.08</text>
+<text x="1063" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$26,506.01</text>
+<line x1="247" y1="404.0" x2="1079" y2="404.0" stroke="#333" stroke-width="1"/>
+<text x="263" y="392.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >One Piece TCG</text>
+<text x="699" y="392.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >1</text>
+<text x="863" y="392.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$0.00</text>
+<text x="1063" y="392.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$24.20</text>
+<line x1="247" y1="435.5" x2="1079" y2="435.5" stroke="#333" stroke-width="1"/>
+<text x="263" y="424.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Riftbound</text>
+<text x="699" y="424.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >1,553</text>
+<text x="863" y="424.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$0.00</text>
+<text x="1063" y="424.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$286.44</text>
+<line x1="247" y1="467.0" x2="1079" y2="467.0" stroke="#333" stroke-width="1"/>
+<text x="263" y="455.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Final Fantasy TCG</text>
+<text x="699" y="455.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >149</text>
+<text x="863" y="455.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$0.00</text>
+<text x="1063" y="455.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$303.91</text>
+<line x1="247" y1="498.5" x2="1079" y2="498.5" stroke="#333" stroke-width="1"/>
+<text x="263" y="487.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Pokémon</text>
+<text x="699" y="487.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >1</text>
+<text x="863" y="487.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$0.00</text>
+<text x="1063" y="487.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$26.05</text>
+<rect x="1111" y="253" width="863" height="303" rx="6" fill="#1E1E1E"/>
+<text x="1127" y="290" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="18" font-weight="500" fill="#FFFFFF" text-anchor="start" >By Category</text>
+<rect x="1127" y="307" width="832" height="34" fill="#181818"/>
+<text x="1143" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="start" >Group</text>
+<text x="1477" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Units</text>
+<text x="1687" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Cost</text>
+<text x="1943" y="329" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Market</text>
+<line x1="1127" y1="372.5" x2="1959" y2="372.5" stroke="#333" stroke-width="1"/>
+<text x="1143" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Single</text>
+<text x="1477" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >60,749</text>
+<text x="1687" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$391.08</text>
+<text x="1943" y="361.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$27,146.61</text>
+<rect x="231" y="573" width="863" height="423" rx="6" fill="#1E1E1E"/>
+<text x="247" y="610" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="18" font-weight="500" fill="#FFFFFF" text-anchor="start" >Magic: The Gathering cards by set</text>
+<path d="M587.0 636.0 A157 157 0 0 1 736.3 744.5 L649.8 772.6 A66 66 0 0 0 587.0 727.0 Z" fill="#3B8BE8" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<path d="M736.3 744.5 A157 157 0 0 1 724.6 868.6 L644.8 824.8 A66 66 0 0 0 649.8 772.6 Z" fill="#E0582A" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<path d="M724.6 868.6 A157 157 0 0 1 635.5 942.3 L607.4 855.8 A66 66 0 0 0 644.8 824.8 Z" fill="#1FA37A" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<path d="M635.5 942.3 A157 157 0 0 1 520.2 935.1 L558.9 852.7 A66 66 0 0 0 607.4 855.8 Z" fill="#D08A10" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<path d="M520.2 935.1 A157 157 0 0 1 444.9 859.8 L527.3 821.1 A66 66 0 0 0 558.9 852.7 Z" fill="#D9528A" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<path d="M444.9 859.8 A157 157 0 0 1 430.0 793.0 L521.0 793.0 A66 66 0 0 0 527.3 821.1 Z" fill="#1E8A1E" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<path d="M430.0 793.0 A157 157 0 0 1 444.9 726.2 L527.3 764.9 A66 66 0 0 0 521.0 793.0 Z" fill="#8F7FE8" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<path d="M444.9 726.2 A157 157 0 0 1 587.0 636.0 L587.0 727.0 A66 66 0 0 0 527.3 764.9 Z" fill="#9E9E9E" stroke="#1E1E1E" stroke-width="4" stroke-linejoin="round"/>
+<rect x="784" y="706" width="10" height="10" fill="#3B8BE8"/>
+<text x="799" y="716" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >Star Trek (trk)</text>
+<rect x="784" y="728" width="10" height="10" fill="#E0582A"/>
+<text x="799" y="738" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >Reality Fracture (fra)</text>
+<rect x="784" y="750" width="10" height="10" fill="#1FA37A"/>
+<text x="799" y="760" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >The Hobbit (hob)</text>
+<rect x="784" y="772" width="10" height="10" fill="#D08A10"/>
+<text x="799" y="782" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >The Lord of the Rings: Tales of Middle-earth (ltr)</text>
+<rect x="784" y="794" width="10" height="10" fill="#D9528A"/>
+<text x="799" y="804" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >Marvel Super Heroes (msh)</text>
+<rect x="784" y="816" width="10" height="10" fill="#1E8A1E"/>
+<text x="799" y="826" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >Teenage Mutant Ninja Turtles (tmt)</text>
+<rect x="784" y="838" width="10" height="10" fill="#8F7FE8"/>
+<text x="799" y="848" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >Innistrad: Midnight Hunt (mid)</text>
+<rect x="784" y="860" width="10" height="10" fill="#9E9E9E"/>
+<text x="799" y="870" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="12" font-weight="400" fill="#FFFFFF" text-anchor="start" >Other</text>
+<text x="247" y="976" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="11" font-weight="400" fill="#9E9E9E" text-anchor="start" >Showing the first 10 rows</text>
+<rect x="1111" y="573" width="863" height="423" rx="6" fill="#1E1E1E"/>
+<text x="1127" y="610" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="18" font-weight="500" fill="#FFFFFF" text-anchor="start" >Top Magic: The Gathering cards</text>
+<rect x="1127" y="627" width="816" height="34" fill="#181818"/>
+<text x="1143" y="649" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="start" >Name</text>
+<text x="1431" y="649" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="start" >Set</text>
+<text x="1513" y="649" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="start" >Number</text>
+<text x="1683" y="649" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Qty</text>
+<text x="1805" y="649" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Price</text>
+<text x="1928" y="649" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="700" fill="#FFFFFF" text-anchor="end" >Value</text>
+<line x1="1127" y1="692.5" x2="1943" y2="692.5" stroke="#333" stroke-width="1"/>
+<text x="1143" y="681.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Captain Jean-Luc Picard</text>
+<text x="1431" y="681.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >trk</text>
+<text x="1513" y="681.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >497</text>
+<text x="1683" y="681.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >2</text>
+<text x="1805" y="681.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$190.99</text>
+<text x="1928" y="681.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$381.98</text>
+<line x1="1127" y1="724.0" x2="1943" y2="724.0" stroke="#333" stroke-width="1"/>
+<text x="1143" y="712.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Sheoldred, the Apocalypse</text>
+<text x="1431" y="712.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >sds</text>
+<text x="1513" y="712.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >11</text>
+<text x="1683" y="712.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >2</text>
+<text x="1805" y="712.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$95.94</text>
+<text x="1928" y="712.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$191.88</text>
+<line x1="1127" y1="755.5" x2="1943" y2="755.5" stroke="#333" stroke-width="1"/>
+<text x="1143" y="744.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Force of Will</text>
+<text x="1431" y="744.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >soa</text>
+<text x="1513" y="744.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >84</text>
+<text x="1683" y="744.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >1</text>
+<text x="1805" y="744.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$175.05</text>
+<text x="1928" y="744.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$175.05</text>
+<line x1="1127" y1="787.0" x2="1943" y2="787.0" stroke="#333" stroke-width="1"/>
+<text x="1143" y="775.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Tifa Lockhart</text>
+<text x="1431" y="775.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >fin</text>
+<text x="1513" y="775.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >567</text>
+<text x="1683" y="775.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >1</text>
+<text x="1805" y="775.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$151.51</text>
+<text x="1928" y="775.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$151.51</text>
+<line x1="1127" y1="818.5" x2="1943" y2="818.5" stroke="#333" stroke-width="1"/>
+<text x="1143" y="807.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >The Theorist, Jace Beleren</text>
+<text x="1431" y="807.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >fra</text>
+<text x="1513" y="807.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >43</text>
+<text x="1683" y="807.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >4</text>
+<text x="1805" y="807.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$37.31</text>
+<text x="1928" y="807.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$149.24</text>
+<line x1="1127" y1="850.0" x2="1943" y2="850.0" stroke="#333" stroke-width="1"/>
+<text x="1143" y="838.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Locutus of Borg</text>
+<text x="1431" y="838.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >trc</text>
+<text x="1513" y="838.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >209</text>
+<text x="1683" y="838.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >3</text>
+<text x="1805" y="838.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$44.34</text>
+<text x="1928" y="838.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$133.02</text>
+<line x1="1127" y1="881.5" x2="1943" y2="881.5" stroke="#333" stroke-width="1"/>
+<text x="1143" y="870.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Demonic Tutor</text>
+<text x="1431" y="870.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >plst</text>
+<text x="1513" y="870.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >UMA-93</text>
+<text x="1683" y="870.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >2</text>
+<text x="1805" y="870.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$65.36</text>
+<text x="1928" y="870.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$130.72</text>
+<line x1="1127" y1="913.0" x2="1943" y2="913.0" stroke="#333" stroke-width="1"/>
+<text x="1143" y="901.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >The One Ring</text>
+<text x="1431" y="901.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >ltr</text>
+<text x="1513" y="901.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >246</text>
+<text x="1683" y="901.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >1</text>
+<text x="1805" y="901.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$109.15</text>
+<text x="1928" y="901.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$109.15</text>
+<line x1="1127" y1="944.5" x2="1943" y2="944.5" stroke="#333" stroke-width="1"/>
+<text x="1143" y="933.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Orcish Bowmasters</text>
+<text x="1431" y="933.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >ltr</text>
+<text x="1513" y="933.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >103</text>
+<text x="1683" y="933.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >3</text>
+<text x="1805" y="933.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$36.28</text>
+<text x="1928" y="933.2" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$108.84</text>
+<line x1="1127" y1="976.0" x2="1943" y2="976.0" stroke="#333" stroke-width="1"/>
+<text x="1143" y="964.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >Choco, Seeker of Paradise</text>
+<text x="1431" y="964.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >fin</text>
+<text x="1513" y="964.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="start" >569</text>
+<text x="1683" y="964.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >1</text>
+<text x="1805" y="964.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$92.55</text>
+<text x="1928" y="964.8" font-family="'Roboto', 'Segoe UI', sans-serif" font-size="13" font-weight="400" fill="#FFFFFF" text-anchor="end" >$92.55</text>
+<rect x="1947" y="632" width="6" height="314" rx="3" fill="#5A5A5A"/>
+</g>
+<rect x="0.5" y="0.5" width="1993" height="1078" rx="16" fill="none" stroke="#3A3A3A" stroke-width="1.5"/>
+</g>
+<text x="1650.0" y="4140" class="h" font-size="215" fill="#FFFFFF" text-anchor="middle" letter-spacing="-4">Run your collection</text>
+<text x="1650.0" y="4400" class="h" font-size="215" fill="url(#brand)" text-anchor="middle" letter-spacing="-4">like a business.</text>
+<text x="1650.0" y="4600" class="b" font-size="92" fill="#B8C6EE" text-anchor="middle">For big collections and growing card shops.</text>
+<circle cx="420" cy="4890" r="125" fill="url(#brandV)"/>
+<polyline points="348,4850 348,4818 380,4818" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="492,4850 492,4818 460,4818" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="492,4930 492,4962 460,4962" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="348,4930 348,4962 380,4962" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><rect x="394" y="4852" width="52" height="76" rx="8" fill="#FFFFFF"/>
+<text x="620" y="4878" class="s" font-size="112" fill="#FFFFFF">Scan &amp; identify</text>
+<text x="620" y="4982" class="b" font-size="74" fill="#B8C6EE">Snap a photo. OmniCard figures out the card.</text>
+<circle cx="420" cy="5220" r="125" fill="url(#brandV)"/>
+<rect x="350" y="5190" width="140" height="95" rx="12" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><path d="M 340 5190 L 360 5150 L 480 5150 L 500 5190" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><line x1="395" y1="5225" x2="445" y2="5225" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="620" y="5208" class="s" font-size="112" fill="#FFFFFF">Know where every card is</text>
+<text x="620" y="5312" class="b" font-size="74" fill="#B8C6EE">Binders, boxes, deck boxes &amp; bulk.</text>
+<circle cx="420" cy="5550" r="125" fill="url(#brandV)"/>
+<path d="M 350 5480 L 425 5480 L 495 5550 L 420 5625 L 350 5555 Z" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><circle cx="390" cy="5520" r="14" fill="#FFFFFF"/>
+<text x="620" y="5538" class="s" font-size="112" fill="#FFFFFF">Sales &amp; fulfillment</text>
+<text x="620" y="5642" class="b" font-size="74" fill="#B8C6EE">Orders, eBay listings, pick lists &amp; receipts.</text>
+<circle cx="420" cy="5880" r="125" fill="url(#brandV)"/>
+<polyline points="345,5925 395,5875 430,5905 490,5835" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="445,5830 495,5830 495,5880" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="620" y="5868" class="s" font-size="112" fill="#FFFFFF">Value &amp; profit</text>
+<text x="620" y="5972" class="b" font-size="74" fill="#B8C6EE">Holdings, sealed product &amp; realized P&amp;L.</text>
+<circle cx="420" cy="6210" r="125" fill="url(#brandV)"/>
+<polyline points="345,6160 360,6174 385,6146" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><line x1="415" y1="6160" x2="495" y2="6160" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="345,6210 360,6224 385,6196" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><line x1="415" y1="6210" x2="495" y2="6210" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><polyline points="345,6260 360,6274 385,6246" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/><line x1="415" y1="6260" x2="495" y2="6260" fill="none" stroke="#FFFFFF" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="620" y="6198" class="s" font-size="112" fill="#FFFFFF">Decks &amp; set completion</text>
+<text x="620" y="6302" class="b" font-size="74" fill="#B8C6EE">Check decklists. Print want-lists.</text>
+<text x="1650.0" y="6530" class="s" font-size="62" fill="#2EE6D6" text-anchor="middle" letter-spacing="8">SUPPORTS MULTIPLE TCG GAMES</text>
+<text x="1650.0" y="6650" class="b" font-size="80" fill="#E6ECFF" text-anchor="middle">…and always adding more.</text>
+<rect x="200" y="6800" width="2900" height="800" rx="70" fill="#FFFFFF" fill-opacity="0.06" stroke="url(#brand)" stroke-width="10"/>
+<rect x="290" y="6890" width="620" height="620" rx="30" fill="#FFFFFF"/>
+<path d="M330.00 6930.00h18.62v18.62h-18.62zM348.62 6930.00h18.62v18.62h-18.62zM367.24 6930.00h18.62v18.62h-18.62zM385.86 6930.00h18.62v18.62h-18.62zM404.48 6930.00h18.62v18.62h-18.62zM423.10 6930.00h18.62v18.62h-18.62zM441.72 6930.00h18.62v18.62h-18.62zM516.21 6930.00h18.62v18.62h-18.62zM534.83 6930.00h18.62v18.62h-18.62zM553.45 6930.00h18.62v18.62h-18.62zM572.07 6930.00h18.62v18.62h-18.62zM590.69 6930.00h18.62v18.62h-18.62zM609.31 6930.00h18.62v18.62h-18.62zM665.17 6930.00h18.62v18.62h-18.62zM683.79 6930.00h18.62v18.62h-18.62zM739.66 6930.00h18.62v18.62h-18.62zM758.28 6930.00h18.62v18.62h-18.62zM776.90 6930.00h18.62v18.62h-18.62zM795.52 6930.00h18.62v18.62h-18.62zM814.14 6930.00h18.62v18.62h-18.62zM832.76 6930.00h18.62v18.62h-18.62zM851.38 6930.00h18.62v18.62h-18.62zM330.00 6948.62h18.62v18.62h-18.62zM441.72 6948.62h18.62v18.62h-18.62zM497.59 6948.62h18.62v18.62h-18.62zM516.21 6948.62h18.62v18.62h-18.62zM609.31 6948.62h18.62v18.62h-18.62zM627.93 6948.62h18.62v18.62h-18.62zM702.41 6948.62h18.62v18.62h-18.62zM739.66 6948.62h18.62v18.62h-18.62zM851.38 6948.62h18.62v18.62h-18.62zM330.00 6967.24h18.62v18.62h-18.62zM367.24 6967.24h18.62v18.62h-18.62zM385.86 6967.24h18.62v18.62h-18.62zM404.48 6967.24h18.62v18.62h-18.62zM441.72 6967.24h18.62v18.62h-18.62zM497.59 6967.24h18.62v18.62h-18.62zM553.45 6967.24h18.62v18.62h-18.62zM590.69 6967.24h18.62v18.62h-18.62zM609.31 6967.24h18.62v18.62h-18.62zM646.55 6967.24h18.62v18.62h-18.62zM665.17 6967.24h18.62v18.62h-18.62zM702.41 6967.24h18.62v18.62h-18.62zM739.66 6967.24h18.62v18.62h-18.62zM776.90 6967.24h18.62v18.62h-18.62zM795.52 6967.24h18.62v18.62h-18.62zM814.14 6967.24h18.62v18.62h-18.62zM851.38 6967.24h18.62v18.62h-18.62zM330.00 6985.86h18.62v18.62h-18.62zM367.24 6985.86h18.62v18.62h-18.62zM385.86 6985.86h18.62v18.62h-18.62zM404.48 6985.86h18.62v18.62h-18.62zM441.72 6985.86h18.62v18.62h-18.62zM497.59 6985.86h18.62v18.62h-18.62zM572.07 6985.86h18.62v18.62h-18.62zM590.69 6985.86h18.62v18.62h-18.62zM665.17 6985.86h18.62v18.62h-18.62zM683.79 6985.86h18.62v18.62h-18.62zM702.41 6985.86h18.62v18.62h-18.62zM739.66 6985.86h18.62v18.62h-18.62zM776.90 6985.86h18.62v18.62h-18.62zM795.52 6985.86h18.62v18.62h-18.62zM814.14 6985.86h18.62v18.62h-18.62zM851.38 6985.86h18.62v18.62h-18.62zM330.00 7004.48h18.62v18.62h-18.62zM367.24 7004.48h18.62v18.62h-18.62zM385.86 7004.48h18.62v18.62h-18.62zM404.48 7004.48h18.62v18.62h-18.62zM441.72 7004.48h18.62v18.62h-18.62zM497.59 7004.48h18.62v18.62h-18.62zM516.21 7004.48h18.62v18.62h-18.62zM534.83 7004.48h18.62v18.62h-18.62zM572.07 7004.48h18.62v18.62h-18.62zM590.69 7004.48h18.62v18.62h-18.62zM609.31 7004.48h18.62v18.62h-18.62zM627.93 7004.48h18.62v18.62h-18.62zM646.55 7004.48h18.62v18.62h-18.62zM665.17 7004.48h18.62v18.62h-18.62zM739.66 7004.48h18.62v18.62h-18.62zM776.90 7004.48h18.62v18.62h-18.62zM795.52 7004.48h18.62v18.62h-18.62zM814.14 7004.48h18.62v18.62h-18.62zM851.38 7004.48h18.62v18.62h-18.62zM330.00 7023.10h18.62v18.62h-18.62zM441.72 7023.10h18.62v18.62h-18.62zM478.97 7023.10h18.62v18.62h-18.62zM590.69 7023.10h18.62v18.62h-18.62zM609.31 7023.10h18.62v18.62h-18.62zM627.93 7023.10h18.62v18.62h-18.62zM683.79 7023.10h18.62v18.62h-18.62zM702.41 7023.10h18.62v18.62h-18.62zM739.66 7023.10h18.62v18.62h-18.62zM851.38 7023.10h18.62v18.62h-18.62zM330.00 7041.72h18.62v18.62h-18.62zM348.62 7041.72h18.62v18.62h-18.62zM367.24 7041.72h18.62v18.62h-18.62zM385.86 7041.72h18.62v18.62h-18.62zM404.48 7041.72h18.62v18.62h-18.62zM423.10 7041.72h18.62v18.62h-18.62zM441.72 7041.72h18.62v18.62h-18.62zM478.97 7041.72h18.62v18.62h-18.62zM516.21 7041.72h18.62v18.62h-18.62zM553.45 7041.72h18.62v18.62h-18.62zM590.69 7041.72h18.62v18.62h-18.62zM627.93 7041.72h18.62v18.62h-18.62zM665.17 7041.72h18.62v18.62h-18.62zM702.41 7041.72h18.62v18.62h-18.62zM739.66 7041.72h18.62v18.62h-18.62zM758.28 7041.72h18.62v18.62h-18.62zM776.90 7041.72h18.62v18.62h-18.62zM795.52 7041.72h18.62v18.62h-18.62zM814.14 7041.72h18.62v18.62h-18.62zM832.76 7041.72h18.62v18.62h-18.62zM851.38 7041.72h18.62v18.62h-18.62zM516.21 7060.34h18.62v18.62h-18.62zM534.83 7060.34h18.62v18.62h-18.62zM590.69 7060.34h18.62v18.62h-18.62zM609.31 7060.34h18.62v18.62h-18.62zM646.55 7060.34h18.62v18.62h-18.62zM665.17 7060.34h18.62v18.62h-18.62zM683.79 7060.34h18.62v18.62h-18.62zM702.41 7060.34h18.62v18.62h-18.62zM330.00 7078.97h18.62v18.62h-18.62zM385.86 7078.97h18.62v18.62h-18.62zM423.10 7078.97h18.62v18.62h-18.62zM441.72 7078.97h18.62v18.62h-18.62zM478.97 7078.97h18.62v18.62h-18.62zM516.21 7078.97h18.62v18.62h-18.62zM534.83 7078.97h18.62v18.62h-18.62zM572.07 7078.97h18.62v18.62h-18.62zM590.69 7078.97h18.62v18.62h-18.62zM609.31 7078.97h18.62v18.62h-18.62zM627.93 7078.97h18.62v18.62h-18.62zM683.79 7078.97h18.62v18.62h-18.62zM721.03 7078.97h18.62v18.62h-18.62zM758.28 7078.97h18.62v18.62h-18.62zM330.00 7097.59h18.62v18.62h-18.62zM348.62 7097.59h18.62v18.62h-18.62zM385.86 7097.59h18.62v18.62h-18.62zM404.48 7097.59h18.62v18.62h-18.62zM423.10 7097.59h18.62v18.62h-18.62zM478.97 7097.59h18.62v18.62h-18.62zM497.59 7097.59h18.62v18.62h-18.62zM516.21 7097.59h18.62v18.62h-18.62zM553.45 7097.59h18.62v18.62h-18.62zM572.07 7097.59h18.62v18.62h-18.62zM627.93 7097.59h18.62v18.62h-18.62zM646.55 7097.59h18.62v18.62h-18.62zM665.17 7097.59h18.62v18.62h-18.62zM702.41 7097.59h18.62v18.62h-18.62zM739.66 7097.59h18.62v18.62h-18.62zM795.52 7097.59h18.62v18.62h-18.62zM851.38 7097.59h18.62v18.62h-18.62zM330.00 7116.21h18.62v18.62h-18.62zM367.24 7116.21h18.62v18.62h-18.62zM385.86 7116.21h18.62v18.62h-18.62zM423.10 7116.21h18.62v18.62h-18.62zM441.72 7116.21h18.62v18.62h-18.62zM478.97 7116.21h18.62v18.62h-18.62zM497.59 7116.21h18.62v18.62h-18.62zM516.21 7116.21h18.62v18.62h-18.62zM534.83 7116.21h18.62v18.62h-18.62zM553.45 7116.21h18.62v18.62h-18.62zM572.07 7116.21h18.62v18.62h-18.62zM590.69 7116.21h18.62v18.62h-18.62zM627.93 7116.21h18.62v18.62h-18.62zM646.55 7116.21h18.62v18.62h-18.62zM665.17 7116.21h18.62v18.62h-18.62zM683.79 7116.21h18.62v18.62h-18.62zM721.03 7116.21h18.62v18.62h-18.62zM776.90 7116.21h18.62v18.62h-18.62zM795.52 7116.21h18.62v18.62h-18.62zM814.14 7116.21h18.62v18.62h-18.62zM832.76 7116.21h18.62v18.62h-18.62zM330.00 7134.83h18.62v18.62h-18.62zM348.62 7134.83h18.62v18.62h-18.62zM367.24 7134.83h18.62v18.62h-18.62zM460.34 7134.83h18.62v18.62h-18.62zM534.83 7134.83h18.62v18.62h-18.62zM572.07 7134.83h18.62v18.62h-18.62zM627.93 7134.83h18.62v18.62h-18.62zM665.17 7134.83h18.62v18.62h-18.62zM683.79 7134.83h18.62v18.62h-18.62zM702.41 7134.83h18.62v18.62h-18.62zM776.90 7134.83h18.62v18.62h-18.62zM814.14 7134.83h18.62v18.62h-18.62zM832.76 7134.83h18.62v18.62h-18.62zM330.00 7153.45h18.62v18.62h-18.62zM348.62 7153.45h18.62v18.62h-18.62zM367.24 7153.45h18.62v18.62h-18.62zM404.48 7153.45h18.62v18.62h-18.62zM423.10 7153.45h18.62v18.62h-18.62zM441.72 7153.45h18.62v18.62h-18.62zM460.34 7153.45h18.62v18.62h-18.62zM516.21 7153.45h18.62v18.62h-18.62zM534.83 7153.45h18.62v18.62h-18.62zM553.45 7153.45h18.62v18.62h-18.62zM572.07 7153.45h18.62v18.62h-18.62zM609.31 7153.45h18.62v18.62h-18.62zM627.93 7153.45h18.62v18.62h-18.62zM646.55 7153.45h18.62v18.62h-18.62zM702.41 7153.45h18.62v18.62h-18.62zM721.03 7153.45h18.62v18.62h-18.62zM739.66 7153.45h18.62v18.62h-18.62zM795.52 7153.45h18.62v18.62h-18.62zM832.76 7153.45h18.62v18.62h-18.62zM851.38 7153.45h18.62v18.62h-18.62zM330.00 7172.07h18.62v18.62h-18.62zM385.86 7172.07h18.62v18.62h-18.62zM423.10 7172.07h18.62v18.62h-18.62zM460.34 7172.07h18.62v18.62h-18.62zM478.97 7172.07h18.62v18.62h-18.62zM516.21 7172.07h18.62v18.62h-18.62zM590.69 7172.07h18.62v18.62h-18.62zM609.31 7172.07h18.62v18.62h-18.62zM646.55 7172.07h18.62v18.62h-18.62zM683.79 7172.07h18.62v18.62h-18.62zM702.41 7172.07h18.62v18.62h-18.62zM721.03 7172.07h18.62v18.62h-18.62zM330.00 7190.69h18.62v18.62h-18.62zM348.62 7190.69h18.62v18.62h-18.62zM367.24 7190.69h18.62v18.62h-18.62zM404.48 7190.69h18.62v18.62h-18.62zM441.72 7190.69h18.62v18.62h-18.62zM460.34 7190.69h18.62v18.62h-18.62zM478.97 7190.69h18.62v18.62h-18.62zM497.59 7190.69h18.62v18.62h-18.62zM572.07 7190.69h18.62v18.62h-18.62zM646.55 7190.69h18.62v18.62h-18.62zM665.17 7190.69h18.62v18.62h-18.62zM702.41 7190.69h18.62v18.62h-18.62zM739.66 7190.69h18.62v18.62h-18.62zM758.28 7190.69h18.62v18.62h-18.62zM776.90 7190.69h18.62v18.62h-18.62zM795.52 7190.69h18.62v18.62h-18.62zM814.14 7190.69h18.62v18.62h-18.62zM832.76 7190.69h18.62v18.62h-18.62zM851.38 7190.69h18.62v18.62h-18.62zM404.48 7209.31h18.62v18.62h-18.62zM460.34 7209.31h18.62v18.62h-18.62zM478.97 7209.31h18.62v18.62h-18.62zM516.21 7209.31h18.62v18.62h-18.62zM534.83 7209.31h18.62v18.62h-18.62zM553.45 7209.31h18.62v18.62h-18.62zM572.07 7209.31h18.62v18.62h-18.62zM627.93 7209.31h18.62v18.62h-18.62zM646.55 7209.31h18.62v18.62h-18.62zM665.17 7209.31h18.62v18.62h-18.62zM702.41 7209.31h18.62v18.62h-18.62zM721.03 7209.31h18.62v18.62h-18.62zM739.66 7209.31h18.62v18.62h-18.62zM795.52 7209.31h18.62v18.62h-18.62zM832.76 7209.31h18.62v18.62h-18.62zM330.00 7227.93h18.62v18.62h-18.62zM348.62 7227.93h18.62v18.62h-18.62zM404.48 7227.93h18.62v18.62h-18.62zM441.72 7227.93h18.62v18.62h-18.62zM460.34 7227.93h18.62v18.62h-18.62zM534.83 7227.93h18.62v18.62h-18.62zM609.31 7227.93h18.62v18.62h-18.62zM646.55 7227.93h18.62v18.62h-18.62zM702.41 7227.93h18.62v18.62h-18.62zM758.28 7227.93h18.62v18.62h-18.62zM832.76 7227.93h18.62v18.62h-18.62zM367.24 7246.55h18.62v18.62h-18.62zM460.34 7246.55h18.62v18.62h-18.62zM478.97 7246.55h18.62v18.62h-18.62zM553.45 7246.55h18.62v18.62h-18.62zM572.07 7246.55h18.62v18.62h-18.62zM590.69 7246.55h18.62v18.62h-18.62zM665.17 7246.55h18.62v18.62h-18.62zM702.41 7246.55h18.62v18.62h-18.62zM721.03 7246.55h18.62v18.62h-18.62zM739.66 7246.55h18.62v18.62h-18.62zM758.28 7246.55h18.62v18.62h-18.62zM795.52 7246.55h18.62v18.62h-18.62zM851.38 7246.55h18.62v18.62h-18.62zM330.00 7265.17h18.62v18.62h-18.62zM385.86 7265.17h18.62v18.62h-18.62zM423.10 7265.17h18.62v18.62h-18.62zM441.72 7265.17h18.62v18.62h-18.62zM460.34 7265.17h18.62v18.62h-18.62zM478.97 7265.17h18.62v18.62h-18.62zM534.83 7265.17h18.62v18.62h-18.62zM553.45 7265.17h18.62v18.62h-18.62zM646.55 7265.17h18.62v18.62h-18.62zM665.17 7265.17h18.62v18.62h-18.62zM721.03 7265.17h18.62v18.62h-18.62zM758.28 7265.17h18.62v18.62h-18.62zM776.90 7265.17h18.62v18.62h-18.62zM832.76 7265.17h18.62v18.62h-18.62zM851.38 7265.17h18.62v18.62h-18.62zM367.24 7283.79h18.62v18.62h-18.62zM404.48 7283.79h18.62v18.62h-18.62zM478.97 7283.79h18.62v18.62h-18.62zM497.59 7283.79h18.62v18.62h-18.62zM534.83 7283.79h18.62v18.62h-18.62zM553.45 7283.79h18.62v18.62h-18.62zM627.93 7283.79h18.62v18.62h-18.62zM646.55 7283.79h18.62v18.62h-18.62zM665.17 7283.79h18.62v18.62h-18.62zM702.41 7283.79h18.62v18.62h-18.62zM721.03 7283.79h18.62v18.62h-18.62zM758.28 7283.79h18.62v18.62h-18.62zM776.90 7283.79h18.62v18.62h-18.62zM832.76 7283.79h18.62v18.62h-18.62zM851.38 7283.79h18.62v18.62h-18.62zM330.00 7302.41h18.62v18.62h-18.62zM385.86 7302.41h18.62v18.62h-18.62zM404.48 7302.41h18.62v18.62h-18.62zM423.10 7302.41h18.62v18.62h-18.62zM441.72 7302.41h18.62v18.62h-18.62zM497.59 7302.41h18.62v18.62h-18.62zM516.21 7302.41h18.62v18.62h-18.62zM534.83 7302.41h18.62v18.62h-18.62zM553.45 7302.41h18.62v18.62h-18.62zM683.79 7302.41h18.62v18.62h-18.62zM702.41 7302.41h18.62v18.62h-18.62zM721.03 7302.41h18.62v18.62h-18.62zM739.66 7302.41h18.62v18.62h-18.62zM758.28 7302.41h18.62v18.62h-18.62zM776.90 7302.41h18.62v18.62h-18.62zM814.14 7302.41h18.62v18.62h-18.62zM478.97 7321.03h18.62v18.62h-18.62zM497.59 7321.03h18.62v18.62h-18.62zM516.21 7321.03h18.62v18.62h-18.62zM553.45 7321.03h18.62v18.62h-18.62zM627.93 7321.03h18.62v18.62h-18.62zM646.55 7321.03h18.62v18.62h-18.62zM683.79 7321.03h18.62v18.62h-18.62zM702.41 7321.03h18.62v18.62h-18.62zM776.90 7321.03h18.62v18.62h-18.62zM814.14 7321.03h18.62v18.62h-18.62zM832.76 7321.03h18.62v18.62h-18.62zM851.38 7321.03h18.62v18.62h-18.62zM330.00 7339.66h18.62v18.62h-18.62zM348.62 7339.66h18.62v18.62h-18.62zM367.24 7339.66h18.62v18.62h-18.62zM385.86 7339.66h18.62v18.62h-18.62zM404.48 7339.66h18.62v18.62h-18.62zM423.10 7339.66h18.62v18.62h-18.62zM441.72 7339.66h18.62v18.62h-18.62zM516.21 7339.66h18.62v18.62h-18.62zM534.83 7339.66h18.62v18.62h-18.62zM553.45 7339.66h18.62v18.62h-18.62zM646.55 7339.66h18.62v18.62h-18.62zM665.17 7339.66h18.62v18.62h-18.62zM702.41 7339.66h18.62v18.62h-18.62zM739.66 7339.66h18.62v18.62h-18.62zM776.90 7339.66h18.62v18.62h-18.62zM832.76 7339.66h18.62v18.62h-18.62zM330.00 7358.28h18.62v18.62h-18.62zM441.72 7358.28h18.62v18.62h-18.62zM478.97 7358.28h18.62v18.62h-18.62zM497.59 7358.28h18.62v18.62h-18.62zM516.21 7358.28h18.62v18.62h-18.62zM553.45 7358.28h18.62v18.62h-18.62zM590.69 7358.28h18.62v18.62h-18.62zM609.31 7358.28h18.62v18.62h-18.62zM627.93 7358.28h18.62v18.62h-18.62zM665.17 7358.28h18.62v18.62h-18.62zM702.41 7358.28h18.62v18.62h-18.62zM776.90 7358.28h18.62v18.62h-18.62zM795.52 7358.28h18.62v18.62h-18.62zM814.14 7358.28h18.62v18.62h-18.62zM330.00 7376.90h18.62v18.62h-18.62zM367.24 7376.90h18.62v18.62h-18.62zM385.86 7376.90h18.62v18.62h-18.62zM404.48 7376.90h18.62v18.62h-18.62zM441.72 7376.90h18.62v18.62h-18.62zM534.83 7376.90h18.62v18.62h-18.62zM627.93 7376.90h18.62v18.62h-18.62zM646.55 7376.90h18.62v18.62h-18.62zM702.41 7376.90h18.62v18.62h-18.62zM721.03 7376.90h18.62v18.62h-18.62zM739.66 7376.90h18.62v18.62h-18.62zM758.28 7376.90h18.62v18.62h-18.62zM776.90 7376.90h18.62v18.62h-18.62zM330.00 7395.52h18.62v18.62h-18.62zM367.24 7395.52h18.62v18.62h-18.62zM385.86 7395.52h18.62v18.62h-18.62zM404.48 7395.52h18.62v18.62h-18.62zM441.72 7395.52h18.62v18.62h-18.62zM478.97 7395.52h18.62v18.62h-18.62zM516.21 7395.52h18.62v18.62h-18.62zM553.45 7395.52h18.62v18.62h-18.62zM646.55 7395.52h18.62v18.62h-18.62zM683.79 7395.52h18.62v18.62h-18.62zM702.41 7395.52h18.62v18.62h-18.62zM739.66 7395.52h18.62v18.62h-18.62zM758.28 7395.52h18.62v18.62h-18.62zM776.90 7395.52h18.62v18.62h-18.62zM795.52 7395.52h18.62v18.62h-18.62zM814.14 7395.52h18.62v18.62h-18.62zM832.76 7395.52h18.62v18.62h-18.62zM330.00 7414.14h18.62v18.62h-18.62zM367.24 7414.14h18.62v18.62h-18.62zM385.86 7414.14h18.62v18.62h-18.62zM404.48 7414.14h18.62v18.62h-18.62zM441.72 7414.14h18.62v18.62h-18.62zM497.59 7414.14h18.62v18.62h-18.62zM534.83 7414.14h18.62v18.62h-18.62zM590.69 7414.14h18.62v18.62h-18.62zM627.93 7414.14h18.62v18.62h-18.62zM646.55 7414.14h18.62v18.62h-18.62zM683.79 7414.14h18.62v18.62h-18.62zM702.41 7414.14h18.62v18.62h-18.62zM776.90 7414.14h18.62v18.62h-18.62zM795.52 7414.14h18.62v18.62h-18.62zM814.14 7414.14h18.62v18.62h-18.62zM851.38 7414.14h18.62v18.62h-18.62zM330.00 7432.76h18.62v18.62h-18.62zM441.72 7432.76h18.62v18.62h-18.62zM497.59 7432.76h18.62v18.62h-18.62zM553.45 7432.76h18.62v18.62h-18.62zM627.93 7432.76h18.62v18.62h-18.62zM646.55 7432.76h18.62v18.62h-18.62zM665.17 7432.76h18.62v18.62h-18.62zM683.79 7432.76h18.62v18.62h-18.62zM702.41 7432.76h18.62v18.62h-18.62zM721.03 7432.76h18.62v18.62h-18.62zM776.90 7432.76h18.62v18.62h-18.62zM832.76 7432.76h18.62v18.62h-18.62zM330.00 7451.38h18.62v18.62h-18.62zM348.62 7451.38h18.62v18.62h-18.62zM367.24 7451.38h18.62v18.62h-18.62zM385.86 7451.38h18.62v18.62h-18.62zM404.48 7451.38h18.62v18.62h-18.62zM423.10 7451.38h18.62v18.62h-18.62zM441.72 7451.38h18.62v18.62h-18.62zM478.97 7451.38h18.62v18.62h-18.62zM497.59 7451.38h18.62v18.62h-18.62zM516.21 7451.38h18.62v18.62h-18.62zM553.45 7451.38h18.62v18.62h-18.62zM590.69 7451.38h18.62v18.62h-18.62zM609.31 7451.38h18.62v18.62h-18.62zM646.55 7451.38h18.62v18.62h-18.62zM702.41 7451.38h18.62v18.62h-18.62zM721.03 7451.38h18.62v18.62h-18.62zM739.66 7451.38h18.62v18.62h-18.62zM758.28 7451.38h18.62v18.62h-18.62zM776.90 7451.38h18.62v18.62h-18.62zM795.52 7451.38h18.62v18.62h-18.62zM832.76 7451.38h18.62v18.62h-18.62z" fill="#0A0F24" shape-rendering="crispEdges"/>
+<text x="1010" y="7015" class="h" font-size="124" fill="#FFFFFF">Free &amp; open source.</text>
+<text x="1010" y="7135" class="s" font-size="84" fill="#FFFFFF">See it live at our table.</text>
+<text x="1010" y="7260" class="b" font-size="68" fill="#B8C6EE">Scan to get it on GitHub:</text>
+<text x="1010" y="7365" class="s" font-size="74" fill="url(#brand)">github.com/anubisascends/OmniCard</text>
+<text x="1010" y="7480" class="b" font-size="58" fill="#8FA2D6">Paid setup &amp; priority support available.</text>
+</svg>
