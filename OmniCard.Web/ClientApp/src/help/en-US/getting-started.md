@@ -24,6 +24,7 @@ OmniCard supports these games:
 | Final Fantasy TCG | English catalog from TCGplayer |
 | Riftbound | English catalog from TCGplayer |
 | Cyberpunk TCG | English catalog from TCGplayer |
+| Disney Lorcana | English catalog from TCGplayer |
 
 ## Sign in
 

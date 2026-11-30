@@ -8,5 +8,6 @@ public enum CardGame
     Pokemon,
     YuGiOh,
     FinalFantasy,
-    Cyberpunk
+    Cyberpunk,
+    Lorcana
 }

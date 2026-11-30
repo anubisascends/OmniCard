@@ -58,9 +58,10 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     /// default: turning it on for a game with stored data would rewrite its existing set codes.</summary>
     protected virtual bool DisambiguateSharedSetCodes => false;
 
-    /// <summary>Narrows the catalog rows sharing an OCR'd collector number using the rest of the read — e.g.
+    /// <summary>Narrows the catalog rows matching an OCR'd collector number using the rest of the read — e.g.
     /// Cyberpunk TCG's printed set code, since its bare numbers ("006") repeat across sets. Whatever is left
-    /// is settled by image hash. Default keeps every candidate.</summary>
+    /// is settled by image hash; an empty result drops the read and lets the image match alone. Called
+    /// whenever the number found any row. Default keeps every candidate.</summary>
     protected virtual List<TcgCsvCard> NarrowOcrCandidates(List<TcgCsvCard> candidates, OcrMatchResult ocr,
         ulong imageHash, int maxDistance) => candidates;
 
@@ -738,7 +739,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                 }
                 var candidates = query.ToList();
                 if (setFilter is not null) candidates = candidates.Where(c => setFilter.Contains(c.SetCode)).ToList();
-                if (candidates.Count > 1) candidates = NarrowOcrCandidates(candidates, ocrResult, imageHash, maxDistance);
+                if (candidates.Count > 0) candidates = NarrowOcrCandidates(candidates, ocrResult, imageHash, maxDistance);
 
                 if (candidates.Count == 1)
                 {

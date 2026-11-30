@@ -89,6 +89,9 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > [!NOTE]
 > On Cyberpunk TCG cards, OmniCard reads the bottom-left corner: the code running up the left edge (for example *MS01 - WNC [A]*, where *WNC* is Welcome to Night City) and the number in the yellow box beside it. A β before the number marks the Beta printing, which has the same art as the Retail one. If a Beta card comes up as Retail, correct it to the Beta printing.
 
+> [!NOTE]
+> On Disney Lorcana cards, OmniCard reads the line under the artist's name in the bottom-left corner, for example *54/204 • EN • 1*: the card number, the language and the set number (*1* is The First Chapter). The set number matters because every set reuses the same card numbers. The language on the line becomes the copy's language, so a French card is added as French even if **Card language** is set to English.
+
 The colored chip on each row tells you how sure the match is:
 
 | Chip | Meaning |

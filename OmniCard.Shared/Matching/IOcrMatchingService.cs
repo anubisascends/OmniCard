@@ -55,6 +55,10 @@ public interface IOcrMatchingService
     /// <see cref="CyberpunkPrintedCode.Empty"/> so test doubles needn't implement it.</summary>
     Task<CyberpunkPrintedCode> ReadCyberpunkCodeAsync(byte[] imageData)
         => Task.FromResult(CyberpunkPrintedCode.Empty);
+    /// <summary>Reads a Disney Lorcana card's bottom-left collector line ("54/204 • EN • 1": number, language,
+    /// set number). Default <see cref="LorcanaPrintedCode.Empty"/> so test doubles needn't implement it.</summary>
+    Task<LorcanaPrintedCode> ReadLorcanaCodeAsync(byte[] imageData)
+        => Task.FromResult(LorcanaPrintedCode.Empty);
     /// <summary>Reads the printing cues of an old-frame (pre-2015) MTG card — title, border colour and the
     /// bottom credit/copyright line — for when there is no set code + collector number to OCR. Default
     /// returns no evidence so test doubles needn't implement it; the real service overrides it.</summary>

@@ -149,6 +149,8 @@ builder.Services.AddDbContextFactory<FinalFantasyDbContext>(options =>
     Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "FinalFantasy")));
 builder.Services.AddDbContextFactory<CyberpunkDbContext>(options =>
     Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Cyberpunk")));
+builder.Services.AddDbContextFactory<LorcanaDbContext>(options =>
+    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Lorcana")));
 
 // Infrastructure services needed by game services
 builder.Services.AddSingleton<IDataPathService>(new WebDataPathService(dataDir));
@@ -175,6 +177,8 @@ builder.Services.AddSingleton<FinalFantasyService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<FinalFantasyService>());
 builder.Services.AddSingleton<CyberpunkService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<CyberpunkService>());
+builder.Services.AddSingleton<LorcanaService>();
+builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<LorcanaService>());
 
 // Card & decklist services
 builder.Services.AddSingleton<ICardService, WebCardService>();
@@ -396,7 +400,7 @@ builder.Services.AddSingleton(_ =>
     [
         (CardGame.Mtg, "Scryfall"), (CardGame.OnePiece, "Optcg"), (CardGame.Riftbound, "Riftbound"),
         (CardGame.Pokemon, "Pokemon"), (CardGame.YuGiOh, "Yugioh"), (CardGame.FinalFantasy, "FinalFantasy"),
-        (CardGame.Cyberpunk, "Cyberpunk"),
+        (CardGame.Cyberpunk, "Cyberpunk"), (CardGame.Lorcana, "Lorcana"),
     ];
     return new DashboardSqlRunner(
     [
@@ -530,6 +534,7 @@ using (var scope = app.Services.CreateScope())
     EnsureCatalog<YugiohDbContext>();
     EnsureCatalog<FinalFantasyDbContext>();
     EnsureCatalog<CyberpunkDbContext>();
+    EnsureCatalog<LorcanaDbContext>();
 }
 
 // One-time rewrite of MTG Product.CardType to the full catalog type line, so t:vampire/t:legendary

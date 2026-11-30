@@ -282,7 +282,24 @@ Color shorthands: `r` Red, `g` Green, `b` Blue, `y` Yellow. So `c:g` finds Green
 
 Sets without a code on TCGplayer use a number as their code (for example `set:24855`). In card search, `set:` also matches the set name, for example `set:"night city"`.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG and Cyberpunk TCG, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Disney Lorcana
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| ink | `color`, `c` | `ink:ruby` | Ink: Amber, Amethyst, Emerald, Ruby, Sapphire or Steel. |
+| cost | | `cost<=3` | Ink cost. Supports < >. |
+| strength | `str` | `str>=4` | Strength. Supports < >. |
+| willpower | `will`, `wp` | `will>=5` | Willpower. Supports < >. |
+| lore | | `lore>=2` | Lore value. Supports < >. |
+| classification | `class`, `trait` | `class:villain` | Classification, for example Storyborn, Hero, Villain or Princess. |
+| franchise | `movie`, `property` | `franchise:"lion king"` | The film or series the card comes from. |
+| version | `subtitle` | `version:"mysterious sage"` | The character's version, the line under the name. |
+| inkable | `inkwell` | `inkable:yes` | Whether the card can go into the inkwell (`yes` or `no`). |
+| text | `o`, `oracle` | `o:rush` | Rules text. |
+
+Set codes are the set numbers printed on the cards, so `set:1` finds The First Chapter. Card numbers include the set size, as printed: `cn:54/204`.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG and Disney Lorcana, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -308,6 +325,7 @@ Select a single game for the full set of short forms.
 | `level>=8 attr:dark` | Level 8+ DARK monsters (Yu-Gi-Oh!). |
 | `might>=5 domain:body` | Body cards with 5+ might (Riftbound). |
 | `c:r ram<=2 trait:merc` | Red Mercs with RAM 2 or less (Cyberpunk TCG). |
+| `ink:amethyst class:villain cost<=4` | Amethyst villains costing 4 or less (Disney Lorcana). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting

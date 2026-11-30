@@ -194,6 +194,13 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         list.Add(Def(CardGame.Cyberpunk, "cyberpunk.constructed", "Constructed", sort++, 43, 53, 3, commanderSlots: 3));
         list.Add(Def(CardGame.Cyberpunk, "cyberpunk.sealed", "Sealed", sort++));
 
+        // --- Disney Lorcana (60+ cards, max 4 copies of a full name, at most two inks: not checked) ---
+        // Copies count by full name, so an Enchanted printing ("... (Enchanted)") counts apart.
+        sort = 0;
+        list.Add(Def(CardGame.Lorcana, "lorcana.core", "Core Constructed", sort++, 60, null, 4));
+        list.Add(Def(CardGame.Lorcana, "lorcana.infinity", "Infinity Constructed", sort++, 60, null, 4));
+        list.Add(Def(CardGame.Lorcana, "lorcana.sealed", "Sealed", sort++, 40, null, null));
+
         return list;
     }
 }
