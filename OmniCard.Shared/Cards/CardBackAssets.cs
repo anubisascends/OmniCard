@@ -20,6 +20,7 @@ public static class CardBackAssets
         CardGame.YuGiOh => "yugioh",
         CardGame.FinalFantasy => "fftcg",
         CardGame.Cyberpunk => "cyberpunk",
+        CardGame.Lorcana => "lorcana",
         _ => "mtg",
     };
 

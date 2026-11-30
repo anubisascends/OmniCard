@@ -99,6 +99,7 @@ public sealed class PriceSheetService(
         CardGame.YuGiOh => "Yu-Gi-Oh!",
         CardGame.FinalFantasy => "Final Fantasy TCG",
         CardGame.Cyberpunk => "Cyberpunk TCG",
+        CardGame.Lorcana => "Disney Lorcana",
         _ => game.ToString(),
     };
 }

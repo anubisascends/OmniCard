@@ -30,6 +30,9 @@ public static class FoilTypes
 
     private static readonly IReadOnlyList<string> Cyberpunk = ["Foil", "Other"];
 
+    // Lorcana's foil is Cold Foil; Enchanted (and some promos) are full holofoil.
+    private static readonly IReadOnlyList<string> Lorcana = ["Cold Foil", "Holofoil", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -43,6 +46,7 @@ public static class FoilTypes
         CardGame.Riftbound => Riftbound,
         CardGame.OnePiece => OnePiece,
         CardGame.Cyberpunk => Cyberpunk,
+        CardGame.Lorcana => Lorcana,
         _ => ["Foil"],
     };
 
@@ -54,6 +58,7 @@ public static class FoilTypes
     {
         CardGame.Pokemon => "Holofoil",
         CardGame.FinalFantasy => "Premium",
+        CardGame.Lorcana => "Cold Foil",
         _ => "Foil",
     };
 }

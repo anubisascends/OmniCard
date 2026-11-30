@@ -18,6 +18,7 @@ public static class CardAttributeExtractor
             CardGame.YuGiOh => (match.Source as TcgCsvCard)?.CardType,
             CardGame.FinalFantasy => (match.Source as TcgCsvCard)?.CardType,
             CardGame.Cyberpunk => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
+            CardGame.Lorcana => TcgCsvAttribute(match.Source as TcgCsvCard, "InkType"),
             _ => null
         };
     }
@@ -46,11 +47,12 @@ public static class CardAttributeExtractor
             CardGame.YuGiOh => (match.Source as TcgCsvCard)?.CardType,
             CardGame.FinalFantasy => (match.Source as TcgCsvCard)?.CardType,
             CardGame.Cyberpunk => (match.Source as TcgCsvCard)?.CardType,
+            CardGame.Lorcana => (match.Source as TcgCsvCard)?.CardType,
             _ => null
         };
     }
 
-    /// <summary>A TCGCSV extendedData attribute of the printing (e.g. Cyberpunk's "Color"), or null.</summary>
+    /// <summary>A TCGCSV extendedData attribute of the printing (e.g. Cyberpunk's "Color", Lorcana's "InkType"), or null.</summary>
     private static string? TcgCsvAttribute(TcgCsvCard? card, string name) =>
         card is null ? null
         : ExtendedDataParser.ParseToLookup(card.ExtendedDataJson).TryGetValue(name, out var v) && v.Length > 0 ? v : null;

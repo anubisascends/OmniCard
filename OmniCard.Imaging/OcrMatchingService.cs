@@ -697,6 +697,54 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    public Task<LorcanaPrintedCode> ReadLorcanaCodeAsync(byte[] imageData)
+        => Task.Run(() => ReadLorcanaCodeWithReads(imageData).Code);
+
+    /// <summary>Reads a Disney Lorcana card's collector line ("54/204 • EN • 1", see
+    /// <see cref="LorcanaCodeReader"/>). Each crop is binarized (the white-on-black text becomes black on
+    /// white) and read as one line; the parsed reads vote on (number, set) and, separately, on the
+    /// language. Also returns the raw reads, for diagnostics and tests.</summary>
+    internal (LorcanaPrintedCode Code, List<string> Reads) ReadLorcanaCodeWithReads(byte[] imageData)
+    {
+        var reads = new List<string>();
+        if (!_ocrAvailable) return (LorcanaPrintedCode.Empty, reads);
+        try
+        {
+            using var bitmap = ImageOps.Decode(imageData);
+            var votes = new Dictionary<(string Number, string Set), int>();
+            var languageVotes = new Dictionary<string, int>();
+            foreach (var region in LorcanaCodeReader.Regions)
+            {
+                var rect = ToPixelRect(region, bitmap.Width, bitmap.Height);
+                if (rect.Width < 10 || rect.Height < 5) continue;
+                using var crop = ImageOps.Crop(bitmap, rect);
+                using var binary = BinarizeOtsu(crop, CollectorBinarizeTargetWidth);
+                var (text, _) = RunOcr(binary, PageSegMode.SingleLine, LorcanaCodeReader.Whitelist);
+                reads.Add(text);
+                if (LorcanaCodeReader.Parse(text) is not { Number: { } number, SetCode: { } set } parsed) continue;
+                votes[(number, set)] = votes.GetValueOrDefault((number, set)) + 1;
+                if (parsed.Language is { } lang) languageVotes[lang] = languageVotes.GetValueOrDefault(lang) + 1;
+            }
+
+            if (votes.Count == 0)
+            {
+                _logger.LogDebug("Lorcana collector line not read (reads: {Reads})", string.Join(" | ", reads));
+                return (LorcanaPrintedCode.Empty, reads);
+            }
+            var best = votes.OrderByDescending(v => v.Value).First().Key;
+            var language = languageVotes.Count == 0 ? null : languageVotes.OrderByDescending(v => v.Value).First().Key;
+            var code = new LorcanaPrintedCode(best.Number, language, best.Set);
+            _logger.LogInformation("Lorcana collector line read: {Number} {Language} set {Set} (reads: {Reads})",
+                code.Number, code.Language, code.SetCode, string.Join(" | ", reads));
+            return (code, reads);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Lorcana collector line read failed");
+            return (LorcanaPrintedCode.Empty, reads);
+        }
+    }
+
     // Yu-Gi-Oh! edition text location varies by frame era:
     //  • Modern (2020+): bottom line next to the password — "{8-digit password} 1st Edition".
     //  • Older reprints (e.g. Legendary Collection): just ABOVE the effect box on the LEFT.
