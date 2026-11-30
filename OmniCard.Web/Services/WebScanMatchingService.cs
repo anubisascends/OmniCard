@@ -46,6 +46,9 @@ public sealed class WebScanMatchingService : IScanMatcher
     // A parsed Cyberpunk number read: as trusted as the other games' structured reads (below the set override).
     private const double CyberpunkReadConfidence = 0.9;
 
+    // A parsed Lorcana collector line ("54/204 • EN • 1"), likewise.
+    private const double LorcanaReadConfidence = 0.9;
+
     // MatchDiagnostics.DecisionPhase a game service reports when its collector-number read decided the match.
     private const string OcrCollectorNumberPhase = "OcrCollectorNumber";
 
@@ -345,6 +348,17 @@ public sealed class WebScanMatchingService : IScanMatcher
                         return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter,
                             code.CatalogNumber, code.CatalogNumber is null ? 0 : CyberpunkReadConfidence, current, code.SetCode);
                     }
+                case CardGame.Lorcana:
+                    {
+                        // Bottom-left line "54/204 • EN • 1": the number finds the rows, the set number picks the
+                        // set (every 204-card set repeats the number — LorcanaService.NarrowOcrCandidates), and
+                        // the language marker is the copy's printed language.
+                        var code = await _ocrService.ReadLorcanaCodeAsync(imageBytes);
+                        if (code.Number is not null && CardLanguages.Normalize(code.Language) is { } lang)
+                            languageEvidence.Detected ??= lang;
+                        return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter,
+                            code.Number, code.Number is null ? 0 : LorcanaReadConfidence, current, code.SetCode);
+                    }
                 default: // MTG
                     {
                         // Ground truth: bottom-left (set, collector) uniquely identifies a Scryfall printing.
@@ -643,6 +657,21 @@ public sealed class WebScanMatchingService : IScanMatcher
                             };
                         break;
                     }
+                case CardGame.Lorcana:
+                    {
+                        var code = await _ocrService.ReadLorcanaCodeAsync(rotatedBytes);
+                        if (code.Number is not null)
+                        {
+                            ocr = new OcrMatchResult
+                            {
+                                CollectorNumber = code.Number,
+                                CollectorNumberConfidence = LorcanaReadConfidence,
+                                SetCode = code.SetCode,
+                            };
+                            if (CardLanguages.Normalize(code.Language) is { } lang) languageEvidence.Detected ??= lang;
+                        }
+                        break;
+                    }
             }
 
             ulong? rotatedEdge = isFoil && IsEdgeHashGame(game)
@@ -687,7 +716,7 @@ public sealed class WebScanMatchingService : IScanMatcher
 
     private static bool IsEdgeHashGame(CardGame game) =>
         game is CardGame.OnePiece or CardGame.Riftbound or CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy
-            or CardGame.Cyberpunk;
+            or CardGame.Cyberpunk or CardGame.Lorcana;
 
     /// <summary>Lazily loads the MTG set-symbol hashes into the OCR service (needed for symbol
     /// detection). Cheap no-op after the first call.</summary>

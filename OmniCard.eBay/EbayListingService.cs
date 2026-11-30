@@ -469,6 +469,7 @@ public class EbayListingService : IEbayListingService
         CardGame.FinalFantasy => "Final Fantasy Trading Card Game",
         CardGame.Riftbound => "Riftbound",
         CardGame.Cyberpunk => "Cyberpunk TCG",
+        CardGame.Lorcana => "Disney Lorcana",
         _ => "Magic: The Gathering",
     };
 
