@@ -195,6 +195,8 @@ Every card in a box with lanes is in exactly one of its lanes. Pick lists, fulfi
 
 The box's cards go into the first lane. If its cards already have sections from an import (for example *A* and *B*), the dialog offers **Make lanes** to create one lane per section, and each card goes into the lane matching its section.
 
+![The Lanes dialog with four lanes, A to D, each for Magic: The Gathering](locations-lanes-dialog.png)
+
 To change the lanes later, click **Edit lanes**. Renaming a lane keeps its cards in it. If you remove a lane that holds cards, pick the lane they move to under **Cards in removed lanes**. Going back to one lane removes the lanes; the box then takes that lane's game and default sets.
 
 ### The game and sets of a lane
@@ -249,6 +251,8 @@ If you made a separate location for each lane of a box, merge them into one box 
 4. Each ticked location (or each lane of one that already has lanes) is a row, and goes into the lane on its right: 4 locations make lanes 1 to 4. Use the arrows to change the order, or type a lane name. Rows with the same lane name share a lane, as long as their games match.
 5. Click **Review**. The review lists the new lanes with their cards, the locations that will be deleted, and everything that will point at the kept location instead: kiosk and for-sale locations, the Buy List set-aside, scan folders, saved views, listings, intakes, scan batches and the way back of deck cards.
 6. Click **Merge**.
+
+![The Merge dialog: four boxes, each becoming one lane (A to D) of the kept box](locations-merge.png)
 
 > [!NOTE]
 > You can't undo a merge, but you can move any lane back out to its own location.
