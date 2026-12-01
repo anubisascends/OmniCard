@@ -344,6 +344,36 @@ public sealed class LocationsController(
         return LanesDto(id);
     }
 
+    /// <summary>Moves a lane out to a location of its own in the same site (name default "Box Lane"), with the
+    /// lane's game, sets and cards; a box left with one lane goes back to having none. Returns the new location.
+    /// 400 for a bad request, 409 when the name is taken for that game in the site.</summary>
+    [HttpPost("{id:int}/lanes/{laneId:int}/split")]
+    [RequirePermission(Permissions.LocationsCreate)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "id")]
+    public ActionResult<LocationSummaryDto> SplitLane(int id, int laneId, [FromBody] SplitLaneRequest req)
+    {
+        if (containers.GetAll().FirstOrDefault(c => c.Id == id) is null) return NotFound();
+        StorageContainer created;
+        try
+        {
+            created = laneService.SplitOut(id, laneId, req.Name);
+        }
+        catch (LocationNameTakenException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (LocationRuleException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        return DtoMapping.ToDto(new LocationTileSummary { Container = created })
+            with { SiteId = created.SiteId, SiteName = sites.Get(created.SiteId)?.Name, CanWrite = true };
+    }
+
     // --- merge ---
 
     /// <summary>What merging the boxes / display cases would do: the merged lanes with their cards, the locations

@@ -89,6 +89,76 @@ public sealed class StorageLaneService(IDbContextFactory<OmniCardDbContext> dbCo
         return LanesOf(context, container);
     }
 
+    /// <summary>
+    /// Moves one lane out to a location of its own (the way back from a merge): a new location of the same type in
+    /// the same site, named <paramref name="name"/> (default "Box Lane"), with the lane's game and default sets. The
+    /// lane's cards move there, deck copies that came from the lane will go back there, and the lane is removed — a
+    /// box left with one lane goes back to having none. Returns the new location. Throws
+    /// <see cref="InvalidOperationException"/> for a bad request and <see cref="LocationNameTakenException"/> when
+    /// the name is taken for that game in the site.
+    /// </summary>
+    public StorageContainer SplitOut(int containerId, int laneId, string? name)
+    {
+        using var context = dbContextFactory.CreateDbContext();
+        using var tx = context.Database.BeginTransaction();
+        var container = context.StorageContainers.FirstOrDefault(c => c.Id == containerId)
+            ?? throw new InvalidOperationException($"Container {containerId} not found");
+        var lanes = LanesOf(context, container);
+        if (lanes.Count < 2)
+            throw new InvalidOperationException("This location has no lanes to move out.");
+        var lane = lanes.FirstOrDefault(l => l.Id == laneId)
+            ?? throw new InvalidOperationException("That lane no longer exists. Reload and try again.");
+
+        var newName = string.IsNullOrWhiteSpace(name) ? $"{container.Name} {lane.Name}" : name.Trim();
+        var created = new StorageContainer
+        {
+            Name = newName,
+            ContainerType = container.ContainerType,
+            SiteId = container.SiteId,
+            Game = lane.Game,
+            DefaultSets = lane.Game is null ? null : lane.DefaultSets,
+            SlotsPerPage = container.SlotsPerPage,
+        };
+        context.StorageContainers.Add(created);
+        if (StorageContainerService.FindNameClashes(context, [created]) is [var clash, ..])
+            throw new LocationNameTakenException(clash.Error);
+        context.SaveChanges();
+
+        var key = StorageLane.NameKey(lane.Name);
+        // A copy with no valid lane counts as the first lane's (as everywhere else).
+        bool InLane(string? section) =>
+            lanes.FirstOrDefault(l => StorageLane.NameKey(l.Name) == StorageLane.NameKey(section)) is { } own
+                ? own.Id == lane.Id
+                : lanes[0].Id == lane.Id;
+        foreach (var lot in context.Lots.Include(l => l.Product)
+                     .Where(l => l.LocationId == container.Id && l.Product.Category == ProductCategory.Single)
+                     .AsEnumerable()
+                     .Where(l => InLane(l.Section)))
+        {
+            DeckOrigin.BeforeMove(context, lot, created.Id);
+            lot.LocationId = created.Id;
+            lot.Page = null;
+            lot.Slot = null;
+            lot.Section = null;
+        }
+        foreach (var lot in context.Lots.Where(l => l.OriginLocationId == container.Id).AsEnumerable()
+                     .Where(l => StorageLane.NameKey(l.OriginSection) == key))
+        {
+            lot.OriginLocationId = created.Id;
+            lot.OriginSection = null;
+        }
+        context.SaveChanges();
+
+        // The box without the lane (its cards are gone, so nothing needs re-filing).
+        var rest = lanes.Where(l => l.Id != lane.Id)
+            .Select(l => new LaneSpec(l.Id, l.Name, l.Game, l.DefaultSetCodes, l.RuleQuery))
+            .ToList();
+        Apply(context, container, rest, null);
+        context.SaveChanges();
+        tx.Commit();
+        return created;
+    }
+
     /// <summary>The edit behind <see cref="SetLanes"/> on a tracked <paramref name="container"/>; the caller
     /// saves. Shared with the location merge.</summary>
     public static void Apply(OmniCardDbContext context, StorageContainer container, IReadOnlyList<LaneSpec> lanes,

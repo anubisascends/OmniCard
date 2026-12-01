@@ -66,6 +66,17 @@
       "count_one": "{{countText}} lane",
       "count_other": "{{countText}} lanes",
       "chipsLabel": "Lanes:",
+      "actions": "Actions for lane {{name}}",
+      "split_out": {
+        "menu": "Move to its own location…",
+        "title": "Move lane \"{{name}}\" to its own location",
+        "help_one": "A new location in the same site takes this lane's {{countText}} card, its game and its default sets. The lane is removed from this box.",
+        "collapseNote": "That leaves this box one lane, so it goes back to having no lanes.",
+        "help_other": "A new location in the same site takes this lane's {{countText}} cards, its game and its default sets. The lane is removed from this box.",
+        "name": "New location's name",
+        "confirm": "Move",
+        "done": "The lane is now its own location:"
+      },
       "all": "All",
       "chipTitle": "{{name}} · {{game}} only",
       "edit": "Edit lanes",
