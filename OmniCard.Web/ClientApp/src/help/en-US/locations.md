@@ -408,7 +408,7 @@ There are several ways to move cards:
 - **A whole location to another site**: use **Move to site…** in the Locations page menu.
 - **From the collection**: the same **Select ▸ Move to…** tools work on the [Collection](/collection) page. See [Collection](help:collection).
 
-The location picker groups locations by type, with **Always Available** first. Type in **Search locations…** to filter, or click **New location** to create one on the spot with **Create & select**. Locations for a different game appear greyed out (*This location only holds … cards*), and locations in sites you can only view aren't listed.
+The location picker lists your most recently picked locations first, under **Recent**, then **Always Available**, then the rest grouped by type. Type in **Search locations…** to filter, use the Up and Down arrow keys and Enter to pick without the mouse, or click **New location** to create one on the spot with **Create & select**. Locations for a different game are hidden. Click **Show … unavailable locations** to see them greyed out (*This location only holds … cards*). Locations in sites you can only view aren't listed.
 
 In selection mode you can also use **Bulk edit**, **List for sale**, **Export CSV** and **Delete** on the selected cards.
 

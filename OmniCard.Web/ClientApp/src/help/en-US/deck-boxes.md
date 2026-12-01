@@ -50,7 +50,7 @@ Deck boxes created before games were required may not have one. When that happen
 Once a deck box has a game, OmniCard keeps other games out of it:
 
 - **Add card** on the deck box's page is locked to the deck box's game (*Locked to this location's game*).
-- In "move to location" pickers, deck boxes for a different game are greyed out, with the note *This location only holds … cards*.
+- In "move to location" pickers, deck boxes for a different game are hidden. Click **Show … unavailable locations** to see them greyed out, with the note *This location only holds … cards*.
 - Any other attempt to move a card from another game into the deck box is refused.
 
 The game selector at the top of the app also hides deck boxes that belong to other games on the Locations page. Choose **All Games** to see them all.

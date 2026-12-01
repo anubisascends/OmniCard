@@ -4063,6 +4063,7 @@ export function ScanPage({
         <LocationPickerDialog
           open={pickerOpen}
           title={t('scan.locationPicker.title')}
+          cardGames={[game]}
           withLane
           onPick={(id, pickedLane) => {
             setContainerId(id);
