@@ -1134,6 +1134,8 @@ export interface ScanCommitItem {
   /** The scan's perceptual hash (from ScanMatchDto.scanHash); lets the server record a
    * scan-hash → this-card mapping so future scans of the same card auto-match. */
   scanHash?: string | null;
+  /** The lane of a box split into lanes this copy goes into (overrides the commit's lane). */
+  lane?: string | null;
 }
 
 export interface ScanCommitResultDto {

@@ -30,7 +30,8 @@ public sealed class ScanCommitService(
     /// location (null allows everything).</summary>
     /// <exception cref="UnknownScanGameException">An item names an unknown game (nothing is written).</exception>
     /// <exception cref="LocationGameMismatchException">The location is a deck box for another game.</exception>
-    public ScanCommitOutcome CommitWithBuyList(int containerId, IReadOnlyList<ScanCommitItem> items, Func<int, bool>? canWriteLocation = null)
+    public ScanCommitOutcome CommitWithBuyList(int containerId, IReadOnlyList<ScanCommitItem> items, Func<int, bool>? canWriteLocation = null,
+        string? lane = null)
     {
         var candidates = items
             .Select(i => new BuyListCandidate(LocationsController.ParseGame(i.Game) ?? throw new UnknownScanGameException(i.Game),
@@ -60,7 +61,8 @@ public sealed class ScanCommitService(
             }
 
             if (!moved.TryGetValue(location.Id, out var group)) moved[location.Id] = group = [];
-            group.Add(items[i] with { Quantity = copies });
+            // A lane chosen for the scan's location means nothing in the set-aside location: automatic there.
+            group.Add(items[i] with { Quantity = copies, Lane = null });
             if (candidates[i].Quantity > copies) stay.Add(items[i] with { Quantity = candidates[i].Quantity - copies });
             names.Add(location.Name);
             setAsideCopies += copies;
@@ -68,7 +70,7 @@ public sealed class ScanCommitService(
 
         // The chosen location first: it is the one a mismatch can refuse, and nothing has been written yet.
         var lotIds = new List<int>(items.Count);
-        if (stay.Count > 0) lotIds.AddRange(Commit(containerId, stay));
+        if (stay.Count > 0) lotIds.AddRange(Commit(containerId, stay, lane));
         foreach (var (locationId, group) in moved) lotIds.AddRange(Commit(locationId, group));
 
         buyList.Consume(allocations);
@@ -79,10 +81,11 @@ public sealed class ScanCommitService(
     }
 
     /// <summary>Create one lot per item in <paramref name="containerId"/>, tag each, and teach the
-    /// matcher from the confirmed identities. Returns the created lot ids in input order.</summary>
+    /// matcher from the confirmed identities. Returns the created lot ids in input order. Each copy goes into
+    /// its own <see cref="ScanCommitItem.Lane"/>, else <paramref name="lane"/>, else its automatic lane.</summary>
     /// <exception cref="UnknownScanGameException">An item names an unknown game (nothing is written).</exception>
     /// <exception cref="LocationGameMismatchException">The location is a deck box for another game.</exception>
-    public IReadOnlyList<int> Commit(int containerId, IReadOnlyList<ScanCommitItem> items)
+    public IReadOnlyList<int> Commit(int containerId, IReadOnlyList<ScanCommitItem> items, string? lane = null)
     {
         var cards = new List<CollectionCard>(items.Count);
         // One catalog lookup per printing, however many copies of it the commit holds.
@@ -90,6 +93,7 @@ public sealed class ScanCommitService(
         foreach (var item in items)
         {
             var card = MapScanItem(item, containerId) ?? throw new UnknownScanGameException(item.Game);
+            card.Section ??= string.IsNullOrWhiteSpace(lane) ? null : lane.Trim();
             if (attributes.TryGetValue((card.Game, card.GameCardId), out var known))
                 (card.Color, card.CardType) = known;
             else
@@ -150,6 +154,8 @@ public sealed class ScanCommitService(
             Note = string.IsNullOrWhiteSpace(item.Note) ? null : item.Note.Trim(),
             DateAdded = DateTime.UtcNow,
             ContainerId = containerId,
+            // The lane (in a multi-lane location) this copy was put in; placed through LanePlacer.
+            Section = containerId is null || string.IsNullOrWhiteSpace(item.Lane) ? null : item.Lane.Trim(),
         };
     }
 

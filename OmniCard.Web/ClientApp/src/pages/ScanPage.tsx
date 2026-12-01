@@ -2042,6 +2042,8 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
   const [containerId, setContainerId] = useState<number | ''>(
     lockedContainerId ?? batch?.data.summary.defaultContainerId ?? '',
   );
+  // The lane of a box split into lanes the cards go into; null = automatic.
+  const [lane, setLane] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [webcamOpen, setWebcamOpen] = useState(false);
   const [findingCards, setFindingCards] = useState(false);
@@ -2254,8 +2256,8 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
           const chunk = toCommit.slice(i, i + COMMIT_CHUNK_SIZE);
           const res =
             batchStore && batchId != null
-              ? await api.scanBatchCommit(batchId, cid, chunk.map((it) => it.batchItemId!))
-              : await api.scanCommit(cid, chunk.map((it) => toCommitItem(it, game)), false, true);
+              ? await api.scanBatchCommit(batchId, cid, chunk.map((it) => it.batchItemId!), lane)
+              : await api.scanCommit(cid, chunk.map((it) => toCommitItem(it, game)), false, true, lane);
           merged = mergeCommitResults(merged, res);
           // Drop exactly the cards just saved (cards confirmed meanwhile stay for the next add).
           const keys = new Set(chunk.map((it) => it.key));
@@ -2427,10 +2429,12 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
   // Local uploads wait for every match before committing; a background batch can commit whatever is
   // confirmed while the rest is still matching on the server.
   const stillMatching = !batch && items.some((it) => it.status === 'matching');
-  const selectedLocationName = useMemo(
-    () => (containerId === '' ? null : locations.data?.find((l) => l.id === containerId)?.name ?? null),
-    [containerId, locations.data],
-  );
+  const selectedLocationName = useMemo(() => {
+    const loc = containerId === '' ? null : locations.data?.find((l) => l.id === containerId);
+    if (!loc) return null;
+    // A box split into lanes shows the chosen lane: "Red Box ▸ 2".
+    return lane && loc.lanes.length >= 2 ? t('dialogs.locationPicker.laneSuffix', { location: loc.name, lane }) : loc.name;
+  }, [containerId, locations.data, lane, t]);
 
   // --- Refresh/crash safety: mirror the scan list into IndexedDB so a reload (e.g. mid-recording)
   // doesn't lose staged scans. Scan and each location's audit keep separate sessions. ---
@@ -3333,7 +3337,10 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
             )}
             {selectedLocationName && (
               <Typography variant="body2" color="text.secondary">
-                {t('scan.saveBatch.location', { location: selectedLocationName })}
+                {/* A batch keeps the location, not the lane: its cards get their lane when it's committed. */}
+                {t('scan.saveBatch.location', {
+                  location: locations.data?.find((l) => l.id === containerId)?.name ?? selectedLocationName,
+                })}
               </Typography>
             )}
             <TextField
@@ -3939,8 +3946,10 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
         <LocationPickerDialog
           open={pickerOpen}
           title={t('scan.locationPicker.title')}
-          onPick={(id) => {
+          withLane
+          onPick={(id, pickedLane) => {
             setContainerId(id);
+            setLane(pickedLane ?? null);
             setPickerOpen(false);
           }}
           onClose={() => setPickerOpen(false)}

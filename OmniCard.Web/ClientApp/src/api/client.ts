@@ -998,13 +998,14 @@ export const api = {
     request<ImportUrlResultDto>('/api/import/url', { method: 'POST', body: JSON.stringify(body) }),
   /** All-or-nothing CSV import into one location (the Location view's Import). A rejected import
    *  throws an ApiError (422) whose body is a LocationImportFailureDto listing every problem. */
-  importCsvToLocation: (locationId: number, file: File) => {
+  importCsvToLocation: (locationId: number, file: File, lane: string | null = null) => {
     const form = new FormData();
     form.append('file', file);
+    if (lane) form.append('lane', lane);
     return postForm<LocationImportResultDto>(`/api/import/location/${locationId}/csv`, form);
   },
   /** All-or-nothing Moxfield/Archidekt deck import into one location (422 + LocationImportFailureDto on rejection). */
-  importUrlToLocation: (locationId: number, body: { url: string; condition: string }) =>
+  importUrlToLocation: (locationId: number, body: { url: string; condition: string; lane?: string | null }) =>
     request<LocationImportResultDto>(`/api/import/location/${locationId}/url`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -1224,10 +1225,17 @@ export const api = {
   // review. The Scan page leaves it off: its review already shows (and lets the user remove) rule tags.
   // `applyBuyList` counts the cards against the Buy List and sets wanted copies aside: the Scan page
   // turns it on; one-step adds leave it off, so a card added to a location stays there.
-  scanCommit: (containerId: number, items: ScanCommitItem[], applyTagRules = false, applyBuyList = false) =>
+  /** `lane`: the lane of a box split into lanes the cards go into (null = each card's own, else automatic). */
+  scanCommit: (
+    containerId: number,
+    items: ScanCommitItem[],
+    applyTagRules = false,
+    applyBuyList = false,
+    lane: string | null = null,
+  ) =>
     request<ScanCommitResultDto>('/api/scan/commit', {
       method: 'POST',
-      body: JSON.stringify({ containerId, items, applyTagRules, applyBuyList }),
+      body: JSON.stringify({ containerId, items, applyTagRules, applyBuyList, lane }),
     }),
   /** Which scanned, not-yet-saved cards of one game are on its Buy List. */
   scanBuyList: (game: string, items: ScanTagRuleItem[]) =>
@@ -1305,10 +1313,10 @@ export const api = {
     }),
   scanBatchRematch: (id: number, itemIds: number[]) =>
     request<void>(`/api/scan/batches/${id}/items/rematch`, { method: 'POST', body: JSON.stringify({ itemIds }) }),
-  scanBatchCommit: (id: number, containerId: number, itemIds: number[]) =>
+  scanBatchCommit: (id: number, containerId: number, itemIds: number[], lane: string | null = null) =>
     request<ScanBatchCommitResultDto>(`/api/scan/batches/${id}/commit`, {
       method: 'POST',
-      body: JSON.stringify({ containerId, itemIds }),
+      body: JSON.stringify({ containerId, itemIds, lane }),
     }),
   scanBatchDiscard: (id: number) => request<void>(`/api/scan/batches/${id}/discard`, { method: 'POST' }),
   // Save the Scan page's scans as a batch: start (hidden, claimed by you), one upload per image, then

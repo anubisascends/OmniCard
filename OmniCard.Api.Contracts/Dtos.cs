@@ -1421,6 +1421,8 @@ public sealed record LocationUrlImportRequest
 {
     public string Url { get; init; } = "";
     public string? Condition { get; init; }
+    /// <summary>The lane of a multi-lane location the cards go into (null = automatic).</summary>
+    public string? Lane { get; init; }
 }
 
 /// <summary>One problem (or note) about an import line. <see cref="Row"/> is the CSV spreadsheet row
@@ -1533,12 +1535,18 @@ public sealed record ScanCommitItem
     /// web flow had dropped it). A confirmed identity is user-endorsed ground truth whether it was the
     /// auto-match or a manual correction.</summary>
     public string? ScanHash { get; init; }
+    /// <summary>The lane of a multi-lane target this copy goes into (overrides the request's lane); null = the
+    /// request's lane, else automatic. An unknown lane, or one of another game, refuses the commit (409).</summary>
+    public string? Lane { get; init; }
 }
 
 /// <summary>Commit a batch of confirmed scans into a storage location.</summary>
 public sealed record ScanCommitRequest
 {
     public int ContainerId { get; init; }
+    /// <summary>The lane of a multi-lane <see cref="ContainerId"/> the cards go into (null = each card's own
+    /// <see cref="ScanCommitItem.Lane"/>, else automatic).</summary>
+    public string? Lane { get; init; }
     public IReadOnlyList<ScanCommitItem> Items { get; init; } = [];
     /// <summary>Apply the enabled tag rules to the new cards on the server. The Scan page leaves this off
     /// (its review already shows the rule tags, and the user may have removed some); one-step adds such
@@ -1706,6 +1714,8 @@ public sealed record ScanBatchItemIdsRequest
 public sealed record ScanBatchCommitRequest
 {
     public int ContainerId { get; init; }
+    /// <summary>The lane of a multi-lane <see cref="ContainerId"/> (null = automatic).</summary>
+    public string? Lane { get; init; }
     public IReadOnlyList<int> ItemIds { get; init; } = [];
 }
 

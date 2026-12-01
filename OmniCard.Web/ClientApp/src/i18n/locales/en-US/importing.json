@@ -49,6 +49,8 @@
       "title": "Import into {{name}}",
       "csvTab": "CSV file",
       "urlTab": "Deck URL",
+      "lane": "Lane",
+      "laneCsvHelp": "Rows with a Section go into the lane it names; the rest go into this lane.",
       "allOrNothing": "Every card is added to {{name}}. It's all or nothing: if any line has a problem, nothing is imported and each problem is listed below so you can fix it and try again.",
       "csvHelp": "An OmniCard, TCGplayer, Moxfield or ManaBox collection CSV. Every row must match a card in the catalog.",
       "urlHelp": "A public Moxfield or Archidekt deck (Magic: The Gathering). Every card must match a card in the catalog.",
