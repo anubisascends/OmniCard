@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection;
+using OmniCard.Collection.Inventory;
 using OmniCard.Data;
 using OmniCard.Shared.Audit;
 using OmniCard.Shared.Cards;
@@ -14,6 +15,7 @@ using OmniCard.Shared.Storage;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
+using OmniCard.Web.Services.TagRules;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -39,7 +41,9 @@ public sealed class LocationsController(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     IEnumerable<ICardGameService> gameServices,
     LocationBulkService bulk,
-    PermissionService permissions) : ApiControllerBase
+    PermissionService permissions,
+    StorageLaneService laneService,
+    TagRuleService tagRules) : ApiControllerBase
 {
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices = gameServices.ToDictionary(s => s.Game);
 
@@ -276,6 +280,84 @@ public sealed class LocationsController(
             return Conflict(new { error = ex.Message });
         }
         return NoContent();
+    }
+
+    // --- lanes (boxes / display cases) ---
+
+    /// <summary>The location's lanes in order with their card counts — one virtual lane (id 0) for a location
+    /// without lanes, plus the free-text sections its cards already carry (the editor offers lanes from them).</summary>
+    [HttpGet("{id:int}/lanes")]
+    [RequirePermission(Permissions.LocationsView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Location = "id")]
+    public ActionResult<LocationLanesDto> GetLanes(int id)
+    {
+        if (containers.GetAll().FirstOrDefault(c => c.Id == id) is null) return NotFound();
+        return LanesDto(id);
+    }
+
+    /// <summary>Replace the location's lanes (count, order, names, game, default sets, rules) in one go,
+    /// re-filing its cards: renamed lanes keep their cards, a removed lane's cards go where
+    /// <c>Moves</c> says. 400 for a bad edit, 409 when a lane's game doesn't fit its cards or the location's
+    /// resulting game clashes with another location's name.</summary>
+    [HttpPut("{id:int}/lanes")]
+    [RequirePermission(Permissions.LocationsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "id")]
+    public ActionResult<LocationLanesDto> SetLanes(int id, [FromBody] SetLocationLanesRequest req)
+    {
+        if (containers.GetAll().FirstOrDefault(c => c.Id == id) is null) return NotFound();
+        var specs = new List<LaneSpec>(req.Lanes.Count);
+        foreach (var lane in req.Lanes)
+        {
+            var game = ParseGame(lane.Game);
+            if (!string.IsNullOrWhiteSpace(lane.Game) && game is null)
+                return BadRequest(new { error = $"Unknown game '{lane.Game}'." });
+            var rule = string.IsNullOrWhiteSpace(lane.RuleQuery) ? null : lane.RuleQuery.Trim();
+            if (rule is not null)
+            {
+                if (game is null)
+                    return BadRequest(new { error = $"Lane \"{lane.Name}\" needs a game for its rule." });
+                if (tagRules.Validate(game.Value, rule) is [var problem, ..])
+                    return BadRequest(new { error = $"Lane \"{lane.Name}\": {problem}" });
+            }
+            specs.Add(new LaneSpec(lane.Id, lane.Name ?? "", game, lane.DefaultSets, rule));
+        }
+        var moves = new Dictionary<int, int>();
+        foreach (var move in req.Moves ?? [])
+            moves[move.FromLaneId] = move.ToIndex;
+        try
+        {
+            laneService.SetLanes(id, specs, moves);
+        }
+        catch (LocationRuleException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (LocationNameTakenException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        return LanesDto(id);
+    }
+
+    private LocationLanesDto LanesDto(int id)
+    {
+        var lanes = laneService.GetLanes(id);
+        var counts = laneService.CountBySection(id);
+        var byKey = counts.ToDictionary(c => StorageLane.NameKey(c.Section), c => c.Count);
+        var multi = lanes.Count >= 2;
+        return new LocationLanesDto
+        {
+            Lanes = lanes.Select(l => DtoMapping.ToDto(l,
+                multi ? byKey.GetValueOrDefault(StorageLane.NameKey(l.Name)) : counts.Sum(c => c.Count))).ToList(),
+            LegacySections = multi
+                ? []
+                : counts.Where(c => c.Section.Length > 0).OrderBy(c => c.Section, StringComparer.OrdinalIgnoreCase)
+                    .Select(c => new LegacySectionDto(c.Section, c.Count)).ToList(),
+        };
     }
 
     private static bool DefaultSetsTooLong(IEnumerable<string>? sets) =>

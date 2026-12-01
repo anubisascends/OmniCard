@@ -272,6 +272,7 @@ builder.Services.AddSingleton<DeckBoxSyncService>();
 builder.Services.AddSingleton<DeckReturnService>();
 // Locations page ▸ Select: bulk game/sets, site, flags and the verified bulk delete.
 builder.Services.AddSingleton<LocationBulkService>();
+builder.Services.AddSingleton<OmniCard.Collection.Inventory.StorageLaneService>();
 builder.Services.AddSingleton<IDeckReturnPdfExporter, DeckReturnPdfExporter>();
 // Buy Lists: per-game cards the owner wants (flagged in scan + intake, shown on the kiosk). Singleton so
 // its count-down lock is shared.

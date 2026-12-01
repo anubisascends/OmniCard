@@ -123,7 +123,59 @@ public sealed record LocationSummaryDto
     public DateTime? SourceSyncedAt { get; init; }
     /// <summary>True when a supported deck site serves this deck box's game, so it can be linked.</summary>
     public bool DeckLinkSupported { get; init; }
+
+    /// <summary>The lanes of a box / display case split into 2+ lanes, in order; empty for a location without
+    /// lanes. A copy's lane is its <see cref="CardDto.Section"/>. With lanes, <see cref="Game"/> is the lanes'
+    /// common game (null when mixed) and <see cref="DefaultSets"/> is empty — each lane has its own.</summary>
+    public IReadOnlyList<LocationLaneDto> Lanes { get; init; } = [];
 }
+
+/// <summary>One lane of a box or display case. <see cref="Id"/> 0 is the single virtual lane of a location
+/// without lanes (only returned by the lane editor's GET).</summary>
+public sealed record LocationLaneDto
+{
+    public int Id { get; init; }
+    public string Name { get; init; } = "";
+    /// <summary>Game enum id the lane is fixed to, or null for any game.</summary>
+    public string? Game { get; init; }
+    /// <summary>Set codes the lane's card searches start on (only with <see cref="Game"/>).</summary>
+    public IReadOnlyList<string> DefaultSets { get; init; } = [];
+    /// <summary>Optional collection search that sends matching new cards to this lane automatically.</summary>
+    public string? RuleQuery { get; init; }
+    /// <summary>Card rows (lots) in the lane, like <see cref="LocationSummaryDto.CardCount"/>.</summary>
+    public int CardCount { get; init; }
+}
+
+/// <summary>A location's lanes for the lane editor. <see cref="LegacySections"/> lists the free-text sections
+/// the cards of a location without lanes already carry, so the editor can offer to make lanes of them.</summary>
+public sealed record LocationLanesDto
+{
+    public IReadOnlyList<LocationLaneDto> Lanes { get; init; } = [];
+    public IReadOnlyList<LegacySectionDto> LegacySections { get; init; } = [];
+}
+
+public sealed record LegacySectionDto(string Name, int CardCount);
+
+/// <summary>One lane as the lane editor saves it. <see cref="Id"/>: an existing lane's id (0 = the virtual lane of
+/// a location without lanes), or null for a new lane.</summary>
+public sealed record LaneSpecDto
+{
+    public int? Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? Game { get; init; }
+    public IReadOnlyList<string>? DefaultSets { get; init; }
+    public string? RuleQuery { get; init; }
+}
+
+/// <summary>Replace a location's lanes (in order). <see cref="Moves"/> says where the cards of each removed lane
+/// go (index into <see cref="Lanes"/>); needed only for a removed lane that holds cards.</summary>
+public sealed record SetLocationLanesRequest
+{
+    public IReadOnlyList<LaneSpecDto> Lanes { get; init; } = [];
+    public IReadOnlyList<LaneMoveDto>? Moves { get; init; }
+}
+
+public sealed record LaneMoveDto(int FromLaneId, int ToIndex);
 
 /// <summary>How many owned cards in one location match a collection search — backs the Locations page
 /// search, which keeps only locations holding at least one match. <see cref="MatchCount"/> counts card

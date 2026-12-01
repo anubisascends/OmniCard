@@ -19,18 +19,27 @@ public sealed class CollectionQueryService(
         var summaries = await Task.Run(() =>
         {
             var containers = containerService.GetAll();
+            using var context = dbContextFactory.CreateDbContext();
+
+            // Lanes of the multi-lane boxes (a box with lanes has 2+ rows).
+            var lanesByContainer = context.StorageLanes.AsNoTracking()
+                .OrderBy(l => l.Position).ThenBy(l => l.Id)
+                .ToList()
+                .GroupBy(l => l.ContainerId)
+                .Where(g => g.Count() >= 2)
+                .ToDictionary(g => g.Key, g => (IReadOnlyList<StorageLane>)g.ToList());
 
             // A location fixed to a game (every deck box, and any binder/box given one) is hidden by the
-            // active game filter when it's for another game. A location with no game holds any game, and an
-            // always-available location is never hidden by the game filter (by definition).
+            // active game filter when it's for another game. A location with no game holds any game — unless
+            // it's a box whose lanes are all fixed to other games — and an always-available location is never
+            // hidden by the game filter (by definition).
             if (gameFilter is { } filterGame)
                 containers = containers
-                    .Where(c => c.Game is null
-                        || c.Game == filterGame
-                        || c.IsAlwaysAvailable)
+                    .Where(c => c.IsAlwaysAvailable
+                        || (c.Game is null
+                            ? !lanesByContainer.TryGetValue(c.Id, out var lanes) || lanes.Any(l => l.Accepts(filterGame))
+                            : c.Game == filterGame))
                     .ToList();
-
-            using var context = dbContextFactory.CreateDbContext();
 
             // Deck-type id → display name, to label deck-box tiles. Small reference table; one read.
             var deckTypeNames = context.DeckTypes.AsNoTracking()
@@ -49,6 +58,7 @@ public sealed class CollectionQueryService(
                     ImageUri = p.ImageUri,
                     PurchasePrice = l.UnitCost,
                     ContainerId = l.LocationId,
+                    Section = l.Section,
                 };
 
             if (gameFilter.HasValue)
@@ -113,6 +123,22 @@ public sealed class CollectionQueryService(
                 .Select(g => new { ContainerId = g.Key, ImageUri = g.Select(c => c.ImageUri).FirstOrDefault() })
                 .ToDictionary(c => c.ContainerId!.Value, c => c.ImageUri);
 
+            // Card rows per lane of each multi-lane box (same scope as the location counts).
+            var laneIds = lanesByContainer.Keys.ToList();
+            var laneCounts = laneIds.Count == 0
+                ? []
+                : cardsQuery
+                    .Where(c => laneIds.Contains(c.ContainerId!.Value))
+                    .GroupBy(x => new { x.ContainerId, x.Section })
+                    .Select(g => new { g.Key.ContainerId, g.Key.Section, Count = g.Count() })
+                    .AsEnumerable()
+                    .GroupBy(x => x.ContainerId!.Value)
+                    .ToDictionary(
+                        g => g.Key,
+                        g => (IReadOnlyDictionary<string, int>)g
+                            .GroupBy(x => StorageLane.NameKey(x.Section))
+                            .ToDictionary(s => s.Key, s => s.Sum(x => x.Count)));
+
             var summaries = new List<LocationTileSummary>();
             foreach (var container in containers)
             {
@@ -142,6 +168,8 @@ public sealed class CollectionQueryService(
                     PriceDeltaPercent = deltaPercent,
                     CoverImageUri = coverUri,
                     DeckTypeName = container.DeckTypeId is int dt ? deckTypeNames.GetValueOrDefault(dt) : null,
+                    Lanes = lanesByContainer.GetValueOrDefault(container.Id) ?? [],
+                    LaneCardCounts = laneCounts.GetValueOrDefault(container.Id) ?? new Dictionary<string, int>(),
                 });
             }
 
