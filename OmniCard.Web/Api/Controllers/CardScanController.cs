@@ -310,7 +310,7 @@ public sealed class CardScanController(
         {
             return BadRequest(new { error = ex.Message });
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }
@@ -440,7 +440,7 @@ public sealed class CardScanController(
         {
             result = binderCards.ReconcileLocationAudit(request.ContainerId, cards);
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }

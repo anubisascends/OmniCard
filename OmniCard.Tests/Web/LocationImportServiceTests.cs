@@ -159,6 +159,38 @@ public class LocationImportServiceTests : IDisposable
     }
 
     [Fact]
+    public void Csv_IntoAMultiLaneBox_FilesRowsInTheirLane_AndBlankSectionsAutomatically()
+    {
+        new StorageLaneService(_factory).SetLanes(_boxId, [new LaneSpec(0, "1"), new LaneSpec(null, "2")]);
+
+        var outcome = ImportCsv(NativeHeader +
+            "Mtg,bolt-2x2,Lightning Bolt,Double Masters 2022,2X2,117,common,NM,False,,,2024-01-01T00:00:00Z,,,,,2,1\n" +
+            "Mtg,sol-scd,Sol Ring,Starter Commander Decks,SCD,276,common,NM,False,,,2024-01-01T00:00:00Z,,,,,,1\n");
+
+        Assert.Null(outcome.Failure);
+        using var ctx = new OmniCardDbContext(_opts);
+        var sections = ctx.Lots.Include(l => l.Product).AsEnumerable()
+            .ToDictionary(l => l.Product.GameCardId!, l => l.Section);
+        Assert.Equal("2", sections["bolt-2x2"]);
+        Assert.Equal("1", sections["sol-scd"]);
+    }
+
+    [Fact]
+    public void Csv_IntoAMultiLaneBox_RejectsAnUnknownLane_NamingTheLanes()
+    {
+        new StorageLaneService(_factory).SetLanes(_boxId, [new LaneSpec(0, "A"), new LaneSpec(null, "B")]);
+
+        var outcome = ImportCsv(NativeHeader +
+            "Mtg,bolt-2x2,Lightning Bolt,Double Masters 2022,2X2,117,common,NM,False,,,2024-01-01T00:00:00Z,,,,,Sideboard,1\n");
+
+        Assert.Empty(Lots());
+        var error = Assert.Single(outcome.Failure!.Errors);
+        Assert.Equal(2, error.Row);
+        Assert.Contains("no lane named \"Sideboard\"", error.Message);
+        Assert.Contains("A, B", error.Message);
+    }
+
+    [Fact]
     public void Csv_UnknownGame_ExplainsValidGames()
     {
         var outcome = ImportCsv(NativeHeader + "Magic,bolt-2x2,Lightning Bolt,,,,,NM,False,,,,,,,,,\n");

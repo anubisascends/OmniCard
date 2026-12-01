@@ -308,6 +308,22 @@ public sealed class DeckReturnService(
 
         var claimed = new Dictionary<(int, int, int), Step>();
         var steps = new List<Step>();
+        var lanes = new LanePlacer(ctx);
+        // The lane a copy goes to in dest (its old lane when dest still has it, else the automatic one); false
+        // when no lane of dest takes the card's game.
+        bool TryLane(StorageContainer dest, CardGame game, string? requested, out string? section)
+        {
+            try
+            {
+                section = lanes.SectionFor(dest.Id, game, requested, LaneChoice.Lenient);
+                return true;
+            }
+            catch (LocationRuleException)
+            {
+                section = null;
+                return false;
+            }
+        }
         foreach (var (lot, quantity) in picks
                      .OrderBy(p => p.Lot.Product.Name, StringComparer.OrdinalIgnoreCase)
                      .ThenBy(p => p.Lot.Id))
@@ -369,8 +385,10 @@ public sealed class DeckReturnService(
                     if (step.Issue == DeckReturnIssue.None)
                         claimed[key] = step;
                 }
+                else if (TryLane(origin, game, lot.OriginSection, out var section))
+                    Place(step, origin, null, null, section);
                 else
-                    Place(step, origin, null, null, lot.OriginSection);
+                    step.Issue = DeckReturnIssue.WrongGame;
             }
 
             if (step.Issue != DeckReturnIssue.None)
@@ -380,7 +398,10 @@ public sealed class DeckReturnService(
                 var dest = step.Issue == DeckReturnIssue.NoOrigin ? fallback : bulk;
                 if (dest.Game is CardGame destGame && destGame != game)
                     dest = bulk;
-                Place(step, dest, null, null, null);
+                if (TryLane(dest, game, null, out var section))
+                    Place(step, dest, null, null, section);
+                else
+                    Place(step, bulk, null, null, null);
             }
 
             if (step.MergeInto is null && step.Page is null)

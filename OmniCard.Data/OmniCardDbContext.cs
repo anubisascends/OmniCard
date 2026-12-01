@@ -33,6 +33,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<DeckType> DeckTypes => Set<DeckType>();
     public DbSet<DeckBoxMissingCard> DeckBoxMissingCards => Set<DeckBoxMissingCard>();
     public DbSet<BinderDivider> BinderDividers => Set<BinderDivider>();
+    public DbSet<StorageLane> StorageLanes => Set<StorageLane>();
     public DbSet<DeckReturnReport> DeckReturnReports => Set<DeckReturnReport>();
     public DbSet<EbayListing> EbayListings => Set<EbayListing>();
     public DbSet<Listing> Listings => Set<Listing>();
@@ -231,6 +232,22 @@ public class OmniCardDbContext : DbContext
             e.Property(d => d.Color).HasMaxLength(20);
             e.HasIndex(d => new { d.ContainerId, d.Page });
             e.HasOne<StorageContainer>().WithMany().HasForeignKey(d => d.ContainerId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Named lanes of a multi-lane box / display case; they go with the location. A copy's lane is its
+        // InventoryLot.Section (the lane name), so there's no FK from lots.
+        modelBuilder.Entity<StorageLane>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.Name).IsRequired().HasMaxLength(StorageLane.MaxNameLength);
+            e.Property(l => l.Game).HasConversion<string?>().HasMaxLength(32);
+            e.Property(l => l.DefaultSets).HasMaxLength(StorageContainer.MaxDefaultSetsLength);
+            e.Property(l => l.RuleQuery).HasMaxLength(StorageLane.MaxRuleQueryLength);
+            e.Ignore(l => l.DefaultSetCodes);
+            e.HasIndex(l => new { l.ContainerId, l.Position });
+            e.HasOne<StorageContainer>().WithMany().HasForeignKey(l => l.ContainerId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

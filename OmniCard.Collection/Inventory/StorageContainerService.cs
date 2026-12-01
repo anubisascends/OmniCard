@@ -199,6 +199,9 @@ public sealed class StorageContainerService(IDbContextFactory<OmniCardDbContext>
             return "Bulk holds every game, so it can't be given a game or sets.";
         if (container.ContainerType == ContainerType.DeckBox && game is null)
             return "A deck box must be assigned a game.";
+        var id = container.Id;
+        if (context.StorageLanes.Count(l => l.ContainerId == id) >= 2)
+            return "This location has lanes — set the game and default sets on each lane.";
 
         var sets = game is null ? null : StorageContainer.JoinSetCodes(defaultSets);
         if (sets is { Length: > StorageContainer.MaxDefaultSetsLength })

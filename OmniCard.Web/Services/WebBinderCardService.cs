@@ -103,6 +103,9 @@ public sealed class WebBinderCardService
         LocationGameGuard.ValidateIncoming(context, containerId, [game]);
     }
 
+    /// <summary>Moves lots into <paramref name="containerId"/>. <paramref name="section"/> is the lane (or a deck
+    /// box's section) the user chose: in a multi-lane location an unknown lane, or one of another game, is an
+    /// error; null picks each copy's lane automatically (see <see cref="LanePlacer"/>).</summary>
     public void MoveCardsToContainer(IEnumerable<int> cardIds, int containerId, string? section = null)
     {
         using var context = _dbFactory.CreateDbContext();
@@ -110,8 +113,11 @@ public sealed class WebBinderCardService
         var lots = context.Lots.Include(l => l.Product)
             .Where(l => ids.Contains(l.Id) && l.Product.Category == ProductCategory.Single).ToList();
 
-        // Hard block: a game-locked deck box rejects cards from other games (see LocationGameGuard).
-        LocationGameGuard.ValidateIncoming(context, containerId, lots.Select(l => l.Product.Game).Distinct());
+        // Hard block: a game-locked location (or lane) rejects cards from other games. Every lane is resolved
+        // before anything changes.
+        var lanes = new LanePlacer(context);
+        lanes.ValidateGames(containerId, lots.Select(l => l.Product.Game));
+        var sections = lots.ToDictionary(l => l.Id, l => lanes.SectionFor(containerId, l.Product.Game, section));
 
         foreach (var lot in lots)
         {
@@ -119,7 +125,7 @@ public sealed class WebBinderCardService
             lot.LocationId = containerId;
             lot.Page = null;
             lot.Slot = null;
-            lot.Section = section;
+            lot.Section = sections[lot.Id];
 
             context.Movements.Add(new InventoryMovement
             {
@@ -147,7 +153,8 @@ public sealed class WebBinderCardService
             .Where(l => ids.Contains(l.Id) && l.Product.Category == ProductCategory.Single)
             .ToDictionary(l => l.Id);
 
-        LocationGameGuard.ValidateIncoming(context, containerId, lots.Values.Select(l => l.Product.Game).Distinct());
+        var lanes = new LanePlacer(context);
+        lanes.ValidateGames(containerId, lots.Values.Select(l => l.Product.Game));
 
         var moved = 0;
         var movements = new List<(InventoryLot Lot, int Quantity)>();
@@ -163,7 +170,7 @@ public sealed class WebBinderCardService
                 lot.LocationId = containerId;
                 lot.Page = null;
                 lot.Slot = null;
-                lot.Section = null;
+                lot.Section = lanes.SectionFor(containerId, lot.Product.Game, null);
                 movements.Add((lot, lot.Quantity));
                 moved += lot.Quantity;
                 continue;
@@ -180,6 +187,7 @@ public sealed class WebBinderCardService
                 Condition = lot.Condition,
                 Language = lot.Language,
                 LocationId = containerId,
+                Section = lanes.SectionFor(containerId, lot.Product.Game, null),
             };
             DeckOrigin.ForSplit(context, lot, split, containerId);
             context.Lots.Add(split);
@@ -255,8 +263,9 @@ public sealed class WebBinderCardService
 
         // Hard block: reject an import that would place a card into a game-locked deck box of another
         // game. Imported cards can target different locations, so validate each target's games.
+        var lanes = new LanePlacer(context);
         foreach (var group in cardList.Where(c => c.ContainerId != null).GroupBy(c => c.ContainerId))
-            LocationGameGuard.ValidateIncoming(context, group.Key, group.Select(c => c.Game).Distinct());
+            lanes.ValidateGames(group.Key, group.Select(c => c.Game));
 
         var productCache = new Dictionary<(CardGame Game, string GameCardId, bool Foil, string? FoilType), Product>();
         var lots = new List<InventoryLot>(cardList.Count);
@@ -293,7 +302,9 @@ public sealed class WebBinderCardService
                 LocationId = card.ContainerId,
                 Page = card.Page,
                 Slot = card.Slot,
-                Section = card.Section,
+                // A file's section that names a lane of the target files the copy there; anything else in a
+                // multi-lane location gets its lane automatically.
+                Section = lanes.SectionFor(card.ContainerId, card.Game, card.Section, LaneChoice.Lenient),
             };
             context.Lots.Add(lot);
             lots.Add(lot);
@@ -313,16 +324,19 @@ public sealed class WebBinderCardService
 
         // Hard block: scanning into a game-locked deck box rejects cards from other games. All scanned
         // cards target the same location, so validate the batch's games up front.
-        LocationGameGuard.ValidateIncoming(context,
-            cards.Select(c => c.ContainerId).FirstOrDefault(id => id != null),
-            cards.Select(c => c.Game).Distinct());
+        var lanes = new LanePlacer(context);
+        lanes.ValidateGames(cards.Select(c => c.ContainerId).FirstOrDefault(id => id != null),
+            cards.Select(c => c.Game));
+        // Each card's lane: the one chosen for it (a scan's section is a deliberate choice), else automatic.
+        var sections = cards.Select(c => lanes.SectionFor(c.ContainerId, c.Game, c.Section)).ToList();
 
         var productCache = new Dictionary<(CardGame Game, string GameCardId, bool Foil, string? FoilType), Product>();
         var lots = new List<InventoryLot>(cards.Count);
 
-        foreach (var card in cards)
+        for (var i = 0; i < cards.Count; i++)
         {
-            var lot = BuildLot(context, productCache, card);
+            var lot = BuildLot(context, productCache, cards[i]);
+            lot.Section = sections[i];
             context.Lots.Add(lot);
             lots.Add(lot);
         }
@@ -387,8 +401,9 @@ public sealed class WebBinderCardService
     {
         using var context = _dbFactory.CreateDbContext();
 
-        // Same hard block as scanning: a game-locked deck box rejects cards from other games.
-        LocationGameGuard.ValidateIncoming(context, containerId, scanned.Select(c => c.Game).Distinct());
+        // Same hard block as scanning: a game-locked location (or lane) rejects cards from other games.
+        var lanes = new LanePlacer(context);
+        lanes.ValidateGames(containerId, scanned.Select(c => c.Game));
 
         var expectedLots = context.Lots
             .Include(l => l.Product)
@@ -467,6 +482,7 @@ public sealed class WebBinderCardService
                     skip = 0;
                     var lot = BuildLot(context, cache, item);
                     lot.Quantity = addQ;
+                    lot.Section = lanes.SectionFor(containerId, item.Game, item.Section);
                     context.Lots.Add(lot);
                     addedLots.Add((key, lot));
                     addedForKey += addQ;
@@ -853,8 +869,8 @@ public sealed class WebBinderCardService
         if (lot is null)
             return 0;
 
-        // Hard block: a game-locked deck box rejects cards from other games (shared with the desktop path).
-        LocationGameGuard.ValidateIncoming(context, containerId, [lot.Product.Game]);
+        // Hard block: a game-locked location (or lane) rejects cards from other games.
+        var section = new LanePlacer(context).SectionFor(containerId, lot.Product.Game, null);
 
         var move = Math.Clamp(quantity, 1, lot.Quantity);
 
@@ -865,7 +881,7 @@ public sealed class WebBinderCardService
             lot.LocationId = containerId;
             lot.Page = null;
             lot.Slot = null;
-            lot.Section = null;
+            lot.Section = section;
             context.SaveChanges();
             context.Movements.Add(new InventoryMovement
             {
@@ -890,6 +906,7 @@ public sealed class WebBinderCardService
             Condition = lot.Condition,
             Language = lot.Language,
             LocationId = containerId,
+            Section = section,
         };
         DeckOrigin.ForSplit(context, lot, moved, containerId);
         context.Lots.Add(moved);
@@ -994,11 +1011,16 @@ public sealed class WebBinderCardService
         lot.Language = CardLanguages.ToStored(card.Language);
         lot.Note = card.Note;
         lot.UnitCost = card.PurchasePrice;
+        // A changed location or section goes through the lane rule (the copy keeps its lane when the target
+        // has one of that name, else gets one automatically); an unchanged one is left as it is.
+        var section = lot.LocationId == card.ContainerId && lot.Section == card.Section
+            ? card.Section
+            : new LanePlacer(context).SectionFor(card.ContainerId, lot.Product.Game, card.Section, LaneChoice.Lenient);
         DeckOrigin.BeforeMove(context, lot, card.ContainerId);
         lot.LocationId = card.ContainerId;
         lot.Page = card.Page;
         lot.Slot = card.Slot;
-        lot.Section = card.Section;
+        lot.Section = section;
         lot.ScanImagePath = card.ScanImagePath;
         lot.IsMissing = card.IsMissing;
         lot.FlagReason = card.FlagReason;

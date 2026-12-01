@@ -389,7 +389,7 @@ public sealed class LocationsController(
         {
             return ex.NotFound ? NotFound(new { error = ex.Message }) : BadRequest(new { error = ex.Message });
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }
@@ -429,7 +429,7 @@ public sealed class LocationsController(
         {
             return DeckSyncError(ex);
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }
