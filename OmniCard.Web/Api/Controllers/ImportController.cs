@@ -171,7 +171,7 @@ public sealed class ImportController(
                 imported = cards.Values.Sum(c => c.Quantity);
             }
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }
@@ -187,7 +187,7 @@ public sealed class ImportController(
     [HttpPost("location/{locationId:int}/csv")]
     [RequirePermission(Permissions.ImportRun)]
     [RequireSiteAccess(SiteAccessLevel.Write, Location = "locationId")]
-    public ActionResult<LocationImportResultDto> LocationCsv(int locationId, IFormFile? file)
+    public ActionResult<LocationImportResultDto> LocationCsv(int locationId, IFormFile? file, [FromForm] string? lane = null)
     {
         if (file is null || file.Length == 0)
             return UnprocessableEntity(new LocationImportFailureDto("Choose a CSV file to import — the file was empty or missing.", []));
@@ -197,7 +197,7 @@ public sealed class ImportController(
         {
             using (var fs = System.IO.File.Create(path))
                 file.CopyTo(fs);
-            return ToResult(locationImport.ImportCsv(locationId, path, file.FileName));
+            return ToResult(locationImport.ImportCsv(locationId, path, file.FileName, lane));
         }
         finally
         {

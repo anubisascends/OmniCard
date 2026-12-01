@@ -32,8 +32,28 @@ public sealed class LocationImportService(
     /// doesn't exist (<see cref="LocationNotFound"/>).</summary>
     public sealed record Outcome(LocationImportResultDto? Result, LocationImportFailureDto? Failure, bool LocationNotFound = false);
 
-    private sealed record Target(int Id, string Name, ContainerType Type, CardGame? Game)
+    private sealed record Target(int Id, string Name, ContainerType Type, CardGame? Game, IReadOnlyList<StorageLane> Lanes)
     {
+        /// <summary>A multi-lane box / display case: every copy is filed in one of its lanes.</summary>
+        public bool HasLanes => Lanes.Count >= 2;
+
+        /// <summary>Why a copy of <paramref name="game"/> with the file's <paramref name="section"/> can't go into
+        /// this location's lanes, or null when it can (a blank section picks the lane automatically).</summary>
+        public string? LaneError(CardGame game, string? section)
+        {
+            if (!HasLanes) return null;
+            if (string.IsNullOrWhiteSpace(section))
+                return Lanes.Any(l => l.Accepts(game))
+                    ? null
+                    : $"No lane of \"{Name}\" takes {GameName(game)} cards.";
+            var key = StorageLane.NameKey(section);
+            if (Lanes.FirstOrDefault(l => StorageLane.NameKey(l.Name) == key) is not { } lane)
+                return $"\"{Name}\" has no lane named \"{section.Trim()}\". Its lanes are {string.Join(", ", Lanes.Select(l => l.Name))} (or leave Section blank).";
+            return lane.Accepts(game)
+                ? null
+                : $"This is a {GameName(game)} card, but lane \"{lane.Name}\" of \"{Name}\" holds only {GameName(lane.Game!.Value)} cards.";
+        }
+
         /// <summary>A location fixed to a game (a deck box, or a binder/box given one) only accepts that
         /// game's cards.</summary>
         public CardGame? LockedGame => Game;
@@ -53,7 +73,9 @@ public sealed class LocationImportService(
 
     private const string RefreshCatalogHint = "If it's from a new set, refresh the catalog under Settings ▸ Catalog data.";
 
-    public Outcome ImportCsv(int locationId, string filePath, string fileName)
+    /// <summary>Imports a CSV into the location, all or nothing. In a multi-lane location a row's Section names
+    /// its lane; a blank one takes <paramref name="lane"/>, else the automatic lane.</summary>
+    public Outcome ImportCsv(int locationId, string filePath, string fileName, string? lane = null)
     {
         if (LoadTarget(locationId) is not { } target)
             return new Outcome(null, null, LocationNotFound: true);
@@ -105,6 +127,11 @@ public sealed class LocationImportService(
                 Error($"This is a {GameName(card.Game)} card, but \"{target.Name}\" {target.LockedLabel(lockedGame)}.");
                 continue;
             }
+
+            if (target.HasLanes && string.IsNullOrWhiteSpace(card.Section) && !string.IsNullOrWhiteSpace(lane))
+                card.Section = lane.Trim();
+            if (target.LaneError(card.Game, card.Section) is { } laneError)
+                Error(laneError);
 
             if (GameService(card.Game) is not { } gs)
             {
@@ -172,6 +199,9 @@ public sealed class LocationImportService(
             return Fail($"Unrecognized condition '{request.Condition}'. Use NM, LP, MP, HP or DMG.", []);
         if (target.LockedGame is { } lockedGame && lockedGame != game)
             return Fail($"Nothing was imported. \"{target.Name}\" {target.LockedLabel(lockedGame)}, but Moxfield and Archidekt decks are {GameName(game)}.", []);
+        var lane = target.HasLanes && !string.IsNullOrWhiteSpace(request.Lane) ? request.Lane.Trim() : null;
+        if (target.LaneError(game, lane) is { } laneError)
+            return Fail($"Nothing was imported. {laneError}", []);
         if (GameService(game) is not { } gs)
             return Fail($"Nothing was imported. The {GameName(game)} catalog isn't available.", []);
 
@@ -209,6 +239,7 @@ public sealed class LocationImportService(
                 Quantity = Math.Max(1, entry.Quantity),
                 Condition = condition,
                 DateAdded = DateTime.UtcNow,
+                Section = lane,
             };
             ApplyPrinting(card, printing);
             PlaceInTarget(card, target);
@@ -226,10 +257,18 @@ public sealed class LocationImportService(
     private Target? LoadTarget(int locationId)
     {
         using var context = dbFactory.CreateDbContext();
-        return context.StorageContainers
+        var container = context.StorageContainers.AsNoTracking()
             .Where(c => c.Id == locationId)
-            .Select(c => new Target(c.Id, c.Name, c.ContainerType, c.Game))
+            .Select(c => new { c.Id, c.Name, c.ContainerType, c.Game })
             .FirstOrDefault();
+        if (container is null)
+            return null;
+        var lanes = context.StorageLanes.AsNoTracking()
+            .Where(l => l.ContainerId == locationId)
+            .OrderBy(l => l.Position).ThenBy(l => l.Id)
+            .ToList();
+        return new Target(container.Id, container.Name, container.ContainerType, container.Game,
+            lanes.Count >= 2 ? lanes : []);
     }
 
     private ICardGameService? GameService(CardGame game)
@@ -248,7 +287,7 @@ public sealed class LocationImportService(
         {
             lotIds = binderCards.ImportCollectionCardLots(singles, skipDuplicates: false);
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Fail($"Nothing was imported. {ex.Message}", []);
         }
@@ -341,14 +380,15 @@ public sealed class LocationImportService(
 
     /// <summary>Every card lands in the target, whatever location the file names. Binder page/slot
     /// positions belong to the source location, so they're dropped (the cards arrive unplaced); a
-    /// deck-box section is kept only when importing into a deck box.</summary>
+    /// section is kept only when importing into a deck box (its section) or a multi-lane location (the lane,
+    /// already validated — blank picks the lane automatically).</summary>
     private static void PlaceInTarget(CollectionCard card, Target target)
     {
         card.ContainerId = target.Id;
         card.Container = null;
         card.Page = null;
         card.Slot = null;
-        if (target.Type != ContainerType.DeckBox) card.Section = null;
+        if (target.Type != ContainerType.DeckBox && !target.HasLanes) card.Section = null;
 
         // Foil finish default (mirrors CsvExportImportService.ImportCards).
         if (!card.IsFoil) card.FoilType = null;

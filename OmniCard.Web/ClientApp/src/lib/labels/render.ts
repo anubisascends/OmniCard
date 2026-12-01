@@ -47,19 +47,37 @@ export async function renderLabelSheets(opts: RenderLabelsOptions): Promise<Uint
     }
     return index;
   });
+  return renderTemplateSheets({ sheet, template, inputs, pageOf, skip: opts.skip, outlines: opts.outlines, t: opts.t });
+}
+
+/** Places labels rendered from a one-label pdfme `template` on sheets: `inputs` are the distinct labels and
+ *  `pageOf` (default: one each, in order) says which of them goes in each cell. */
+export async function renderTemplateSheets(opts: {
+  sheet: SheetLayout;
+  template: Template;
+  inputs: Record<string, string>[];
+  pageOf?: number[];
+  skip?: number;
+  outlines?: boolean;
+  t: Translate;
+}): Promise<Uint8Array> {
+  const { sheet, template, inputs } = opts;
+  const { width, height } = labelSize(sheet);
+  // Which distinct label goes in each cell, in sheet order.
+  const pageOf = opts.pageOf ?? inputs.map((_, i) => i);
 
   const out = await PDFDocument.create();
   const pageW = sheet.pageWidthMm * PT_PER_MM;
   const pageH = sheet.pageHeightMm * PT_PER_MM;
   const perSheet = labelsPerSheet(sheet);
   const skip = Math.max(0, Math.min(perSheet - 1, Math.floor(opts.skip ?? 0)));
-  const sheetCount = Math.max(1, Math.ceil((skip + labels.length) / perSheet));
+  const sheetCount = Math.max(1, Math.ceil((skip + pageOf.length) / perSheet));
   const pages = Array.from({ length: sheetCount }, () => out.addPage([pageW, pageH]));
 
   if (inputs.length > 0) {
     const bytes = await generate({ template, inputs, plugins: labelPlugins(opts.t) });
     const embedded = await out.embedPdf(bytes, inputs.map((_, i) => i));
-    labels.forEach((_, i) => {
+    pageOf.forEach((_, i) => {
       const position = skip + i;
       const { x, y } = cellOrigin(sheet, position % perSheet);
       pages[Math.floor(position / perSheet)].drawPage(embedded[pageOf[i]], {

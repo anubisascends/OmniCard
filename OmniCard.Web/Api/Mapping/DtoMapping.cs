@@ -106,6 +106,17 @@ public static class DtoMapping
         SourceSyncedAt = s.Container.SourceSyncedAt,
         DeckLinkSupported = s.Container.ContainerType == ContainerType.DeckBox
             && s.Container.Game is { } game && DecklistService.AnySourceServesGame(game),
+        Lanes = s.Lanes.Select(l => ToDto(l, s.LaneCardCounts.GetValueOrDefault(StorageLane.NameKey(l.Name)))).ToList(),
+    };
+
+    public static LocationLaneDto ToDto(StorageLane lane, int cardCount) => new()
+    {
+        Id = lane.Id,
+        Name = lane.Name,
+        Game = lane.Game is { } g ? GameId(g) : null,
+        DefaultSets = lane.Game is null ? [] : lane.DefaultSetCodes,
+        RuleQuery = lane.RuleQuery,
+        CardCount = cardCount,
     };
 
     public static DeckTypeDto ToDto(DeckType d) => new()

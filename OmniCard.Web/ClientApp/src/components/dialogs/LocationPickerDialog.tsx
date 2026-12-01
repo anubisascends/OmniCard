@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -19,8 +19,11 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import AutoModeIcon from '@mui/icons-material/AutoMode';
 import { InputAdornment } from '@mui/material';
 import { api } from '../../api/client';
+import type { LocationLaneDto, LocationSummaryDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { groupLocations, headingFor } from '../../lib/locationGroups';
 import { LOCATION_TYPES, isDeckBoxType } from '../../lib/locationTypes';
@@ -160,6 +163,9 @@ function CreateLocationSection({
  * and sorted A→Z, with a search box to filter by name. Used anywhere a card (or cards) is moved to a
  * different location. When `allowCreate` (the default), a new location can be created inline and is
  * auto-selected — so callers (e.g. the scan page) never have to navigate away and lose their work.
+ *
+ * With `withLane`, picking a box split into lanes asks which lane next (or Automatic, the first lane that
+ * takes the card); `onPick` then gets the lane's name, or null for Automatic / a location without lanes.
  */
 export function LocationPickerDialog({
   open,
@@ -169,6 +175,7 @@ export function LocationPickerDialog({
   includeReadOnly = false,
   cardGames,
   types,
+  withLane = false,
   onPick,
   onClose,
 }: {
@@ -184,7 +191,9 @@ export function LocationPickerDialog({
   cardGames?: string[];
   /** Only offer locations of these types (e.g. `['DeckBox']`); inline create is limited to them too. */
   types?: string[];
-  onPick: (id: number) => void;
+  /** Ask for the lane when the picked location has lanes. */
+  withLane?: boolean;
+  onPick: (id: number, lane?: string | null) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -194,8 +203,25 @@ export function LocationPickerDialog({
   // can't receive them.
   const gameBlocked = (locGame?: string | null) =>
     !!locGame && cardGames != null && cardGames.length > 0 && !cardGames.includes(locGame);
+  // A lane fixed to a game takes only that game's cards; a box split into lanes needs a lane for each game.
+  const laneBlocked = (lane: LocationLaneDto) =>
+    !!lane.game && cardGames != null && cardGames.some((g) => g !== lane.game);
+  const locationBlocked = (l: LocationSummaryDto) =>
+    gameBlocked(l.game) ||
+    (l.lanes?.length >= 2 &&
+      cardGames != null &&
+      cardGames.some((g) => !l.lanes.some((lane) => !lane.game || lane.game === g)));
+  // The location whose lane is being chosen (the second step), if any.
+  const [laneStep, setLaneStep] = useState<LocationSummaryDto | null>(null);
+  useEffect(() => {
+    if (!open) setLaneStep(null);
+  }, [open]);
+  const pick = (l: LocationSummaryDto) => {
+    if (withLane && l.lanes?.length >= 2) setLaneStep(l);
+    else onPick(l.id, null);
+  };
   const { data, isLoading } = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations(), enabled: open });
-  const games = useQuery({ queryKey: ['games'], queryFn: () => api.games(), enabled: open && !!cardGames?.length });
+  const games = useQuery({ queryKey: ['games'], queryFn: () => api.games(), enabled: open });
   const gameName = (id?: string | null) => games.data?.find((g) => g.id === id)?.displayName ?? id;
   const [search, setSearch] = useState('');
 
@@ -214,6 +240,16 @@ export function LocationPickerDialog({
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
       <DialogTitle sx={{ pb: 1 }}>{title ?? t('dialogs.locationPicker.defaultTitle')}</DialogTitle>
       <DialogContent>
+        {laneStep ? (
+          <LaneStep
+            loc={laneStep}
+            isBlocked={laneBlocked}
+            gameName={gameName}
+            onBack={() => setLaneStep(null)}
+            onPick={(lane) => onPick(laneStep.id, lane)}
+          />
+        ) : (
+        <>
         <TextField
           fullWidth
           size="small"
@@ -249,12 +285,12 @@ export function LocationPickerDialog({
                     {headingFor(g.key, g.heading)}
                   </ListSubheader>
                   {g.items.map((l) => {
-                    const blocked = gameBlocked(l.game);
+                    const blocked = locationBlocked(l);
                     return (
                       <ListItemButton
                         key={l.id}
                         disabled={blocked}
-                        onClick={() => onPick(l.id)}
+                        onClick={() => pick(l)}
                         sx={{ borderRadius: 1 }}
                         title={blocked ? t('dialogs.locationPicker.gameBlocked', { game: gameName(l.game) }) : undefined}
                       >
@@ -272,6 +308,13 @@ export function LocationPickerDialog({
                           <Typography variant="caption" color="text.secondary">
                             {fmt.number(l.cardCount)}
                           </Typography>
+                          {l.lanes?.length >= 2 && (
+                            <Chip
+                              size="small"
+                              variant="outlined"
+                              label={t('locations.lanes.count', { count: l.lanes.length, countText: fmt.number(l.lanes.length) })}
+                            />
+                          )}
                           <Chip size="small" variant="outlined" label={l.type} />
                         </Stack>
                       </ListItemButton>
@@ -284,12 +327,85 @@ export function LocationPickerDialog({
         )}
         {allowCreate && !isLoading && (
           <CreateLocationSection
-            onCreated={onPick}
+            onCreated={(id) => onPick(id, null)}
             types={types}
             defaultGame={cardGames?.length === 1 ? cardGames[0] : undefined}
           />
         )}
+        </>
+        )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** Second step of the picker for a box split into lanes: Automatic, or one of its lanes. */
+function LaneStep({
+  loc,
+  isBlocked,
+  gameName,
+  onBack,
+  onPick,
+}: {
+  loc: LocationSummaryDto;
+  isBlocked: (lane: LocationLaneDto) => boolean;
+  gameName: (id?: string | null) => string | null | undefined;
+  onBack: () => void;
+  onPick: (lane: string | null) => void;
+}) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  return (
+    <Stack spacing={1}>
+      <Stack direction="row" spacing={1} alignItems="center">
+        <Button size="small" startIcon={<ArrowBackIcon />} onClick={onBack}>
+          {t('common.actions.back')}
+        </Button>
+        <Typography variant="subtitle2" noWrap sx={{ minWidth: 0 }}>
+          {t('dialogs.locationPicker.whichLane', { name: loc.name })}
+        </Typography>
+      </Stack>
+      <List dense disablePadding sx={{ maxHeight: '55vh', overflowY: 'auto' }}>
+        <ListItemButton autoFocus onClick={() => onPick(null)} sx={{ borderRadius: 1 }}>
+          <Stack direction="row" spacing={1} alignItems="center" sx={{ width: '100%' }}>
+            <AutoModeIcon fontSize="small" color="action" />
+            <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography variant="body2">{t('dialogs.locationPicker.autoLane')}</Typography>
+              <Typography variant="caption" color="text.secondary">
+                {t('dialogs.locationPicker.autoLaneHelp')}
+              </Typography>
+            </Stack>
+          </Stack>
+        </ListItemButton>
+        {loc.lanes.map((lane) => {
+          const blocked = isBlocked(lane);
+          return (
+            <ListItemButton
+              key={lane.id}
+              disabled={blocked}
+              onClick={() => onPick(lane.name)}
+              sx={{ borderRadius: 1 }}
+              title={blocked ? t('dialogs.locationPicker.gameBlocked', { game: gameName(lane.game) }) : undefined}
+            >
+              <Stack direction="row" spacing={1} alignItems="center" sx={{ width: '100%' }}>
+                <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
+                  <Typography variant="body2" noWrap>
+                    {lane.name}
+                  </Typography>
+                  {lane.game && (
+                    <Typography variant="caption" color="text.secondary" noWrap>
+                      {gameName(lane.game)}
+                    </Typography>
+                  )}
+                </Stack>
+                <Typography variant="caption" color="text.secondary">
+                  {fmt.number(lane.cardCount)}
+                </Typography>
+              </Stack>
+            </ListItemButton>
+          );
+        })}
+      </List>
+    </Stack>
   );
 }

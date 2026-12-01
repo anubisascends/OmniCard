@@ -123,7 +123,108 @@ public sealed record LocationSummaryDto
     public DateTime? SourceSyncedAt { get; init; }
     /// <summary>True when a supported deck site serves this deck box's game, so it can be linked.</summary>
     public bool DeckLinkSupported { get; init; }
+
+    /// <summary>The lanes of a box / display case split into 2+ lanes, in order; empty for a location without
+    /// lanes. A copy's lane is its <see cref="CardDto.Section"/>. With lanes, <see cref="Game"/> is the lanes'
+    /// common game (null when mixed) and <see cref="DefaultSets"/> is empty — each lane has its own.</summary>
+    public IReadOnlyList<LocationLaneDto> Lanes { get; init; } = [];
 }
+
+/// <summary>One lane of a box or display case. <see cref="Id"/> 0 is the single virtual lane of a location
+/// without lanes (only returned by the lane editor's GET).</summary>
+public sealed record LocationLaneDto
+{
+    public int Id { get; init; }
+    public string Name { get; init; } = "";
+    /// <summary>Game enum id the lane is fixed to, or null for any game.</summary>
+    public string? Game { get; init; }
+    /// <summary>Set codes the lane's card searches start on (only with <see cref="Game"/>).</summary>
+    public IReadOnlyList<string> DefaultSets { get; init; } = [];
+    /// <summary>Optional collection search that sends matching new cards to this lane automatically.</summary>
+    public string? RuleQuery { get; init; }
+    /// <summary>Card rows (lots) in the lane, like <see cref="LocationSummaryDto.CardCount"/>.</summary>
+    public int CardCount { get; init; }
+}
+
+/// <summary>A location's lanes for the lane editor. <see cref="LegacySections"/> lists the free-text sections
+/// the cards of a location without lanes already carry, so the editor can offer to make lanes of them.</summary>
+public sealed record LocationLanesDto
+{
+    public IReadOnlyList<LocationLaneDto> Lanes { get; init; } = [];
+    public IReadOnlyList<LegacySectionDto> LegacySections { get; init; } = [];
+}
+
+public sealed record LegacySectionDto(string Name, int CardCount);
+
+/// <summary>One lane as the lane editor saves it. <see cref="Id"/>: an existing lane's id (0 = the virtual lane of
+/// a location without lanes), or null for a new lane.</summary>
+public sealed record LaneSpecDto
+{
+    public int? Id { get; init; }
+    public string Name { get; init; } = "";
+    public string? Game { get; init; }
+    public IReadOnlyList<string>? DefaultSets { get; init; }
+    public string? RuleQuery { get; init; }
+}
+
+/// <summary>Replace a location's lanes (in order). <see cref="Moves"/> says where the cards of each removed lane
+/// go (index into <see cref="Lanes"/>); needed only for a removed lane that holds cards.</summary>
+public sealed record SetLocationLanesRequest
+{
+    public IReadOnlyList<LaneSpecDto> Lanes { get; init; } = [];
+    public IReadOnlyList<LaneMoveDto>? Moves { get; init; }
+}
+
+public sealed record LaneMoveDto(int FromLaneId, int ToIndex);
+
+/// <summary>Move a lane out to its own location; <see cref="Name"/> null = "Box Lane".</summary>
+public sealed record SplitLaneRequest(string? Name);
+
+/// <summary>One lane (or whole location without lanes, <see cref="LaneId"/> 0) of a location being merged, and the
+/// lane of the merged location it becomes. Rows naming the same lane combine.</summary>
+public sealed record MergeLaneSourceDto
+{
+    public int LocationId { get; init; }
+    public int LaneId { get; init; }
+    public string LaneName { get; init; } = "";
+}
+
+/// <summary>Fold several boxes / display cases into one: <see cref="KeepId"/> survives (keeping its id, so everything
+/// pointing at it still does) and the others are deleted after their cards, deck origins and settings move to it.
+/// <see cref="Lanes"/> lists every lane of every location once, in the merged location's lane order.</summary>
+public sealed record MergeLocationsRequest
+{
+    /// <summary>Every location being merged, <see cref="KeepId"/> included.</summary>
+    public IReadOnlyList<int> LocationIds { get; init; } = [];
+    public int KeepId { get; init; }
+    /// <summary>A new name for the kept location (null = keep its name).</summary>
+    public string? Name { get; init; }
+    public IReadOnlyList<MergeLaneSourceDto> Lanes { get; init; } = [];
+}
+
+/// <summary>What a merge would do (nothing has changed yet).</summary>
+public sealed record MergeLocationsPreviewDto
+{
+    public string Name { get; init; } = "";
+    /// <summary>The merged location's game (the lanes' common game), or null.</summary>
+    public string? Game { get; init; }
+    public IReadOnlyList<MergePreviewLaneDto> Lanes { get; init; } = [];
+    /// <summary>Card rows (singles) and sealed lots that move into the kept location.</summary>
+    public int MovedCards { get; init; }
+    public int MovedSealedLots { get; init; }
+    /// <summary>Names of the locations deleted by the merge.</summary>
+    public IReadOnlyList<string> Removed { get; init; } = [];
+    /// <summary>What else now points at the kept location (settings, listings, deck copies' origins…).</summary>
+    public IReadOnlyList<MergeRepointDto> Repointed { get; init; } = [];
+}
+
+public sealed record MergePreviewLaneDto(string Name, string? Game, IReadOnlyList<string> DefaultSets, int CardCount,
+    IReadOnlyList<string> Sources);
+
+/// <summary>One kind of reference the merge moves to the kept location: <see cref="Kind"/> is a stable key the SPA
+/// translates (kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes,
+/// scanBatches, deckOrigins), with a count and an optional detail (a game or folder name).</summary>
+public sealed record MergeRepointDto(string Kind, int Count, string? Detail = null);
 
 /// <summary>How many owned cards in one location match a collection search — backs the Locations page
 /// search, which keeps only locations holding at least one match. <see cref="MatchCount"/> counts card
@@ -1369,6 +1470,8 @@ public sealed record LocationUrlImportRequest
 {
     public string Url { get; init; } = "";
     public string? Condition { get; init; }
+    /// <summary>The lane of a multi-lane location the cards go into (null = automatic).</summary>
+    public string? Lane { get; init; }
 }
 
 /// <summary>One problem (or note) about an import line. <see cref="Row"/> is the CSV spreadsheet row
@@ -1481,12 +1584,18 @@ public sealed record ScanCommitItem
     /// web flow had dropped it). A confirmed identity is user-endorsed ground truth whether it was the
     /// auto-match or a manual correction.</summary>
     public string? ScanHash { get; init; }
+    /// <summary>The lane of a multi-lane target this copy goes into (overrides the request's lane); null = the
+    /// request's lane, else automatic. An unknown lane, or one of another game, refuses the commit (409).</summary>
+    public string? Lane { get; init; }
 }
 
 /// <summary>Commit a batch of confirmed scans into a storage location.</summary>
 public sealed record ScanCommitRequest
 {
     public int ContainerId { get; init; }
+    /// <summary>The lane of a multi-lane <see cref="ContainerId"/> the cards go into (null = each card's own
+    /// <see cref="ScanCommitItem.Lane"/>, else automatic).</summary>
+    public string? Lane { get; init; }
     public IReadOnlyList<ScanCommitItem> Items { get; init; } = [];
     /// <summary>Apply the enabled tag rules to the new cards on the server. The Scan page leaves this off
     /// (its review already shows the rule tags, and the user may have removed some); one-step adds such
@@ -1519,6 +1628,8 @@ public sealed record ScanExportRequest
 public sealed record AuditCommitRequest
 {
     public int ContainerId { get; init; }
+    /// <summary>Audit only this lane of a box split into lanes (null = the whole location).</summary>
+    public string? Lane { get; init; }
     public IReadOnlyList<ScanCommitItem> Items { get; init; } = [];
 }
 
@@ -1654,6 +1765,8 @@ public sealed record ScanBatchItemIdsRequest
 public sealed record ScanBatchCommitRequest
 {
     public int ContainerId { get; init; }
+    /// <summary>The lane of a multi-lane <see cref="ContainerId"/> (null = automatic).</summary>
+    public string? Lane { get; init; }
     public IReadOnlyList<int> ItemIds { get; init; } = [];
 }
 
@@ -2026,6 +2139,17 @@ public sealed record ScanTagRulesRequest
 
 /// <summary>The rule tags for one scanned card (empty when no rule matches).</summary>
 public sealed record ScanTagRuleResultDto(string Key, IReadOnlyList<string> Tags);
+
+/// <summary>The lanes scanned (unsaved) cards of one game would get in a box split into lanes.</summary>
+public sealed record ScanLaneSuggestionsRequest
+{
+    public int ContainerId { get; init; }
+    public string Game { get; init; } = "";
+    public IReadOnlyList<ScanTagRuleItem> Items { get; init; } = [];
+}
+
+/// <summary>The automatic lane for one scanned card, or null (no lanes, or no lane takes it).</summary>
+public sealed record ScanLaneSuggestionDto(string Key, string? Lane);
 
 // ---- Buy List (cards the collection's owner wants to buy, one list per game) ----
 

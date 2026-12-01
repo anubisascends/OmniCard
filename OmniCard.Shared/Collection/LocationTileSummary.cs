@@ -20,4 +20,10 @@ public class LocationTileSummary
     /// <summary>Display name of the deck box's assigned deck type, resolved from
     /// <see cref="StorageContainer.DeckTypeId"/>; null when unset or not a deck box.</summary>
     public string? DeckTypeName { get; init; }
+
+    /// <summary>The location's lanes in order when it has 2+ (empty otherwise).</summary>
+    public IReadOnlyList<StorageLane> Lanes { get; init; } = [];
+
+    /// <summary>Card rows per lane, keyed by <see cref="StorageLane.NameKey"/> (only for locations with lanes).</summary>
+    public IReadOnlyDictionary<string, int> LaneCardCounts { get; init; } = new Dictionary<string, int>();
 }

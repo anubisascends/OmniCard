@@ -287,7 +287,7 @@ public sealed class ScanBatchService(
     /// back if the write fails. Copies wanted on the Buy List are counted off and set aside unless
     /// <paramref name="canWriteLocation"/> refuses that location.</summary>
     public ScanBatchCommitResultDto Commit(int id, int userId, int containerId, IReadOnlyList<int> itemIds,
-        Func<int, bool>? canWriteLocation = null)
+        Func<int, bool>? canWriteLocation = null, string? lane = null)
     {
         if (containerId <= 0)
             throw new ScanBatchException(ScanBatchErrorKind.BadRequest, "A target location is required.");
@@ -321,7 +321,7 @@ public sealed class ScanBatchService(
         ScanCommitOutcome outcome;
         try
         {
-            outcome = commits.CommitWithBuyList(containerId, commitItems, canWriteLocation);
+            outcome = commits.CommitWithBuyList(containerId, commitItems, canWriteLocation, lane);
         }
         catch
         {

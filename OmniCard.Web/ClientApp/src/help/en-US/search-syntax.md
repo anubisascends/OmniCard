@@ -70,6 +70,7 @@ These fields work in collection search for every game.
 | condition | `cond` | `cond:nm` | Your copy's condition. |
 | lang | `language` | `lang:ja` | Your copy's language. |
 | location | `loc` | `loc:binder` | The name of the location the card is in. |
+| lane | | `lane:2` | The lane of a box split into lanes. The name must match exactly, so `lane:1` doesn't find lane 10. Use quotes for a name with spaces: `lane:"Top row"`. See [Lanes](help:locations#lanes). |
 | tag | `tags` | `tag:trade` | One of your tags on the card. |
 | is | `not` | `is:foil` | Flags on your copy (see below). |
 | foil | | `foil:true` | Foil (`true`) or non-foil (`false`). |

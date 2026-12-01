@@ -47,10 +47,11 @@ import EditIcon from '@mui/icons-material/Edit';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import PrintIcon from '@mui/icons-material/Print';
 import SellIcon from '@mui/icons-material/Sell';
+import ViewWeekIcon from '@mui/icons-material/ViewWeek';
 import { api } from '../api/client';
 import { EXPORT_FORMATS } from '../lib/exportFormats';
 import { LanguageChip, languageName } from '../lib/cardLanguages';
-import type { CardDto, CardGroupDto } from '../api/types';
+import type { CardDto, CardGroupDto, LocationLaneDto } from '../api/types';
 import { CardHoverPreview, type CardHover } from './CardHoverPreview';
 import { CardRowList } from './CardRowList';
 import { CardEditDrawer } from './dialogs/CardEditDrawer';
@@ -63,6 +64,7 @@ import { orderColumns, PAGE_SIZES, type ViewState } from '../lib/savedViews';
 import { ColumnLayoutMenu } from './views/ColumnLayoutMenu';
 import { GROUPABLE_FIELDS, GroupByMenu } from './views/GroupByMenu';
 import { useIsPhone } from '../lib/responsive';
+import { combineQueries } from './locationCardFilter';
 
 import { SelectField } from './SelectField';
 /** A grid row: a card, or (in grouped mode) a group header dressed as an empty card with a negative id. */
@@ -109,10 +111,16 @@ export function CardTable({
   view,
   onViewChange,
   extraSelectionActions,
+  scopeQuery,
+  lanes,
 }: {
   game?: string;
   containerId?: number;
   showLocation?: boolean;
+  /** A fixed search the page adds to the view's (e.g. the chosen lane: `lane:"2"`). */
+  scopeQuery?: string;
+  /** The location's lanes when it is split into 2+ (adds the Lane column, lane grouping and Move to lane). */
+  lanes?: LocationLaneDto[];
   view: ViewState;
   onViewChange: (patch: Partial<ViewState>) => void;
   /** More Select-mode actions (e.g. a deck box's "Return to where it came from"), placed before Delete;
@@ -122,7 +130,10 @@ export function CardTable({
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
-  const { q, stacked, pageSize, sort: sortField, dir: sortDir } = view;
+  const { stacked, pageSize, sort: sortField, dir: sortDir } = view;
+  // The search sent to the server: the page's fixed scope plus the view's own search.
+  const q = combineQueries(scopeQuery, view.q);
+  const hasLanes = (lanes?.length ?? 0) >= 2;
   const [page, setPage] = useState(0);
   const pagination: GridPaginationModel = { page, pageSize };
   const sortModel: GridSortModel = [{ field: sortField, sort: sortDir }];
@@ -142,7 +153,7 @@ export function CardTable({
 
   // Row grouping. Game grouping only means something across games; location only where it's shown.
   const groupFields: string[] = GROUPABLE_FIELDS.filter(
-    (f) => (f !== 'game' || !game) && (f !== 'containerName' || showLocation),
+    (f) => (f !== 'game' || !game) && (f !== 'containerName' || showLocation) && (f !== 'section' || hasLanes),
   );
   const groupColumns = (view.groupColumns ?? []).filter((f) => groupFields.includes(f));
   const grouped = groupColumns.length > 0;
@@ -240,6 +251,7 @@ export function CardTable({
     if (!g.key) {
       if (g.field === 'listingStatus') return t('collection.grouping.notListed');
       if (g.field === 'containerName') return t('collection.grouping.noLocation');
+      if (g.field === 'section') return t('collection.grouping.noLane');
       return t('collection.grouping.none');
     }
     if (g.field === 'language') return languageName(t, g.key);
@@ -393,8 +405,16 @@ export function CardTable({
     setGroupMembers(new Map());
   };
   const move = useMutation({
-    mutationFn: (target: number) => api.cardMove(selectedLotIds, target),
+    mutationFn: ({ target, lane }: { target: number; lane?: string | null }) =>
+      api.cardMove(selectedLotIds, target, lane ?? undefined),
     onSuccess: refresh,
+  });
+  // Move to lane: within this location, to the lane picked from the menu.
+  const [laneAnchor, setLaneAnchor] = useState<HTMLElement | null>(null);
+  const moveToLane = useMutation({
+    mutationFn: (lane: string) => api.cardMove(selectedLotIds, containerId!, lane),
+    onSuccess: refresh,
+    onSettled: () => setLaneAnchor(null),
   });
   const del = useMutation({
     mutationFn: () => Promise.all(selectedLotIds.map((id) => api.cardDelete(id))).then(() => undefined),
@@ -484,6 +504,9 @@ export function CardTable({
     ...(showLocation
       ? [{ field: 'containerName', headerName: t('common.labels.location'), flex: 1, minWidth: 120 } as GridColDef<TableRow>]
       : []),
+    ...(hasLanes
+      ? [{ field: 'section', headerName: t('collection.columns.lane'), width: 100 } as GridColDef<TableRow>]
+      : []),
   ];
 
   // The view's column order and hidden columns. Hidden columns stay in the grid (switched off through
@@ -537,6 +560,17 @@ export function CardTable({
     color?: 'error';
   }[] = [
     { key: 'move', icon: <DriveFileMoveIcon />, label: t('collection.moveTo'), onClick: () => setMoveOpen(true) },
+    ...(hasLanes && containerId != null
+      ? [
+          {
+            key: 'lane',
+            icon: <ViewWeekIcon />,
+            label: t('collection.moveToLane'),
+            onClick: (el: HTMLElement) => setLaneAnchor(el),
+            disabled: moveToLane.isPending,
+          },
+        ]
+      : []),
     { key: 'edit', icon: <EditIcon />, label: t('collection.bulkEdit'), onClick: () => setBulkEditOpen(true) },
     { key: 'list', icon: <SellIcon />, label: t('collection.listForSale'), onClick: () => setBulkListOpen(true) },
     {
@@ -687,6 +721,18 @@ export function CardTable({
                 </Button>
               ))
             )}
+            <Menu anchorEl={laneAnchor} open={!!laneAnchor} onClose={() => setLaneAnchor(null)}>
+              {(lanes ?? []).map((l) => (
+                <MenuItem key={l.id} onClick={() => moveToLane.mutate(l.name)}>
+                  {l.name}
+                </MenuItem>
+              ))}
+            </Menu>
+            {(moveToLane.isError || move.isError) && (
+              <Typography variant="body2" color="error">
+                {((moveToLane.error ?? move.error) as Error).message}
+              </Typography>
+            )}
             <Menu anchorEl={exportAnchor} open={!!exportAnchor} onClose={() => setExportAnchor(null)}>
               {EXPORT_FORMATS.map((f) => (
                 <MenuItem key={f} onClick={() => exportCsv.mutate(f)}>
@@ -791,9 +837,10 @@ export function CardTable({
         title={t('collection.moveDialogTitle', { count: selectedLotIds.length })}
         excludeId={containerId}
         cardGames={[...new Set(selectedRows.map((r) => r.game))]}
-        onPick={(id) => {
+        withLane
+        onPick={(id, lane) => {
           setMoveOpen(false);
-          move.mutate(id);
+          move.mutate({ target: id, lane });
         }}
         onClose={() => setMoveOpen(false)}
       />

@@ -16,6 +16,7 @@ public static class TagRuleQueryValidator
     private static readonly Dictionary<string, string> Disallowed = new(StringComparer.OrdinalIgnoreCase)
     {
         ["location"] = "Rules can't use location (loc:) — a scanned card's location isn't known until it's saved.",
+        ["lane"] = "Rules can't use lane: — a scanned card's lane isn't known until it's saved.",
         ["tag"] = "Rules can't use tag: — rules only look at the card itself.",
         ["price"] = "Rules can't use prices — prices change after a tag is applied.",
         ["usd"] = "Rules can't use prices — prices change after a tag is applied.",

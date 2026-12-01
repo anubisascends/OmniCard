@@ -98,6 +98,7 @@ import type {
   ScanMatchDto,
   ScanSearchResultDto,
   ScanTagRuleItem,
+  LocationLaneDto,
 } from '../api/types';
 import { CardHoverPreview, type CardHover } from '../components/CardHoverPreview';
 import { Kbd } from '../components/Kbd';
@@ -149,6 +150,12 @@ interface ScanItem extends ItemProps {
   dismissedRuleTags?: string[];
   /** The {@link ruleSignature} the item's rule tags were last worked out for. */
   ruleSig?: string;
+  /** The lane of a box split into lanes this card goes into, chosen in review (null/undefined = automatic). */
+  lane?: string | null;
+  /** The lane the card would get automatically (lane rules first), for a target with lanes. */
+  autoLane?: string | null;
+  /** The {@link laneSignature} {@link autoLane} was last worked out for. */
+  laneSig?: string;
   /** Set when the card is on the game's Buy List. */
   buyList?: BuyListHitDto;
   /** The {@link buyListSignature} {@link buyList} was last worked out for. */
@@ -216,6 +223,7 @@ function toCommitItem(it: ScanItem, game: string): ScanCommitItem {
     // Present on both auto-matches and manual corrections (it.match holds the original scan result
     // even when the identity was overridden).
     scanHash: it.match?.scanHash ?? null,
+    lane: it.lane ?? null,
   };
 }
 
@@ -1036,8 +1044,11 @@ const MasterRow = memo(function MasterRow({
   onToggle,
   readOnly = false,
   failedValidation = false,
+  laneLabel = null,
 }: {
   item: ScanItem;
+  /** The lane of a box split into lanes the card goes into (null = no lanes). */
+  laneLabel?: string | null;
   /** The scan's place in the whole list (filters and sorts don't change it). */
   number: number;
   selected: boolean;
@@ -1139,6 +1150,9 @@ const MasterRow = memo(function MasterRow({
             <Chip size="small" color="error" icon={<ErrorOutlineIcon />} label={t('scan.validation.failedChip')} />
           )}
           <ConfidenceChip item={item} />
+          {laneLabel && (
+            <Chip size="small" variant="outlined" label={t('scan.lanes.chip', { lane: laneLabel })} />
+          )}
           <LanguageChip language={item.language} detected={badgeMatch?.languageDetected} />
           <TagChips tags={item.tags} ruleTags={item.ruleTags} />
           <ScanValueBadges
@@ -1361,9 +1375,17 @@ function DetailPanel({
   readOnly = false,
   failedValidationQuery = null,
   intake = false,
+  lanes = null,
+  defaultLane = null,
+  onLaneChange,
 }: {
   item: ScanItem;
   game: string;
+  /** The target's lanes when it's a box split into lanes (null = no lane choice). */
+  lanes?: LocationLaneDto[] | null;
+  /** The lane the card gets when none is chosen for it: the commit's lane, else its automatic lane. */
+  defaultLane?: string | null;
+  onLaneChange?: (lane: string | null) => void;
   artSets: { setCode: string; setName: string }[];
   foilTypeOptions: string[];
   tagOptions: string[];
@@ -1532,6 +1554,29 @@ function DetailPanel({
           foilDetected={item.match?.foilDetected}
           disabled={readOnly}
         />
+        {lanes && lanes.length >= 2 && (
+          <SelectField
+            size="small"
+            label={t('scan.lanes.label')}
+            value={item.lane ?? ''}
+            disabled={readOnly}
+            onChange={(e) => onLaneChange?.(e.target.value || null)}
+            sx={{ maxWidth: 280 }}
+          >
+            <MenuItem value="">
+              <em>
+                {defaultLane
+                  ? t('scan.lanes.automaticWith', { lane: defaultLane })
+                  : t('dialogs.locationPicker.autoLane')}
+              </em>
+            </MenuItem>
+            {lanes.map((l) => (
+              <MenuItem key={l.id} value={l.name}>
+                {l.name}
+              </MenuItem>
+            ))}
+          </SelectField>
+        )}
 
         <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
           {item.fileName}
@@ -1986,6 +2031,8 @@ export interface ScanPageProps {
   auditMode?: boolean;
   /** Called with the audit summary after a successful audit commit. */
   onAuditCommitted?: (result: AuditCommitResultDto) => void;
+  /** Audit only this lane of a box split into lanes (its copies are reconciled; new ones go into it). */
+  auditLane?: string | null;
   /** Review a background scan batch instead of local uploads (see ScanBatchPage). */
   batch?: ScanBatchMode;
   /** Scan a seller's cards for an intake quote instead of adding them to a location (see IntakePage). */
@@ -2023,7 +2070,14 @@ export interface ScanBatchMode {
   onClosed: () => void;
 }
 
-export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitted, batch, intake }: ScanPageProps = {}) {
+export function ScanPage({
+  lockedContainerId,
+  auditMode = false,
+  onAuditCommitted,
+  auditLane = null,
+  batch,
+  intake,
+}: ScanPageProps = {}) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
@@ -2042,6 +2096,8 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
   const [containerId, setContainerId] = useState<number | ''>(
     lockedContainerId ?? batch?.data.summary.defaultContainerId ?? '',
   );
+  // The lane of a box split into lanes the cards go into; null = automatic.
+  const [lane, setLane] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [webcamOpen, setWebcamOpen] = useState(false);
   const [findingCards, setFindingCards] = useState(false);
@@ -2242,7 +2298,7 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
       try {
         // Audit mode reconciles the whole location against the scan in one step: it can't be split.
         if (auditMode) {
-          const res = await api.auditCommit(cid, toCommit.map((it) => toCommitItem(it, game)));
+          const res = await api.auditCommit(cid, toCommit.map((it) => toCommitItem(it, game)), auditLane);
           const keys = new Set(toCommit.map((it) => it.key));
           dropItems((it) => keys.has(it.key));
           return res;
@@ -2254,8 +2310,8 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
           const chunk = toCommit.slice(i, i + COMMIT_CHUNK_SIZE);
           const res =
             batchStore && batchId != null
-              ? await api.scanBatchCommit(batchId, cid, chunk.map((it) => it.batchItemId!))
-              : await api.scanCommit(cid, chunk.map((it) => toCommitItem(it, game)), false, true);
+              ? await api.scanBatchCommit(batchId, cid, chunk.map((it) => it.batchItemId!), lane)
+              : await api.scanCommit(cid, chunk.map((it) => toCommitItem(it, game)), false, true, lane);
           merged = mergeCommitResults(merged, res);
           // Drop exactly the cards just saved (cards confirmed meanwhile stay for the next add).
           const keys = new Set(chunk.map((it) => it.key));
@@ -2323,6 +2379,58 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
     );
     setBulkOpen(false);
   };
+
+  // --- Lanes: a target box split into lanes shows each card's lane (rules first) and lets review change it. ---
+  // Batches commit the server's saved copy, so only the commit's lane applies there.
+  const laneTarget =
+    !auditMode && !intake && containerId !== ''
+      ? (locations.data?.find((l) => l.id === containerId && l.lanes.length >= 2) ?? null)
+      : null;
+  const perItemLanes = !!laneTarget && !batch;
+  const laneOf = (it: ScanItem) => (perItemLanes ? it.lane : null) || lane || it.autoLane || null;
+  const setItemLane = (key: string, value: string | null) =>
+    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, lane: value } : it)));
+  const lanesInFlight = useRef(new Set<string>());
+  useEffect(() => {
+    if (!laneTarget) return;
+    const pending = items.flatMap((it) => {
+      const rule = ruleSignature(it, game);
+      const sig = rule === null ? null : `${laneTarget.id}|${rule}`;
+      return sig !== null && sig !== it.laneSig && !lanesInFlight.current.has(`${it.key}|${sig}`) ? [{ it, sig }] : [];
+    });
+    if (pending.length === 0) return;
+    const handle = window.setTimeout(() => {
+      for (let i = 0; i < pending.length; i += 200) {
+        const chunk = pending.slice(i, i + 200);
+        const sigs = new Map(chunk.map(({ it, sig }) => [it.key, sig]));
+        chunk.forEach(({ it, sig }) => lanesInFlight.current.add(`${it.key}|${sig}`));
+        const settle = (lanes: Map<string, string | null>) =>
+          setItems((prev) =>
+            prev.map((it) => {
+              const sig = sigs.get(it.key);
+              const rule = ruleSignature(it, game);
+              if (sig === undefined || rule === null || `${laneTarget.id}|${rule}` !== sig) return it;
+              // A lane chosen for another location doesn't carry over.
+              const keep = it.lane && laneTarget.lanes.some((l) => l.name === it.lane) ? it.lane : null;
+              return { ...it, autoLane: lanes.get(it.key) ?? null, laneSig: sig, lane: keep };
+            }),
+          );
+        api
+          .scanLaneSuggestions(
+            laneTarget.id,
+            game,
+            chunk.map(({ it }) => toRuleItem(it)),
+          )
+          .then((res) => settle(new Map(res.map((r) => [r.key, r.lane]))))
+          .catch((e) => {
+            console.warn('Working out lanes failed', e);
+            settle(new Map());
+          })
+          .finally(() => chunk.forEach(({ it, sig }) => lanesInFlight.current.delete(`${it.key}|${sig}`)));
+      }
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [items, game, laneTarget]);
 
   /** A per-item property edit from the detail panel (tag edits remember removed rule tags). */
   const updateProps = (key: string, patch: Partial<ItemProps>) =>
@@ -2427,10 +2535,12 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
   // Local uploads wait for every match before committing; a background batch can commit whatever is
   // confirmed while the rest is still matching on the server.
   const stillMatching = !batch && items.some((it) => it.status === 'matching');
-  const selectedLocationName = useMemo(
-    () => (containerId === '' ? null : locations.data?.find((l) => l.id === containerId)?.name ?? null),
-    [containerId, locations.data],
-  );
+  const selectedLocationName = useMemo(() => {
+    const loc = containerId === '' ? null : locations.data?.find((l) => l.id === containerId);
+    if (!loc) return null;
+    // A box split into lanes shows the chosen lane: "Red Box ▸ 2".
+    return lane && loc.lanes.length >= 2 ? t('dialogs.locationPicker.laneSuffix', { location: loc.name, lane }) : loc.name;
+  }, [containerId, locations.data, lane, t]);
 
   // --- Refresh/crash safety: mirror the scan list into IndexedDB so a reload (e.g. mid-recording)
   // doesn't lose staged scans. Scan and each location's audit keep separate sessions. ---
@@ -2443,8 +2553,15 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
     () =>
       isBatch
         ? null
-        : new ScanSessionStore<ScanItem>(auditMode ? `audit-${lockedContainerId}` : isIntake ? 'intake' : 'scan'),
-    [auditMode, lockedContainerId, isBatch, isIntake],
+        : new ScanSessionStore<ScanItem>(
+            // Each location's (and each lane's) audit keeps its own session.
+            auditMode
+              ? `audit-${lockedContainerId}${auditLane ? `-lane-${auditLane}` : ''}`
+              : isIntake
+                ? 'intake'
+                : 'scan',
+          ),
+    [auditMode, lockedContainerId, auditLane, isBatch, isIntake],
   );
   const restoreDone = useRef(false);
   const [restoredKeys, setRestoredKeys] = useState<Set<string>>(new Set());
@@ -3031,6 +3148,9 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
       readOnly={readOnly}
       failedValidationQuery={validation?.failed.has(item.key) ? validation.query : null}
       intake={!!intake}
+      lanes={perItemLanes ? laneTarget!.lanes : null}
+      defaultLane={lane || item.autoLane || null}
+      onLaneChange={(value) => setItemLane(item.key, value)}
     />
   );
 
@@ -3333,7 +3453,10 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
             )}
             {selectedLocationName && (
               <Typography variant="body2" color="text.secondary">
-                {t('scan.saveBatch.location', { location: selectedLocationName })}
+                {/* A batch keeps the location, not the lane: its cards get their lane when it's committed. */}
+                {t('scan.saveBatch.location', {
+                  location: locations.data?.find((l) => l.id === containerId)?.name ?? selectedLocationName,
+                })}
               </Typography>
             )}
             <TextField
@@ -3855,6 +3978,7 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
                   onToggle={toggleRow}
                   readOnly={readOnly}
                   failedValidation={!!validation?.failed.has(item.key)}
+                  laneLabel={laneTarget ? laneOf(item) : null}
                 />
               ))}
               {visibleItems.length === 0 && (
@@ -3939,8 +4063,10 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
         <LocationPickerDialog
           open={pickerOpen}
           title={t('scan.locationPicker.title')}
-          onPick={(id) => {
+          withLane
+          onPick={(id, pickedLane) => {
             setContainerId(id);
+            setLane(pickedLane ?? null);
             setPickerOpen(false);
           }}
           onClose={() => setPickerOpen(false)}

@@ -137,6 +137,67 @@ export interface LocationSummaryDto {
   sourceSyncedAt?: string | null;
   /** A supported deck site serves this deck box's game, so it can be linked. */
   deckLinkSupported?: boolean;
+  /** Lanes of a box / display case split into 2+ lanes, in order; empty otherwise. A card's lane is its
+   *  `section`. With lanes, `game` is their common game (null when mixed) and `defaultSets` is empty. */
+  lanes: LocationLaneDto[];
+}
+
+/** One lane of a box or display case (id 0 = the single virtual lane of a location without lanes). */
+export interface LocationLaneDto {
+  id: number;
+  name: string;
+  game: string | null;
+  defaultSets: string[];
+  ruleQuery: string | null;
+  /** Card rows in the lane. */
+  cardCount: number;
+}
+
+export interface LocationLanesDto {
+  lanes: LocationLaneDto[];
+  /** Free-text sections the cards of a location without lanes already carry. */
+  legacySections: { name: string; cardCount: number }[];
+}
+
+export interface LaneSpecDto {
+  /** Existing lane id (0 = the virtual lane), or null for a new lane. */
+  id: number | null;
+  name: string;
+  game: string | null;
+  defaultSets: string[];
+  ruleQuery: string | null;
+}
+
+/** One lane (laneId 0 = a whole location without lanes) of a location being merged → the merged lane it becomes. */
+export interface MergeLaneSourceDto {
+  locationId: number;
+  laneId: number;
+  laneName: string;
+}
+
+export interface MergeLocationsRequest {
+  /** Every location being merged, keepId included. */
+  locationIds: number[];
+  keepId: number;
+  name: string | null;
+  lanes: MergeLaneSourceDto[];
+}
+
+export interface MergeLocationsPreviewDto {
+  name: string;
+  game: string | null;
+  lanes: { name: string; game: string | null; defaultSets: string[]; cardCount: number; sources: string[] }[];
+  movedCards: number;
+  movedSealedLots: number;
+  removed: string[];
+  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins. */
+  repointed: { kind: string; count: number; detail: string | null }[];
+}
+
+export interface SetLocationLanesRequest {
+  lanes: LaneSpecDto[];
+  /** Where the cards of each removed lane go (index into `lanes`). */
+  moves: { fromLaneId: number; toIndex: number }[];
 }
 
 /** Owned cards in one location that match a collection search (card rows, like `cardCount`). */
@@ -1099,6 +1160,8 @@ export interface ScanCommitItem {
   /** The scan's perceptual hash (from ScanMatchDto.scanHash); lets the server record a
    * scan-hash → this-card mapping so future scans of the same card auto-match. */
   scanHash?: string | null;
+  /** The lane of a box split into lanes this copy goes into (overrides the commit's lane). */
+  lane?: string | null;
 }
 
 export interface ScanCommitResultDto {

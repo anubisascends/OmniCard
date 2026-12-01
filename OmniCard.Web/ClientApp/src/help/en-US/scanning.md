@@ -320,6 +320,10 @@ An administrator sets the currency and the price range for each tier in **Admini
 
 The button stays disabled until a location is chosen, at least one card is confirmed and checked, and every scan has finished matching. When the cards are added you'll see *Added N card(s) to your collection*, and those rows leave the list. Unchecked or unconfirmed scans stay so you can deal with them later.
 
+### Boxes with lanes
+
+If you pick a box split into lanes, the window asks *Which lane of …?* Pick a lane to put every card there, or **Automatic**. With **Automatic**, each card goes into the first lane whose rule it matches, else the first lane without a rule that takes its game. Each row then shows its lane (for example *Lane 2*), and the card's details have a **Lane** box to choose a different lane for that card. A scan batch uses the lane picked for the whole batch. See [Lanes](help:locations#lanes).
+
 ### Create a location on the spot
 
 If the location doesn't exist yet, you don't have to leave the page:

@@ -21,7 +21,7 @@ public static class CollectionGrouping
 {
     /// <summary>Groupable columns, named as the client's grid fields, in menu order.</summary>
     public static readonly IReadOnlyList<string> Fields =
-        ["setCode", "rarity", "condition", "language", "isFoil", "game", "containerName", "listingStatus"];
+        ["setCode", "rarity", "condition", "language", "isFoil", "game", "containerName", "section", "listingStatus"];
 
     // Grade order for condition groups; anything else follows alphabetically.
     private static readonly string[] ConditionOrder = ["M", "NM", "LP", "MP", "HP", "DMG"];
@@ -222,6 +222,10 @@ public static class CollectionGrouping
                 return (DtoMapping.GameId(c.Game), DtoMapping.GameDisplayName(c.Game), 0);
             case "containerName":
                 return c.ContainerId is int id ? (id.ToString(), c.Container?.Name ?? "", 0) : ("", "", 0);
+            case "section":
+                // A box lane (or a deck box's section). Numbered lanes sort by number (2 before 10).
+                var section = (c.Section ?? "").Trim();
+                return (section, section, int.TryParse(section, out var n) && n >= 0 ? n : int.MaxValue);
             case "listingStatus":
                 return c.ListingStatus is { } status ? (status.ToString(), status.ToString(), (int)status) : ("", "", 0);
             default:

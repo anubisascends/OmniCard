@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection;
+using OmniCard.Collection.Inventory;
 using OmniCard.Data;
 using OmniCard.Shared.Audit;
 using OmniCard.Shared.Cards;
@@ -14,6 +15,7 @@ using OmniCard.Shared.Storage;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
+using OmniCard.Web.Services.TagRules;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -39,7 +41,10 @@ public sealed class LocationsController(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     IEnumerable<ICardGameService> gameServices,
     LocationBulkService bulk,
-    PermissionService permissions) : ApiControllerBase
+    PermissionService permissions,
+    StorageLaneService laneService,
+    TagRuleService tagRules,
+    LocationMergeService merges) : ApiControllerBase
 {
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices = gameServices.ToDictionary(s => s.Game);
 
@@ -278,6 +283,165 @@ public sealed class LocationsController(
         return NoContent();
     }
 
+    // --- lanes (boxes / display cases) ---
+
+    /// <summary>The location's lanes in order with their card counts — one virtual lane (id 0) for a location
+    /// without lanes, plus the free-text sections its cards already carry (the editor offers lanes from them).</summary>
+    [HttpGet("{id:int}/lanes")]
+    [RequirePermission(Permissions.LocationsView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Location = "id")]
+    public ActionResult<LocationLanesDto> GetLanes(int id)
+    {
+        if (containers.GetAll().FirstOrDefault(c => c.Id == id) is null) return NotFound();
+        return LanesDto(id);
+    }
+
+    /// <summary>Replace the location's lanes (count, order, names, game, default sets, rules) in one go,
+    /// re-filing its cards: renamed lanes keep their cards, a removed lane's cards go where
+    /// <c>Moves</c> says. 400 for a bad edit, 409 when a lane's game doesn't fit its cards or the location's
+    /// resulting game clashes with another location's name.</summary>
+    [HttpPut("{id:int}/lanes")]
+    [RequirePermission(Permissions.LocationsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "id")]
+    public ActionResult<LocationLanesDto> SetLanes(int id, [FromBody] SetLocationLanesRequest req)
+    {
+        if (containers.GetAll().FirstOrDefault(c => c.Id == id) is null) return NotFound();
+        var specs = new List<LaneSpec>(req.Lanes.Count);
+        foreach (var lane in req.Lanes)
+        {
+            var game = ParseGame(lane.Game);
+            if (!string.IsNullOrWhiteSpace(lane.Game) && game is null)
+                return BadRequest(new { error = $"Unknown game '{lane.Game}'." });
+            var rule = string.IsNullOrWhiteSpace(lane.RuleQuery) ? null : lane.RuleQuery.Trim();
+            if (rule is not null)
+            {
+                if (game is null)
+                    return BadRequest(new { error = $"Lane \"{lane.Name}\" needs a game for its rule." });
+                if (tagRules.Validate(game.Value, rule) is [var problem, ..])
+                    return BadRequest(new { error = $"Lane \"{lane.Name}\": {problem}" });
+            }
+            specs.Add(new LaneSpec(lane.Id, lane.Name ?? "", game, lane.DefaultSets, rule));
+        }
+        var moves = new Dictionary<int, int>();
+        foreach (var move in req.Moves ?? [])
+            moves[move.FromLaneId] = move.ToIndex;
+        try
+        {
+            laneService.SetLanes(id, specs, moves);
+        }
+        catch (LocationRuleException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (LocationNameTakenException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        return LanesDto(id);
+    }
+
+    /// <summary>Moves a lane out to a location of its own in the same site (name default "Box Lane"), with the
+    /// lane's game, sets and cards; a box left with one lane goes back to having none. Returns the new location.
+    /// 400 for a bad request, 409 when the name is taken for that game in the site.</summary>
+    [HttpPost("{id:int}/lanes/{laneId:int}/split")]
+    [RequirePermission(Permissions.LocationsCreate)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "id")]
+    public ActionResult<LocationSummaryDto> SplitLane(int id, int laneId, [FromBody] SplitLaneRequest req)
+    {
+        if (containers.GetAll().FirstOrDefault(c => c.Id == id) is null) return NotFound();
+        StorageContainer created;
+        try
+        {
+            created = laneService.SplitOut(id, laneId, req.Name);
+        }
+        catch (LocationNameTakenException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (LocationRuleException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        return DtoMapping.ToDto(new LocationTileSummary { Container = created })
+            with { SiteId = created.SiteId, SiteName = sites.Get(created.SiteId)?.Name, CanWrite = true };
+    }
+
+    // --- merge ---
+
+    /// <summary>What merging the boxes / display cases would do: the merged lanes with their cards, the locations
+    /// deleted and everything that would point at the kept one instead. Changes nothing. 400 for a bad request,
+    /// 409 when a card doesn't fit its new lane's game or the merged name is taken.</summary>
+    [HttpPost("merge/preview")]
+    [RequirePermission(Permissions.LocationsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "LocationIds")]
+    public async Task<ActionResult<MergeLocationsPreviewDto>> MergePreview([FromBody] MergeLocationsRequest req) =>
+        await DenyLocationDelete() ?? Merge(() => merges.Preview(req));
+
+    /// <summary>Merges the locations into <c>KeepId</c> and deletes the others. Irreversible (split a lane out to
+    /// undo part of it). Needs permission to delete locations too.</summary>
+    [HttpPost("merge")]
+    [RequirePermission(Permissions.LocationsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "LocationIds")]
+    public async Task<ActionResult<MergeLocationsPreviewDto>> MergeApply([FromBody] MergeLocationsRequest req)
+    {
+        if (await DenyLocationDelete() is { } denied) return denied;
+        return Merge(() => merges.Apply(req));
+    }
+
+    private ActionResult<MergeLocationsPreviewDto> Merge(Func<MergeLocationsPreviewDto> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (LocationMergeService.LocationMergeException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (LocationRuleException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (LocationNameTakenException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>A merge deletes locations, so it also needs <c>locations.delete</c>.</summary>
+    private async Task<ActionResult?> DenyLocationDelete()
+    {
+        var userId = AppAuthGate.CurrentUserId(HttpContext);
+        return userId is int id && await permissions.HasPermissionAsync(id, Permissions.LocationsDelete)
+            ? null
+            : StatusCode(StatusCodes.Status403Forbidden, new { error = "Merging deletes locations, which needs permission to delete locations." });
+    }
+
+    private LocationLanesDto LanesDto(int id)
+    {
+        var lanes = laneService.GetLanes(id);
+        var counts = laneService.CountBySection(id);
+        var byKey = counts.ToDictionary(c => StorageLane.NameKey(c.Section), c => c.Count);
+        var multi = lanes.Count >= 2;
+        return new LocationLanesDto
+        {
+            Lanes = lanes.Select(l => DtoMapping.ToDto(l,
+                multi ? byKey.GetValueOrDefault(StorageLane.NameKey(l.Name)) : counts.Sum(c => c.Count))).ToList(),
+            LegacySections = multi
+                ? []
+                : counts.Where(c => c.Section.Length > 0).OrderBy(c => c.Section, StringComparer.OrdinalIgnoreCase)
+                    .Select(c => new LegacySectionDto(c.Section, c.Count)).ToList(),
+        };
+    }
+
     private static bool DefaultSetsTooLong(IEnumerable<string>? sets) =>
         StorageContainer.JoinSetCodes(sets) is { Length: > StorageContainer.MaxDefaultSetsLength };
 
@@ -389,7 +553,7 @@ public sealed class LocationsController(
         {
             return ex.NotFound ? NotFound(new { error = ex.Message }) : BadRequest(new { error = ex.Message });
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }
@@ -429,7 +593,7 @@ public sealed class LocationsController(
         {
             return DeckSyncError(ex);
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }

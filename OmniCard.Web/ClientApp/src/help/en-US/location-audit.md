@@ -21,6 +21,8 @@ The audit page opens, titled *Audit: location name*. A banner reminds you that c
 
 ![A location page with the Audit button next to Import and Add card](location-audit-button.png)
 
+To audit just one lane of a box split into lanes, click the lane's chip on the location page, then choose **Audit this lane** in the **⋮** menu next to the chips. Only that lane's cards are checked: lane cards you don't scan are removed, new cards go into the lane, and the other lanes aren't touched. See [Lanes](help:locations#lanes).
+
 > [!NOTE]
 > The **Audit** button appears only if you are allowed to delete cards and can change the location's site. If you don't see it, ask an administrator for access.
 

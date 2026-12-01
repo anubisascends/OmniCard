@@ -77,6 +77,10 @@ import type {
   ListingDetailDto,
   LocationSearchMatchDto,
   LocationSummaryDto,
+  LocationLanesDto,
+  SetLocationLanesRequest,
+  MergeLocationsRequest,
+  MergeLocationsPreviewDto,
   BulkLocationCardFilterRequest,
   BulkLocationDeletePreviewDto,
   BulkLocationDeleteResultDto,
@@ -482,6 +486,18 @@ export const api = {
       body: JSON.stringify({ confirmation }),
     }),
   location: (id: number) => request<LocationSummaryDto>(`/api/locations/${id}`),
+  locationLanes: (id: number) => request<LocationLanesDto>(`/api/locations/${id}/lanes`),
+  locationSetLanes: (id: number, body: SetLocationLanesRequest) =>
+    request<LocationLanesDto>(`/api/locations/${id}/lanes`, { method: 'PUT', body: JSON.stringify(body) }),
+  locationSplitLane: (id: number, laneId: number, name: string | null) =>
+    request<LocationSummaryDto>(`/api/locations/${id}/lanes/${laneId}/split`, {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
+  locationsMergePreview: (body: MergeLocationsRequest) =>
+    request<MergeLocationsPreviewDto>('/api/locations/merge/preview', { method: 'POST', body: JSON.stringify(body) }),
+  locationsMerge: (body: MergeLocationsRequest) =>
+    request<MergeLocationsPreviewDto>('/api/locations/merge', { method: 'POST', body: JSON.stringify(body) }),
 
   // Sets
   sets: (game: string) => request<SetInfoDto[]>(`/api/sets${qs({ game })}`),
@@ -993,13 +1009,14 @@ export const api = {
     request<ImportUrlResultDto>('/api/import/url', { method: 'POST', body: JSON.stringify(body) }),
   /** All-or-nothing CSV import into one location (the Location view's Import). A rejected import
    *  throws an ApiError (422) whose body is a LocationImportFailureDto listing every problem. */
-  importCsvToLocation: (locationId: number, file: File) => {
+  importCsvToLocation: (locationId: number, file: File, lane: string | null = null) => {
     const form = new FormData();
     form.append('file', file);
+    if (lane) form.append('lane', lane);
     return postForm<LocationImportResultDto>(`/api/import/location/${locationId}/csv`, form);
   },
   /** All-or-nothing Moxfield/Archidekt deck import into one location (422 + LocationImportFailureDto on rejection). */
-  importUrlToLocation: (locationId: number, body: { url: string; condition: string }) =>
+  importUrlToLocation: (locationId: number, body: { url: string; condition: string; lane?: string | null }) =>
     request<LocationImportResultDto>(`/api/import/location/${locationId}/url`, {
       method: 'POST',
       body: JSON.stringify(body),
@@ -1219,10 +1236,23 @@ export const api = {
   // review. The Scan page leaves it off: its review already shows (and lets the user remove) rule tags.
   // `applyBuyList` counts the cards against the Buy List and sets wanted copies aside: the Scan page
   // turns it on; one-step adds leave it off, so a card added to a location stays there.
-  scanCommit: (containerId: number, items: ScanCommitItem[], applyTagRules = false, applyBuyList = false) =>
+  /** `lane`: the lane of a box split into lanes the cards go into (null = each card's own, else automatic). */
+  scanCommit: (
+    containerId: number,
+    items: ScanCommitItem[],
+    applyTagRules = false,
+    applyBuyList = false,
+    lane: string | null = null,
+  ) =>
     request<ScanCommitResultDto>('/api/scan/commit', {
       method: 'POST',
-      body: JSON.stringify({ containerId, items, applyTagRules, applyBuyList }),
+      body: JSON.stringify({ containerId, items, applyTagRules, applyBuyList, lane }),
+    }),
+  /** The automatic lane (lane rules first) each scanned, unsaved card would get in a box split into lanes. */
+  scanLaneSuggestions: (containerId: number, game: string, items: ScanTagRuleItem[]) =>
+    request<{ key: string; lane: string | null }[]>('/api/scan/lane-suggestions', {
+      method: 'POST',
+      body: JSON.stringify({ containerId, game, items }),
     }),
   /** Which scanned, not-yet-saved cards of one game are on its Buy List. */
   scanBuyList: (game: string, items: ScanTagRuleItem[]) =>
@@ -1272,10 +1302,11 @@ export const api = {
     ),
   // Location audit: the confirmed scans become the source of truth for the location (matched cards
   // kept, absent cards deleted, new cards added). Returns the per-bucket summary.
-  auditCommit: (containerId: number, items: ScanCommitItem[]) =>
+  /** `lane`: audit only that lane of a box split into lanes. */
+  auditCommit: (containerId: number, items: ScanCommitItem[], lane: string | null = null) =>
     request<AuditCommitResultDto>('/api/scan/audit-commit', {
       method: 'POST',
-      body: JSON.stringify({ containerId, items }),
+      body: JSON.stringify({ containerId, items, lane }),
     }),
 
   // Scan batches: images dropped in a watched folder, matched in the background. Changing a batch's
@@ -1300,10 +1331,10 @@ export const api = {
     }),
   scanBatchRematch: (id: number, itemIds: number[]) =>
     request<void>(`/api/scan/batches/${id}/items/rematch`, { method: 'POST', body: JSON.stringify({ itemIds }) }),
-  scanBatchCommit: (id: number, containerId: number, itemIds: number[]) =>
+  scanBatchCommit: (id: number, containerId: number, itemIds: number[], lane: string | null = null) =>
     request<ScanBatchCommitResultDto>(`/api/scan/batches/${id}/commit`, {
       method: 'POST',
-      body: JSON.stringify({ containerId, itemIds }),
+      body: JSON.stringify({ containerId, itemIds, lane }),
     }),
   scanBatchDiscard: (id: number) => request<void>(`/api/scan/batches/${id}/discard`, { method: 'POST' }),
   // Save the Scan page's scans as a batch: start (hidden, claimed by you), one upload per image, then
