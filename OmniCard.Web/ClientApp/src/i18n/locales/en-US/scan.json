@@ -1,5 +1,10 @@
 {
   "scan": {
+    "lanes": {
+      "chip": "Lane {{lane}}",
+      "label": "Lane",
+      "automaticWith": "Automatic ({{lane}})"
+    },
     "title": "Scan cards",
     "intro": "Upload photos or scans of cards. Each image is matched against the selected game's catalog on the server; review the matches, correct any that are wrong, then add them to a location.",
     "status": {

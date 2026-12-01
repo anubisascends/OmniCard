@@ -345,6 +345,20 @@ public sealed class CardScanController(
         return Ok(tagRules.EvaluateScanItems(game, request.Items));
     }
 
+    /// <summary>The lane each scanned, not-yet-saved card would get in a box split into lanes when none is chosen
+    /// (the first lane whose rule matches, else the first that takes the game); null when the location has no
+    /// lanes. Lets the Scan page show the lanes during review.</summary>
+    [HttpPost("lane-suggestions")]
+    [RequirePermission(Permissions.ScanView, Permissions.IntakeQuote)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Location = "ContainerId")]
+    public ActionResult<IReadOnlyList<ScanLaneSuggestionDto>> LaneSuggestions([FromBody] ScanLaneSuggestionsRequest request)
+    {
+        if (LocationsController.ParseGame(request.Game) is not { } game)
+            return BadRequest(new { error = $"Unknown game '{request.Game}'" });
+        var lanes = binderCards.SuggestLanes(request.ContainerId, game, request.Items);
+        return Ok(request.Items.Select((item, i) => new ScanLaneSuggestionDto(item.Key, lanes[i])).ToList());
+    }
+
     /// <summary>Export staged scans to CSV (or a zip of several formats) WITHOUT adding them to the
     /// collection — for scanning cards on video, or handing a list to another app, while keeping the
     /// option to commit them later. Nothing is written to the database. Each item is expanded to one row

@@ -382,6 +382,77 @@ public class StorageLanesTests : IDisposable
         Assert.Equal(("1", "2"), (Get(ids[0]).Section, Get(ids[1]).Section));
     }
 
+    // --- lane rules ---
+
+    /// <summary>Lane 1 takes MH3 cards by rule, lane 2 has no rule (the fallback), lane 3 takes BLB by rule.</summary>
+    private void SplitWithRules() =>
+        _lanes.SetLanes(_boxId,
+        [
+            new LaneSpec(0, "1", CardGame.Mtg, RuleQuery: "set:mh3"),
+            new LaneSpec(null, "2", CardGame.Mtg),
+            new LaneSpec(null, "3", CardGame.Mtg, RuleQuery: "set:blb"),
+        ]);
+
+    private static CollectionCard Card(string name, string set, string? section = null) => new()
+    {
+        Game = CardGame.Mtg, GameCardId = name.ToLowerInvariant(), Name = name, SetCode = set, Section = section,
+    };
+
+    [Fact]
+    public void NewCards_GoToTheFirstLaneWhoseRuleMatches_ElseTheFirstLaneWithoutARule()
+    {
+        SplitWithRules();
+
+        var ids = _cards.AddScannedLots(
+            new[] { Card("A", "MH3"), Card("B", "BLB"), Card("C", "DSK"), Card("D", "BLB", section: "1") }
+                .Select(c => { c.ContainerId = _boxId; return c; }).ToList());
+
+        Assert.Equal(["1", "3", "2", "1"], ids.Select(id => Get(id).Section));
+    }
+
+    [Fact]
+    public void ImportedCards_FollowLaneRules_UnlessTheFileNamesALane()
+    {
+        SplitWithRules();
+
+        var ids = _cards.ImportCollectionCardLots(
+            new[] { Card("A", "BLB"), Card("B", "MH3", section: "2") }
+                .Select(c => { c.ContainerId = _boxId; return c; }).ToList(), skipDuplicates: false);
+
+        Assert.Equal(["3", "2"], ids.Select(id => Get(id).Section));
+    }
+
+    [Fact]
+    public void MovedCards_DontUseLaneRules()
+    {
+        SplitWithRules();
+        var lot = Lot("Bloomburrow card", null, setCode: "BLB");
+
+        _cards.MoveCardsToContainer([lot], _boxId);
+
+        Assert.Equal("2", Get(lot).Section);
+    }
+
+    [Fact]
+    public void ScanReview_IsToldEachCardsAutomaticLane()
+    {
+        SplitWithRules();
+        var items = new[] { ("k1", "MH3"), ("k2", "DSK") }
+            .Select(x => new ScanTagRuleItem { Key = x.Item1, GameCardId = x.Item1, Name = x.Item1, SetCode = x.Item2 })
+            .ToList();
+
+        Assert.Equal(["1", "2"], _cards.SuggestLanes(_boxId, CardGame.Mtg, items));
+        Assert.Equal([null, null], _cards.SuggestLanes(_deckId, CardGame.Mtg, items));
+    }
+
+    [Fact]
+    public void LaneRules_UseTheStrictRuleSyntax()
+    {
+        Assert.Empty(LaneRules.Validate(CardGame.Mtg, "set:mh3 r:rare", null));
+        Assert.NotEmpty(LaneRules.Validate(CardGame.Mtg, "lane:2", null));
+        Assert.NotEmpty(LaneRules.Validate(CardGame.Mtg, "frobnicate:yes", null));
+    }
+
     [Fact]
     public void EditingACopyInPlace_KeepsItsLane()
     {
