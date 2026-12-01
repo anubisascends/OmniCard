@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, useLocation, useNavigate, Link as RouterLink } from 'react-router-dom';
+import { useParams, useLocation, useNavigate, useSearchParams, Link as RouterLink } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Box,
@@ -38,7 +38,7 @@ import { DeckBoxPanel } from '../components/DeckBoxPanel';
 import { DeckReturnDialog } from '../components/dialogs/DeckReturnDialog';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
 import { LocationCardFilterPanel } from '../components/LocationCardFilterPanel';
-import { useDefaultSets } from '../components/locationCardFilter';
+import { combineQueries, laneQuery, useDefaultSets } from '../components/locationCardFilter';
 import { DeckStackView } from '../components/deckstack/DeckStackView';
 import { SearchBox } from '../components/SearchBox';
 import { SavedViewPicker } from '../components/views/SavedViewPicker';
@@ -79,12 +79,34 @@ export function LocationDetailPage() {
   const canWrite = locQuery.data?.canWrite !== false;
   // A location fixed to a game (every deck box, any binder/box given one) forces it onto the add dialog,
   // which starts on the location's default sets.
-  const fixedGame = locQuery.data?.game ?? undefined;
-  const defaultSets = useDefaultSets(fixedGame, locQuery.data?.defaultSets);
+  // A box split into lanes can be narrowed to one lane (`?lane=2`, so a lane label's QR code lands there).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const lanes = locQuery.data?.lanes ?? [];
+  const laneParam = searchParams.get('lane');
+  const selectedLane =
+    lanes.length >= 2 && laneParam != null
+      ? lanes.find((l) => l.name.toUpperCase() === laneParam.toUpperCase()) ?? null
+      : null;
+  const setLane = (name: string | null) =>
+    setSearchParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        if (name) next.set('lane', name);
+        else next.delete('lane');
+        return next;
+      },
+      { replace: true },
+    );
+  const scopeQuery = selectedLane ? laneQuery(selectedLane.name) : '';
+  // With a lane chosen, Add card follows that lane's game and sets.
+  const fixedGame = (selectedLane ? selectedLane.game : locQuery.data?.game) ?? undefined;
+  const defaultSets = useDefaultSets(fixedGame, selectedLane ? selectedLane.defaultSets : locQuery.data?.defaultSets);
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ['location', locationId] });
     qc.invalidateQueries({ queryKey: ['locations'] });
     qc.invalidateQueries({ queryKey: ['location-outside-sets', locationId] });
+    qc.invalidateQueries({ queryKey: ['location-lanes', locationId] });
+    qc.invalidateQueries({ queryKey: ['collection'] });
   };
 
   // Header actions besides Add card: outlined buttons, or a ⋮ menu on a phone.
@@ -200,6 +222,8 @@ export function LocationDetailPage() {
             setSearch(q);
             sv.setState({ q });
           }}
+          lane={selectedLane?.name ?? null}
+          onLaneChange={setLane}
         />
       )}
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
@@ -226,7 +250,7 @@ export function LocationDetailPage() {
         <DeckStackView
           containerId={locationId}
           game={game}
-          q={sv.state.q}
+          q={combineQueries(scopeQuery, sv.state.q)}
           groupMode={sv.state.groupBy ?? 'type'}
           onGroupModeChange={(groupBy) => sv.setState({ groupBy })}
         />
@@ -234,6 +258,8 @@ export function LocationDetailPage() {
         <CardTable
           game={game}
           containerId={locationId}
+          scopeQuery={scopeQuery}
+          lanes={lanes}
           view={sv.state}
           onViewChange={sv.setState}
           extraSelectionActions={
@@ -271,7 +297,7 @@ export function LocationDetailPage() {
       />
       <PrintLabelsDialog
         open={labelsOpen}
-        request={{ containerId: locationId, game, q: sv.state.q }}
+        request={{ containerId: locationId, game, q: combineQueries(scopeQuery, sv.state.q) }}
         title={t('labels.printDialog.titleLocation', { name: locQuery.data?.name ?? t('locations.detail.thisLocation') })}
         onClose={() => setLabelsOpen(false)}
       />

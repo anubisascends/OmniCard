@@ -495,6 +495,22 @@ function buildColumns(
       headerName: t('common.labels.type'),
       width: 200,
       renderCell: (p) => {
+        // A box split into lanes shows its lane count, and its lanes' games under it.
+        if (p.row.lanes?.length >= 2) {
+          const games = [...new Set(p.row.lanes.map((l) => l.game))];
+          return (
+            <Stack spacing={0} sx={{ lineHeight: 1.2 }}>
+              <Typography variant="body2" noWrap>
+                {`${p.row.type} · ${t('locations.lanes.count', { count: p.row.lanes.length, countText: num(p.row.lanes.length) })}`}
+              </Typography>
+              {games.some((g) => g) && (
+                <Typography variant="caption" color="text.secondary" noWrap>
+                  {games.map((g) => (g ? gameLabel(g) : t('locations.cardFilter.anyGame'))).join(', ')}
+                </Typography>
+              )}
+            </Stack>
+          );
+        }
         // A location fixed to a game shows it under the type; deck boxes add their deck type.
         if (p.row.game || (p.row.type === 'Deck Box' && p.row.deckTypeName)) {
           const bits =

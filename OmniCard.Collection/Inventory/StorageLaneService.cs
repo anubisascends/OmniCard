@@ -53,16 +53,19 @@ public sealed class StorageLaneService(IDbContextFactory<OmniCardDbContext> dbCo
         DefaultSets = container.DefaultSets,
     };
 
-    /// <summary>Copies per lane name key (only for a location with lanes), for the editor's counts.</summary>
-    public IReadOnlyDictionary<string, int> CountByLane(int containerId)
+    /// <summary>Card rows (lots) per section text of the location's singles — per lane name key for a location
+    /// with lanes, per free-text section otherwise (null/blank = "").</summary>
+    public IReadOnlyList<(string Section, int Count)> CountBySection(int containerId)
     {
         using var context = dbContextFactory.CreateDbContext();
         return context.Lots.AsNoTracking()
             .Where(l => l.LocationId == containerId && l.Product.Category == ProductCategory.Single)
-            .Select(l => new { l.Section, l.Quantity })
+            .GroupBy(l => l.Section)
+            .Select(g => new { g.Key, Count = g.Count() })
             .AsEnumerable()
-            .GroupBy(l => StorageLane.NameKey(l.Section))
-            .ToDictionary(g => g.Key, g => g.Sum(l => Math.Max(1, l.Quantity)));
+            .GroupBy(x => StorageLane.NameKey(x.Key))
+            .Select(g => (Section: g.Select(x => (x.Key ?? "").Trim()).First(), Count: g.Sum(x => x.Count)))
+            .ToList();
     }
 
     /// <summary>
@@ -232,6 +235,8 @@ public sealed class StorageLaneService(IDbContextFactory<OmniCardDbContext> dbCo
             var name = (lane.Name ?? "").Trim();
             if (name.Length == 0)
                 throw new InvalidOperationException("Every lane needs a name.");
+            if (name.Contains('"'))
+                throw new InvalidOperationException("Lane names can't contain quotation marks.");
             if (name.Length > StorageLane.MaxNameLength)
                 throw new InvalidOperationException($"Lane names can be at most {StorageLane.MaxNameLength} characters.");
             if (!seen.Add(StorageLane.NameKey(name)))

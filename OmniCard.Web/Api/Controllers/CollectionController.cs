@@ -124,6 +124,7 @@ public sealed class CollectionController(
         "quantity" => "quantity",
         "marketprice" => "marketprice",
         "containername" => "containername",
+        "section" => "section",
         _ => "name",
     };
 
@@ -144,6 +145,7 @@ public sealed class CollectionController(
             "language" => c => c.Language,
             "isfoil" => c => c.IsFoil,
             "containername" => c => c.Container?.Name,
+            "section" => c => c.Section,
             _ => c => c.Name,
         };
         var primary = desc ? rows.OrderByDescending(key) : rows.OrderBy(key);
@@ -183,6 +185,7 @@ public sealed class CollectionController(
             "isfoil" => Dir(query, c => c.IsFoil, desc),
             "quantity" => Dir(query, c => c.Quantity, desc),
             "containername" => Dir(query, c => c.Container != null ? c.Container.Name : null, desc),
+            "section" => Dir(query, c => c.Section, desc),
             _ => Dir(query, c => c.Name, desc),
         };
         var ordered = keyed.ThenBy(c => c.Name).ThenBy(c => c.SetCode).ThenBy(c => c.Number).ThenBy(c => c.Id);

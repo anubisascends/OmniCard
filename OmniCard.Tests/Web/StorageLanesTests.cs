@@ -55,7 +55,8 @@ public class StorageLanesTests : IDisposable
 
     public void Dispose() => _conn.Dispose();
 
-    private int Lot(string name, int? locationId, CardGame game = CardGame.Mtg, string? section = null, int quantity = 1)
+    private int Lot(string name, int? locationId, CardGame game = CardGame.Mtg, string? section = null, int quantity = 1,
+        string setCode = "SET")
     {
         using var ctx = new OmniCardDbContext(_opts);
         var product = ctx.Products.FirstOrDefault(p => p.Name == name && p.Game == game);
@@ -63,7 +64,7 @@ public class StorageLanesTests : IDisposable
         {
             product = new Product
             {
-                Game = game, Category = ProductCategory.Single, Name = name, SetCode = "SET", CollectorNumber = "1",
+                Game = game, Category = ProductCategory.Single, Name = name, SetCode = setCode, CollectorNumber = "1",
                 GameCardId = name.Replace(" ", "").ToLowerInvariant(),
             };
             ctx.Products.Add(product);
@@ -440,6 +441,92 @@ public class StorageLanesTests : IDisposable
             .Select(c => c.Name).AsEnumerable().Order().ToArray();
 
         Assert.Equal(expected.Order(), names);
+    }
+
+    [Fact]
+    public void LaneSearch_TakesQuotedNames_AndFindsEachLanesCardsOutsideItsOwnSets()
+    {
+        _lanes.SetLanes(_boxId,
+        [
+            new LaneSpec(0, "Top row", CardGame.Mtg, ["mh3"]),
+            new LaneSpec(null, "2", CardGame.Mtg, ["blb"]),
+        ]);
+        Lot("In top", _boxId, section: "Top row", setCode: "MH3");
+        Lot("Stray top", _boxId, section: "Top row", setCode: "BLB");
+        Lot("In two", _boxId, section: "2", setCode: "BLB");
+        Lot("Stray two", _boxId, section: "2", setCode: "MH3");
+
+        using var ctx = new OmniCardDbContext(_opts);
+        string[] Find(string q) => CollectionQueryBuilder.BuildFilteredQuery(ctx, q, null, null, null)
+            .Select(c => c.Name).AsEnumerable().Order().ToArray();
+
+        Assert.Equal(["In top", "Stray top"], Find("lane:\"Top row\""));
+        // The Location page's per-lane "outside its default sets" search.
+        Assert.Equal(["Stray top", "Stray two"], Find("(lane:\"Top row\" -set:mh3) or (lane:\"2\" -set:blb)"));
+    }
+
+    [Fact]
+    public void LaneNames_CantContainQuotationMarks()
+    {
+        Assert.Throws<InvalidOperationException>(() => Split("1", "Row \"A\""));
+    }
+
+    [Fact]
+    public void CountBySection_CountsCardRowsPerLane()
+    {
+        Split("1", "2");
+        Lot("A", _boxId, section: "1", quantity: 3);
+        Lot("B", _boxId, section: "1");
+        Lot("C", _boxId, section: "2");
+
+        var counts = _lanes.CountBySection(_boxId).ToDictionary(c => c.Section, c => c.Count);
+
+        Assert.Equal(2, counts["1"]);
+        Assert.Equal(1, counts["2"]);
+    }
+
+    [Fact]
+    public async Task LocationOverview_CarriesLanesWithCounts_AndTheGameFilterLooksAtEachLane()
+    {
+        _lanes.SetLanes(_boxId,
+        [
+            new LaneSpec(0, "1", CardGame.Mtg),
+            new LaneSpec(null, "2", CardGame.Pokemon),
+        ]);
+        Lot("Sol Ring", _boxId, section: "1");
+        Lot("Pikachu", _boxId, CardGame.Pokemon, section: "2");
+        var service = Overview();
+
+        var all = (await service.GetLocationOverviewsAsync()).Single(s => s.Container.Id == _boxId);
+        Assert.Equal(["1", "2"], all.Lanes.Select(l => l.Name));
+        Assert.Equal(1, all.LaneCardCounts["1"]);
+        Assert.Equal(1, all.LaneCardCounts["2"]);
+
+        // A mixed box shows for a game one of its lanes takes, not for another.
+        Assert.Contains(await service.GetLocationOverviewsAsync(CardGame.Pokemon), s => s.Container.Id == _boxId);
+        Assert.DoesNotContain(await service.GetLocationOverviewsAsync(CardGame.Lorcana), s => s.Container.Id == _boxId);
+    }
+
+    [Fact]
+    public void GroupingByLane_OrdersNumberedLanesByNumber()
+    {
+        var keys = new[] { "10", "2", "Top" }
+            .Select(s => CollectionGrouping.KeyOf("section", new CollectionCard { Section = s }))
+            .OrderBy(k => k.Rank).Select(k => k.Key);
+
+        Assert.Equal(["2", "10", "Top"], keys);
+    }
+
+    private CollectionQueryService Overview()
+    {
+        var games = new Moq.Mock<OmniCard.Shared.Games.ICardGameService>();
+        games.Setup(g => g.GetCurrentPrices(Moq.It.IsAny<IEnumerable<string>>(), Moq.It.IsAny<bool>()))
+            .Returns(new Dictionary<string, decimal>());
+        var cards = new Moq.Mock<ICardService>();
+        cards.Setup(c => c.GetGameService(Moq.It.IsAny<CardGame>())).Returns(games.Object);
+        var factory = new Factory(_opts);
+        return new CollectionQueryService(factory, _containers, cards.Object,
+            new OmniCard.Collection.Sales.ListingService(factory, new Moq.Mock<OmniCard.Shared.Sales.ISalesSettingsService>().Object));
     }
 
     private sealed class Factory(DbContextOptions<OmniCardDbContext> options) : IDbContextFactory<OmniCardDbContext>

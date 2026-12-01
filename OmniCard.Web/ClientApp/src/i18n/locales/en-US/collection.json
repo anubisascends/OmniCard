@@ -2,6 +2,7 @@
   "collection": {
     "title": "Collection",
     "columns": {
+      "lane": "Lane",
       "number": "No.",
       "condition": "Cond",
       "language": "Lang",
@@ -51,6 +52,7 @@
       "nonFoil": "Non-foil",
       "notListed": "Not listed",
       "noLocation": "No location",
+      "noLane": "No lane",
       "selectGroup": "Select every card in this group",
       "deselectGroup": "Clear the selection in this group",
       "selectGroupFailed": "Couldn't load this group's cards to select them.",
@@ -62,6 +64,7 @@
         "isFoil": "Foil",
         "game": "Game",
         "containerName": "Location",
+        "section": "Lane",
         "listingStatus": "Listing status"
       }
     },
@@ -128,6 +131,7 @@
     "selectedCount_one": "{{count}} card selected",
     "selectedCount_other": "{{count}} cards selected",
     "moveTo": "Move to…",
+    "moveToLane": "Move to lane",
     "bulkEdit": "Bulk edit",
     "listForSale": "List for sale",
     "exportCsv": "Export CSV",
