@@ -471,6 +471,60 @@ public class StorageLanesTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => Split("1", "Row \"A\""));
     }
 
+    // --- split a lane out ---
+
+    [Fact]
+    public void SplittingALaneOut_MakesALocationWithItsGameSetsCards_AndDeckOrigins()
+    {
+        var lanes = _lanes.SetLanes(_boxId,
+        [
+            new LaneSpec(0, "1", CardGame.Mtg),
+            new LaneSpec(null, "2", CardGame.Mtg, ["mh3"]),
+            new LaneSpec(null, "3", CardGame.Mtg),
+        ]);
+        var inTwo = Lot("In two", _boxId, section: "2");
+        var inOne = Lot("In one", _boxId, section: "1");
+        var fromTwo = Lot("From two", _deckId);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var lot = ctx.Lots.Single(l => l.Id == fromTwo);
+            (lot.OriginLocationId, lot.OriginSection) = (_boxId, "2");
+            ctx.SaveChanges();
+        }
+
+        var created = _lanes.SplitOut(_boxId, lanes[1].Id, null);
+
+        Assert.Equal(("Red Box 2", ContainerType.Box, CardGame.Mtg, "mh3"),
+            (created.Name, created.ContainerType, created.Game, created.DefaultSets));
+        Assert.Equal((created.Id, (string?)null), (Get(inTwo).LocationId!.Value, Get(inTwo).Section));
+        Assert.Equal((_boxId, "1"), (Get(inOne).LocationId!.Value, Get(inOne).Section));
+        Assert.Equal((created.Id, (string?)null), (Get(fromTwo).OriginLocationId!.Value, Get(fromTwo).OriginSection));
+        Assert.Equal(["1", "3"], _lanes.GetLanes(_boxId).Select(l => l.Name));
+    }
+
+    [Fact]
+    public void SplittingOutTheSecondOfTwoLanes_LeavesTheBoxWithoutLanes()
+    {
+        var lanes = _lanes.SetLanes(_boxId, [new LaneSpec(0, "1", CardGame.Mtg, ["blb"]), new LaneSpec(null, "2")]);
+        var inOne = Lot("In one", _boxId, section: "1");
+
+        _lanes.SplitOut(_boxId, lanes[1].Id, "Spare box");
+
+        Assert.Equal(0, RowCount(_boxId));
+        Assert.Null(Get(inOne).Section);
+        Assert.Equal((CardGame.Mtg, "blb"), (Box().Game, Box().DefaultSets));
+    }
+
+    [Fact]
+    public void SplittingOut_RefusesATakenName()
+    {
+        var lanes = Split("1", "2");
+        _containers.Create("Spare box", ContainerType.Box);
+
+        Assert.Throws<LocationNameTakenException>(() => _lanes.SplitOut(_boxId, lanes[1].Id, "Spare box"));
+        Assert.Equal(2, RowCount(_boxId));
+    }
+
     [Fact]
     public void CountBySection_CountsCardRowsPerLane()
     {

@@ -177,6 +177,9 @@ public sealed record SetLocationLanesRequest
 
 public sealed record LaneMoveDto(int FromLaneId, int ToIndex);
 
+/// <summary>Move a lane out to its own location; <see cref="Name"/> null = "Box Lane".</summary>
+public sealed record SplitLaneRequest(string? Name);
+
 /// <summary>One lane (or whole location without lanes, <see cref="LaneId"/> 0) of a location being merged, and the
 /// lane of the merged location it becomes. Rows naming the same lane combine.</summary>
 public sealed record MergeLaneSourceDto

@@ -489,6 +489,11 @@ export const api = {
   locationLanes: (id: number) => request<LocationLanesDto>(`/api/locations/${id}/lanes`),
   locationSetLanes: (id: number, body: SetLocationLanesRequest) =>
     request<LocationLanesDto>(`/api/locations/${id}/lanes`, { method: 'PUT', body: JSON.stringify(body) }),
+  locationSplitLane: (id: number, laneId: number, name: string | null) =>
+    request<LocationSummaryDto>(`/api/locations/${id}/lanes/${laneId}/split`, {
+      method: 'POST',
+      body: JSON.stringify({ name }),
+    }),
   locationsMergePreview: (body: MergeLocationsRequest) =>
     request<MergeLocationsPreviewDto>('/api/locations/merge/preview', { method: 'POST', body: JSON.stringify(body) }),
   locationsMerge: (body: MergeLocationsRequest) =>
