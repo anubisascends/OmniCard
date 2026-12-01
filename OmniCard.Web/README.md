@@ -613,6 +613,31 @@ House, and Partner's account doesn't see the children's own site.
   `PUT /api/locations/{id}/site`; `siteId` query param on `GET /api/locations`, `GET /api/collection`
   and `GET /api/export/collection`; `siteId` on `POST /api/locations`.
 
+## Box lanes + merging locations
+
+A **box** or **display case** can be split into named **lanes** (the rows of a long box). Each lane has its
+own game (a hard rule) and default sets (a search default), and an optional **rule** — a strict
+collection search (tag-rule syntax) that sends matching *new* cards (scans, imports, Add card) to it.
+A copy's lane is its `InventoryLot.Section`, so it already appears on pick lists, fulfillment, deck
+put-back reports, the kiosk queue and CSV import/export. A location with one lane stores no
+`StorageLane` rows and behaves exactly as before. Applied by the `AddStorageLanes` migration.
+
+- **Placement.** Every card-in path asks `LanePlacer.SectionFor` for the copy's lane: a chosen lane must
+  exist and take the game (409 otherwise); none = **Automatic** — the first lane whose rule matches, else
+  the first rule-less lane that takes the game. A copy of a multi-lane location is never laneless.
+- **Location page:** lane chips (`?lane=` narrows the list, Add card and Import), a **Lane** column,
+  **Group by ▸ Lane**, **Move to lane**, lane labels (QR → the lane's view), **Audit this lane** and
+  **Move to its own location…**. Search: `lane:2` (exact name).
+- **Merge** (Locations ▸ Select ▸ **Merge…**): folds 2+ boxes / display cases of one site into one kept
+  location, each source (or each lane of a source) becoming a lane. Cards, sealed lots, deck origins,
+  listings, intakes, scan batches, saved views and the kiosk / for-sale / intake / Buy List set-aside /
+  scan-folder settings are repointed to the kept location; the others are deleted. Needs
+  `locations.edit` + `locations.delete`. Irreversible — move a lane out to undo part of it.
+- API: `GET|PUT /api/locations/{id}/lanes`, `POST /api/locations/{id}/lanes/{laneId}/split`,
+  `POST /api/locations/merge/preview` + `/merge`, `POST /api/scan/lane-suggestions`; `lane` on
+  `POST /api/scan/commit`, `/api/scan/batches/{id}/commit`, `/api/scan/audit-commit`, the location CSV
+  (form field) and URL imports.
+
 ## Saved views
 
 The Collection page and every location page have a **view button** beside the search box that saves
