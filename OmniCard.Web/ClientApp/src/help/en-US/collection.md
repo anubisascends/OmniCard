@@ -136,10 +136,17 @@ Moving a card with **Change** takes effect when you click **Save**. Tags you add
 
 When you click **Change** (or **Move to…** for several cards), the location picker opens.
 
-- The locations you picked most recently are listed first, under **Recent**. The rest are grouped by type, and the group name stays at the top as you scroll.
-- Type in **Search locations…** to filter the list.
+- The locations you picked most recently are listed first, under **Recent**, then the ones you starred, under **Favorites**. The rest are grouped by type, and the group name stays at the top as you scroll.
+- Hover over a location and click its star to add it to **Favorites**. Click the star again to remove it.
+- Click a group's name to collapse or expand it. OmniCard remembers which groups you collapsed.
+- Type in **Search locations…** to filter the list. Every word you type must appear, in any order, in the location's name, site, game, type or lane names, so `red 3` finds "Box 3 – Red". The best name matches are listed first, under **Matches**.
+- Click the **Filters** button next to the search box to narrow the list by **Type**, **Game** (**Any game** is the locations that take every game) and, if you have more than one site, **Site**. Click a chip again, or click **Clear filters**, to remove a filter. With more than one site you can also choose **Group by** **Type** or **Site**.
 - Click a location to choose it. Or, from the search box, use the Up and Down arrow keys (or Page Up and Page Down) to move the highlight and press Enter to choose. The first location is highlighted when the picker opens, so pressing Enter right away picks the one you used last.
 - Click **New location** to create one without leaving the picker. Enter a **New location name**, choose the type (and the site, if you can add to more than one), then click **Create & select**. A new deck box also needs its game.
+
+![The location picker with Recent and Favorites at the top, the filter chips open and a star on the highlighted row](location-picker.png)
+
+![Searching "box shop" lists the two boxes at Main Street Shop under Matches, with the first one highlighted](location-picker-search.png)
 
 Locations that can't take the cards, such as a deck box for a different game, are hidden. Click **Show … unavailable locations** at the bottom of the list to see them greyed out. For more about locations and sites, see [Locations](help:locations) and [Deck boxes](help:deck-boxes).
 
