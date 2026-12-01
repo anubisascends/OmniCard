@@ -2031,6 +2031,8 @@ export interface ScanPageProps {
   auditMode?: boolean;
   /** Called with the audit summary after a successful audit commit. */
   onAuditCommitted?: (result: AuditCommitResultDto) => void;
+  /** Audit only this lane of a box split into lanes (its copies are reconciled; new ones go into it). */
+  auditLane?: string | null;
   /** Review a background scan batch instead of local uploads (see ScanBatchPage). */
   batch?: ScanBatchMode;
   /** Scan a seller's cards for an intake quote instead of adding them to a location (see IntakePage). */
@@ -2068,7 +2070,14 @@ export interface ScanBatchMode {
   onClosed: () => void;
 }
 
-export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitted, batch, intake }: ScanPageProps = {}) {
+export function ScanPage({
+  lockedContainerId,
+  auditMode = false,
+  onAuditCommitted,
+  auditLane = null,
+  batch,
+  intake,
+}: ScanPageProps = {}) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
@@ -2289,7 +2298,7 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
       try {
         // Audit mode reconciles the whole location against the scan in one step: it can't be split.
         if (auditMode) {
-          const res = await api.auditCommit(cid, toCommit.map((it) => toCommitItem(it, game)));
+          const res = await api.auditCommit(cid, toCommit.map((it) => toCommitItem(it, game)), auditLane);
           const keys = new Set(toCommit.map((it) => it.key));
           dropItems((it) => keys.has(it.key));
           return res;
@@ -2544,8 +2553,15 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
     () =>
       isBatch
         ? null
-        : new ScanSessionStore<ScanItem>(auditMode ? `audit-${lockedContainerId}` : isIntake ? 'intake' : 'scan'),
-    [auditMode, lockedContainerId, isBatch, isIntake],
+        : new ScanSessionStore<ScanItem>(
+            // Each location's (and each lane's) audit keeps its own session.
+            auditMode
+              ? `audit-${lockedContainerId}${auditLane ? `-lane-${auditLane}` : ''}`
+              : isIntake
+                ? 'intake'
+                : 'scan',
+          ),
+    [auditMode, lockedContainerId, auditLane, isBatch, isIntake],
   );
   const restoreDone = useRef(false);
   const [restoredKeys, setRestoredKeys] = useState<Set<string>>(new Set());

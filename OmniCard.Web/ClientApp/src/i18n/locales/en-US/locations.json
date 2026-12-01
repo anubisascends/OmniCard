@@ -67,6 +67,15 @@
       "count_other": "{{countText}} lanes",
       "chipsLabel": "Lanes:",
       "actions": "Actions for lane {{name}}",
+      "auditLane": "Audit this lane",
+      "labels": {
+        "button": "Lane labels",
+        "one": "Print this lane's label",
+        "title": "Lane labels for \"{{name}}\"",
+        "help": "One label per lane: its name, the box's name, its game and a QR code that opens this location on that lane. The labels use the sheet layout of the label template you pick.",
+        "sheet": "Label sheet",
+        "linkBaseHelp": "The QR codes open this address followed by /location/…. Use an address your phone can reach."
+      },
       "split_out": {
         "menu": "Move to its own location…",
         "title": "Move lane \"{{name}}\" to its own location",
