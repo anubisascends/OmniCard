@@ -429,7 +429,8 @@ public sealed class WebBinderCardService
     /// cards scanned but not previously present are <b>added</b> as new lots; cards expected at the
     /// location but not scanned are <b>not found</b> and their lots are deleted. Quantities are
     /// reconciled per identity. Only single-card lots participate (sealed product is untouched).</summary>
-    public AuditReconcileResult ReconcileLocationAudit(int containerId, IReadOnlyList<CollectionCard> scanned)
+    public AuditReconcileResult ReconcileLocationAudit(int containerId, IReadOnlyList<CollectionCard> scanned,
+        string? lane = null)
     {
         using var context = _dbFactory.CreateDbContext();
 
@@ -441,6 +442,19 @@ public sealed class WebBinderCardService
             .Include(l => l.Product)
             .Where(l => l.LocationId == containerId && l.Product.Category == ProductCategory.Single)
             .ToList();
+
+        // A per-lane audit only reconciles that lane's copies (a copy without a valid lane counts as the first
+        // lane's), and the copies it finds go into it.
+        StorageLane? auditLane = null;
+        if (!string.IsNullOrWhiteSpace(lane) && lanes.Load(containerId) is { HasLanes: true } target)
+        {
+            auditLane = target.FindLane(lane)
+                ?? throw new LaneNotFoundException($"\"{target.Name}\" has no lane named \"{lane.Trim()}\".");
+            foreach (var game in scanned.Select(c => c.Game).Distinct())
+                if (!auditLane.Accepts(game))
+                    throw new LocationGameMismatchException(LanePlacer.LaneLabel(target, auditLane), auditLane.Game!.Value, game);
+            expectedLots = expectedLots.Where(l => (target.FindLane(l.Section) ?? target.Lanes[0]).Id == auditLane.Id).ToList();
+        }
 
         var expectedByKey = new Dictionary<string, List<InventoryLot>>();
         foreach (var lot in expectedLots)
@@ -514,7 +528,7 @@ public sealed class WebBinderCardService
                     skip = 0;
                     var lot = BuildLot(context, cache, item);
                     lot.Quantity = addQ;
-                    lot.Section = lanes.SectionFor(containerId, item.Game, item.Section);
+                    lot.Section = lanes.SectionFor(containerId, item.Game, item.Section ?? auditLane?.Name);
                     context.Lots.Add(lot);
                     addedLots.Add((key, lot));
                     addedForKey += addQ;

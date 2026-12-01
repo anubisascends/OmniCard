@@ -382,6 +382,36 @@ public class StorageLanesTests : IDisposable
         Assert.Equal(("1", "2"), (Get(ids[0]).Section, Get(ids[1]).Section));
     }
 
+    // --- per-lane audit ---
+
+    [Fact]
+    public void ALaneAudit_ReconcilesOnlyThatLane_AndAddsNewCardsToIt()
+    {
+        Split("1", "2");
+        var keptInTwo = Lot("Kept", _boxId, section: "2");
+        var goneFromTwo = Lot("Gone", _boxId, section: "2");
+        var inOne = Lot("Other lane", _boxId, section: "1");
+
+        var result = _cards.ReconcileLocationAudit(_boxId,
+        [
+            new CollectionCard { Game = CardGame.Mtg, GameCardId = "kept", Name = "Kept", SetCode = "SET", Number = "1", Quantity = 1 },
+            new CollectionCard { Game = CardGame.Mtg, GameCardId = "found", Name = "Found", SetCode = "SET", Number = "1", Quantity = 1, ContainerId = _boxId },
+        ], lane: "2");
+
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.True(ctx.Lots.Any(l => l.Id == keptInTwo));
+        Assert.False(ctx.Lots.Any(l => l.Id == goneFromTwo));
+        Assert.True(ctx.Lots.Any(l => l.Id == inOne));
+        Assert.Equal("2", Get(Assert.Single(result.AddedLots).LotId).Section);
+    }
+
+    [Fact]
+    public void ALaneAudit_OfAnUnknownLane_IsRefused()
+    {
+        Split("1", "2");
+        Assert.Throws<LaneNotFoundException>(() => _cards.ReconcileLocationAudit(_boxId, [], lane: "9"));
+    }
+
     // --- lane rules ---
 
     /// <summary>Lane 1 takes MH3 cards by rule, lane 2 has no rule (the fallback), lane 3 takes BLB by rule.</summary>

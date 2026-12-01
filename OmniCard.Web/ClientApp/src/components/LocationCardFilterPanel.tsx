@@ -21,6 +21,8 @@ import {
   Typography,
 } from '@mui/material';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
+import FactCheckIcon from '@mui/icons-material/FactCheck';
+import PrintIcon from '@mui/icons-material/Print';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ViewWeekIcon from '@mui/icons-material/ViewWeek';
@@ -30,6 +32,7 @@ import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
 import { LocationCardFilterDialog } from './dialogs/LocationCardFilterDialog';
 import { LocationLanesDialog } from './dialogs/LocationLanesDialog';
+import { LaneLabelsDialog } from './dialogs/LaneLabelsDialog';
 import { outsideLaneSetsQuery, outsideSetsQuery, useDefaultSets } from './locationCardFilter';
 
 /** Location types that can be split into lanes (mirrors `StorageLane.Supports`). */
@@ -66,6 +69,8 @@ export function LocationCardFilterPanel({
   const [editingLanes, setEditingLanes] = useState(false);
   const [laneMenu, setLaneMenu] = useState<HTMLElement | null>(null);
   const [splitting, setSplitting] = useState<LocationLaneDto | null>(null);
+  // Lane labels: the lanes ticked when the dialog opens (null = closed).
+  const [labelLanes, setLabelLanes] = useState<string[] | null>(null);
   // The location a lane was just moved out to (shown with a link).
   const [splitTo, setSplitTo] = useState<{ id: number; name: string } | null>(null);
   const isDeckBox = loc.type === 'Deck Box';
@@ -130,7 +135,12 @@ export function LocationCardFilterPanel({
               {t('locations.lanes.edit')}
             </Button>
           )}
-          {selectedLane && canEdit && can('locations.create') && (
+          {can('labels.print') && (
+            <Button size="small" startIcon={<PrintIcon />} onClick={() => setLabelLanes(loc.lanes.map((l) => l.name))}>
+              {t('locations.lanes.labels.button')}
+            </Button>
+          )}
+          {selectedLane && (
             <>
               <IconButton
                 size="small"
@@ -140,17 +150,44 @@ export function LocationCardFilterPanel({
                 <MoreVertIcon fontSize="small" />
               </IconButton>
               <Menu anchorEl={laneMenu} open={!!laneMenu} onClose={() => setLaneMenu(null)}>
-                <MenuItem
-                  onClick={() => {
-                    setLaneMenu(null);
-                    setSplitting(selectedLane);
-                  }}
-                >
-                  <ListItemIcon>
-                    <CallSplitIcon fontSize="small" />
-                  </ListItemIcon>
-                  <ListItemText>{t('locations.lanes.split_out.menu')}</ListItemText>
-                </MenuItem>
+                {loc.canWrite && can('collection.delete') && (
+                  <MenuItem
+                    component={RouterLink}
+                    to={`/audit/${loc.id}?lane=${encodeURIComponent(selectedLane.name)}`}
+                    onClick={() => setLaneMenu(null)}
+                  >
+                    <ListItemIcon>
+                      <FactCheckIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>{t('locations.lanes.auditLane')}</ListItemText>
+                  </MenuItem>
+                )}
+                {can('labels.print') && (
+                  <MenuItem
+                    onClick={() => {
+                      setLaneMenu(null);
+                      setLabelLanes([selectedLane.name]);
+                    }}
+                  >
+                    <ListItemIcon>
+                      <PrintIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>{t('locations.lanes.labels.one')}</ListItemText>
+                  </MenuItem>
+                )}
+                {canEdit && can('locations.create') && (
+                  <MenuItem
+                    onClick={() => {
+                      setLaneMenu(null);
+                      setSplitting(selectedLane);
+                    }}
+                  >
+                    <ListItemIcon>
+                      <CallSplitIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>{t('locations.lanes.split_out.menu')}</ListItemText>
+                  </MenuItem>
+                )}
               </Menu>
             </>
           )}
@@ -217,6 +254,9 @@ export function LocationCardFilterPanel({
       )}
       {editingLanes && (
         <LocationLanesDialog open loc={loc} onClose={() => setEditingLanes(false)} onSaved={onChanged} />
+      )}
+      {labelLanes && (
+        <LaneLabelsDialog loc={loc} initialLanes={labelLanes} onClose={() => setLabelLanes(null)} />
       )}
       {splitting && (
         <SplitLaneDialog

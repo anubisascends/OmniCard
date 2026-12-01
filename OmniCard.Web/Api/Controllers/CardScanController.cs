@@ -452,7 +452,7 @@ public sealed class CardScanController(
         WebBinderCardService.AuditReconcileResult result;
         try
         {
-            result = binderCards.ReconcileLocationAudit(request.ContainerId, cards);
+            result = binderCards.ReconcileLocationAudit(request.ContainerId, cards, request.Lane);
         }
         catch (LocationRuleException ex)
         {

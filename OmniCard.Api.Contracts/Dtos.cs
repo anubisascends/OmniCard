@@ -1628,6 +1628,8 @@ public sealed record ScanExportRequest
 public sealed record AuditCommitRequest
 {
     public int ContainerId { get; init; }
+    /// <summary>Audit only this lane of a box split into lanes (null = the whole location).</summary>
+    public string? Lane { get; init; }
     public IReadOnlyList<ScanCommitItem> Items { get; init; } = [];
 }
 

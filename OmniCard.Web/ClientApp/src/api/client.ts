@@ -1302,10 +1302,11 @@ export const api = {
     ),
   // Location audit: the confirmed scans become the source of truth for the location (matched cards
   // kept, absent cards deleted, new cards added). Returns the per-bucket summary.
-  auditCommit: (containerId: number, items: ScanCommitItem[]) =>
+  /** `lane`: audit only that lane of a box split into lanes. */
+  auditCommit: (containerId: number, items: ScanCommitItem[], lane: string | null = null) =>
     request<AuditCommitResultDto>('/api/scan/audit-commit', {
       method: 'POST',
-      body: JSON.stringify({ containerId, items }),
+      body: JSON.stringify({ containerId, items, lane }),
     }),
 
   // Scan batches: images dropped in a watched folder, matched in the background. Changing a batch's
