@@ -43,7 +43,8 @@ public sealed class LocationsController(
     LocationBulkService bulk,
     PermissionService permissions,
     StorageLaneService laneService,
-    TagRuleService tagRules) : ApiControllerBase
+    TagRuleService tagRules,
+    LocationMergeService merges) : ApiControllerBase
 {
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices = gameServices.ToDictionary(s => s.Game);
 
@@ -341,6 +342,57 @@ public sealed class LocationsController(
             return BadRequest(new { error = ex.Message });
         }
         return LanesDto(id);
+    }
+
+    // --- merge ---
+
+    /// <summary>What merging the boxes / display cases would do: the merged lanes with their cards, the locations
+    /// deleted and everything that would point at the kept one instead. Changes nothing. 400 for a bad request,
+    /// 409 when a card doesn't fit its new lane's game or the merged name is taken.</summary>
+    [HttpPost("merge/preview")]
+    [RequirePermission(Permissions.LocationsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "LocationIds")]
+    public async Task<ActionResult<MergeLocationsPreviewDto>> MergePreview([FromBody] MergeLocationsRequest req) =>
+        await DenyLocationDelete() ?? Merge(() => merges.Preview(req));
+
+    /// <summary>Merges the locations into <c>KeepId</c> and deletes the others. Irreversible (split a lane out to
+    /// undo part of it). Needs permission to delete locations too.</summary>
+    [HttpPost("merge")]
+    [RequirePermission(Permissions.LocationsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "LocationIds")]
+    public async Task<ActionResult<MergeLocationsPreviewDto>> MergeApply([FromBody] MergeLocationsRequest req)
+    {
+        if (await DenyLocationDelete() is { } denied) return denied;
+        return Merge(() => merges.Apply(req));
+    }
+
+    private ActionResult<MergeLocationsPreviewDto> Merge(Func<MergeLocationsPreviewDto> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (LocationMergeService.LocationMergeException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        catch (LocationRuleException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+        catch (LocationNameTakenException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
+    }
+
+    /// <summary>A merge deletes locations, so it also needs <c>locations.delete</c>.</summary>
+    private async Task<ActionResult?> DenyLocationDelete()
+    {
+        var userId = AppAuthGate.CurrentUserId(HttpContext);
+        return userId is int id && await permissions.HasPermissionAsync(id, Permissions.LocationsDelete)
+            ? null
+            : StatusCode(StatusCodes.Status403Forbidden, new { error = "Merging deletes locations, which needs permission to delete locations." });
     }
 
     private LocationLanesDto LanesDto(int id)
