@@ -179,6 +179,82 @@ To delete several locations at once, see [Edit many locations at once](#edit-man
 
 Bulk can't be deleted.
 
+## Lanes
+
+A box or display case can be split into **lanes**, like the rows of a long box or the shelves of a case. Each lane has a name (a number such as *2*, a letter, or anything up to 40 characters), and can have its own game and default sets. A new box has one lane, which works just like a box without lanes.
+
+Every card in a box with lanes is in exactly one of its lanes. Pick lists, fulfillment, deck put-back reports and the kiosk show the lane next to the location, so you know which row to look in.
+
+### Split a box into lanes
+
+1. Open the box's page and click **Lanes** (next to **Game & sets**).
+2. Set **Number of lanes**. New lanes are numbered 1, 2, 3… Click a name to change it.
+3. For each lane, pick a **Game** (or **Any game**) and its **Default sets**. A new lane starts with the game and sets of the lane above it.
+4. Use the arrows to change the order of the lanes.
+5. Click **Save**.
+
+The box's cards go into the first lane. If its cards already have sections from an import (for example *A* and *B*), the dialog offers **Make lanes** to create one lane per section, and each card goes into the lane matching its section.
+
+To change the lanes later, click **Edit lanes**. Renaming a lane keeps its cards in it. If you remove a lane that holds cards, pick the lane they move to under **Cards in removed lanes**. Going back to one lane removes the lanes; the box then takes that lane's game and default sets.
+
+### The game and sets of a lane
+
+A lane's game is a rule, like a location's: a lane kept to one game only takes that game's cards. A box whose lanes are all the same game counts as that game. A box with lanes of different games appears for each of those games in the game selector.
+
+A lane's default sets are only a starting point for **Add card** while that lane is chosen. The note about cards from other sets checks each card against its own lane's sets.
+
+### Work with one lane
+
+On a box with lanes, the page shows a chip for each lane with its card count. Click a lane's chip to show only that lane's cards; click **All** to show every lane again. The lane you pick stays in the page's address, so you can bookmark it.
+
+With a lane chosen:
+
+- **Add card** adds cards to that lane and starts on its game and default sets.
+- **Import** puts the cards in that lane (a CSV row with a **Section** that names a lane still goes into that lane).
+- The **⋮** button next to the chips has **Audit this lane**, **Print this lane's label** and **Move to its own location…**.
+
+In the table, the **Lane** column shows each card's lane, and **Group by ▸ Lane** splits the table by lane. To move cards to another lane of the same box, click **Select**, tick them, click **Move to lane** and pick the lane.
+
+Search for a lane's cards anywhere with `lane:2` (or `lane:"Top row"` for a name with spaces). The name must match exactly.
+
+### Choosing the lane when cards come in
+
+When you pick a box with lanes as the destination for cards (in **Move to…**, a card's **Change** location, or the Scan page's location), the picker asks *Which lane of …?* Pick a lane, or **Automatic**.
+
+**Automatic** puts each card in the first lane that takes it: the first lane whose rule matches the card, else the first lane without a rule that takes its game. On the Scan page each card shows its lane, and the card's details have a **Lane** box to choose a different one.
+
+### Lane rules
+
+A lane can have a **Rule (optional)**, a search such as `set:mh3` or `r:mythic`. The lane needs a game first. New cards (scans, imports and **Add card**) that aren't given a lane go into the first lane whose rule they match. Rules use the same strict syntax as [tag rules](help:tag-rules), and can't use `lane:`, `loc:`, tags or prices. Rules never move cards that are already stored, and moving cards between locations doesn't use them.
+
+### Lane labels
+
+Click **Lane labels** to print a label for each lane: its name in large type, the box's name, its game, and a QR code that opens the box's page on that lane. Pick a **Label sheet** (any of your [label templates](help:labels); only its sheet layout is used), tick the lanes, and click **Create PDF**.
+
+### Audit one lane
+
+Choose **Audit this lane** in the lane's **⋮** menu. The audit only checks that lane: cards of the lane that you don't scan are removed, new cards are added to the lane, and the other lanes aren't touched. See [Location audit](help:location-audit).
+
+### Move a lane to its own location
+
+To undo a merge, or to give a lane its own place, choose **Move to its own location…** in the lane's **⋮** menu. Enter a name (it starts as the box's name plus the lane's) and click **Move**. The new location is in the same site and takes the lane's cards, game and default sets. Deck cards that came from the lane will go back to the new location. A box left with one lane goes back to having no lanes.
+
+### Merge locations into lanes
+
+If you made a separate location for each lane of a box, merge them into one box with lanes:
+
+1. On the Locations page, click **Select** and tick the boxes or display cases. They must be in the same site.
+2. Click **Merge…**.
+3. Under **Keep**, pick the location to keep. It keeps its links and settings; the others are deleted once their cards have moved. Change the **Name** if you like.
+4. Each ticked location (or each lane of one that already has lanes) is a row, and goes into the lane on its right: 4 locations make lanes 1 to 4. Use the arrows to change the order, or type a lane name. Rows with the same lane name share a lane, as long as their games match.
+5. Click **Review**. The review lists the new lanes with their cards, the locations that will be deleted, and everything that will point at the kept location instead: kiosk and for-sale locations, the Buy List set-aside, scan folders, saved views, listings, intakes, scan batches and the way back of deck cards.
+6. Click **Merge**.
+
+> [!NOTE]
+> You can't undo a merge, but you can move any lane back out to its own location.
+
+Merging needs permission to edit and to delete locations.
+
 ## Edit many locations at once
 
 Click **Select** above the tables to tick several locations and change them together. Each row gets a checkbox. Tick a group's header checkbox to tick every location in that group. Locations in sites you can only view can't be ticked.
@@ -189,6 +265,7 @@ A bar above the tables shows how many are ticked, with these actions:
 - **Game & sets…**: give every ticked location a game, and change their default sets (see below).
 - **Move to site…**: move every ticked location, with all its cards, to one site. Shown when you can write to more than one site.
 - **Flags**: **Set always-available**, **Unset always-available**, **Ignore for lists** or **Stop ignoring for lists**. These apply straight away.
+- **Merge…**: merge two or more boxes or display cases of one site into one box with lanes. See [Merge locations into lanes](#merge-locations-into-lanes).
 - **Delete…**: delete every ticked location (see below).
 - **Done** leaves selection mode.
 
@@ -238,7 +315,7 @@ The location page shows:
 - **Print labels**, which prints a label for every card the page shows. See [Labels](help:labels).
 - **Audit**, **Import** and **Add card** buttons (when you're allowed to change this location).
 - A summary line with the number of cards and their market value.
-- The location's game and default sets, with **Game & sets**. See [Game and default sets](#game-and-default-sets).
+- The location's game and default sets, with **Game & sets**. See [Game and default sets](#game-and-default-sets). A box or display case also has **Lanes**; once it has lanes, the page shows a chip for each lane instead. See [Lanes](#lanes).
 - For deck boxes, a panel with the game, deck type and legality warnings, plus the deck link and **Sync from URL** for a linked deck box. See [Deck boxes](help:deck-boxes).
 - A search box, the view button for [saved views](help:saved-views), and the card list.
 
@@ -323,6 +400,7 @@ There are several ways to move cards:
 
 - **Several cards from a location**: in **Table view**, click **Select**, tick the cards, then click **Move to…** and pick the destination. Click **Done** to leave selection mode.
 - **One card**: click the card to open its details, click **Change** next to **Location**, and pick the destination.
+- **To another lane of the same box**: click **Select**, tick the cards, then click **Move to lane**. See [Lanes](#lanes).
 - **A whole location to another site**: use **Move to site…** in the Locations page menu.
 - **From the collection**: the same **Select ▸ Move to…** tools work on the [Collection](/collection) page. See [Collection](help:collection).
 
@@ -338,3 +416,5 @@ In selection mode you can also use **Bulk edit**, **List for sale**, **Export CS
 - **Import says nothing was imported.** That's expected when any line has a problem. Fix every listed row and import again.
 - **I can't move a card into a deck box.** The deck box holds a different game. See [Deck boxes](help:deck-boxes#one-game-per-deck-box).
 - **I can't move a card into a binder or box.** The location is kept to a different game. See [Game and default sets](#game-and-default-sets).
+- **A card won't go into a lane.** The lane is kept to a different game, or (for **Automatic**) no lane of the box takes that game. See [The game and sets of a lane](#the-game-and-sets-of-a-lane).
+- **Merge… is greyed out.** Tick two or more boxes or display cases, all in the same site and all ones you can change.
