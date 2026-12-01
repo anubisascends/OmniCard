@@ -405,7 +405,8 @@ export function CardTable({
     setGroupMembers(new Map());
   };
   const move = useMutation({
-    mutationFn: (target: number) => api.cardMove(selectedLotIds, target),
+    mutationFn: ({ target, lane }: { target: number; lane?: string | null }) =>
+      api.cardMove(selectedLotIds, target, lane ?? undefined),
     onSuccess: refresh,
   });
   // Move to lane: within this location, to the lane picked from the menu.
@@ -727,9 +728,9 @@ export function CardTable({
                 </MenuItem>
               ))}
             </Menu>
-            {moveToLane.isError && (
+            {(moveToLane.isError || move.isError) && (
               <Typography variant="body2" color="error">
-                {(moveToLane.error as Error).message}
+                {((moveToLane.error ?? move.error) as Error).message}
               </Typography>
             )}
             <Menu anchorEl={exportAnchor} open={!!exportAnchor} onClose={() => setExportAnchor(null)}>
@@ -836,9 +837,10 @@ export function CardTable({
         title={t('collection.moveDialogTitle', { count: selectedLotIds.length })}
         excludeId={containerId}
         cardGames={[...new Set(selectedRows.map((r) => r.game))]}
-        onPick={(id) => {
+        withLane
+        onPick={(id, lane) => {
           setMoveOpen(false);
-          move.mutate(id);
+          move.mutate({ target: id, lane });
         }}
         onClose={() => setMoveOpen(false)}
       />

@@ -303,8 +303,8 @@ public sealed class CardScanController(
         try
         {
             outcome = request.ApplyBuyList
-                ? commits.CommitWithBuyList(request.ContainerId, request.Items, siteAccess.CanWriteLocation)
-                : new ScanCommitOutcome(commits.Commit(request.ContainerId, request.Items), null);
+                ? commits.CommitWithBuyList(request.ContainerId, request.Items, siteAccess.CanWriteLocation, request.Lane)
+                : new ScanCommitOutcome(commits.Commit(request.ContainerId, request.Items, request.Lane), null);
         }
         catch (UnknownScanGameException ex)
         {

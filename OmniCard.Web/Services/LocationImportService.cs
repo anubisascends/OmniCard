@@ -73,7 +73,9 @@ public sealed class LocationImportService(
 
     private const string RefreshCatalogHint = "If it's from a new set, refresh the catalog under Settings ▸ Catalog data.";
 
-    public Outcome ImportCsv(int locationId, string filePath, string fileName)
+    /// <summary>Imports a CSV into the location, all or nothing. In a multi-lane location a row's Section names
+    /// its lane; a blank one takes <paramref name="lane"/>, else the automatic lane.</summary>
+    public Outcome ImportCsv(int locationId, string filePath, string fileName, string? lane = null)
     {
         if (LoadTarget(locationId) is not { } target)
             return new Outcome(null, null, LocationNotFound: true);
@@ -126,6 +128,8 @@ public sealed class LocationImportService(
                 continue;
             }
 
+            if (target.HasLanes && string.IsNullOrWhiteSpace(card.Section) && !string.IsNullOrWhiteSpace(lane))
+                card.Section = lane.Trim();
             if (target.LaneError(card.Game, card.Section) is { } laneError)
                 Error(laneError);
 
@@ -195,7 +199,8 @@ public sealed class LocationImportService(
             return Fail($"Unrecognized condition '{request.Condition}'. Use NM, LP, MP, HP or DMG.", []);
         if (target.LockedGame is { } lockedGame && lockedGame != game)
             return Fail($"Nothing was imported. \"{target.Name}\" {target.LockedLabel(lockedGame)}, but Moxfield and Archidekt decks are {GameName(game)}.", []);
-        if (target.LaneError(game, null) is { } laneError)
+        var lane = target.HasLanes && !string.IsNullOrWhiteSpace(request.Lane) ? request.Lane.Trim() : null;
+        if (target.LaneError(game, lane) is { } laneError)
             return Fail($"Nothing was imported. {laneError}", []);
         if (GameService(game) is not { } gs)
             return Fail($"Nothing was imported. The {GameName(game)} catalog isn't available.", []);
@@ -234,6 +239,7 @@ public sealed class LocationImportService(
                 Quantity = Math.Max(1, entry.Quantity),
                 Condition = condition,
                 DateAdded = DateTime.UtcNow,
+                Section = lane,
             };
             ApplyPrinting(card, printing);
             PlaceInTarget(card, target);

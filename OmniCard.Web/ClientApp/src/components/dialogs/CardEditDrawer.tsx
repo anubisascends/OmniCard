@@ -59,6 +59,9 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
   const [purchasePrice, setPurchasePrice] = useState<string>('');
   const [note, setNote] = useState<string>('');
   const [containerId, setContainerId] = useState<number | ''>('');
+  // The lane picked with the location (a box split into lanes); null = Automatic. Only sent once picked.
+  const [lane, setLane] = useState<string | null>(null);
+  const [lanePicked, setLanePicked] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [moveOpen, setMoveOpen] = useState(false);
 
@@ -76,6 +79,8 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
       setPurchasePrice(card.purchasePrice?.toString() ?? '');
       setNote(card.note ?? '');
       setContainerId(card.containerId ?? '');
+      setLane(card.section ?? null);
+      setLanePicked(false);
       setTags(card.tags);
     }
   }, [card]);
@@ -100,8 +105,8 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
         note: note.trim() === '' ? null : note.trim(),
       });
       await api.cardSetTags(card.id, tags);
-      if (containerId !== '' && containerId !== card.containerId) {
-        await api.cardMove([card.id], containerId as number);
+      if (containerId !== '' && (containerId !== card.containerId || (lanePicked && lane !== (card.section ?? null)))) {
+        await api.cardMove([card.id], containerId as number, lane ?? undefined);
       }
     },
     onSuccess: () => {
@@ -253,9 +258,17 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
                   {t('common.labels.location')}
                 </Typography>
                 <Typography variant="body2">
-                  {locationsQuery.data?.find((l) => l.id === containerId)?.name ??
-                    card.containerName ??
-                    t('dialogs.cardEdit.noLocation')}
+                  {(() => {
+                    const name =
+                      locationsQuery.data?.find((l) => l.id === containerId)?.name ??
+                      card.containerName ??
+                      t('dialogs.cardEdit.noLocation');
+                    // Show the lane of a box split into lanes: "Red Box ▸ 2".
+                    const hasLanes = (locationsQuery.data?.find((l) => l.id === containerId)?.lanes.length ?? 0) >= 2;
+                    return hasLanes && lane
+                      ? t('dialogs.locationPicker.laneSuffix', { location: name, lane })
+                      : name;
+                  })()}
                 </Typography>
               </Box>
               <Button size="small" startIcon={<DriveFileMoveIcon />} onClick={() => setMoveOpen(true)} disabled={readOnly}>
@@ -420,8 +433,11 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
         open={moveOpen}
         title={t('dialogs.cardEdit.moveTitle')}
         cardGames={card ? [card.game] : undefined}
-        onPick={(id) => {
+        withLane
+        onPick={(id, pickedLane) => {
           setContainerId(id);
+          setLane(pickedLane ?? null);
+          setLanePicked(true);
           setMoveOpen(false);
         }}
         onClose={() => setMoveOpen(false)}

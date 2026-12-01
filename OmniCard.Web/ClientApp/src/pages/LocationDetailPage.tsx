@@ -282,8 +282,15 @@ export function LocationDetailPage() {
         target={{
           kind: 'location',
           locationId,
-          locationName: locQuery.data?.name ?? t('locations.detail.thisLocation'),
+          // With a lane chosen, new cards go into it ("Red Box ▸ 2"); otherwise into their automatic lane.
+          locationName: selectedLane
+            ? t('dialogs.locationPicker.laneSuffix', {
+                location: locQuery.data?.name ?? t('locations.detail.thisLocation'),
+                lane: selectedLane.name,
+              })
+            : locQuery.data?.name ?? t('locations.detail.thisLocation'),
           lockGame: !!fixedGame,
+          lane: selectedLane?.name ?? null,
         }}
         defaultGame={fixedGame ?? game}
         setFilter={fixedGame ? { game: fixedGame, sets: defaultSets.sets } : undefined}
@@ -293,6 +300,8 @@ export function LocationDetailPage() {
         open={importOpen}
         locationId={locationId}
         locationName={locQuery.data?.name ?? t('locations.detail.thisLocation')}
+        lanes={lanes}
+        defaultLane={selectedLane?.name ?? null}
         onClose={() => setImportOpen(false)}
       />
       <PrintLabelsDialog
