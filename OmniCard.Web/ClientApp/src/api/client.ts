@@ -79,6 +79,8 @@ import type {
   LocationSummaryDto,
   LocationLanesDto,
   SetLocationLanesRequest,
+  MergeLocationsRequest,
+  MergeLocationsPreviewDto,
   BulkLocationCardFilterRequest,
   BulkLocationDeletePreviewDto,
   BulkLocationDeleteResultDto,
@@ -487,6 +489,10 @@ export const api = {
   locationLanes: (id: number) => request<LocationLanesDto>(`/api/locations/${id}/lanes`),
   locationSetLanes: (id: number, body: SetLocationLanesRequest) =>
     request<LocationLanesDto>(`/api/locations/${id}/lanes`, { method: 'PUT', body: JSON.stringify(body) }),
+  locationsMergePreview: (body: MergeLocationsRequest) =>
+    request<MergeLocationsPreviewDto>('/api/locations/merge/preview', { method: 'POST', body: JSON.stringify(body) }),
+  locationsMerge: (body: MergeLocationsRequest) =>
+    request<MergeLocationsPreviewDto>('/api/locations/merge', { method: 'POST', body: JSON.stringify(body) }),
 
   // Sets
   sets: (game: string) => request<SetInfoDto[]>(`/api/sets${qs({ game })}`),

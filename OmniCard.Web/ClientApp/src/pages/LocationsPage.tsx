@@ -63,6 +63,9 @@ import {
   BulkGameSetsDialog,
   BulkMoveSiteDialog,
 } from '../components/dialogs/BulkLocationDialogs';
+import { MergeLocationsDialog } from '../components/dialogs/MergeLocationsDialog';
+import { LANE_TYPES } from '../components/LocationCardFilterPanel';
+import CallMergeIcon from '@mui/icons-material/CallMerge';
 import type { LocationBulkResultDto } from '../api/types';
 import { usePermissions } from '../context/usePermissions';
 import { useIsPhone } from '../lib/responsive';
@@ -597,7 +600,7 @@ function buildColumns(
   ];
 }
 
-type BulkDialog = 'gameSets' | 'site' | 'delete' | null;
+type BulkDialog = 'gameSets' | 'site' | 'delete' | 'merge' | null;
 
 /**
  * The actions for the locations ticked in selection mode. Bulk is ticked like any location (so it can be
@@ -628,6 +631,11 @@ function BulkSelectionBar({
   const bulkLeftOut = editable.length < selected.length;
   const canEdit = can('locations.edit');
   const canDelete = can('locations.delete');
+  // Merge folds 2+ boxes / display cases of one site (all writable) into one location with lanes.
+  const mergeable =
+    selected.length >= 2 &&
+    selected.every((l) => LANE_TYPES.includes(l.type) && !l.isSystem && l.canWrite !== false) &&
+    new Set(selected.map((l) => l.siteId)).size === 1;
 
   const summarize = (r: LocationBulkResultDto) =>
     r.unchanged > 0
@@ -703,6 +711,21 @@ function BulkSelectionBar({
             </Menu>
           </>
         )}
+        {canEdit && canDelete && (
+          <Tooltip title={mergeable ? '' : t('locations.merge.needs')}>
+            <span>
+              <Button
+                size="small"
+                variant="outlined"
+                startIcon={<CallMergeIcon />}
+                disabled={!mergeable}
+                onClick={() => setDialog('merge')}
+              >
+                {t('locations.merge.button')}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
         {canDelete && (
           <Button
             size="small"
@@ -739,6 +762,16 @@ function BulkSelectionBar({
           sites={writable}
           onClose={() => setDialog(null)}
           onDone={(r) => onChanged(summarize(r))}
+        />
+      )}
+      {dialog === 'merge' && (
+        <MergeLocationsDialog
+          locs={selected}
+          onClose={() => setDialog(null)}
+          onDone={(message) => {
+            onClear();
+            onChanged(message);
+          }}
         />
       )}
       {dialog === 'delete' && (

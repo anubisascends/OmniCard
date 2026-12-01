@@ -168,6 +168,32 @@ export interface LaneSpecDto {
   ruleQuery: string | null;
 }
 
+/** One lane (laneId 0 = a whole location without lanes) of a location being merged → the merged lane it becomes. */
+export interface MergeLaneSourceDto {
+  locationId: number;
+  laneId: number;
+  laneName: string;
+}
+
+export interface MergeLocationsRequest {
+  /** Every location being merged, keepId included. */
+  locationIds: number[];
+  keepId: number;
+  name: string | null;
+  lanes: MergeLaneSourceDto[];
+}
+
+export interface MergeLocationsPreviewDto {
+  name: string;
+  game: string | null;
+  lanes: { name: string; game: string | null; defaultSets: string[]; cardCount: number; sources: string[] }[];
+  movedCards: number;
+  movedSealedLots: number;
+  removed: string[];
+  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins. */
+  repointed: { kind: string; count: number; detail: string | null }[];
+}
+
 export interface SetLocationLanesRequest {
   lanes: LaneSpecDto[];
   /** Where the cards of each removed lane go (index into `lanes`). */

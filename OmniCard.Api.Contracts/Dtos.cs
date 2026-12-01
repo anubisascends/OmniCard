@@ -177,6 +177,52 @@ public sealed record SetLocationLanesRequest
 
 public sealed record LaneMoveDto(int FromLaneId, int ToIndex);
 
+/// <summary>One lane (or whole location without lanes, <see cref="LaneId"/> 0) of a location being merged, and the
+/// lane of the merged location it becomes. Rows naming the same lane combine.</summary>
+public sealed record MergeLaneSourceDto
+{
+    public int LocationId { get; init; }
+    public int LaneId { get; init; }
+    public string LaneName { get; init; } = "";
+}
+
+/// <summary>Fold several boxes / display cases into one: <see cref="KeepId"/> survives (keeping its id, so everything
+/// pointing at it still does) and the others are deleted after their cards, deck origins and settings move to it.
+/// <see cref="Lanes"/> lists every lane of every location once, in the merged location's lane order.</summary>
+public sealed record MergeLocationsRequest
+{
+    /// <summary>Every location being merged, <see cref="KeepId"/> included.</summary>
+    public IReadOnlyList<int> LocationIds { get; init; } = [];
+    public int KeepId { get; init; }
+    /// <summary>A new name for the kept location (null = keep its name).</summary>
+    public string? Name { get; init; }
+    public IReadOnlyList<MergeLaneSourceDto> Lanes { get; init; } = [];
+}
+
+/// <summary>What a merge would do (nothing has changed yet).</summary>
+public sealed record MergeLocationsPreviewDto
+{
+    public string Name { get; init; } = "";
+    /// <summary>The merged location's game (the lanes' common game), or null.</summary>
+    public string? Game { get; init; }
+    public IReadOnlyList<MergePreviewLaneDto> Lanes { get; init; } = [];
+    /// <summary>Card rows (singles) and sealed lots that move into the kept location.</summary>
+    public int MovedCards { get; init; }
+    public int MovedSealedLots { get; init; }
+    /// <summary>Names of the locations deleted by the merge.</summary>
+    public IReadOnlyList<string> Removed { get; init; } = [];
+    /// <summary>What else now points at the kept location (settings, listings, deck copies' origins…).</summary>
+    public IReadOnlyList<MergeRepointDto> Repointed { get; init; } = [];
+}
+
+public sealed record MergePreviewLaneDto(string Name, string? Game, IReadOnlyList<string> DefaultSets, int CardCount,
+    IReadOnlyList<string> Sources);
+
+/// <summary>One kind of reference the merge moves to the kept location: <see cref="Kind"/> is a stable key the SPA
+/// translates (kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes,
+/// scanBatches, deckOrigins), with a count and an optional detail (a game or folder name).</summary>
+public sealed record MergeRepointDto(string Kind, int Count, string? Detail = null);
+
 /// <summary>How many owned cards in one location match a collection search — backs the Locations page
 /// search, which keeps only locations holding at least one match. <see cref="MatchCount"/> counts card
 /// rows (lots), like <see cref="LocationSummaryDto.CardCount"/>.</summary>
