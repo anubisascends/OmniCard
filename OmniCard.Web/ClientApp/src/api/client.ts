@@ -1248,6 +1248,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ containerId, items, applyTagRules, applyBuyList, lane }),
     }),
+  /** The automatic lane (lane rules first) each scanned, unsaved card would get in a box split into lanes. */
+  scanLaneSuggestions: (containerId: number, game: string, items: ScanTagRuleItem[]) =>
+    request<{ key: string; lane: string | null }[]>('/api/scan/lane-suggestions', {
+      method: 'POST',
+      body: JSON.stringify({ containerId, game, items }),
+    }),
   /** Which scanned, not-yet-saved cards of one game are on its Buy List. */
   scanBuyList: (game: string, items: ScanTagRuleItem[]) =>
     request<ScanBuyListResultDto[]>('/api/scan/buy-list', {

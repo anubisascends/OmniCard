@@ -98,6 +98,7 @@ import type {
   ScanMatchDto,
   ScanSearchResultDto,
   ScanTagRuleItem,
+  LocationLaneDto,
 } from '../api/types';
 import { CardHoverPreview, type CardHover } from '../components/CardHoverPreview';
 import { Kbd } from '../components/Kbd';
@@ -149,6 +150,12 @@ interface ScanItem extends ItemProps {
   dismissedRuleTags?: string[];
   /** The {@link ruleSignature} the item's rule tags were last worked out for. */
   ruleSig?: string;
+  /** The lane of a box split into lanes this card goes into, chosen in review (null/undefined = automatic). */
+  lane?: string | null;
+  /** The lane the card would get automatically (lane rules first), for a target with lanes. */
+  autoLane?: string | null;
+  /** The {@link laneSignature} {@link autoLane} was last worked out for. */
+  laneSig?: string;
   /** Set when the card is on the game's Buy List. */
   buyList?: BuyListHitDto;
   /** The {@link buyListSignature} {@link buyList} was last worked out for. */
@@ -216,6 +223,7 @@ function toCommitItem(it: ScanItem, game: string): ScanCommitItem {
     // Present on both auto-matches and manual corrections (it.match holds the original scan result
     // even when the identity was overridden).
     scanHash: it.match?.scanHash ?? null,
+    lane: it.lane ?? null,
   };
 }
 
@@ -1036,8 +1044,11 @@ const MasterRow = memo(function MasterRow({
   onToggle,
   readOnly = false,
   failedValidation = false,
+  laneLabel = null,
 }: {
   item: ScanItem;
+  /** The lane of a box split into lanes the card goes into (null = no lanes). */
+  laneLabel?: string | null;
   /** The scan's place in the whole list (filters and sorts don't change it). */
   number: number;
   selected: boolean;
@@ -1139,6 +1150,9 @@ const MasterRow = memo(function MasterRow({
             <Chip size="small" color="error" icon={<ErrorOutlineIcon />} label={t('scan.validation.failedChip')} />
           )}
           <ConfidenceChip item={item} />
+          {laneLabel && (
+            <Chip size="small" variant="outlined" label={t('scan.lanes.chip', { lane: laneLabel })} />
+          )}
           <LanguageChip language={item.language} detected={badgeMatch?.languageDetected} />
           <TagChips tags={item.tags} ruleTags={item.ruleTags} />
           <ScanValueBadges
@@ -1361,9 +1375,17 @@ function DetailPanel({
   readOnly = false,
   failedValidationQuery = null,
   intake = false,
+  lanes = null,
+  defaultLane = null,
+  onLaneChange,
 }: {
   item: ScanItem;
   game: string;
+  /** The target's lanes when it's a box split into lanes (null = no lane choice). */
+  lanes?: LocationLaneDto[] | null;
+  /** The lane the card gets when none is chosen for it: the commit's lane, else its automatic lane. */
+  defaultLane?: string | null;
+  onLaneChange?: (lane: string | null) => void;
   artSets: { setCode: string; setName: string }[];
   foilTypeOptions: string[];
   tagOptions: string[];
@@ -1532,6 +1554,29 @@ function DetailPanel({
           foilDetected={item.match?.foilDetected}
           disabled={readOnly}
         />
+        {lanes && lanes.length >= 2 && (
+          <SelectField
+            size="small"
+            label={t('scan.lanes.label')}
+            value={item.lane ?? ''}
+            disabled={readOnly}
+            onChange={(e) => onLaneChange?.(e.target.value || null)}
+            sx={{ maxWidth: 280 }}
+          >
+            <MenuItem value="">
+              <em>
+                {defaultLane
+                  ? t('scan.lanes.automaticWith', { lane: defaultLane })
+                  : t('dialogs.locationPicker.autoLane')}
+              </em>
+            </MenuItem>
+            {lanes.map((l) => (
+              <MenuItem key={l.id} value={l.name}>
+                {l.name}
+              </MenuItem>
+            ))}
+          </SelectField>
+        )}
 
         <Typography variant="caption" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
           {item.fileName}
@@ -2326,6 +2371,58 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
     setBulkOpen(false);
   };
 
+  // --- Lanes: a target box split into lanes shows each card's lane (rules first) and lets review change it. ---
+  // Batches commit the server's saved copy, so only the commit's lane applies there.
+  const laneTarget =
+    !auditMode && !intake && containerId !== ''
+      ? (locations.data?.find((l) => l.id === containerId && l.lanes.length >= 2) ?? null)
+      : null;
+  const perItemLanes = !!laneTarget && !batch;
+  const laneOf = (it: ScanItem) => (perItemLanes ? it.lane : null) || lane || it.autoLane || null;
+  const setItemLane = (key: string, value: string | null) =>
+    setItems((prev) => prev.map((it) => (it.key === key ? { ...it, lane: value } : it)));
+  const lanesInFlight = useRef(new Set<string>());
+  useEffect(() => {
+    if (!laneTarget) return;
+    const pending = items.flatMap((it) => {
+      const rule = ruleSignature(it, game);
+      const sig = rule === null ? null : `${laneTarget.id}|${rule}`;
+      return sig !== null && sig !== it.laneSig && !lanesInFlight.current.has(`${it.key}|${sig}`) ? [{ it, sig }] : [];
+    });
+    if (pending.length === 0) return;
+    const handle = window.setTimeout(() => {
+      for (let i = 0; i < pending.length; i += 200) {
+        const chunk = pending.slice(i, i + 200);
+        const sigs = new Map(chunk.map(({ it, sig }) => [it.key, sig]));
+        chunk.forEach(({ it, sig }) => lanesInFlight.current.add(`${it.key}|${sig}`));
+        const settle = (lanes: Map<string, string | null>) =>
+          setItems((prev) =>
+            prev.map((it) => {
+              const sig = sigs.get(it.key);
+              const rule = ruleSignature(it, game);
+              if (sig === undefined || rule === null || `${laneTarget.id}|${rule}` !== sig) return it;
+              // A lane chosen for another location doesn't carry over.
+              const keep = it.lane && laneTarget.lanes.some((l) => l.name === it.lane) ? it.lane : null;
+              return { ...it, autoLane: lanes.get(it.key) ?? null, laneSig: sig, lane: keep };
+            }),
+          );
+        api
+          .scanLaneSuggestions(
+            laneTarget.id,
+            game,
+            chunk.map(({ it }) => toRuleItem(it)),
+          )
+          .then((res) => settle(new Map(res.map((r) => [r.key, r.lane]))))
+          .catch((e) => {
+            console.warn('Working out lanes failed', e);
+            settle(new Map());
+          })
+          .finally(() => chunk.forEach(({ it, sig }) => lanesInFlight.current.delete(`${it.key}|${sig}`)));
+      }
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [items, game, laneTarget]);
+
   /** A per-item property edit from the detail panel (tag edits remember removed rule tags). */
   const updateProps = (key: string, patch: Partial<ItemProps>) =>
     setItems((prev) =>
@@ -3035,6 +3132,9 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
       readOnly={readOnly}
       failedValidationQuery={validation?.failed.has(item.key) ? validation.query : null}
       intake={!!intake}
+      lanes={perItemLanes ? laneTarget!.lanes : null}
+      defaultLane={lane || item.autoLane || null}
+      onLaneChange={(value) => setItemLane(item.key, value)}
     />
   );
 
@@ -3862,6 +3962,7 @@ export function ScanPage({ lockedContainerId, auditMode = false, onAuditCommitte
                   onToggle={toggleRow}
                   readOnly={readOnly}
                   failedValidation={!!validation?.failed.has(item.key)}
+                  laneLabel={laneTarget ? laneOf(item) : null}
                 />
               ))}
               {visibleItems.length === 0 && (

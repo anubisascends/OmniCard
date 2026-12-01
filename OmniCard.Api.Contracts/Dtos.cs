@@ -2138,6 +2138,17 @@ public sealed record ScanTagRulesRequest
 /// <summary>The rule tags for one scanned card (empty when no rule matches).</summary>
 public sealed record ScanTagRuleResultDto(string Key, IReadOnlyList<string> Tags);
 
+/// <summary>The lanes scanned (unsaved) cards of one game would get in a box split into lanes.</summary>
+public sealed record ScanLaneSuggestionsRequest
+{
+    public int ContainerId { get; init; }
+    public string Game { get; init; } = "";
+    public IReadOnlyList<ScanTagRuleItem> Items { get; init; } = [];
+}
+
+/// <summary>The automatic lane for one scanned card, or null (no lanes, or no lane takes it).</summary>
+public sealed record ScanLaneSuggestionDto(string Key, string? Lane);
+
 // ---- Buy List (cards the collection's owner wants to buy, one list per game) ----
 
 /// <summary>One Buy List entry as staff see it. <see cref="Foil"/>: true = foil only, false = non-foil only,

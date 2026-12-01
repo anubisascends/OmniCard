@@ -328,15 +328,25 @@ export function LocationLanesDialog({
                       ),
                     )}
                   </SelectField>
-                  <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                  <Stack spacing={1} sx={{ flexGrow: 1, minWidth: 0 }}>
                     {lane.game ? (
-                      <LaneSetsField game={lane.game} codes={lane.sets} onChange={(sets) => update(lane.key, { sets })} />
+                      <>
+                        <LaneSetsField game={lane.game} codes={lane.sets} onChange={(sets) => update(lane.key, { sets })} />
+                        <TextField
+                          size="small"
+                          label={t('locations.lanes.rule')}
+                          placeholder={t('locations.lanes.rulePlaceholder')}
+                          value={lane.ruleQuery ?? ''}
+                          onChange={(e) => update(lane.key, { ruleQuery: e.target.value || null })}
+                          slotProps={{ htmlInput: { maxLength: 500 } }}
+                        />
+                      </>
                     ) : (
                       <Typography variant="body2" color="text.secondary" sx={{ pt: 1 }}>
-                        {t('locations.cardFilter.setsNeedGame')}
+                        {t('locations.lanes.needsGame')}
                       </Typography>
                     )}
-                  </Box>
+                  </Stack>
                   <Tooltip title={t('locations.lanes.remove')}>
                     <span>
                       <IconButton
@@ -382,6 +392,11 @@ export function LocationLanesDialog({
               </Stack>
             )}
 
+            {lanes.length >= 2 && (
+              <Typography variant="caption" color="text.secondary">
+                {t('locations.lanes.ruleHelp')}
+              </Typography>
+            )}
             {splitting && <Alert severity="info">{t('locations.lanes.splitNote')}</Alert>}
             {merging && <Alert severity="info">{t('locations.lanes.singleNote')}</Alert>}
             {current.isError && <Alert severity="error">{(current.error as Error).message}</Alert>}

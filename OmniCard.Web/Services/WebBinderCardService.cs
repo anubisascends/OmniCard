@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OmniCard.CardMatching;
 using OmniCard.Collection;
 using OmniCard.Collection.Inventory;
+using OmniCard.Api.Contracts;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
@@ -10,6 +11,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Matching;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Settings;
+using OmniCard.Shared.Storage;
 
 namespace OmniCard.Web.Services;
 
@@ -256,6 +258,31 @@ public sealed class WebBinderCardService
 
     /// <summary><see cref="ImportCollectionCards"/>, returning the created lot ids (in input order, skipped
     /// duplicates omitted) so the caller can apply tag rules to them.</summary>
+    /// <summary>For each unsaved scanned card of <paramref name="game"/>, the lane it would get in
+    /// <paramref name="containerId"/> without a choice (lane rules first) — or null for every card when the location
+    /// has no lanes, or for a card no lane takes. Lets scan review show (and override) the lane before saving.</summary>
+    public IReadOnlyList<string?> SuggestLanes(int containerId, CardGame game, IReadOnlyList<ScanTagRuleItem> items)
+    {
+        using var context = _dbFactory.CreateDbContext();
+        var lanes = new LanePlacer(context);
+        if (lanes.Load(containerId) is not { HasLanes: true })
+            return items.Select(_ => (string?)null).ToList();
+        var games = _gameServices ?? new Dictionary<CardGame, ICardGameService>();
+        var cards = TagRules.ScanRuleCards.Build(game, items, games);
+        var rules = LaneRules.Prepare(cards, _gameServices);
+        return cards.Select((c, i) =>
+        {
+            try
+            {
+                return lanes.SectionFor(containerId, c.Game, null, LaneChoice.Lenient, rules[i]);
+            }
+            catch (LocationRuleException)
+            {
+                return null;
+            }
+        }).ToList();
+    }
+
     public IReadOnlyList<int> ImportCollectionCardLots(IEnumerable<CollectionCard> cards, bool skipDuplicates)
     {
         using var context = _dbFactory.CreateDbContext();
@@ -269,9 +296,12 @@ public sealed class WebBinderCardService
 
         var productCache = new Dictionary<(CardGame Game, string GameCardId, bool Foil, string? FoilType), Product>();
         var lots = new List<InventoryLot>(cardList.Count);
+        var ordered = cardList as IReadOnlyList<CollectionCard> ?? cardList.ToList();
+        var rules = LaneRules.Prepare(ordered, _gameServices);
 
-        foreach (var card in cardList)
+        for (var i = 0; i < ordered.Count; i++)
         {
+            var card = ordered[i];
             var cardFoilType = card.IsFoil ? card.FoilType : null;
             if (skipDuplicates)
             {
@@ -303,8 +333,8 @@ public sealed class WebBinderCardService
                 Page = card.Page,
                 Slot = card.Slot,
                 // A file's section that names a lane of the target files the copy there; anything else in a
-                // multi-lane location gets its lane automatically.
-                Section = lanes.SectionFor(card.ContainerId, card.Game, card.Section, LaneChoice.Lenient),
+                // multi-lane location gets its lane automatically (lane rules first).
+                Section = lanes.SectionFor(card.ContainerId, card.Game, card.Section, LaneChoice.Lenient, rules[i]),
             };
             context.Lots.Add(lot);
             lots.Add(lot);
@@ -327,8 +357,10 @@ public sealed class WebBinderCardService
         var lanes = new LanePlacer(context);
         lanes.ValidateGames(cards.Select(c => c.ContainerId).FirstOrDefault(id => id != null),
             cards.Select(c => c.Game));
-        // Each card's lane: the one chosen for it (a scan's section is a deliberate choice), else automatic.
-        var sections = cards.Select(c => lanes.SectionFor(c.ContainerId, c.Game, c.Section)).ToList();
+        // Each card's lane: the one chosen for it (a scan's section is a deliberate choice), else automatic —
+        // the first lane whose rule matches the card.
+        var rules = LaneRules.Prepare(cards, _gameServices);
+        var sections = cards.Select((c, i) => lanes.SectionFor(c.ContainerId, c.Game, c.Section, ruleMatches: rules[i])).ToList();
 
         var productCache = new Dictionary<(CardGame Game, string GameCardId, bool Foil, string? FoilType), Product>();
         var lots = new List<InventoryLot>(cards.Count);
