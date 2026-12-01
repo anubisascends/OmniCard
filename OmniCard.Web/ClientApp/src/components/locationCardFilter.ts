@@ -21,3 +21,24 @@ export function useDefaultSets(game: string | null | undefined, codes: string[] 
 export function outsideSetsQuery(codes: string[]): string {
   return codes.map((c) => `-set:${/\s/.test(c) ? `"${c}"` : c}`).join(' ');
 }
+
+/** A collection search for one lane's cards: `lane:"2"` (exact name). */
+export function laneQuery(name: string): string {
+  return `lane:"${name}"`;
+}
+
+/** A page's fixed scope (e.g. the chosen lane) and the user's search as one query: `scope (q)`. */
+export function combineQueries(scope: string | null | undefined, q: string | null | undefined): string {
+  const s = (scope ?? '').trim();
+  const u = (q ?? '').trim();
+  return s && u ? `${s} (${u})` : s || u;
+}
+
+/** The cards of these lanes outside their own default sets — `(lane:"1" -set:a) or (lane:"2" -set:b)` — or null
+ *  when no lane has default sets. */
+export function outsideLaneSetsQuery(lanes: { name: string; game: string | null; defaultSets: string[] }[]): string | null {
+  const parts = lanes
+    .filter((l) => l.game && l.defaultSets.length > 0)
+    .map((l) => `(${laneQuery(l.name)} ${outsideSetsQuery(l.defaultSets)})`);
+  return parts.length ? parts.join(' or ') : null;
+}

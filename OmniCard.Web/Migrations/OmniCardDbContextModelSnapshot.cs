@@ -1988,6 +1988,44 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("StorageContainers");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Storage.StorageLane", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("ContainerId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DefaultSets")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("Game")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<string>("RuleQuery")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ContainerId", "Position");
+
+                    b.ToTable("StorageLanes");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Tags.LotTag", b =>
                 {
                     b.Property<int>("Id")
@@ -2407,6 +2445,15 @@ namespace OmniCard.Web.Migrations
                         .WithMany()
                         .HasForeignKey("SiteId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Storage.StorageLane", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Storage.StorageContainer", null)
+                        .WithMany()
+                        .HasForeignKey("ContainerId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

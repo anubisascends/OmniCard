@@ -23,7 +23,12 @@ import {
 import LinkIcon from '@mui/icons-material/Link';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { api, ApiError } from '../../api/client';
-import type { LocationImportFailureDto, LocationImportIssueDto, LocationImportResultDto } from '../../api/types';
+import type {
+  LocationImportFailureDto,
+  LocationImportIssueDto,
+  LocationImportResultDto,
+  LocationLaneDto,
+} from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 
 import { SelectField } from '../SelectField';
@@ -84,11 +89,16 @@ export function LocationImportDialog({
   open,
   locationId,
   locationName,
+  lanes = [],
+  defaultLane = null,
   onClose,
 }: {
   open: boolean;
   locationId: number;
   locationName: string;
+  /** The location's lanes when it's split into 2+: the cards go into the chosen one (or their automatic lane). */
+  lanes?: LocationLaneDto[];
+  defaultLane?: string | null;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -98,12 +108,15 @@ export function LocationImportDialog({
   const [file, setFile] = useState<File | null>(null);
   const [url, setUrl] = useState('');
   const [condition, setCondition] = useState('NM');
+  const hasLanes = lanes.length >= 2;
+  // '' = automatic (a CSV row's own Section still wins).
+  const [lane, setLane] = useState('');
 
   const importMut = useMutation<LocationImportResultDto, Error>({
     mutationFn: () =>
       mode === 'csv'
-        ? api.importCsvToLocation(locationId, file!)
-        : api.importUrlToLocation(locationId, { url: url.trim(), condition }),
+        ? api.importCsvToLocation(locationId, file!, hasLanes ? lane || null : null)
+        : api.importUrlToLocation(locationId, { url: url.trim(), condition, lane: hasLanes ? lane || null : null }),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['location', locationId] });
       qc.invalidateQueries({ queryKey: ['collection'] });
@@ -122,8 +135,9 @@ export function LocationImportDialog({
     setFile(null);
     setUrl('');
     setCondition('NM');
+    setLane(defaultLane ?? '');
     reset();
-  }, [open, reset]);
+  }, [open, reset, defaultLane]);
 
   const result = importMut.data;
   const failure = failureOf(importMut.error);
@@ -174,6 +188,25 @@ export function LocationImportDialog({
               <Tab value="url" label={t('importing.location.urlTab')} icon={<LinkIcon />} iconPosition="start" />
             </Tabs>
             <Alert severity="info">{t('importing.location.allOrNothing', { name: locationName })}</Alert>
+            {hasLanes && (
+              <SelectField
+                size="small"
+                label={t('importing.location.lane')}
+                value={lane}
+                onChange={(e) => setLane(e.target.value)}
+                helperText={mode === 'csv' ? t('importing.location.laneCsvHelp') : undefined}
+                sx={{ maxWidth: 320 }}
+              >
+                <MenuItem value="">
+                  <em>{t('dialogs.locationPicker.autoLane')}</em>
+                </MenuItem>
+                {lanes.map((l) => (
+                  <MenuItem key={l.id} value={l.name}>
+                    {l.name}
+                  </MenuItem>
+                ))}
+              </SelectField>
+            )}
             {mode === 'csv' ? (
               <Stack spacing={1}>
                 <Button variant="outlined" component="label" startIcon={<UploadFileIcon />}>

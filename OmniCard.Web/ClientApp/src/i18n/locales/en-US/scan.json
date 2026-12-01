@@ -1,5 +1,10 @@
 {
   "scan": {
+    "lanes": {
+      "chip": "Lane {{lane}}",
+      "label": "Lane",
+      "automaticWith": "Automatic ({{lane}})"
+    },
     "title": "Scan cards",
     "intro": "Upload photos or scans of cards. Each image is matched against the selected game's catalog on the server; review the matches, correct any that are wrong, then add them to a location.",
     "status": {
@@ -95,6 +100,7 @@
     "audit": {
       "breadcrumb": "Audit",
       "title": "Audit: {{location}}",
+      "laneBanner": "Scan every card physically in lane {{lane}}, confirm the matches, then commit. Committing makes this scan the source of truth for the lane only: matched cards are kept, cards of this lane that weren't scanned are removed, and new cards are added to this lane. The other lanes aren't touched.",
       "banner": "Scan every card physically in this location, confirm the matches, then commit. Committing makes this scan the source of truth for the location: matched cards are kept, cards not scanned are removed, and new cards are added.",
       "commit_one": "Commit audit ({{count}} card)",
       "commit_other": "Commit audit ({{count}} cards)",

@@ -57,7 +57,7 @@ export type AddCardTarget =
   /** New copies into a location (catalog only). `lockGame` fixes the game — a location fixed to one game
    * (a deck box, or a binder/box given a game), so a card of another game can't be added (the server
    * hard-blocks it too). */
-  | { kind: 'location'; locationId: number; locationName: string; lockGame?: boolean }
+  | { kind: 'location'; locationId: number; locationName: string; lockGame?: boolean; lane?: string | null }
   /** One card into a binder pocket: an owned copy from elsewhere is moved in, a catalog card is created
    * there. A pocket holds one card, so the dialog closes after a successful add. */
   | {
@@ -631,6 +631,8 @@ export function AddCardDialog({
               target.locationId,
               [{ ...printing, game, gameCardId: s.gameCardId, condition, language, quantity: qty, purchasePrice: price }],
               true,
+              false,
+              target.lane ?? null,
             );
             const lotId = res.lotIds?.[0];
             return lotId ? { kind: 'lot', lotId } : null;

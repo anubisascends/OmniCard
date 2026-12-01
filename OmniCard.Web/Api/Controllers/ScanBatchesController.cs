@@ -170,13 +170,13 @@ public sealed class ScanBatchesController(
     {
         try
         {
-            return Run(() => batches.Commit(id, UserId ?? 0, request.ContainerId, request.ItemIds, siteAccess.CanWriteLocation));
+            return Run(() => batches.Commit(id, UserId ?? 0, request.ContainerId, request.ItemIds, siteAccess.CanWriteLocation, request.Lane));
         }
         catch (UnknownScanGameException ex)
         {
             return BadRequest(new { error = ex.Message });
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }

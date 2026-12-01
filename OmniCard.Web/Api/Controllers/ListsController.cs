@@ -449,7 +449,7 @@ public sealed class ListsController(
             if (moveTo is int m && picks.Count > 0) binderCards.ValidateLocationGame(m, list.Game);
             if (addTo is int a && toAdd.Count > 0) binderCards.ValidateLocationGame(a, list.Game);
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }

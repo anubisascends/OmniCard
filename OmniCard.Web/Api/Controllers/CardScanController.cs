@@ -303,14 +303,14 @@ public sealed class CardScanController(
         try
         {
             outcome = request.ApplyBuyList
-                ? commits.CommitWithBuyList(request.ContainerId, request.Items, siteAccess.CanWriteLocation)
-                : new ScanCommitOutcome(commits.Commit(request.ContainerId, request.Items), null);
+                ? commits.CommitWithBuyList(request.ContainerId, request.Items, siteAccess.CanWriteLocation, request.Lane)
+                : new ScanCommitOutcome(commits.Commit(request.ContainerId, request.Items, request.Lane), null);
         }
         catch (UnknownScanGameException ex)
         {
             return BadRequest(new { error = ex.Message });
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }
@@ -343,6 +343,20 @@ public sealed class CardScanController(
         if (LocationsController.ParseGame(request.Game) is not { } game)
             return BadRequest(new { error = $"Unknown game '{request.Game}'" });
         return Ok(tagRules.EvaluateScanItems(game, request.Items));
+    }
+
+    /// <summary>The lane each scanned, not-yet-saved card would get in a box split into lanes when none is chosen
+    /// (the first lane whose rule matches, else the first that takes the game); null when the location has no
+    /// lanes. Lets the Scan page show the lanes during review.</summary>
+    [HttpPost("lane-suggestions")]
+    [RequirePermission(Permissions.ScanView, Permissions.IntakeQuote)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Location = "ContainerId")]
+    public ActionResult<IReadOnlyList<ScanLaneSuggestionDto>> LaneSuggestions([FromBody] ScanLaneSuggestionsRequest request)
+    {
+        if (LocationsController.ParseGame(request.Game) is not { } game)
+            return BadRequest(new { error = $"Unknown game '{request.Game}'" });
+        var lanes = binderCards.SuggestLanes(request.ContainerId, game, request.Items);
+        return Ok(request.Items.Select((item, i) => new ScanLaneSuggestionDto(item.Key, lanes[i])).ToList());
     }
 
     /// <summary>Export staged scans to CSV (or a zip of several formats) WITHOUT adding them to the
@@ -438,9 +452,9 @@ public sealed class CardScanController(
         WebBinderCardService.AuditReconcileResult result;
         try
         {
-            result = binderCards.ReconcileLocationAudit(request.ContainerId, cards);
+            result = binderCards.ReconcileLocationAudit(request.ContainerId, cards, request.Lane);
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }

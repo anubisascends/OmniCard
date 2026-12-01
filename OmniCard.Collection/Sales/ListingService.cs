@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OmniCard.Collection.Inventory;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
@@ -173,9 +174,10 @@ public class ListingService(
             .ToList();
 
         var picked = 0;
+        var lanes = new LanePlacer(ctx);
         foreach (var listing in listings)
         {
-            var lot = ctx.Lots.FirstOrDefault(l => l.Id == listing.LotId);
+            var lot = ctx.Lots.Include(l => l.Product).FirstOrDefault(l => l.Id == listing.LotId);
             if (lot is null) continue;
 
             listing.Status = ListingStatus.Picked;
@@ -183,6 +185,10 @@ public class ListingService(
 
             if (move && lot.LocationId != forSaleLocationId)
             {
+                // A multi-lane for-sale location files the copy in a lane (its old one when the location has a
+                // lane of that name); elsewhere the section is kept as before.
+                if (lanes.Load(forSaleLocationId!.Value)?.HasLanes == true)
+                    lot.Section = lanes.SectionFor(forSaleLocationId, lot.Product.Game, lot.Section, LaneChoice.Lenient);
                 lot.LocationId = forSaleLocationId;
                 ctx.Movements.Add(new InventoryMovement
                 {

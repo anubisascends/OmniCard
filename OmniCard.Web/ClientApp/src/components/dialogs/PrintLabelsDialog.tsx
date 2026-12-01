@@ -28,10 +28,10 @@ import { labelsPerSheet } from '../../lib/labels/sheet';
 
 import { SelectField } from '../SelectField';
 // Remembered per browser: the last template and the address card-page QR codes point at.
-const TEMPLATE_KEY = 'omnicard.labels.template';
-const LINK_BASE_KEY = 'omnicard.labels.linkBase';
+export const TEMPLATE_KEY = 'omnicard.labels.template';
+export const LINK_BASE_KEY = 'omnicard.labels.linkBase';
 
-function stored(key: string): string | null {
+export function stored(key: string): string | null {
   try {
     return localStorage.getItem(key);
   } catch {
@@ -39,7 +39,7 @@ function stored(key: string): string | null {
   }
 }
 
-function store(key: string, value: string) {
+export function store(key: string, value: string) {
   try {
     localStorage.setItem(key, value);
   } catch {

@@ -105,6 +105,10 @@ In the **Print labels** dialog:
 
 ![A printed sheet: the first four labels are left empty, then one label per card with a QR code, name, set and number, and price](labels-printed-sheet.png)
 
+### Lane labels
+
+A box split into lanes can get one label per lane, with a QR code that opens the box on that lane. Click **Lane labels** on the box's page. See [Lane labels](help:locations#lane-labels).
+
 ## Card pages
 
 Every card in your collection has its own page in OmniCard showing its game, set, number, condition, language, finish, quantity, location and market price, with a **TCGplayer** button. If you're allowed to edit cards, **Edit card** opens the card's details. Scanning the card page QR code on a label with a phone opens this page. You sign in first if you need to.
