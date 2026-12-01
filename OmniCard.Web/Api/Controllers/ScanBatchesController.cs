@@ -176,7 +176,7 @@ public sealed class ScanBatchesController(
         {
             return BadRequest(new { error = ex.Message });
         }
-        catch (LocationGameMismatchException ex)
+        catch (LocationRuleException ex)
         {
             return Conflict(new { error = ex.Message });
         }

@@ -257,7 +257,7 @@ public static class CollectionQueryBuilder
     private static readonly HashSet<string> CollectionFields =
     [
         "name", "set", "cn", "type", "rarity", "color", "foil", "condition", "cond", "lang", "language",
-        "location", "loc", "tag",
+        "location", "loc", "lane", "tag",
     ];
 
     private static LinqExpression BuildFieldExpression(System.Linq.Expressions.ParameterExpression param, FieldFilter filter, OmniCardDbContext context,
@@ -287,6 +287,9 @@ public static class CollectionQueryBuilder
             "condition" or "cond" => BuildStringExpression(param, nameof(CollectionCard.Condition), filter.Op, filter.Value),
             "lang" or "language" => BuildLanguageExpression(param, filter.Op, filter.Value),
             "location" or "loc" => BuildLocationExpression(param, filter.Op, filter.Value),
+            // lane:2 — the copy's lane (its section) by exact name, so lane:1 never matches lane 10.
+            "lane" => BuildNullableStringExpression(param, nameof(CollectionCard.Section),
+                filter.Op == ComparisonOp.Contains ? ComparisonOp.Exact : filter.Op, filter.Value),
             "tag" => BuildTagExpression(param, context, filter.Op, filter.Value),
             // A field no game recognized (tried above) falls back to a name search.
             _ => BuildNameExpression(param, filter.Op, filter.Value),
