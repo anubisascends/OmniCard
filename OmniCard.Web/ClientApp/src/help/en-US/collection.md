@@ -136,11 +136,12 @@ Moving a card with **Change** takes effect when you click **Save**. Tags you add
 
 When you click **Change** (or **Move to…** for several cards), the location picker opens.
 
-- Type in **Search locations…** to filter the list. Locations are grouped by type.
-- Click a location to choose it.
+- The locations you picked most recently are listed first, under **Recent**. The rest are grouped by type, and the group name stays at the top as you scroll.
+- Type in **Search locations…** to filter the list.
+- Click a location to choose it. Or, from the search box, use the Up and Down arrow keys (or Page Up and Page Down) to move the highlight and press Enter to choose. The first location is highlighted when the picker opens, so pressing Enter right away picks the one you used last.
 - Click **New location** to create one without leaving the picker. Enter a **New location name**, choose the type (and the site, if you can add to more than one), then click **Create & select**. A new deck box also needs its game.
 
-A deck box that holds a different game is shown but can't be chosen. For more about locations and sites, see [Locations](help:locations) and [Deck boxes](help:deck-boxes).
+Locations that can't take the cards, such as a deck box for a different game, are hidden. Click **Show … unavailable locations** at the bottom of the list to see them greyed out. For more about locations and sites, see [Locations](help:locations) and [Deck boxes](help:deck-boxes).
 
 ### Read-only cards
 

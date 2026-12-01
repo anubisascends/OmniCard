@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -25,13 +25,23 @@ import { InputAdornment } from '@mui/material';
 import { api } from '../../api/client';
 import type { LocationLaneDto, LocationSummaryDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
-import { groupLocations, headingFor } from '../../lib/locationGroups';
+import { groupLocations, headingFor, type LocationGroup } from '../../lib/locationGroups';
+import { useUserPreference } from '../../lib/userPreferences';
 import { LOCATION_TYPES, isDeckBoxType } from '../../lib/locationTypes';
 import { DeckBoxGamePicker } from '../DeckBoxGamePicker';
 import { useSites } from '../../context/useSites';
 import { ALL_SITES, SiteSelect } from '../SiteSelect';
 
 import { SelectField } from '../SelectField';
+
+/** How many recently picked locations the picker remembers and shows first. */
+const RECENT_MAX = 6;
+const RECENT_KEY = '__recent__';
+/** Rows moved by Page Up / Page Down. */
+const PAGE_STEP = 8;
+/** Height of a group heading; rows keep this clear when scrolled into view under a sticky heading. */
+const HEADING_HEIGHT = 28;
+
 /** Inline "create a new location" section, revealed from the picker so callers never have to leave. */
 function CreateLocationSection({
   onCreated,
@@ -216,25 +226,107 @@ export function LocationPickerDialog({
   useEffect(() => {
     if (!open) setLaneStep(null);
   }, [open]);
-  const pick = (l: LocationSummaryDto) => {
-    if (withLane && l.lanes?.length >= 2) setLaneStep(l);
-    else onPick(l.id, null);
-  };
   const { data, isLoading } = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations(), enabled: open });
   const games = useQuery({ queryKey: ['games'], queryFn: () => api.games(), enabled: open });
   const gameName = (id?: string | null) => games.data?.find((g) => g.id === id)?.displayName ?? id;
   const [search, setSearch] = useState('');
+  // Locations the moving cards can't go into are hidden unless asked for.
+  const [showBlocked, setShowBlocked] = useState(false);
+  // Each opening starts fresh: an old search would hide the Recent group.
+  useEffect(() => {
+    if (open) {
+      setSearch('');
+      setShowBlocked(false);
+    }
+  }, [open]);
+  // Keyboard highlight: an index into `rows` (the pickable rows, top to bottom).
+  const [active, setActive] = useState(0);
+  const listRef = useRef<HTMLUListElement>(null);
 
-  const groups = useMemo(() => {
+  // The locations picked most recently (newest first), remembered per user.
+  const [prefs, setPrefs] = useUserPreference<{ recent: number[] }>('locationPicker', { recent: [] });
+  const recentIds = useMemo(
+    () => (Array.isArray(prefs.recent) ? prefs.recent.filter((n) => Number.isInteger(n)).slice(0, RECENT_MAX) : []),
+    [prefs.recent],
+  );
+  const choose = (id: number, lane: string | null) => {
+    setPrefs({ recent: [id, ...recentIds.filter((x) => x !== id)].slice(0, RECENT_MAX) });
+    onPick(id, lane);
+  };
+  const pick = (l: LocationSummaryDto) => {
+    if (withLane && l.lanes?.length >= 2) setLaneStep(l);
+    else choose(l.id, null);
+  };
+
+  const { groups, blockedCount } = useMemo(() => {
     const term = search.trim().toLowerCase();
-    const filtered = (data ?? [])
+    const matching = (data ?? [])
       .filter((l) => l.id !== excludeId)
       // Only locations the user may change can receive cards (read-only sites are excluded unless asked).
       .filter((l) => includeReadOnly || l.canWrite !== false)
       .filter((l) => !types || types.includes(l.type))
       .filter((l) => (term ? l.name.toLowerCase().includes(term) : true));
-    return groupLocations(filtered);
-  }, [data, search, excludeId, types, includeReadOnly]);
+    const blocked = matching.filter(locationBlocked).length;
+    const shown = showBlocked ? matching : matching.filter((l) => !locationBlocked(l));
+    const grouped: LocationGroup[] = groupLocations(shown);
+    if (!term) {
+      const byId = new Map(shown.map((l) => [l.id, l]));
+      const recent = recentIds.map((id) => byId.get(id)).filter((l): l is LocationSummaryDto => !!l);
+      if (recent.length > 0) grouped.unshift({ key: RECENT_KEY, heading: '', items: recent });
+    }
+    return { groups: grouped, blockedCount: blocked };
+    // locationBlocked only reads cardGames.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, search, excludeId, types, includeReadOnly, showBlocked, recentIds, cardGames]);
+
+  // Pickable rows in display order, and each row's index (keyed by group + location, as Recent repeats some).
+  const { rows, rowIndex } = useMemo(() => {
+    const list: LocationSummaryDto[] = [];
+    const index = new Map<string, number>();
+    for (const g of groups)
+      for (const l of g.items)
+        if (!locationBlocked(l)) {
+          index.set(`${g.key}:${l.id}`, list.length);
+          list.push(l);
+        }
+    return { rows: list, rowIndex: index };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups]);
+
+  // Keyboard moves (and a fresh list) bring the highlight into view; a mouse hover never scrolls the list.
+  const scrollToActive = useRef(false);
+  useEffect(() => {
+    scrollToActive.current = true;
+    setActive(0);
+  }, [search, showBlocked, open]);
+  useEffect(() => {
+    if (active >= rows.length && rows.length > 0) setActive(rows.length - 1);
+  }, [active, rows.length]);
+  useEffect(() => {
+    if (!scrollToActive.current) return;
+    const el = listRef.current?.querySelector(`[data-row="${active}"]`);
+    if (!el) return;
+    scrollToActive.current = false;
+    if (active === 0) listRef.current!.scrollTop = 0; // Show the first group's heading too.
+    else el.scrollIntoView({ block: 'nearest' });
+  }, [active, groups]);
+
+  const onSearchKey = (e: React.KeyboardEvent) => {
+    const last = rows.length - 1;
+    const move = (to: number) => {
+      e.preventDefault();
+      scrollToActive.current = true;
+      setActive(Math.max(0, Math.min(last, to)));
+    };
+    if (e.key === 'ArrowDown') move(active + 1);
+    else if (e.key === 'ArrowUp') move(active - 1);
+    else if (e.key === 'PageDown') move(active + PAGE_STEP);
+    else if (e.key === 'PageUp') move(active - PAGE_STEP);
+    else if (e.key === 'Enter' && rows[active]) {
+      e.preventDefault();
+      pick(rows[active]);
+    }
+  };
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
@@ -246,7 +338,7 @@ export function LocationPickerDialog({
             isBlocked={laneBlocked}
             gameName={gameName}
             onBack={() => setLaneStep(null)}
-            onPick={(lane) => onPick(laneStep.id, lane)}
+            onPick={(lane) => choose(laneStep.id, lane)}
           />
         ) : (
         <>
@@ -257,6 +349,7 @@ export function LocationPickerDialog({
           placeholder={t('dialogs.locationPicker.searchPlaceholder')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
+          onKeyDown={onSearchKey}
           slotProps={{
             input: {
               startAdornment: (
@@ -277,21 +370,33 @@ export function LocationPickerDialog({
             {t('dialogs.locationPicker.noMatches')}
           </Typography>
         ) : (
-          <List dense disablePadding sx={{ maxHeight: '55vh', overflowY: 'auto' }}>
+          <List ref={listRef} dense disablePadding sx={{ maxHeight: '55vh', overflowY: 'auto' }}>
             {groups.map((g) => (
               <li key={g.key}>
                 <ul style={{ padding: 0 }}>
-                  <ListSubheader disableSticky sx={{ bgcolor: 'transparent', lineHeight: '28px' }}>
-                    {headingFor(g.key, g.heading)}
+                  {/* Sticky, so the group in view is always named; the overlay matches the dialog's paper in dark mode. */}
+                  <ListSubheader
+                    sx={{
+                      bgcolor: 'background.paper',
+                      backgroundImage: 'var(--Paper-overlay)',
+                      lineHeight: `${HEADING_HEIGHT}px`,
+                      zIndex: 1,
+                    }}
+                  >
+                    {g.key === RECENT_KEY ? t('dialogs.locationPicker.recent') : headingFor(g.key, g.heading)}
                   </ListSubheader>
                   {g.items.map((l) => {
                     const blocked = locationBlocked(l);
+                    const row = rowIndex.get(`${g.key}:${l.id}`);
                     return (
                       <ListItemButton
                         key={l.id}
+                        data-row={row}
                         disabled={blocked}
+                        selected={row === active}
                         onClick={() => pick(l)}
-                        sx={{ borderRadius: 1 }}
+                        onMouseMove={() => row != null && row !== active && setActive(row)}
+                        sx={{ borderRadius: 1, scrollMarginTop: HEADING_HEIGHT }}
                         title={blocked ? t('dialogs.locationPicker.gameBlocked', { game: gameName(l.game) }) : undefined}
                       >
                         <Stack direction="row" spacing={1} alignItems="center" sx={{ width: '100%' }}>
@@ -325,9 +430,16 @@ export function LocationPickerDialog({
             ))}
           </List>
         )}
+        {!isLoading && (showBlocked || blockedCount > 0) && (
+          <Button size="small" color="inherit" onClick={() => setShowBlocked((v) => !v)} sx={{ mt: 0.5, color: 'text.secondary' }}>
+            {showBlocked
+              ? t('dialogs.locationPicker.hideUnavailable')
+              : t('dialogs.locationPicker.showUnavailable', { count: blockedCount, countText: fmt.number(blockedCount) })}
+          </Button>
+        )}
         {allowCreate && !isLoading && (
           <CreateLocationSection
-            onCreated={(id) => onPick(id, null)}
+            onCreated={(id) => choose(id, null)}
             types={types}
             defaultGame={cardGames?.length === 1 ? cardGames[0] : undefined}
           />
