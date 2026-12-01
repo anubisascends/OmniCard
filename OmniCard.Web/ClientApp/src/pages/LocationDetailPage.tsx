@@ -324,7 +324,15 @@ export function LocationDetailPage() {
       <AuditSummaryDialog
         open={auditSummary != null}
         result={auditSummary}
-        locationName={locQuery.data?.name ?? t('locations.detail.thisLocation')}
+        // A lane audit returns here on its lane (`?lane=`), so the summary names it: "Red Box ▸ 2".
+        locationName={
+          selectedLane
+            ? t('dialogs.locationPicker.laneSuffix', {
+                location: locQuery.data?.name ?? t('locations.detail.thisLocation'),
+                lane: selectedLane.name,
+              })
+            : locQuery.data?.name ?? t('locations.detail.thisLocation')
+        }
         onClose={closeAuditSummary}
       />
     </Stack>
