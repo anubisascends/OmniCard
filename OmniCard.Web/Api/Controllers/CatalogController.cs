@@ -22,8 +22,99 @@ public sealed class CatalogController(
     ICatalogLanguageSettingsService languages,
     ICatalogScheduleSettingsService schedule,
     CatalogScheduleHostedService scheduler,
-    TimeProvider clock) : ApiControllerBase
+    TimeProvider clock,
+    IEnumerable<ICardGameService> gameServices,
+    ISetCodeOverrideService setCodeOverrides) : ApiControllerBase
 {
+    /// <summary>A game's catalog sets with TCGplayer's code, the code in use and why (an admin override,
+    /// the game's automatic fix, or TCGplayer's own).</summary>
+    [HttpGet("set-codes/{game}")]
+    [RequirePermission(Permissions.CatalogView)]
+    public ActionResult<CatalogSetCodesDto> SetCodes(string game)
+    {
+        if (LocationsController.ParseGame(game) is not { } g)
+            return BadRequest(new { error = $"Unknown game '{game}'" });
+        return ToSetCodesDto(g);
+    }
+
+    /// <summary>Saves a set's corrected code and applies it (after any running catalog job). The
+    /// override remembers TCGplayer's current code, so it stops applying once TCGplayer changes it. A code
+    /// equal to TCGplayer's removes the override — unless the game's automatic fix would change the set,
+    /// in which case it is kept to pin TCGplayer's code. Admin only.</summary>
+    [HttpPut("set-codes/{game}/{groupId:int}")]
+    [ApiAuth(RequireAdmin = true)]
+    public ActionResult<CatalogSetCodesDto> SaveSetCode(string game, int groupId, [FromBody] SaveSetCodeOverrideRequest request)
+    {
+        if (LocationsController.ParseGame(game) is not { } g)
+            return BadRequest(new { error = $"Unknown game '{game}'" });
+        if (SetCodeService(g) is not { } service)
+            return BadRequest(new { error = $"{g.DisplayName()} set codes can't be corrected." });
+
+        var code = (request.SetCode ?? "").Trim();
+        var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        if (code.Length == 0)
+            return BadRequest(new { error = "Enter a set code." });
+        if (code.Length > SetCodeOverride.MaxCodeLength || code.Any(c => char.IsWhiteSpace(c) || c is ',' or '"' or '(' or ')'))
+            return BadRequest(new { error = $"A set code is up to {SetCodeOverride.MaxCodeLength} characters, without spaces, commas, quotes or brackets." });
+        if (note is { Length: > SetCodeOverride.MaxNoteLength })
+            return BadRequest(new { error = $"Keep the note under {SetCodeOverride.MaxNoteLength} characters." });
+
+        var info = service.GetSetCodes(setCodeOverrides.Get(g)).FirstOrDefault(i => i.GroupId == groupId);
+        if (info is null)
+            return NotFound(new { error = "That set isn't in the catalog." });
+
+        if (string.Equals(code, info.UpstreamCode, StringComparison.OrdinalIgnoreCase) && info.AutomaticCode is null)
+            setCodeOverrides.Remove(g, groupId);
+        else
+            setCodeOverrides.Save(new SetCodeOverride
+            {
+                Game = g,
+                GroupId = groupId,
+                SetName = info.SetName,
+                UpstreamCode = info.UpstreamCode,
+                SetCode = code,
+                Note = note,
+                CreatedBy = User.Identity?.Name,
+                CreatedAt = clock.GetUtcNow().UtcDateTime,
+            });
+        refresh.QueueSetCodes(g);
+        return ToSetCodesDto(g);
+    }
+
+    /// <summary>Removes a set's override (TCGplayer's code, or the automatic fix, applies again). Admin only.</summary>
+    [HttpDelete("set-codes/{game}/{groupId:int}")]
+    [ApiAuth(RequireAdmin = true)]
+    public ActionResult<CatalogSetCodesDto> RemoveSetCode(string game, int groupId)
+    {
+        if (LocationsController.ParseGame(game) is not { } g)
+            return BadRequest(new { error = $"Unknown game '{game}'" });
+        if (setCodeOverrides.Remove(g, groupId))
+            refresh.QueueSetCodes(g);
+        return ToSetCodesDto(g);
+    }
+
+    private ISetCodeAware? SetCodeService(CardGame game) =>
+        gameServices.FirstOrDefault(s => s.Game == game) as ISetCodeAware;
+
+    private CatalogSetCodesDto ToSetCodesDto(CardGame game)
+    {
+        if (SetCodeService(game) is not { } service)
+            return new CatalogSetCodesDto(DtoMapping.GameId(game), false, []);
+        var overrides = setCodeOverrides.Get(game);
+        var byGroup = overrides.ToDictionary(o => o.GroupId);
+        return new CatalogSetCodesDto(DtoMapping.GameId(game), true, service.GetSetCodes(overrides)
+            .Select(i =>
+            {
+                byGroup.TryGetValue(i.GroupId, out var o);
+                return new CatalogSetCodeDto(
+                    i.GroupId, i.SetName, i.Lang, i.UpstreamCode, i.SetCode, i.Source.ToString(),
+                    i.OverrideStatus?.ToString(), o?.SetCode, o?.Note, o?.CreatedBy,
+                    o is null ? null : DateTime.SpecifyKind(o.CreatedAt, DateTimeKind.Utc).ToString("o"),
+                    i.AutomaticCode, i.CardCount, i.SharedWith);
+            })
+            .ToList());
+    }
+
     /// <summary>Every game's language options: what its source can download, what's selected, and
     /// what an owned copy can be tagged with (used by the scan/edit language pickers too).</summary>
     [HttpGet("languages")]

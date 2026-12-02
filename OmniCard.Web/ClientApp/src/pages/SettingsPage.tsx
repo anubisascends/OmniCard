@@ -50,6 +50,7 @@ import { SitesCard } from '../components/settings/SitesCard';
 import { ResetCollectionCard } from '../components/settings/ResetCollectionCard';
 import { ScanFoldersCard } from '../components/settings/ScanFoldersCard';
 import { CatalogScheduleCard } from '../components/settings/CatalogScheduleCard';
+import { SetCodesCard } from '../components/settings/SetCodesCard';
 import { EbayConnectDialog } from '../components/settings/EbayConnectDialog';
 import { PermissionChecklist } from '../components/settings/PermissionChecklist';
 import { usePermissions } from '../context/usePermissions';
@@ -1825,6 +1826,7 @@ const TABS: {
       <Stack spacing={2}>
         <CatalogCard />
         <CatalogScheduleCard />
+        <SetCodesCard />
       </Stack>
     ),
     show: (g) => g.can('catalog.view'),
