@@ -607,7 +607,8 @@ House, and Partner's account doesn't see the children's own site.
   lists, trades and scan/import commits only see readable sites (an unreadable location/card answers
   **404**), and writes need write access to every site involved (**403** otherwise) —
   `RequireSiteAccessAttribute` + `RequestSiteAccess` → `SiteAccessService`. Sales listings/orders and
-  sealed-product inventory are **not** site-scoped (gate them with section permissions).
+  sealed-product inventory are **not** site-scoped (gate them with section permissions); the Listings
+  grid only blanks the location name of a copy in a site the user can't read.
 - API: `GET /api/sites` (the caller's visible sites + access level); admin-only `POST/PUT/DELETE
   /api/sites[/{id}]` (`DELETE ?moveToSiteId=`), `GET/PUT /api/sites/{id}/grants`;
   `PUT /api/locations/{id}/site`; `siteId` query param on `GET /api/locations`, `GET /api/collection`
@@ -640,8 +641,9 @@ put-back reports, the kiosk queue and CSV import/export. A location with one lan
 
 ## Saved views
 
-The Collection page and every location page have a **view button** beside the search box that saves
-the card list's layout: search query, sort, rows per page, *Stack duplicates*, hidden columns + column
+The Collection page, every location page and the **Sales ▸ Listings** grid have a **view button** beside
+the search box that saves
+the list's layout: search query, sort, rows per page, *Stack duplicates*, hidden columns + column
 order (the **Columns** toolbar button; the grid's community edition can't drag-reorder), table row
 grouping (`groupColumns`, the **Group by** toolbar button), and on a location page table/stacked
 display + the stacks' *Group by*.
@@ -654,8 +656,8 @@ copies + market value; a page starting mid-group repeats its headers as *continu
 the whole filtered set per request, like a market-price sort. Groups open expanded; collapse state
 (*Collapse all*, per-group toggles) is per visit and not saved.
 
-- **Scope:** a view belongs to one page — the Collection page, one location, or (admin-shared only) *all
-  locations* — and to a game key: one game, the *All Games* selection (`all`), or any game. Personal
+- **Scope:** a view belongs to one page — the Collection page, one location, (admin-shared only) *all
+  locations*, or the Listings grid (page `Listings`) — and to a game key: one game, the *All Games* selection (`all`), or any game. Personal
   views are private; administrators can publish **shared** views everyone can pick (read-only to others).
 - **Defaults:** a page opens with the user's default for the selected game → their any-game default →
   everyone's default (admin-set, shared views only; a location's own beats an *all locations* one) →
@@ -666,9 +668,33 @@ the whole filtered set per request, like a market-price sort. Groups open expand
 - Storage: `SavedViews` + `SavedViewDefaults` tables (migration `AddSavedViews`; layout JSON in
   `StateJson`). Views cascade with their user/location; deleting a user or location also drops their
   default rows (`SavedViewService.RemoveUser/RemoveLocation`).
-- API (`ViewsController`, needs `collection.view` / `locations.view` + site read access for location
-  views): `GET /api/views?page=&containerId=&game=`, `GET/PUT/DELETE /api/views/{id}`, `POST /api/views`,
+- API (`ViewsController`, needs `collection.view` / `locations.view` / `sales.listings.view` for the
+  page + site read access for location views): `GET /api/views?page=&containerId=&game=`, `GET/PUT/DELETE /api/views/{id}`, `POST /api/views`,
   `PUT/DELETE /api/views/{id}/default?page=&containerId=&game=&everyone=`, `POST /api/views/{id}/copy`.
+
+## Listings grid
+
+**Sales ▸ Listings** lists every active (Listed / Picked) listing in a grid that works like the
+Collection grid: one search box, server-side sort over the whole result, paging, **Columns**, **Group by**
+and saved views. Each row carries the card's current per-copy **market price** (looked up live from the
+game's catalog, like the Collection page) and **vs Market** (listed − market, with the percentage;
+cards without a market price sort last). A summary above the grid totals listings, copies, listed value
+and market value over every match.
+
+- **Search:** the collection search syntax (singles only, as every listing is a single) plus the listing
+  tokens `channel:manual|tcgplayer|ebay` and `status:listed|picked` (repeat a field to OR, `-` to
+  exclude). The **Channel** / **Status** boxes just write those tokens into the search, so saved views
+  keep them. An unknown value matches nothing.
+- **Grouping:** Channel / Listing status / Set / Rarity / Condition / Language / Foil / Game (All Games
+  only) / Location; headers carry copies + market value.
+- **Actions:** row click = edit; per-row pick / edit / eBay / unlist; **Select** mode bulk **Mark picked**
+  and **Unlist** (one request per lot, so eBay quantities stay in step); **Mark all picked (N)** picks
+  the Listed matches of the current search.
+- Listings are few next to the collection, so the endpoint loads and prices every match per request and
+  sorts/groups/pages in memory (`ListingGrid`).
+- API: `POST /api/listings/search` (`ListingSearchRequest`: `game`, `q`, `skip`, `take`, `sort`, `dir`,
+  `groupBy`, `collapsedByDefault`, `toggled` → `ListingSearchResultDto`), needs `sales.listings.view`.
+  `GET /api/listings/details` (the old flat list) is still served.
 
 ## Dashboard widgets
 
