@@ -1527,6 +1527,36 @@ export interface CatalogStatusDto {
 }
 
 /** A game's catalog language options (Settings ▸ Catalog data). */
+/** One catalog set's code (Settings ▸ Catalog data ▸ Set codes). */
+export interface CatalogSetCodeDto {
+  groupId: number;
+  setName: string;
+  lang: string;
+  /** TCGplayer's code. */
+  upstreamCode: string;
+  /** The code OmniCard uses. */
+  setCode: string;
+  source: 'Upstream' | 'Override' | 'Automatic';
+  /** Set when an override exists: Active, FixedUpstream (TCGplayer now agrees) or UpstreamChanged. */
+  overrideStatus: 'Active' | 'FixedUpstream' | 'UpstreamChanged' | null;
+  overrideCode: string | null;
+  overrideNote: string | null;
+  overrideBy: string | null;
+  overrideAt: string | null;
+  /** The game's automatic correction, when it has one for this set. */
+  automaticCode: string | null;
+  cardCount: number;
+  /** Other sets with the same code. */
+  sharedWith: string[];
+}
+
+export interface CatalogSetCodesDto {
+  game: string;
+  /** False when the game's set codes can't be corrected (its catalog isn't from TCGplayer). */
+  supported: boolean;
+  sets: CatalogSetCodeDto[];
+}
+
 export interface CatalogLanguagesDto {
   game: string;
   /** Languages the game's source can download (English first). */

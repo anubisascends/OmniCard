@@ -260,6 +260,12 @@ builder.Services.AddSingleton<IScanBadgeSettingsService, ScanBadgeSettingsServic
 builder.Services.AddSingleton<IScanFolderSettingsService, ScanFolderSettingsService>();
 // Per-game "languages to download" (Settings ▸ Catalog data); applied by CatalogRefreshService.
 builder.Services.AddSingleton<ICatalogLanguageSettingsService, CatalogLanguageSettingsService>();
+// Catalog set-code corrections (Settings ▸ Catalog data ▸ Set codes): applied by CatalogRefreshService,
+// which hands the sets whose code changed to SetCodeChangeService so owned cards and saved searches follow.
+builder.Services.AddSingleton<ISetCodeOverrideService, SetCodeOverrideService>();
+builder.Services.AddSingleton(sp => new OmniCard.Collection.Sets.SetCodeChangeService(writableFactory,
+    sp.GetRequiredService<IScanFolderSettingsService>(),
+    sp.GetRequiredService<ILogger<OmniCard.Collection.Sets.SetCodeChangeService>>()));
 builder.Services.AddSingleton<IListingService>(sp =>
     new ListingService(writableFactory, sp.GetRequiredService<ISalesSettingsService>()));
 builder.Services.AddSingleton(sp =>
@@ -679,5 +685,13 @@ app.MapFallbackToFile("/kiosk/{*path:nonfile}", "/app/kiosk.html", kioskShell);
 app.MapGet("/", () => Results.Redirect("/app/"));
 
 Console.WriteLine($"Serving collection from: {dataDir}");
+// Apply catalog set-code corrections (admin overrides + automatic fixes such as FFTCG's opus check) once
+// the app is up, so a new correction lands without waiting for the next catalog download.
+app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
+{
+    try { await app.Services.GetRequiredService<CatalogRefreshService>().ApplySetCodesForAllAsync(CancellationToken.None); }
+    catch (Exception ex) { app.Logger.LogWarning(ex, "Set code corrections failed at startup."); }
+}));
+
 app.Run();
 return 0;
