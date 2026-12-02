@@ -10,7 +10,7 @@ Saved views are on the [Collection](/collection) page, on every location's page 
 
 Each view belongs to:
 
-- **One page.** A view saved on the Collection page is offered only there. A view saved on a location's page is offered only on that location. To use it on other locations too, [copy it](#copy-a-view-to-other-locations).
+- **One page.** A view saved on the Collection page is offered only there, and a view saved on the **Listings** tab only on that tab. A view saved on a location's page is offered only on that location. To use it on other locations too, [copy it](#copy-a-view-to-other-locations).
 - **A game.** You choose this when you save. A view can be for the game selected in the top bar only, or for **Any game**. Views saved while **All Games** is selected show only when **All Games** is selected.
 - **You.** Your views are private. Other people can't see them. Administrators can also publish [shared views](#shared-views-and-defaults-for-everyone) for everyone.
 
@@ -18,10 +18,10 @@ Each view belongs to:
 
 | Setting | Where you change it |
 |---|---|
-| Search | The search box. Press **Enter** to apply it. |
+| Search | The search box. Press **Enter** to apply it. On the **Listings** tab, this includes the **Channel** and **Status** filters. |
 | Sort | Click a column header. |
 | Rows per page | **Rows per page** at the bottom of the list. |
-| Stack duplicates | The **Stack duplicates** switch. |
+| Stack duplicates | The **Stack duplicates** switch. Not on the **Listings** tab, where each listing is its own row. |
 | Columns | The **Columns** button. See [Choose columns](#choose-columns). |
 | Row grouping | The **Group by** button. See [Group rows](help:collection#group-rows). |
 | Table or stacked view | The two buttons beside the search box on a location page. |
@@ -66,7 +66,7 @@ To throw away your changes, click **Discard changes**. The layout goes back to h
 
 Click the view button and pick a view. The menu lists:
 
-- **Default view**: name A→Z, 100 rows per page, every column.
+- **Default view**: name A→Z, 100 rows per page, every column. On the **Listings** tab, **No.**, **Rarity**, **Lang**, **Listed** and **Note** start hidden.
 - **My views**: the views you've saved for this page.
 - **Shared views**: views an administrator has published for everyone.
 

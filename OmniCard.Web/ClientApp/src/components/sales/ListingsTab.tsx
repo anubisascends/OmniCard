@@ -376,7 +376,7 @@ export function ListingsTab() {
       headerName: t('common.labels.name'),
       hideable: false,
       flex: 2,
-      minWidth: 200,
+      minWidth: 160,
       renderCell: (p) => (
         <Box
           component="span"
@@ -392,18 +392,18 @@ export function ListingsTab() {
           {
             field: 'game',
             headerName: t('collection.grouping.fields.game'),
-            width: 110,
+            width: 100,
             valueFormatter: (v: string) => games.data?.find((g) => g.id === v)?.displayName ?? v,
           } as GridColDef<Row>,
         ]
       : []),
-    { field: 'setCode', headerName: t('common.labels.set'), width: 80 },
+    { field: 'setCode', headerName: t('common.labels.set'), width: 65 },
     { field: 'number', headerName: t('collection.columns.number'), width: 70 },
     { field: 'rarity', headerName: t('common.labels.rarity'), width: 90 },
     {
       field: 'condition',
       headerName: t('collection.columns.condition'),
-      width: 70,
+      width: 60,
       valueFormatter: (v: string) => (v ? t(`common.conditions.${v}`, v) : ''),
     },
     {
@@ -412,18 +412,18 @@ export function ListingsTab() {
       width: 70,
       renderCell: (p) => <LanguageChip language={p.row.language} />,
     },
-    { field: 'isFoil', headerName: t('common.labels.foil'), width: 60, type: 'boolean' },
-    { field: 'containerName', headerName: t('common.labels.location'), flex: 1, minWidth: 120 },
+    { field: 'isFoil', headerName: t('common.labels.foil'), width: 50, type: 'boolean' },
+    { field: 'containerName', headerName: t('common.labels.location'), flex: 1, minWidth: 100 },
     {
       field: 'channel',
       headerName: t('common.labels.channel'),
-      width: 100,
+      width: 90,
       valueFormatter: (v: string) => t(`common.channels.${v}`, v),
     },
     {
       field: 'status',
       headerName: t('common.labels.status'),
-      width: 90,
+      width: 80,
       renderCell: (p) => (
         <Chip
           size="small"
@@ -435,14 +435,14 @@ export function ListingsTab() {
     {
       field: 'quantity',
       headerName: t('sales.listings.qty'),
-      width: 60,
+      width: 50,
       type: 'number',
       valueFormatter: (v: number) => fmt.number(v),
     },
     {
       field: 'listedPrice',
       headerName: t('common.labels.price'),
-      width: 95,
+      width: 80,
       align: 'right',
       headerAlign: 'right',
       valueFormatter: money,
@@ -450,7 +450,7 @@ export function ListingsTab() {
     {
       field: 'marketPrice',
       headerName: t('collection.columns.market'),
-      width: 95,
+      width: 80,
       align: 'right',
       headerAlign: 'right',
       valueFormatter: (v: number) => (v ? fmt.money(v) : ''),
@@ -459,7 +459,7 @@ export function ListingsTab() {
       field: 'difference',
       headerName: t('sales.listings.difference'),
       description: t('sales.listings.differenceTooltip'),
-      width: 120,
+      width: 125,
       align: 'right',
       headerAlign: 'right',
       valueGetter: (_v, row) => (row.group ? null : differenceOf(row)),
@@ -489,7 +489,7 @@ export function ListingsTab() {
   const actionsColumn: GridColDef<Row> = {
     field: 'actions',
     headerName: '',
-    width: 170,
+    width: 150,
     sortable: false,
     hideable: false,
     disableColumnMenu: true,
@@ -629,7 +629,7 @@ export function ListingsTab() {
           size="small"
           value={tokenValue('status', LISTING_STATUSES)}
           onChange={(e) => setToken('status', String(e.target.value))}
-          sx={{ minWidth: 130 }}
+          sx={{ minWidth: 150 }}
         >
           <MenuItem value="">{t('sales.listings.allStatuses')}</MenuItem>
           {LISTING_STATUSES.map((s) => (
