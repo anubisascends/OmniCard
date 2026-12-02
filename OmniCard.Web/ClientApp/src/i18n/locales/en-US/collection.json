@@ -65,7 +65,8 @@
         "game": "Game",
         "containerName": "Location",
         "section": "Lane",
-        "listingStatus": "Listing status"
+        "listingStatus": "Listing status",
+        "channel": "Channel"
       }
     },
     "savedViews": {

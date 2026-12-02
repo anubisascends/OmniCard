@@ -791,6 +791,67 @@ export interface ListingDetailDto {
   ebayViewUrl?: string | null;
 }
 
+/** One active listing in the Listings grid, with the card's current per-copy market price (0 = none).
+ *  `containerName` is null when the copy is in a site the user can't read. */
+export interface ListingRowDto {
+  id: number;
+  lotId: number;
+  game: string;
+  name: string;
+  setName: string;
+  setCode: string;
+  number: string;
+  rarity: string;
+  condition: string;
+  language: string;
+  isFoil: boolean;
+  imageUri?: string | null;
+  containerName?: string | null;
+  channel: string;
+  status: string;
+  listedPrice: number;
+  quantity: number;
+  marketPrice: number;
+  note?: string | null;
+  listedAt: string;
+  pickedAt?: string | null;
+  ebayItemId?: string | null;
+  ebayStatus?: string | null;
+  ebayViewUrl?: string | null;
+}
+
+/** One row of a Listings grid page: a group header or a listing. */
+export interface ListingGridRowDto {
+  group?: CardGroupDto | null;
+  listing?: ListingRowDto | null;
+}
+
+export interface ListingSearchBody {
+  game?: string;
+  q?: string;
+  skip: number;
+  take: number;
+  sort?: string;
+  dir?: 'asc' | 'desc';
+  groupBy: string[];
+  collapsedByDefault: boolean;
+  toggled: string[];
+}
+
+/** A Listings grid page plus totals over every listing the search matched. */
+export interface ListingSearchResultDto {
+  total: number;
+  skip: number;
+  take: number;
+  items: ListingGridRowDto[];
+  listings: number;
+  copies: number;
+  listedValue: number;
+  marketValue: number;
+  /** Matched listings still waiting to be picked. */
+  listedLotIds: number[];
+}
+
 export interface SalesSettingsDto {
   forSaleLocationId?: number | null;
   movePickedToForSaleLocation: boolean;
@@ -1710,7 +1771,7 @@ export interface OrderDetailDto {
 // --- Saved views (Collection / Location pages) ---
 
 /** Which card list a saved view belongs to. `AllLocations` views are shared (admin-published) only. */
-export type SavedViewPage = 'Collection' | 'Location' | 'AllLocations';
+export type SavedViewPage = 'Collection' | 'Location' | 'AllLocations' | 'Listings';
 
 /** The layout a saved view restores. `display` / `groupBy` only apply on Location pages. */
 export interface SavedViewStateDto {
