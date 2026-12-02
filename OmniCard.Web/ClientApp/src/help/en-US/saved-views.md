@@ -4,7 +4,7 @@ A saved view remembers how you like a card list laid out: the search, the sort, 
 
 ## Where saved views work
 
-Saved views are on the [Collection](/collection) page and on every location's page. The view button sits to the right of the search box and shows the name of the view in use. It shows **Default view** when you haven't picked a saved view.
+Saved views are on the [Collection](/collection) page, on every location's page and on the **Listings** tab of the [Sales](/sales) page. The view button sits to the right of the search box and shows the name of the view in use. It shows **Default view** when you haven't picked a saved view.
 
 ![The saved views menu on the Collection page](saved-views-menu.png)
 

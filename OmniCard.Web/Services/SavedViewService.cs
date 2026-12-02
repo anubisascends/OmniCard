@@ -434,6 +434,10 @@ public sealed class SavedViewService(IDbContextFactory<OmniCardDbContext> factor
         }
     }
 
+    // Group columns of every page's grid: the card table's plus the Listings grid's own (channel).
+    private static readonly IReadOnlyList<string> GroupableFields =
+        [.. CollectionGrouping.Fields, .. ListingGrid.GroupFields.Except(CollectionGrouping.Fields)];
+
     /// <summary>Clamp a client-sent layout to known values so stored state is always usable.</summary>
     internal static SavedViewStateDto Sanitize(SavedViewStateDto s) => new()
     {
@@ -446,7 +450,7 @@ public sealed class SavedViewService(IDbContextFactory<OmniCardDbContext> factor
         ColumnOrder = Fields(s.ColumnOrder),
         Display = s.Display is "table" or "stacks" ? s.Display : null,
         GroupBy = s.GroupBy is "type" or "tag" ? s.GroupBy : null,
-        GroupColumns = CollectionGrouping.Canonicalize(s.GroupColumns),
+        GroupColumns = CollectionGrouping.Canonicalize(s.GroupColumns, GroupableFields),
     };
 
     private static List<string> Fields(IEnumerable<string>? fields) =>

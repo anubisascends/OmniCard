@@ -16,6 +16,7 @@ using OmniCard.Shared.Security;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Helpers;
+using OmniCard.Web.Services;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -27,8 +28,13 @@ public sealed class ListingsController(
     IEbayListingService ebayListings,
     IEbayAuthService ebayAuth,
     ICardService cards,
-    IOptions<EbaySettings> ebaySettings) : ApiControllerBase
+    IOptions<EbaySettings> ebaySettings,
+    IEnumerable<ICardGameService> gameServices,
+    CardImageCacheService imageCache,
+    RequestSiteAccess siteAccess) : ApiControllerBase
 {
+    private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices = gameServices.ToDictionary(s => s.Game);
+
     /// <summary>Loads a single-card lot (with its product) as a <see cref="CollectionCard"/>, or null.
     /// The card's image is hydrated from the game catalog when the stored one is missing so the eBay
     /// listing always has a public photo URL (eBay rejects a publish with no photo — errorId 25002).</summary>
@@ -62,6 +68,114 @@ public sealed class ListingsController(
         var webBase = ebaySettings.Value.WebBaseUrl;
         return listings.GetListingDetails(LocationsController.ParseGame(game))
             .Select(l => DtoMapping.ToDto(l, webBase)).ToList();
+    }
+
+    /// <summary>The Listings grid: active listings searched with the Collection grid's syntax (plus
+    /// <c>channel:</c> / <c>status:</c>), each priced at the card's current market price, then sorted,
+    /// grouped and paged over the whole filtered set — see <see cref="ListingGrid"/>. Sales aren't
+    /// site-scoped, so every listing is searched; only the location name of a copy in a site the user
+    /// can't read is left out.</summary>
+    [HttpPost("search")]
+    [RequirePermission(Permissions.SalesListingsView)]
+    public ActionResult<ListingSearchResultDto> Search([FromBody] ListingSearchRequest req)
+    {
+        var take = Math.Clamp(req.Take, 1, 500);
+        var skip = Math.Max(0, req.Skip);
+        var sort = ListingGrid.NormalizeSort(req.Sort);
+        var desc = string.Equals(req.Dir, "desc", StringComparison.OrdinalIgnoreCase);
+        var groupBy = CollectionGrouping.Canonicalize(req.GroupBy, ListingGrid.GroupFields);
+        var (cardQuery, tokens) = ListingGrid.ParseQuery(req.Q);
+
+        using var ctx = dbFactory.CreateDbContext();
+        var active =
+            (from listing in ctx.Listings.AsNoTracking()
+             where listing.Status == ListingStatus.Listed || listing.Status == ListingStatus.Picked
+             join e in ctx.EbayListings.AsNoTracking() on listing.LotId equals e.LotId into ebayGroup
+             from ebay in ebayGroup.DefaultIfEmpty()
+             select new
+             {
+                 Listing = listing,
+                 EbayItemId = ebay != null && ebay.EbayItemId != "" ? ebay.EbayItemId : null,
+                 EbayStatus = ebay != null ? (EbayListingStatus?)ebay.Status : null,
+             })
+            .AsEnumerable()
+            .Where(a => tokens.Matches(a.Listing))
+            // A lot has one active listing; should two ever coexist, the newest stands for the lot.
+            .GroupBy(a => a.Listing.LotId)
+            .Select(g => g.OrderByDescending(a => a.Listing.Id).First())
+            .ToList();
+
+        var lotIds = active.Select(a => a.Listing.LotId).ToList();
+        var cardsByLot = lotIds.Count == 0
+            ? []
+            : CollectionQueryBuilder.BuildFilteredQuery(ctx, cardQuery, LocationsController.ParseGame(req.Game),
+                    containerFilter: null, filterPreset: null, _gameServices, siteIds: null)
+                .Where(c => lotIds.Contains(c.Id))
+                .ToList()
+                .ToDictionary(c => c.Id);
+
+        var items = new List<ListingGridItem>();
+        foreach (var a in active)
+        {
+            if (!cardsByLot.TryGetValue(a.Listing.LotId, out var card)) continue;
+            card.Quantity = a.Listing.Quantity;
+            card.ListingStatus = a.Listing.Status;
+            card.StackedIds = [card.Id];
+            items.Add(new ListingGridItem(a.Listing, card, a.EbayItemId, a.EbayStatus?.ToString()));
+        }
+        MarketPriceHydrator.Populate(cards, items.Select(i => i.Card).ToList());
+
+        var (total, rows) = ListingGrid.Page(items, groupBy, sort, desc, req.CollapsedByDefault,
+            req.Toggled.ToHashSet(), skip, take);
+
+        var pageCards = rows.Where(r => r.Item is not null).Select(r => r.Item!.Card).ToList();
+        CardArtHydrator.HydrateMissingImageUris(cards, pageCards);
+        imageCache.PreferCached(pageCards);
+
+        var webBase = ebaySettings.Value.WebBaseUrl;
+        ListingRowDto ToRow(ListingGridItem i)
+        {
+            var c = i.Card;
+            var container = c.Container;
+            return new ListingRowDto
+            {
+                Id = i.Listing.Id,
+                LotId = i.Listing.LotId,
+                Game = DtoMapping.GameId(c.Game),
+                Name = c.Name,
+                SetName = c.SetName,
+                SetCode = c.SetCode,
+                Number = c.Number,
+                Rarity = c.Rarity,
+                Condition = c.Condition,
+                Language = c.Language,
+                IsFoil = c.IsFoil,
+                ImageUri = c.ImageUri,
+                ContainerName = container is not null && siteAccess.Current.CanRead(container.SiteId) ? container.Name : null,
+                Channel = i.Listing.Channel.ToString(),
+                Status = i.Listing.Status.ToString(),
+                ListedPrice = i.Listing.ListedPrice,
+                Quantity = i.Listing.Quantity,
+                MarketPrice = c.MarketPrice,
+                Note = i.Listing.Note,
+                ListedAt = DateTime.SpecifyKind(i.Listing.ListedAt, DateTimeKind.Utc),
+                PickedAt = i.Listing.PickedAt is DateTime picked ? DateTime.SpecifyKind(picked, DateTimeKind.Utc) : null,
+                EbayItemId = i.EbayItemId,
+                EbayStatus = i.EbayStatus,
+                EbayViewUrl = string.IsNullOrEmpty(i.EbayItemId) || string.IsNullOrEmpty(webBase)
+                    ? null
+                    : $"{webBase}/itm/{i.EbayItemId}",
+            };
+        }
+
+        return new ListingSearchResultDto(
+            total, skip, take,
+            rows.Select(r => new ListingGridRowDto(r.Group, r.Item is null ? null : ToRow(r.Item))).ToList(),
+            Listings: items.Count,
+            Copies: items.Sum(i => i.Listing.Quantity),
+            ListedValue: items.Sum(i => i.Listing.ListedPrice * i.Listing.Quantity),
+            MarketValue: items.Sum(i => i.Card.MarketPrice * i.Listing.Quantity),
+            ListedLotIds: items.Where(i => i.Listing.Status == ListingStatus.Listed).Select(i => i.Listing.LotId).ToList());
     }
 
     /// <summary>Edit an active listing's sale properties (price, channel, quantity, note) in place.</summary>
