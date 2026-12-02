@@ -50,6 +50,40 @@ public sealed class FinalFantasyService : TcgCsvGameService<FinalFantasyDbContex
         new() { Canonical = "category", Aliases = ["category", "cat"], SourceKey = "Category", Description = "Category (e.g. VII, XIV).", Example = "category:vii" },
     ];
 
+    // TCGplayer sometimes gives an opus the wrong code (Journey of Discovery, Opus 27, came as "28" — the
+    // same as Dreamlike Oceans). Every FFTCG card prints its opus ("27-013L"), so the numbers settle it.
+    protected override string? AutomaticSetCode(string upstreamCode, IReadOnlyList<string> collectorNumbers) =>
+        OpusFromNumbers(upstreamCode, collectorNumbers);
+
+    /// <summary>Smallest number of opus-numbered cards a set needs before its numbers can overrule TCGplayer.</summary>
+    internal const int MinOpusNumberedCards = 5;
+
+    private static readonly System.Text.RegularExpressions.Regex OpusNumber =
+        new(@"^(\d{1,2})-\d{3}", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>
+    /// The opus a set's cards print, when TCGplayer's code is an opus number that disagrees with it: at
+    /// least <see cref="MinOpusNumberedCards"/> cards numbered "{opus}-{nnn}…" and 80% of them on one opus.
+    /// Null otherwise — named sets ("LGC", "W24"), sets that agree, and mixed products (starter sets,
+    /// whose reprints carry older opus numbers) keep TCGplayer's code. A reprint's "29-001R/26-003R"
+    /// counts as its first (new) number.
+    /// </summary>
+    internal static string? OpusFromNumbers(string upstreamCode, IReadOnlyList<string> collectorNumbers)
+    {
+        if (!int.TryParse(upstreamCode.Trim(), out var upstreamOpus)) return null;
+
+        var opuses = collectorNumbers
+            .Select(n => OpusNumber.Match(n?.Trim() ?? ""))
+            .Where(m => m.Success)
+            .Select(m => int.Parse(m.Groups[1].Value))
+            .ToList();
+        if (opuses.Count < MinOpusNumberedCards) return null;
+
+        var top = opuses.GroupBy(o => o).OrderByDescending(g => g.Count()).First();
+        if (top.Count() * 5 < opuses.Count * 4) return null;  // under 80%
+        return top.Key == upstreamOpus ? null : top.Key.ToString();
+    }
+
     protected override (decimal? Normal, decimal? Foil) MapSubtypePrices(List<TcgCsvPrice> rows) => MapSubtypePricesForTest(rows);
 
     internal static (decimal? Normal, decimal? Foil) MapSubtypePricesForTest(List<TcgCsvPrice> rows)

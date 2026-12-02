@@ -22,7 +22,7 @@ namespace OmniCard.CardMatching.Games;
 // Abstract base for all TCGCSV-backed games. Concrete games subclass this, supplying a
 // category id, extended-data mapping, and sub-type→price mapping. Catalog download, image
 // hashing, price refresh, matching, and queries live here — implemented once.
-public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceSource, IGameFieldResolver, ICatalogLanguageAware, IDisposable
+public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceSource, IGameFieldResolver, ICatalogLanguageAware, ISetCodeAware, IDisposable
     where TContext : TcgCsvDbContext
 {
     protected const string TcgCsvBaseUrl = "https://tcgcsv.com";
@@ -57,6 +57,11 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     /// "Pre-Release Retail" and "Pre-Release Beta" are both <c>PRR</c> with overlapping numbers. Off by
     /// default: turning it on for a game with stored data would rewrite its existing set codes.</summary>
     protected virtual bool DisambiguateSharedSetCodes => false;
+
+    /// <summary>The game's built-in set-code correction: given a set's source code and its card numbers,
+    /// the code to use instead, or null to keep the source's. FFTCG uses the opus its numbers print (see
+    /// <see cref="SetCodeResolver"/>; an admin override wins over it). Default: none.</summary>
+    protected virtual string? AutomaticSetCode(string upstreamCode, IReadOnlyList<string> collectorNumbers) => null;
 
     /// <summary>Narrows the catalog rows matching an OCR'd collector number using the rest of the read — e.g.
     /// Cyberpunk TCG's printed set code, since its bare numbers ("006") repeat across sets. Whatever is left
@@ -234,6 +239,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     // === Download ===
     public async Task DownloadBulkDataAsync(IProgress<string>? progress = null, CancellationToken ct = default)
     {
+        LastSetCodeChanges = [];
         _logger.LogInformation("Starting {Game} card data download from TCGCSV", Game);
         var sw = Stopwatch.StartNew();
         var client = CreateClient();
@@ -299,6 +305,19 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         await using var importContext = _dbContextFactory.CreateDbContext();
         importContext.Database.EnsureCreated();
 
+        // Set codes: keep the source's (UpstreamSetCode) and use the corrected one (overrides + the
+        // game's automatic fix). Sets whose code changes are reported so owned cards follow.
+        var storedCodes = SetCodeResolver.StoredCodes(
+            (await importContext.Cards.AsNoTracking().Select(c => new { c.GroupId, c.SetCode }).ToListAsync(ct))
+                .Select(r => (r.GroupId, r.SetCode)));
+        foreach (var c in deduped) c.UpstreamSetCode = c.SetCode;
+        var codeRows = deduped.Select(ToSetCodeRow).ToList();
+        var resolvedCodes = ResolveSetCodes(codeRows, _setCodeOverrides);
+        var codeByGroup = resolvedCodes.ToDictionary(r => r.GroupId, r => r.SetCode);
+        foreach (var c in deduped)
+            if (codeByGroup.TryGetValue(c.GroupId, out var code)) c.SetCode = code;
+        var setCodeChanges = SetCodeResolver.Changes(storedCodes, resolvedCodes, codeRows);
+
         var existingIds = (await importContext.Cards.Select(c => c.ProductId).ToListAsync(ct)).ToHashSet();
         var inserted = 0; var updated = 0;
 
@@ -323,6 +342,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                         existing.CleanName = c.CleanName;
                         existing.GroupId = c.GroupId;
                         existing.SetCode = c.SetCode;
+                        existing.UpstreamSetCode = c.UpstreamSetCode;
                         existing.SetName = c.SetName;
                         existing.CollectorNumber = c.CollectorNumber;
                         existing.Rarity = c.Rarity;
@@ -364,6 +384,12 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
 
         if (deduped.Count > 0) importContext.MarkMigrationComplete();
 
+        await RecodeCorrectionsAsync(importContext, setCodeChanges, ct);
+        LastSetCodeChanges = setCodeChanges;
+        foreach (var change in setCodeChanges)
+            _logger.LogInformation("{Game} set {SetName} (group {GroupId}) code {Old} -> {New}",
+                Game, change.SetName, change.GroupId, change.OldCode, change.NewCode);
+
         var oldContext = _readContext;
         _readContext = _dbContextFactory.CreateDbContext();
         _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _fuzzyCache = null;
@@ -374,6 +400,88 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         progress?.Report($"Download complete — {inserted} new, {updated} updated.");
 
         if (inserted > 0) await ComputeImageHashesAsync(forceAll: false, progress, ct);
+    }
+
+    // === ISetCodeAware ===
+
+    private IReadOnlyList<SetCodeOverride> _setCodeOverrides = [];
+
+    public IReadOnlyList<SetCodeOverride> SetCodeOverrides
+    {
+        get => _setCodeOverrides;
+        set => _setCodeOverrides = (value ?? []).Where(o => o.Game == Game).ToList();
+    }
+
+    public IReadOnlyList<SetCodeChange> LastSetCodeChanges { get; private set; } = [];
+
+    public IReadOnlyList<CatalogSetCodeInfo> GetSetCodes(IReadOnlyList<SetCodeOverride> overrides)
+    {
+        using var ctx = _dbContextFactory.CreateDbContext();
+        var rows = LoadSetCodeRows(ctx);
+        return ResolveSetCodes(rows.Select(r => r.Row), overrides.Where(o => o.Game == Game).ToList())
+            .OrderBy(i => i.SetName, StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    public async Task<IReadOnlyList<SetCodeChange>> ApplySetCodesAsync(CancellationToken ct = default)
+    {
+        await using var ctx = _dbContextFactory.CreateDbContext();
+        var rows = LoadSetCodeRows(ctx);
+        if (rows.Count == 0) return [];
+
+        // Rows stored before corrections existed carry only SetCode, which was the source's code then.
+        await ctx.Cards.Where(c => c.UpstreamSetCode == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(c => c.UpstreamSetCode, c => c.SetCode), ct);
+
+        var codeRows = rows.Select(r => r.Row).ToList();
+        var resolved = ResolveSetCodes(codeRows, _setCodeOverrides);
+        var changes = SetCodeResolver.Changes(
+            SetCodeResolver.StoredCodes(rows.Select(r => (r.Row.GroupId, r.StoredCode))), resolved, codeRows);
+        foreach (var change in changes)
+        {
+            var groupId = change.GroupId;
+            var code = change.NewCode;
+            await ctx.Cards.Where(c => c.GroupId == groupId && c.SetCode != code)
+                .ExecuteUpdateAsync(s => s.SetProperty(c => c.SetCode, code), ct);
+            _logger.LogInformation("{Game} set {SetName} (group {GroupId}) code {Old} -> {New}",
+                Game, change.SetName, change.GroupId, change.OldCode, change.NewCode);
+        }
+        await RecodeCorrectionsAsync(ctx, changes, ct);
+
+        if (changes.Count > 0)
+        {
+            var oldContext = _readContext;
+            _readContext = _dbContextFactory.CreateDbContext();
+            _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _correctionsCache = null; _fuzzyCache = null;
+            oldContext.Dispose();
+        }
+        return changes;
+    }
+
+    private IReadOnlyList<CatalogSetCodeInfo> ResolveSetCodes(IEnumerable<SetCodeRow> rows, IReadOnlyList<SetCodeOverride> overrides) =>
+        SetCodeResolver.Resolve(rows, overrides, AutomaticSetCode);
+
+    private static SetCodeRow ToSetCodeRow(TcgCsvCard c) =>
+        new(c.ProductId, c.GroupId, c.Lang, c.SetName, c.UpstreamSetCode ?? c.SetCode, c.CollectorNumber);
+
+    private static List<(SetCodeRow Row, string StoredCode)> LoadSetCodeRows(TContext ctx) =>
+        ctx.Cards.AsNoTracking()
+            .Select(c => new { c.ProductId, c.GroupId, c.Lang, c.SetName, c.SetCode, c.UpstreamSetCode, c.CollectorNumber })
+            .AsEnumerable()
+            .Select(c => (new SetCodeRow(c.ProductId, c.GroupId, c.Lang, c.SetName, c.UpstreamSetCode ?? c.SetCode, c.CollectorNumber),
+                c.SetCode))
+            .ToList();
+
+    /// <summary>Learned scan corrections remember the set code of the card they point at; keep it current.</summary>
+    private static async Task RecodeCorrectionsAsync(TContext ctx, IReadOnlyList<SetCodeChange> changes, CancellationToken ct)
+    {
+        foreach (var change in changes)
+        {
+            var ids = change.Cards.Select(c => c.GameCardId).ToList();
+            var code = change.NewCode;
+            foreach (var chunk in ids.Chunk(500))
+                await ctx.HashCorrections.Where(h => chunk.Contains(h.CorrectCardId) && h.SetCode != null && h.SetCode != code)
+                    .ExecuteUpdateAsync(s => s.SetProperty(h => h.SetCode, code), ct);
+        }
     }
 
     protected TcgCsvCard MapProduct(TcgCsvProduct p, string setCode, string setName, string lang = CardLanguages.English)

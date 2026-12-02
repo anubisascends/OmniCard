@@ -332,6 +332,21 @@ API: `GET /api/catalog/schedule`, `PUT /api/catalog/schedule` and `POST /api/cat
 (admin). Under IIS the app must stay running for the schedule to fire — see
 [Keep the app running](#keep-the-app-running-iis).
 
+### Set codes
+
+TCGplayer occasionally gives a set the wrong abbreviation, so two sets share one code (FFTCG Journey of
+Discovery, Opus 27, came as `28`). **Settings → Catalog data → Set codes** lists each TCGCSV game's sets
+with TCGplayer's code and the code in use, and lets **admins** save an override keyed by TCGCSV
+`groupId`. Overrides are stored in `{dataDir}/set-code-overrides.json`. Each one remembers TCGplayer's
+code at the time and only applies while TCGplayer still sends it, so it retires on its own once TCGplayer
+corrects the set (a different new code is followed and flagged). Final Fantasy also corrects itself from
+the opus printed in its card numbers. The catalog keeps TCGplayer's code in `Cards.UpstreamSetCode`,
+added automatically at startup. Corrections are applied at startup, after each **Download catalog**,
+when an override is saved/removed, and by the `setcodes` catalog job (**Apply now**). Owned products,
+buy list and list items, deck box rows, location/lane default sets, tag/lane/scan-validation rules,
+saved views, the game's dashboard search widgets and watched scan folders move to the new code. API: `GET /api/catalog/set-codes/{game}`,
+`PUT|DELETE /api/catalog/set-codes/{game}/{groupId}` (admin).
+
 ### Card languages
 
 Every owned copy carries a **language** (`InventoryLot.Language`; null = English). It's set on the

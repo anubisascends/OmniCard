@@ -1,5 +1,6 @@
 import type {
   BuyListEntryCreateRequest,
+  CatalogSetCodesDto,
   BuyListEntryDto,
   BuyListEntryUpdateRequest,
   BuyListPageDto,
@@ -1155,12 +1156,25 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ game, languages }),
     }),
-  catalogRefresh: (game: string, operation: 'prices' | 'bulk' | 'hashes' | 'images') =>
+  catalogRefresh: (game: string, operation: 'prices' | 'bulk' | 'hashes' | 'images' | 'setcodes') =>
     request<void>('/api/catalog/refresh', {
       method: 'POST',
       body: JSON.stringify({ game, operation }),
     }),
   catalogSchedule: () => request<CatalogScheduleResponse>('/api/catalog/schedule'),
+  catalogSetCodes: (game: string) =>
+    request<CatalogSetCodesDto>(`/api/catalog/set-codes/${encodeURIComponent(game)}`),
+  /** Admin only. A code equal to TCGplayer's removes the override. */
+  catalogSaveSetCode: (game: string, groupId: number, setCode: string, note: string | null) =>
+    request<CatalogSetCodesDto>(`/api/catalog/set-codes/${encodeURIComponent(game)}/${groupId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ setCode, note }),
+    }),
+  /** Admin only. */
+  catalogRemoveSetCode: (game: string, groupId: number) =>
+    request<CatalogSetCodesDto>(`/api/catalog/set-codes/${encodeURIComponent(game)}/${groupId}`, {
+      method: 'DELETE',
+    }),
   /** Admin only. */
   catalogSetSchedule: (schedule: CatalogScheduleDto) =>
     request<CatalogScheduleResponse>('/api/catalog/schedule', {

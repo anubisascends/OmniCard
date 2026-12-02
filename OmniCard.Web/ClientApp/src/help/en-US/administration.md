@@ -233,6 +233,31 @@ Under the buttons, **Languages to download** controls which non-English printing
 - Non-English cards rarely have their own prices, so they're valued at the English printing's price. Japanese Pokémon cards are the exception: they have real prices.
 - Some games' sources only provide English cards (every game except Magic: The Gathering and Pokémon). For those games you'll see a note instead of checkboxes. You can still record a foreign copy's language when you scan or edit it. Japanese and French One Piece cards downloaded before are kept.
 
+### Set codes
+
+TCGplayer sometimes gives a set the wrong code, so two different sets share one code. For example, it gave Final Fantasy's Journey of Discovery (Opus 27) the code 28, which is Dreamlike Oceans' code. Then binders, set lists and `set:` searches treat the two sets as one. **Set codes** at the bottom of this tab shows each set's **TCGplayer code** and the **OmniCard code** in use, and lets administrators fix a wrong code. It covers every game whose catalog comes from TCGCSV, which is every game except Magic: The Gathering.
+
+1. Choose a **Game**. With **Only sets that need attention** turned on, you only see sets that have been fixed or that share a code with another set. Turn it off, or type in **Find a set**, to see the rest.
+2. Click the pencil next to a set.
+3. Type the **Code to use**, add a **Note** if you like, and click **Save**.
+
+The code takes effect straight away, or as soon as a running catalog job finishes. Everything that used the old code moves to the new one:
+
+- Your copies of the set's cards, buy list entries, list cards, and deck box cards marked as not in your collection.
+- Location and lane default sets. When another set keeps the old code, OmniCard checks what the location holds. If it only holds the fixed set's cards, the old code is swapped for the new one. If it only holds the other set's cards, nothing changes. If it holds both, or nothing yet, the new code is added next to the old one.
+- Tag rules, lane rules, scan validation rules, saved views, dashboard search widgets set to that game, and watched scan folders. When another set keeps the old code, a search such as `set:28` becomes `(set:28 or set:27)`, so it finds the same cards as before. You can tidy it up afterwards.
+
+Records of past trades, purchases and orders keep the code they had.
+
+**Your fix stops when TCGplayer changes.** A fix remembers TCGplayer's code when you saved it. If TCGplayer later uses your code too, the set shows **TCGplayer fixed it** and your fix no longer does anything, so you can remove it. If TCGplayer changes to a different code, that code is used and the set shows **TCGplayer changed it**. Check the new code and save a new fix if it's still wrong. **Remove fix** goes back to TCGplayer's code.
+
+**Final Fantasy fixes itself.** Every Final Fantasy card prints its opus at the start of its number, such as 27-013L. When nearly all of a set's cards agree on an opus that differs from TCGplayer's code, OmniCard uses the opus and the set shows **Automatic fix**. Starter sets, which mix in reprints from older opuses, keep TCGplayer's code. If an automatic fix is ever wrong, save TCGplayer's code for that set. It then shows **Kept as TCGplayer's code**.
+
+Fixes are applied when the server starts, after each **Download catalog**, and when you save or remove one. **Apply now** runs the same step without downloading anything.
+
+> [!NOTE]
+> Two sets can share a code on purpose. For example, a Final Fantasy starter set uses its opus number because its cards are numbered in that opus. Those sets show **Shared with 1 set** but don't need fixing.
+
 ## Scan Badges
 
 This tab has two parts: value badges on the Scan page, and watched scan folders.
