@@ -891,6 +891,64 @@ public sealed record ListingDetailDto(
     decimal ListedPrice, int Quantity, string? Note,
     string? EbayItemId = null, string? EbayStatus = null, string? EbayViewUrl = null);
 
+/// <summary>One active listing in the Listings grid: the listing, the card it sells and that card's
+/// current per-copy market price (0 when the catalog has none). <see cref="ContainerName"/> is null when
+/// the copy sits in a site the user can't read.</summary>
+public sealed record ListingRowDto
+{
+    public int Id { get; init; }
+    public int LotId { get; init; }
+    public string Game { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string SetName { get; init; } = "";
+    public string SetCode { get; init; } = "";
+    public string Number { get; init; } = "";
+    public string Rarity { get; init; } = "";
+    public string Condition { get; init; } = "";
+    public string Language { get; init; } = "";
+    public bool IsFoil { get; init; }
+    public string? ImageUri { get; init; }
+    public string? ContainerName { get; init; }
+    public string Channel { get; init; } = "";
+    public string Status { get; init; } = "";
+    public decimal ListedPrice { get; init; }
+    public int Quantity { get; init; }
+    public decimal MarketPrice { get; init; }
+    public string? Note { get; init; }
+    public DateTime ListedAt { get; init; }
+    public DateTime? PickedAt { get; init; }
+    public string? EbayItemId { get; init; }
+    public string? EbayStatus { get; init; }
+    public string? EbayViewUrl { get; init; }
+}
+
+/// <summary>One row of a Listings grid page: exactly one of <see cref="Group"/> / <see cref="Listing"/>.
+/// A group's <see cref="CardGroupDto.Value"/> is the market value of its listed copies.</summary>
+public sealed record ListingGridRowDto(CardGroupDto? Group, ListingRowDto? Listing);
+
+/// <summary>Search the active listings like the Collection grid: <see cref="Q"/> takes the collection
+/// search syntax plus <c>channel:</c> / <c>status:</c> (negate with <c>-</c>); sorting, grouping and
+/// paging run over the whole filtered set. POST because <see cref="Toggled"/> can outgrow a query string.</summary>
+public sealed record ListingSearchRequest
+{
+    public string? Game { get; init; }
+    public string? Q { get; init; }
+    public int Skip { get; init; }
+    public int Take { get; init; } = 100;
+    public string? Sort { get; init; }
+    public string? Dir { get; init; }
+    public List<string> GroupBy { get; init; } = [];
+    public bool CollapsedByDefault { get; init; }
+    public List<string> Toggled { get; init; } = [];
+}
+
+/// <summary>A page of the Listings grid plus totals over every listing the search matched:
+/// <see cref="ListedValue"/> / <see cref="MarketValue"/> are per-copy prices × listed quantity, and
+/// <see cref="ListedLotIds"/> are the matched listings still waiting to be picked.</summary>
+public sealed record ListingSearchResultDto(
+    int Total, int Skip, int Take, IReadOnlyList<ListingGridRowDto> Items,
+    int Listings, int Copies, decimal ListedValue, decimal MarketValue, IReadOnlyList<int> ListedLotIds);
+
 /// <summary>Editable sale properties of an active listing.</summary>
 public sealed record UpdateListingRequest
 {

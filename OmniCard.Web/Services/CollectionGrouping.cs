@@ -27,10 +27,11 @@ public static class CollectionGrouping
     private static readonly string[] ConditionOrder = ["M", "NM", "LP", "MP", "HP", "DMG"];
 
     /// <summary>Known group fields from <paramref name="fields"/> (case-insensitive), canonically named,
-    /// de-duplicated, in the given order.</summary>
-    public static List<string> Canonicalize(IEnumerable<string?>? fields) =>
+    /// de-duplicated, in the given order. <paramref name="known"/> defaults to the card table's
+    /// <see cref="Fields"/>; the Listings grid passes its own.</summary>
+    public static List<string> Canonicalize(IEnumerable<string?>? fields, IReadOnlyList<string>? known = null) =>
         (fields ?? [])
-            .Select(f => Fields.FirstOrDefault(k => string.Equals(k, f?.Trim(), StringComparison.OrdinalIgnoreCase)))
+            .Select(f => (known ?? Fields).FirstOrDefault(k => string.Equals(k, f?.Trim(), StringComparison.OrdinalIgnoreCase)))
             .OfType<string>()
             .Distinct()
             .ToList();
@@ -63,7 +64,8 @@ public static class CollectionGrouping
     /// rows plus the total row count. <paramref name="arrangeLeaf"/> turns an innermost group's lots into
     /// its grid rows (stacking + sorting). Market prices (and listing status, when grouping by it) must
     /// already be on the lots. When the sort column is also a group column, those groups follow the sort
-    /// direction; otherwise groups run A→Z with "none" last.
+    /// direction; otherwise groups run A→Z with "none" last. <paramref name="keyOf"/> replaces
+    /// <see cref="KeyOf"/> for pages with columns of their own (the Listings grid's channel).
     /// </summary>
     public static (int Total, List<Row> Rows) Page(
         IReadOnlyList<CollectionCard> lots,
@@ -74,12 +76,13 @@ public static class CollectionGrouping
         int skip,
         int take,
         string? sort = null,
-        bool desc = false)
+        bool desc = false,
+        Func<string, CollectionCard, (string Key, string Label, int Rank)>? keyOf = null)
     {
         if (groupBy.Count == 0)
             throw new ArgumentException("At least one group column is required.", nameof(groupBy));
 
-        var tree = Build(lots, groupBy, 0, [], arrangeLeaf, sort, desc);
+        var tree = Build(lots, groupBy, 0, [], arrangeLeaf, sort, desc, keyOf ?? KeyOf);
 
         // Flatten, remembering each row's enclosing header so a page can repeat it.
         var rows = new List<Row>();
@@ -144,18 +147,19 @@ public static class CollectionGrouping
         static IEnumerable<CollectionCard> Leaves(Node n) =>
             n.Children is null ? n.Cards : n.Children.SelectMany(Leaves);
 
-        var node = Find(Build(lots, groupBy, 0, [], arrangeLeaf, null, false), groupId);
+        var node = Find(Build(lots, groupBy, 0, [], arrangeLeaf, null, false, KeyOf), groupId);
         return node is null ? [] : Leaves(node).ToList();
     }
 
     private static List<Node> Build(
         IEnumerable<CollectionCard> lots, IReadOnlyList<string> groupBy, int level, List<string> path,
-        Func<IEnumerable<CollectionCard>, List<CollectionCard>> arrangeLeaf, string? sort, bool desc)
+        Func<IEnumerable<CollectionCard>, List<CollectionCard>> arrangeLeaf, string? sort, bool desc,
+        Func<string, CollectionCard, (string Key, string Label, int Rank)> keyOf)
     {
         var field = groupBy[level];
         var reverse = desc && string.Equals(sort, field, StringComparison.OrdinalIgnoreCase);
         var groups = lots
-            .Select(c => (Card: c, Group: KeyOf(field, c)))
+            .Select(c => (Card: c, Group: keyOf(field, c)))
             .GroupBy(x => x.Group.Key, StringComparer.OrdinalIgnoreCase)
             .Select(g => (Members: g.Select(x => x.Card).ToList(), First: g.First().Group))
             .ToList();
@@ -184,7 +188,7 @@ public static class CollectionGrouping
             };
             if (level + 1 < groupBy.Count)
             {
-                node.Children = Build(members, groupBy, level + 1, keyPath, arrangeLeaf, sort, desc);
+                node.Children = Build(members, groupBy, level + 1, keyPath, arrangeLeaf, sort, desc, keyOf);
                 node.Rows = node.Children.Sum(c => c.Rows);
             }
             else

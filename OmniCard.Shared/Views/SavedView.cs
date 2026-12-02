@@ -11,10 +11,13 @@ public enum SavedViewPage
 
     /// <summary>Every location's detail page. Shared (admin-published) views only.</summary>
     AllLocations = 2,
+
+    /// <summary>The Sales page's Listings grid.</summary>
+    Listings = 3,
 }
 
 /// <summary>
-/// A named, saved look of the Collection page or a Location page: the search query, sort, page size,
+/// A named, saved look of the Collection page, a Location page or the Listings grid: the search query, sort, page size,
 /// stacking, column layout and (Location only) table/stacks display + group-by. The layout itself is
 /// opaque here (<see cref="StateJson"/>); the web layer owns its shape.
 ///

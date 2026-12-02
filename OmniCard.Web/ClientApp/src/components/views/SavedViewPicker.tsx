@@ -172,7 +172,7 @@ export function SavedViewPicker({ sv }: { sv: SavedViews }) {
       <Menu anchorEl={anchor} open={!!anchor} onClose={close} slotProps={{ paper: { sx: { minWidth: 280 } } }}>
         <MenuItem selected={!active} onClick={() => run(() => sv.select(null))}>
           <ListItemIcon>{!active && <CheckIcon fontSize="small" />}</ListItemIcon>
-          <ListItemText primary={t('collection.savedViews.builtIn')} secondary={t('collection.savedViews.builtInHint')} />
+          <ListItemText primary={t('collection.savedViews.builtIn')} secondary={sv.page === 'Listings' ? t('sales.listings.builtInHint') : t('collection.savedViews.builtInHint')} />
         </MenuItem>
         {mine.length > 0 && <ListSubheader>{t('collection.savedViews.myViews')}</ListSubheader>}
         {mine.map(viewItem)}

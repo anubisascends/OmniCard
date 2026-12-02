@@ -6,6 +6,7 @@ import type { SavedViewDto } from '../../api/types';
 import { useGame } from '../../context/GameContext';
 import {
   ALL_GAMES_KEY,
+  BUILT_IN_HIDDEN,
   builtInViewState,
   normalizeViewState,
   rememberBuiltInPrefs,
@@ -17,7 +18,7 @@ const VIEW_PARAM = 'view';
 const SEARCH_PARAM = 'q';
 
 export interface SavedViewsScope {
-  page: 'Collection' | 'Location';
+  page: 'Collection' | 'Location' | 'Listings';
   /** The location, on a Location page. */
   containerId?: number;
 }
@@ -56,6 +57,7 @@ export function useSavedViews({ page, containerId }: SavedViewsScope): SavedView
   const qc = useQueryClient();
   const { game, setGame } = useGame();
   const onLocation = page === 'Location';
+  const builtInHidden = BUILT_IN_HIDDEN[page];
   const gameKey = game ?? ALL_GAMES_KEY;
   const scopeKey = `${page}:${containerId ?? ''}:${gameKey}`;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -72,7 +74,7 @@ export function useSavedViews({ page, containerId }: SavedViewsScope): SavedView
   const views = useMemo(() => listQuery.data?.views ?? [], [listQuery.data]);
 
   const [activeId, setActiveId] = useState<number | null>(null);
-  const [state, setStateRaw] = useState<ViewState>(() => builtInViewState(onLocation));
+  const [state, setStateRaw] = useState<ViewState>(() => builtInViewState(onLocation, builtInHidden));
   // What the active view looks like as saved — "modified" compares against this.
   const [baseline, setBaseline] = useState<ViewState>(state);
   const appliedScope = useRef<string | null>(null);
@@ -99,14 +101,14 @@ export function useSavedViews({ page, containerId }: SavedViewsScope): SavedView
 
   const apply = useCallback(
     (view: SavedViewDto | null) => {
-      const next = view ? normalizeViewState(view.state, onLocation) : builtInViewState(onLocation);
+      const next = view ? normalizeViewState(view.state, onLocation) : builtInViewState(onLocation, builtInHidden);
       setActiveId(view?.id ?? null);
       setStateRaw(linkedSearch.current ? { ...next, q: linkedSearch.current } : next);
       linkedSearch.current = null;
       setBaseline(next);
       setViewParam(view?.id ?? null);
     },
-    [onLocation, setViewParam],
+    [onLocation, builtInHidden, setViewParam],
   );
 
   // Pick the starting view once per page + game, when that scope's list arrives.
