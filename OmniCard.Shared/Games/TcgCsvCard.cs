@@ -18,7 +18,11 @@ public class TcgCsvCard
     public string? CleanName { get; set; }
 
     public int GroupId { get; set; }              // TCGCSV group (set) id, used for API fetches
-    public string SetCode { get; set; } = "";      // group abbreviation, or GroupId as string when blank
+    public string SetCode { get; set; } = "";      // the code in use: UpstreamSetCode unless corrected (SetCodeResolver)
+    /// <summary>The set code as the source gives it — the group abbreviation, or GroupId when blank (with
+    /// any language prefix). Differs from <see cref="SetCode"/> only while a set-code override or an
+    /// automatic fix corrects it. Null on rows stored before corrections existed (= SetCode).</summary>
+    public string? UpstreamSetCode { get; set; }
     public string SetName { get; set; } = "";
 
     public string CollectorNumber { get; set; } = ""; // extendedData "Number" (e.g. "123/198", "1-001H")

@@ -1,3 +1,4 @@
+using OmniCard.Collection.Sets;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
@@ -18,11 +19,13 @@ namespace OmniCard.Web.Services;
 public sealed class CatalogRefreshService
 {
     public static readonly IReadOnlySet<string> Operations =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "prices", "bulk", "hashes", "images" };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "prices", "bulk", "hashes", "images", "setcodes" };
 
     private readonly Dictionary<CardGame, ICardGameService> _games;
     private readonly CardImageCacheService _imageCache;
     private readonly ICatalogLanguageSettingsService? _languages;
+    private readonly ISetCodeOverrideService? _setCodeOverrides;
+    private readonly SetCodeChangeService? _setCodeChanges;
     private readonly ILogger<CatalogRefreshService> _logger;
     private readonly object _lock = new();
     // Held by the running job (released when it completes).
@@ -34,12 +37,16 @@ public sealed class CatalogRefreshService
         IEnumerable<ICardGameService> games,
         CardImageCacheService imageCache,
         ILogger<CatalogRefreshService> logger,
-        ICatalogLanguageSettingsService? languages = null)
+        ICatalogLanguageSettingsService? languages = null,
+        ISetCodeOverrideService? setCodeOverrides = null,
+        SetCodeChangeService? setCodeChanges = null)
     {
         _games = games.ToDictionary(g => g.Game);
         _imageCache = imageCache;
         _logger = logger;
         _languages = languages;
+        _setCodeOverrides = setCodeOverrides;
+        _setCodeChanges = setCodeChanges;
     }
 
     /// <summary>Immutable snapshot of a refresh job for the API.</summary>
@@ -90,7 +97,7 @@ public sealed class CatalogRefreshService
         service = null!;
         if (!Operations.Contains(operation))
         {
-            error = $"Unknown operation '{operation}' (expected prices, bulk, hashes, or images)";
+            error = $"Unknown operation '{operation}' (expected prices, bulk, hashes, images, or setcodes)";
             return false;
         }
         if (!_games.TryGetValue(game, out service!))
@@ -98,8 +105,71 @@ public sealed class CatalogRefreshService
             error = $"Game {game} is not available";
             return false;
         }
+        if (operation.Equals("setcodes", StringComparison.OrdinalIgnoreCase) && service is not ISetCodeAware)
+        {
+            error = $"{game} set codes can't be corrected";
+            return false;
+        }
         error = null;
         return true;
+    }
+
+    /// <summary>Applies the saved set-code overrides to <paramref name="game"/>'s catalog now, or after the
+    /// running job when one is busy (used when an override is saved or removed).</summary>
+    public void QueueSetCodes(CardGame game)
+    {
+        if (TryStart(game, "setcodes", out var error)) return;
+        if (error is null || !error.Contains("already running")) return;
+        _ = Task.Run(async () =>
+        {
+            try { await RunAndWaitAsync(game, "setcodes", scheduled: false, CancellationToken.None); }
+            catch (Exception ex) { _logger.LogError(ex, "Queued {Game} set code pass failed", game); }
+        });
+    }
+
+    /// <summary>At startup: applies the set-code corrections (overrides + automatic fixes) to every game
+    /// that has them, so a new correction takes effect without waiting for the next download. Only a
+    /// pass that changed something shows in the job list.</summary>
+    public async Task ApplySetCodesForAllAsync(CancellationToken ct)
+    {
+        foreach (var (game, service) in _games)
+        {
+            if (service is not ISetCodeAware) continue;
+            await _gate.WaitAsync(ct);
+            var job = new JobState
+            {
+                Game = game, Operation = "setcodes", State = "running", Message = "Starting…",
+                StartedAt = DateTime.UtcNow, Scheduled = true,
+            };
+            try
+            {
+                var summary = await ApplySetCodesAsync(service, game, isBulk: false, ct);
+                if (summary is null) { _gate.Release(); continue; }
+                lock (_lock) _running = job;
+                Complete(job, "succeeded", summary);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Startup set code pass failed for {Game}", game);
+                lock (_lock) _running = job;
+                Complete(job, "failed", ex.Message);
+            }
+        }
+    }
+
+    /// <summary>Hands a game's set-code changes (from a download, or a set-code pass when
+    /// <paramref name="isBulk"/> is false) to the collection. Returns a summary, or null when nothing
+    /// changed.</summary>
+    private async Task<string?> ApplySetCodesAsync(ICardGameService service, CardGame game, bool isBulk, CancellationToken ct)
+    {
+        if (service is not ISetCodeAware aware) return null;
+        if (!isBulk && _setCodeOverrides is not null)
+            aware.SetCodeOverrides = _setCodeOverrides.Get(game);
+        var changes = isBulk ? aware.LastSetCodeChanges : await aware.ApplySetCodesAsync(ct);
+        if (changes.Count == 0) return null;
+        var report = _setCodeChanges?.Apply(game, changes) ?? SetCodeFixupReport.Empty;
+        return "Set codes: " + string.Join("; ", changes.Select(c => $"{c.SetName} {c.OldCode} → {c.NewCode}"))
+            + $" — {report.Describe()}.";
     }
 
     // Caller holds the gate.
@@ -145,8 +215,12 @@ public sealed class CatalogRefreshService
             // Apply the saved language selection so a bulk download fetches (and prunes) exactly it.
             if (_languages is not null && service is ICatalogLanguageAware languageAware)
                 languageAware.CatalogLanguages = _languages.GetLanguages(job.Game);
+            // And the saved set-code overrides, which a download and a set-code pass apply.
+            if (_setCodeOverrides is not null && service is ISetCodeAware setCodeAware)
+                setCodeAware.SetCodeOverrides = _setCodeOverrides.Get(job.Game);
 
             _logger.LogInformation("Catalog refresh started: {Game} {Operation}", job.Game, job.Operation);
+            string? setCodeSummary = null;
             switch (job.Operation)
             {
                 case "prices":
@@ -154,6 +228,11 @@ public sealed class CatalogRefreshService
                     break;
                 case "bulk":
                     await service.DownloadBulkDataAsync(new Progress<string>(SetMessage), ct);
+                    setCodeSummary = await ApplySetCodesAsync(service, job.Game, isBulk: true, ct);
+                    break;
+                case "setcodes":
+                    setCodeSummary = await ApplySetCodesAsync(service, job.Game, isBulk: false, ct)
+                        ?? "Set codes are up to date.";
                     break;
                 case "hashes":
                     await service.ComputeImageHashesAsync(forceAll: false, progress: new Progress<string>(SetMessage), ct: ct);
@@ -175,6 +254,8 @@ public sealed class CatalogRefreshService
             string message;
             lock (_lock)
                 message = job.Message is "Starting…" or "" ? "Completed" : job.Message;
+            if (setCodeSummary is not null)
+                message = job.Operation == "setcodes" ? setCodeSummary : $"{message} {setCodeSummary}";
             Complete(job, "succeeded", message);
             _logger.LogInformation("Catalog refresh finished: {Game} {Operation}", job.Game, job.Operation);
         }

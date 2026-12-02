@@ -71,7 +71,8 @@
         "prices": "Update prices",
         "bulk": "Download catalog",
         "hashes": "Recompute hashes",
-        "images": "Download artwork"
+        "images": "Download artwork",
+        "setcodes": "Apply set codes"
       },
       "running": "{{game}} · {{operation}} — running",
       "recentHeading": "Recent",
@@ -113,6 +114,51 @@
         "lastRunUnfinished": "Last run started {{when}} and did not finish (the server stopped).",
         "neverRun": "No automatic update has run yet.",
         "failuresHeading": "Failed updates"
+      }
+    },
+    "setCodes": {
+      "title": "Set codes",
+      "description": "TCGplayer sometimes gives a set the wrong code, so two different sets end up sharing one. Here you can see each set's code from TCGplayer and the code OmniCard uses, and fix a wrong one. A fix keeps working until TCGplayer changes that set's code, then TCGplayer's code is used again. Final Fantasy fixes itself: it uses the opus printed in the card numbers.",
+      "search": "Find a set",
+      "attentionOnly": "Only sets that need attention",
+      "applyNow": "Apply now",
+      "applyNowHelp": "Re-applies the set code fixes to the catalog and your collection without downloading anything.",
+      "applyStarted": "Applying set codes. Progress shows under Recent above.",
+      "unsupported": "This game's catalog doesn't come from TCGplayer, so its set codes can't be changed here.",
+      "emptyCatalog": "This game's catalog hasn't been downloaded yet.",
+      "allGood": "No set needs attention: every code is TCGplayer's, and no two sets share one.",
+      "noMatches": "No sets match.",
+      "adminOnly": "Only administrators can change set codes.",
+      "edit": "Change set code",
+      "columns": {
+        "set": "Set",
+        "tcgplayer": "TCGplayer code",
+        "omnicard": "OmniCard code",
+        "status": "Status"
+      },
+      "status": {
+        "automatic": "Automatic fix",
+        "automaticHelp": "The card numbers say this set is {{code}}.",
+        "override": "Your fix",
+        "pinned": "Kept as TCGplayer's code",
+        "fixedUpstream": "TCGplayer fixed it",
+        "upstreamChanged": "TCGplayer changed it",
+        "upstreamChangedHelp": "Your fix ({{code}}) was for TCGplayer's old code. TCGplayer now says {{now}}, which is used. Check it, then change or remove your fix.",
+        "shared_one": "Shared with 1 set",
+        "shared_other": "Shared with {{count}} sets"
+      },
+      "dialog": {
+        "title": "Set code for {{set}}",
+        "tcgplayerCode": "TCGplayer code: {{code}}",
+        "automatic": "OmniCard fixes this set automatically to {{code}}, from its card numbers. To keep the TCGplayer code instead, save that code here.",
+        "fixedUpstream": "TCGplayer now uses this code too, so your fix isn't needed any more. You can remove it.",
+        "upstreamChanged": "Your fix ({{code}}) was for TCGplayer's old code. TCGplayer now says {{now}}, and that's the code in use. Save a new code or remove your fix.",
+        "code": "Code to use",
+        "note": "Note (optional)",
+        "savedBy": "Saved by {{who}} on {{when}}.",
+        "someone": "someone",
+        "help": "Saving applies the code at once, or right after a running catalog update. Your cards, location default sets, lanes, rules and saved views move to the new code. If another set still uses the old code, searches are widened to match both codes. Saving the TCGplayer code removes your fix.",
+        "remove": "Remove fix"
       }
     },
     "ebay": {

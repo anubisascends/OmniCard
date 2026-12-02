@@ -1392,6 +1392,39 @@ public sealed record SetCatalogLanguagesRequest
     public IReadOnlyList<string> Languages { get; init; } = [];
 }
 
+/// <summary>One catalog set's code (Settings ▸ Catalog data ▸ Set codes). <see cref="UpstreamCode"/> is
+/// TCGplayer's; <see cref="SetCode"/> is the one OmniCard uses. <see cref="Source"/>: <c>Upstream</c>,
+/// <c>Override</c> (an admin correction) or <c>Automatic</c> (the game's built-in fix).
+/// <see cref="OverrideStatus"/> (when an override exists): <c>Active</c>, <c>FixedUpstream</c> (TCGplayer now
+/// agrees, so it does nothing) or <c>UpstreamChanged</c> (TCGplayer changed to another code, which is used).
+/// <see cref="SharedWith"/> names the other sets with the same code.</summary>
+public sealed record CatalogSetCodeDto(
+    int GroupId,
+    string SetName,
+    string Lang,
+    string UpstreamCode,
+    string SetCode,
+    string Source,
+    string? OverrideStatus,
+    string? OverrideCode,
+    string? OverrideNote,
+    string? OverrideBy,
+    string? OverrideAt,
+    string? AutomaticCode,
+    int CardCount,
+    IReadOnlyList<string> SharedWith);
+
+/// <summary>A game's catalog sets and their codes. <see cref="Supported"/> is false for games whose set
+/// codes can't be corrected (their catalog isn't from TCGplayer).</summary>
+public sealed record CatalogSetCodesDto(string Game, bool Supported, IReadOnlyList<CatalogSetCodeDto> Sets);
+
+/// <summary>Saves a set-code override. A code equal to TCGplayer's removes the override.</summary>
+public sealed record SaveSetCodeOverrideRequest
+{
+    public string SetCode { get; init; } = "";
+    public string? Note { get; init; }
+}
+
 // --- eBay ---
 
 /// <summary>eBay connection state for the settings screen. <see cref="Connected"/> = valid OAuth
