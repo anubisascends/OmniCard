@@ -54,21 +54,50 @@ A card that's already listed shows **Already listed for sale** in its details. U
 
 ## Manage listings
 
-The **Listings** tab shows every active listing.
+The **Listings** tab shows every active listing in a grid that works like the [Collection](help:collection) list. You can search, sort, group, choose columns and save the layout as a view. Each row also shows the card's current market price, so you can see which listings are priced above or below the market.
 
 ![The Listings tab](sales-listings.png)
 
 | Column | Meaning |
 |---|---|
-| **Name** | The card name (✦ marks a foil) |
-| **Set** | The set code |
-| **Cond** | The card's condition |
+| **Name** | The card name. Hover over it to see the card art. |
+| **Game** | The card's game. Shown only when **All Games** is selected. |
+| **Set**, **No.**, **Rarity** | The printing |
+| **Cond**, **Lang**, **Foil** | The copy's condition, language and finish |
+| **Location** | Where the copy is stored. Blank if it's in a site you can't see. |
 | **Channel** | Manual, TCGplayer or eBay |
+| **Status** | **Listed** (waiting to be pulled) or **Picked** (pulled for sale) |
 | **Qty** | How many copies are listed |
 | **Price** | The listed price per copy |
-| **Status** | **Listed** (waiting to be pulled) or **Picked** (pulled for sale) |
+| **Market** | The card's current market price per copy, from the game's catalog. Blank when the catalog has no price. |
+| **vs Market** | The listed price minus the market price, per copy, with the percentage. Orange means you're asking less than market, green means more. |
+| **Listed** | The date the card was listed |
+| **Note** | The listing's note |
 
-The buttons at the end of each row:
+**No.**, **Rarity**, **Lang**, **Listed** and **Note** are hidden at first. Click **Columns** to show, hide or reorder columns.
+
+Above the grid, a summary shows how many listings and copies match, what they're listed for in total and their total market value. The difference between the two follows in brackets.
+
+### Search and filter listings
+
+- Type in the search box and press **Enter**. It uses the same [search syntax](help:search-syntax) as the Collection page, for example `set:lea` or `cond:nm`.
+- Use **Channel** and **Status** to show only one channel or status. They add `channel:` and `status:` to the search, so you can also type them. For example, `channel:ebay status:listed` shows eBay listings that haven't been pulled yet. Put `-` in front to exclude one, as in `-channel:manual`.
+
+### Sort, group and save the layout
+
+- Click a column header to sort by it. Sorting covers every matching listing, not just the page you're on. Sort by **vs Market** to find the listings furthest below or above market. Listings with no market price always come last.
+- Click **Group by** to group rows by **Channel**, **Listing status**, **Set**, **Rarity**, **Condition**, **Language**, **Foil**, **Game** or **Location**. Each group header shows how many copies it holds and their market value.
+- Use the view button beside the filters to save the layout. See [Saved views](help:saved-views). Listings views are offered only on the **Listings** tab.
+
+### Act on several listings at once
+
+1. Click **Select** and tick the listings you want.
+2. Click **Mark picked (N)** to mark the ticked listings that are still **Listed** as picked, or **Unlist** to take them all off the market.
+3. Click **Done** when you're finished.
+
+### Row buttons
+
+Click a row to edit the listing. The buttons at the end of each row:
 
 - **Mark picked (move to sales location)**: the check mark, shown on listings that are still **Listed**. See [Pick listed cards](help:sales#pick-listed-cards).
 - **Edit**: change the listing's price, channel, quantity or note.
@@ -78,8 +107,8 @@ The buttons at the end of each row:
 
 ### Edit a listing
 
-1. Click the **Edit** button on the listing's row.
-2. In **Edit listing**, change the **Price**, **Channel**, **Quantity** or **Note**.
+1. Click the listing's row, or its **Edit** button.
+2. In **Edit listing**, change the **Price**, **Channel**, **Quantity** or **Note**. The card's market price shows under **Price** for reference.
 3. Click **Save**.
 
 > [!NOTE]
@@ -91,7 +120,7 @@ Picking means pulling listed cards from storage so they're ready to sell. When y
 
 1. On the **Listings** tab, click **Pick list (PDF)** to download a printable list of the cards to pull and where each one is stored. The list follows the game selector at the top of the app.
 2. Pull the cards.
-3. Click the check mark on each listing you pulled, or click **Mark all picked (N)** to mark every listed card at once.
+3. Click the check mark on each listing you pulled, or click **Mark all picked (N)** to mark every listed card at once. If you've searched or filtered the grid, **Mark all picked (N)** marks only the listings that match.
 
 If picking fails because no for-sale location is set, an error appears with a link to **Settings**. Set one up as described below.
 

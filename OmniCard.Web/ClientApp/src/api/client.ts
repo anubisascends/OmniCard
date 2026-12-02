@@ -75,6 +75,8 @@ import type {
   GameDto,
   InventoryValuationDto,
   ListingDetailDto,
+  ListingSearchBody,
+  ListingSearchResultDto,
   LocationSearchMatchDto,
   LocationSummaryDto,
   LocationLanesDto,
@@ -860,6 +862,9 @@ export const api = {
   listings: (game?: string) => request<ActiveListingDto[]>(`/api/listings${qs({ game })}`),
   listingDetails: (game?: string) =>
     request<ListingDetailDto[]>(`/api/listings/details${qs({ game })}`),
+  /** The Listings grid: search (collection syntax + channel:/status:), sort, group and page. */
+  listingSearch: (body: ListingSearchBody) =>
+    request<ListingSearchResultDto>('/api/listings/search', { method: 'POST', body: JSON.stringify(body) }),
   listingCreate: (body: CreateListingBody) =>
     request<{ lotId: number }>('/api/listings', { method: 'POST', body: JSON.stringify(body) }),
   listingBulkCreate: (body: BulkListingBody) =>

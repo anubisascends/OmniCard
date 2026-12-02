@@ -1,8 +1,12 @@
 using System.ComponentModel;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Moq;
+using OmniCard.Shared.Settings;
 using OmniCard.Api.Contracts;
 using OmniCard.Data;
 using OmniCard.Shared.Audit;
@@ -44,7 +48,10 @@ public class ListingsControllerEbayTests : IDisposable
         var listings = new ListingService(factory, new StubSalesSettings());
         var settings = Options.Create(new EbaySettings { Environment = "sandbox" });
         var cards = new WebCardService([new StubMtgGame()]);
-        _controller = new ListingsController(listings, factory, new StubPickListPdf(), _ebay, _auth, cards, settings);
+        var imageCache = new CardImageCacheService(Mock.Of<IDataPathService>(d => d.DataDirectory == Path.GetTempPath()), new OmniCard.Tests.Services.Ebay.StubHttpClientFactory(), NullLogger<CardImageCacheService>.Instance);
+        var siteAccess = new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(factory), factory);
+        _controller = new ListingsController(listings, factory, new StubPickListPdf(), _ebay, _auth, cards, settings,
+            [new StubMtgGame()], imageCache, siteAccess);
     }
 
     public void Dispose() => _conn.Dispose();

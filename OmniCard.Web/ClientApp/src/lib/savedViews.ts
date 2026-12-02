@@ -1,4 +1,4 @@
-import type { SavedViewStateDto } from '../api/types';
+import type { SavedViewPage, SavedViewStateDto } from '../api/types';
 
 /** The current layout of a Collection / Location card list — what a saved view stores and restores. */
 export type ViewState = SavedViewStateDto;
@@ -30,18 +30,24 @@ function write(key: string, value: string) {
   }
 }
 
+/** Columns a page's built-in layout hides (the Listings grid has more columns than fit). */
+export const BUILT_IN_HIDDEN: Partial<Record<SavedViewPage, string[]>> = {
+  Listings: ['number', 'rarity', 'language', 'listedAt', 'note'],
+};
+
 /**
- * The layout a page opens with when no saved view applies: name A→Z, 100 per page, every column in
- * its default order — plus the stacking / table-vs-stacks / group-by the browser last used.
+ * The layout a page opens with when no saved view applies: name A→Z, 100 per page, every column (but
+ * `hiddenColumns`) in its default order — plus the stacking / table-vs-stacks / group-by the browser
+ * last used.
  */
-export function builtInViewState(onLocation: boolean): ViewState {
+export function builtInViewState(onLocation: boolean, hiddenColumns: string[] = []): ViewState {
   return {
     q: '',
     sort: 'name',
     dir: 'asc',
     pageSize: 100,
     stacked: read(STACK_KEY) !== 'false',
-    hiddenColumns: [],
+    hiddenColumns: [...hiddenColumns],
     columnOrder: [],
     display: onLocation ? (read(DISPLAY_KEY) === 'stacks' ? 'stacks' : 'table') : null,
     groupBy: onLocation ? (read(GROUP_KEY) === 'tag' ? 'tag' : 'type') : null,

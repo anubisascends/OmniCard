@@ -6,7 +6,7 @@ OmniCard's search boxes understand a Scryfall-style search language: plain words
 
 The same language works in two kinds of search box:
 
-- **Collection search** looks through the cards you own. You'll find it on the [Collection](/collection) page, on a location's page, and in a binder's Unplaced pool. On the Collection and location pages, press **Enter** to run the search. See [Collection](help:collection).
+- **Collection search** looks through the cards you own. You'll find it on the [Collection](/collection) page, on a location's page, and in a binder's Unplaced pool. On the Collection and location pages, press **Enter** to run the search. See [Collection](help:collection). The **Listings** tab on the [Sales](/sales) page uses collection search too, plus `channel:` and `status:` for the listing itself. See [Manage listings](help:sales#manage-listings).
 - **Card search** looks through the full card catalog for a game, including cards you don't own. It's used when you correct a scan match and when you add a card to a location, binder pocket or list. See [Scanning](help:scanning).
 
 Most fields work in both. Fields about your own copies (tags, condition, location) only work in collection search, and the `order:` and `unique:` directives only work in card search. The tables below say which.

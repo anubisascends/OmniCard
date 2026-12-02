@@ -111,7 +111,12 @@ public sealed class ViewsController(
     /// permission (403) or can't read the location's site (404).</summary>
     private async Task<IActionResult?> DenyPage(int userId, SavedViewPage page, int? containerId)
     {
-        var permission = page == SavedViewPage.Collection ? Permissions.CollectionView : Permissions.LocationsView;
+        var permission = page switch
+        {
+            SavedViewPage.Collection => Permissions.CollectionView,
+            SavedViewPage.Listings => Permissions.SalesListingsView,
+            _ => Permissions.LocationsView,
+        };
         if (!await permissions.HasPermissionAsync(userId, permission))
             return StatusCode(StatusCodes.Status403Forbidden, new { error = "You don't have permission to do that." });
         if (page == SavedViewPage.Location && containerId is int cid && !siteAccess.CanReadLocation(cid))
