@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -19,23 +19,42 @@ import {
   Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
+import KeyboardIcon from '@mui/icons-material/Keyboard';
 import { api } from '../../api/client';
 import type { SearchContext } from '../../api/types';
 import { useIsPhone } from '../../lib/responsive';
-import { GroupEditor, type RowActions } from './BuilderRows';
+import { BuilderTree, type RowActions } from './BuilderRows';
 import { QueryLibrary } from './QueryLibrary';
 import { QueryPreview, type PreviewScope } from './QueryPreview';
 import {
+  addNear,
   duplicateNode,
   emptyRoot,
+  findNode,
   fromDto,
   moveNode,
+  moveNodeTo,
+  newGroup,
+  newRule,
+  parentOf,
   serialize,
   summarize,
   updateNode,
   validate,
   type QbGroup,
 } from './queryModel';
+
+/** The builder's keys, as shown in its keyboard tooltip (labels: search.builder.shortcuts.<id>). */
+const SHORTCUTS: [string, string][] = [
+  ['Alt+R', 'addRule'],
+  ['Alt+G', 'addGroup'],
+  ['Alt+↑ / ↓', 'move'],
+  ['Alt+C', 'duplicate'],
+  ['Alt+Del', 'remove'],
+  ['Alt+N', 'not'],
+  ['Alt+O', 'allAny'],
+  ['Ctrl+Enter', 'apply'],
+];
 
 /**
  * The visual query builder: nested ALL/ANY groups of field ▸ operator ▸ value rows that write the search
@@ -152,9 +171,82 @@ export function QueryBuilderDialog({
       replace: (id, node) => editRows(updateNode(root, id, node)),
       move: (id, delta) => editRows(moveNode(root, id, delta)),
       duplicate: (id) => editRows(duplicateNode(root, id)),
+      moveTo: (id, targetId, pos) => editRows(moveNodeTo(root, id, targetId, pos)),
     }),
     [root, editRows],
   );
+
+  // ---- keyboard: the row the user is in, and Alt shortcuts that work on it
+  const rowsRef = useRef<HTMLDivElement | null>(null);
+  const focusedId = useRef<string | null>(null);
+  const [focusRequest, setFocusRequest] = useState<string | null>(null);
+
+  // After a shortcut, put the focus on the row it made or moved (a condition's field, a group's NOT).
+  useEffect(() => {
+    if (!focusRequest) return;
+    const frame = window.requestAnimationFrame(() => {
+      const row = rowsRef.current?.querySelector<HTMLElement>(`[data-qb-node="${focusRequest}"]`);
+      const target = row?.dataset.qbKind === 'rule' ? row.querySelector<HTMLElement>('input') : row?.querySelector<HTMLElement>('button');
+      target?.focus();
+      setFocusRequest(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusRequest, root]);
+
+  /** Alt+key shortcuts on the focused row; true when the key was one. */
+  const rowShortcut = (code: string): boolean => {
+    const id = focusedId.current && findNode(root, focusedId.current) ? focusedId.current : null;
+    const node = id ? findNode(root, id) : undefined;
+    const isRoot = node?.id === root.id;
+    switch (code) {
+      case 'KeyR': {
+        const rule = newRule();
+        editRows(addNear(root, id, rule));
+        setFocusRequest(rule.id);
+        return true;
+      }
+      case 'KeyG': {
+        const group = newGroup();
+        editRows(addNear(root, id, group));
+        setFocusRequest(group.children[0].id);
+        return true;
+      }
+      case 'ArrowUp':
+      case 'ArrowDown':
+        if (!node || isRoot) return false;
+        editRows(moveNode(root, node.id, code === 'ArrowUp' ? -1 : 1));
+        setFocusRequest(node.id);
+        return true;
+      case 'KeyC':
+        if (!node || isRoot) return false;
+        editRows(duplicateNode(root, node.id));
+        return true;
+      case 'Delete':
+      case 'Backspace': {
+        if (!node || isRoot) return false;
+        const parent = parentOf(root, node.id);
+        const at = parent?.children.findIndex((c) => c.id === node.id) ?? -1;
+        const next = parent?.children[at + 1] ?? parent?.children[at - 1] ?? parent;
+        editRows(updateNode(root, node.id, null));
+        if (next) setFocusRequest(next.id);
+        return true;
+      }
+      case 'KeyN':
+        if (!node) return false;
+        editRows(updateNode(root, node.id, { ...node, negated: !node.negated }));
+        setFocusRequest(node.id);
+        return true;
+      case 'KeyO': {
+        const group = node?.type === 'group' ? node : node ? parentOf(root, node.id) : root;
+        if (!group || group.type !== 'group') return false;
+        editRows(updateNode(root, group.id, { ...group, combinator: group.combinator === 'and' ? 'or' : 'and' }));
+        if (node) setFocusRequest(node.id);
+        return true;
+      }
+      default:
+        return false;
+    }
+  };
 
   /** Load a template / saved / recent search: the text, then the rows read from it. */
   const loadQuery = (query: string) => {
@@ -191,6 +283,16 @@ export function QueryBuilderDialog({
           apply();
         }
       }}
+      onKeyDownCapture={(e) => {
+        // Alt shortcuts first, before a focused dropdown takes Alt+↑/↓ for itself. Not from a dialog opened
+        // on top (Save search), which is outside this one's DOM.
+        if (!e.altKey || e.ctrlKey || e.metaKey || loading || !schema) return;
+        if (!e.currentTarget.contains(e.target as Node)) return;
+        if (rowShortcut(e.code)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      }}
       onKeyUp={(e) => e.stopPropagation()}
     >
       <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 6 }}>
@@ -216,16 +318,15 @@ export function QueryBuilderDialog({
             )}
             <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="flex-start">
               <Stack spacing={2} sx={{ flex: 1, minWidth: 0, width: '100%' }}>
-                <GroupEditor
-                  group={root}
-                  depth={0}
-                  index={0}
-                  siblings={1}
-                  schema={schema}
-                  game={game}
-                  issues={issues}
-                  actions={actions}
-                />
+                <Box
+                  ref={rowsRef}
+                  onFocus={(e) => {
+                    const row = (e.target as HTMLElement).closest<HTMLElement>('[data-qb-node]');
+                    focusedId.current = row?.dataset.qbNode ?? null;
+                  }}
+                >
+                  <BuilderTree root={root} schema={schema} game={game} issues={issues} actions={actions} />
+                </Box>
 
                 <Divider />
 
@@ -298,6 +399,28 @@ export function QueryBuilderDialog({
         <Button onClick={() => editRows(emptyRoot())} disabled={!text.trim()}>
           {t('search.builder.clearAll')}
         </Button>
+        {!phone && (
+          <Tooltip
+            title={
+              <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 1.5, rowGap: 0.25 }}>
+                {SHORTCUTS.map(([keys, id]) => (
+                  <Fragment key={id}>
+                    <Box component="dt" sx={{ fontFamily: 'monospace', fontWeight: 600 }}>
+                      {keys}
+                    </Box>
+                    <Box component="dd" sx={{ m: 0 }}>
+                      {t(`search.builder.shortcuts.${id}`)}
+                    </Box>
+                  </Fragment>
+                ))}
+              </Box>
+            }
+          >
+            <IconButton size="small" aria-label={t('search.builder.shortcuts.title')}>
+              <KeyboardIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         <Box sx={{ flex: 1 }} />
         {errors > 0 && (
           <Typography variant="body2" color="error.main">

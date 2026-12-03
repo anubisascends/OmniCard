@@ -1,3 +1,4 @@
+import { createContext, useContext, useMemo, useState, type DragEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Box,
@@ -17,6 +18,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import type { SearchFieldDto, SearchSchemaDto } from '../../api/types';
 import { SelectField } from '../SelectField';
@@ -25,10 +27,12 @@ import {
   defaultOp,
   fieldLabel,
   findField,
+  isWithin,
   newGroup,
   newRule,
   opLabel,
   opsFor,
+  type DropPosition,
   type QbGroup,
   type QbIssue,
   type QbNode,
@@ -49,6 +53,146 @@ export interface RowActions {
   replace: (id: string, next: QbNode | null) => void;
   move: (id: string, delta: -1 | 1) => void;
   duplicate: (id: string) => void;
+  /** Drag and drop: put a node before / after another, or at the end of a group. */
+  moveTo: (id: string, targetId: string, pos: DropPosition) => void;
+}
+
+// ---------------------------------------------------------------- drag and drop
+
+interface DropTarget {
+  id: string;
+  pos: DropPosition;
+}
+
+interface DndState {
+  dragId: string | null;
+  target: DropTarget | null;
+  start: (id: string) => void;
+  over: (target: DropTarget) => void;
+  drop: () => void;
+  end: () => void;
+}
+
+const Dnd = createContext<DndState | null>(null);
+
+/**
+ * The whole tree of rows: the root group, plus the drag-and-drop state every row shares. Rows are dragged
+ * by their handle and dropped before / after another row, or onto a group's bottom bar to go to its end.
+ */
+export function BuilderTree({
+  root,
+  schema,
+  game,
+  issues,
+  actions,
+}: {
+  root: QbGroup;
+  schema: SearchSchemaDto | undefined;
+  game: string | undefined;
+  issues: QbIssue[];
+  actions: RowActions;
+}) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [target, setTarget] = useState<DropTarget | null>(null);
+  const dnd = useMemo<DndState>(
+    () => ({
+      dragId,
+      target,
+      start: (id) => setDragId(id),
+      // A node can't go into itself or one of its own groups.
+      over: (next) => {
+        const allowed = dragId !== null && !isWithin(root, next.id, dragId);
+        const value = allowed ? next : null;
+        setTarget((cur) => (cur?.id === value?.id && cur?.pos === value?.pos ? cur : value));
+      },
+      drop: () => {
+        if (dragId && target) actions.moveTo(dragId, target.id, target.pos);
+        setDragId(null);
+        setTarget(null);
+      },
+      end: () => {
+        setDragId(null);
+        setTarget(null);
+      },
+    }),
+    [dragId, target, root, actions],
+  );
+  return (
+    <Dnd.Provider value={dnd}>
+      <GroupEditor group={root} depth={0} index={0} siblings={1} schema={schema} game={game} issues={issues} actions={actions} />
+    </Dnd.Provider>
+  );
+}
+
+const useDnd = () => useContext(Dnd);
+
+/** A child row's slot: a drop target for "before" (top half) / "after" (bottom half), with a marker line. */
+function DropSlot({ id, kind, children }: { id: string; kind: 'rule' | 'group'; children: ReactNode }) {
+  const dnd = useDnd();
+  const pos = dnd?.target?.id === id ? dnd.target.pos : null;
+  const onDragOver = (e: DragEvent<HTMLDivElement>) => {
+    if (!dnd?.dragId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    const rect = e.currentTarget.getBoundingClientRect();
+    dnd.over({ id, pos: e.clientY < rect.top + rect.height / 2 ? 'before' : 'after' });
+  };
+  return (
+    <Box
+      data-qb-node={id}
+      data-qb-kind={kind}
+      onDragOver={onDragOver}
+      onDrop={(e) => {
+        if (!dnd?.dragId) return;
+        e.preventDefault();
+        e.stopPropagation();
+        dnd.drop();
+      }}
+      sx={{ position: 'relative', opacity: dnd?.dragId === id ? 0.4 : 1 }}
+    >
+      {children}
+      {pos && pos !== 'inside' && (
+        <Box
+          sx={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            height: 3,
+            borderRadius: 1,
+            bgcolor: 'primary.main',
+            pointerEvents: 'none',
+            ...(pos === 'before' ? { top: -4 } : { bottom: -4 }),
+          }}
+        />
+      )}
+    </Box>
+  );
+}
+
+/** The grip a row or group is dragged by. */
+function DragHandle({ id }: { id: string }) {
+  const { t } = useTranslation();
+  const dnd = useDnd();
+  return (
+    <Tooltip title={t('search.builder.dragToMove')}>
+      <Box
+        draggable
+        aria-label={t('search.builder.dragToMove')}
+        onDragStart={(e) => {
+          e.dataTransfer.effectAllowed = 'move';
+          e.dataTransfer.setData('text/plain', id);
+          const row = e.currentTarget.closest(`[data-qb-node="${id}"]`);
+          if (row) e.dataTransfer.setDragImage(row, 12, 12);
+          dnd?.start(id);
+        }}
+        onDragEnd={() => dnd?.end()}
+        sx={{ display: 'flex', alignItems: 'center', cursor: 'grab', color: 'text.secondary', '&:active': { cursor: 'grabbing' } }}
+      >
+        <DragIndicatorIcon fontSize="small" />
+      </Box>
+    </Tooltip>
+  );
 }
 
 const DEPTH_COLORS = ['primary.main', 'secondary.main', 'success.main', 'warning.main', 'info.main'];
@@ -78,11 +222,32 @@ export function GroupEditor({
   const set = (patch: Partial<QbGroup>) => actions.replace(group.id, { ...group, ...patch });
   const add = (node: QbNode) => set({ children: [...group.children, node] });
   const groupIssues = issues.filter((i) => i.id === group.id);
+  const dnd = useDnd();
+  const dropInside = dnd?.target?.id === group.id && dnd.target.pos === 'inside';
+  // The group's bottom bar (and its "empty" line) take a dragged row to the group's end.
+  const insideTarget = {
+    onDragOver: (e: DragEvent<HTMLElement>) => {
+      if (!dnd?.dragId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = 'move';
+      dnd.over({ id: group.id, pos: 'inside' });
+    },
+    onDrop: (e: DragEvent<HTMLElement>) => {
+      if (!dnd?.dragId) return;
+      e.preventDefault();
+      e.stopPropagation();
+      dnd.drop();
+    },
+  };
 
   return (
     <Paper
       variant="outlined"
+      {...(isRoot ? { 'data-qb-node': group.id, 'data-qb-kind': 'group' } : {})}
       sx={{
+        outline: dropInside ? '2px dashed' : 'none',
+        outlineColor: 'primary.main',
         p: 1.5,
         borderLeftWidth: 4,
         borderLeftColor: DEPTH_COLORS[depth % DEPTH_COLORS.length],
@@ -90,6 +255,7 @@ export function GroupEditor({
       }}
     >
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mb: 1 }}>
+        {!isRoot && <DragHandle id={group.id} />}
         <ToggleButton
           size="small"
           value="not"
@@ -124,12 +290,12 @@ export function GroupEditor({
 
       <Stack spacing={1}>
         {group.children.length === 0 && (
-          <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+          <Typography variant="body2" color="text.secondary" sx={{ py: 1 }} {...insideTarget}>
             {isRoot ? t('search.builder.emptyRoot') : t('search.builder.emptyGroup')}
           </Typography>
         )}
         {group.children.map((child, i) => (
-          <Box key={child.id}>
+          <DropSlot key={child.id} id={child.id} kind={child.type}>
             {i > 0 && (
               <Typography variant="caption" color="text.secondary" sx={{ display: 'block', pl: 1, mb: 0.5, fontWeight: 600 }}>
                 {group.combinator === 'or' ? t('search.builder.summary.or') : t('search.builder.summary.and')}
@@ -157,7 +323,7 @@ export function GroupEditor({
                 actions={actions}
               />
             )}
-          </Box>
+          </DropSlot>
         ))}
       </Stack>
 
@@ -167,7 +333,7 @@ export function GroupEditor({
         </Typography>
       ))}
 
-      <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+      <Stack direction="row" spacing={1} sx={{ mt: 1, borderRadius: 1, bgcolor: dropInside ? 'action.selected' : undefined }} {...insideTarget}>
         <Button size="small" startIcon={<AddIcon />} onClick={() => add(newRule())}>
           {t('search.builder.addRule')}
         </Button>
@@ -215,6 +381,7 @@ function RuleEditor({
   return (
     <Box>
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+        <DragHandle id={rule.id} />
         <ToggleButton
           size="small"
           value="not"

@@ -17,6 +17,7 @@ import { useGame } from '../context/GameContext';
 import type { SearchContext } from '../api/types';
 import { QueryBuilderButton } from './queryBuilder/QueryBuilderButton';
 import type { PreviewScope } from './queryBuilder/QueryPreview';
+import { useQueryAutocomplete } from './queryBuilder/useQueryAutocomplete';
 
 interface SearchBoxProps {
   /** Current input text. */
@@ -36,8 +37,8 @@ interface SearchBoxProps {
 }
 
 /**
- * Collection/catalog search input with a game-aware dynamic placeholder, the query builder button and a
- * syntax-help popover.
+ * Collection/catalog search input with a game-aware dynamic placeholder, field/value autocomplete, the
+ * query builder button and a syntax-help popover.
  * The field vocabulary comes from `/api/meta/search-fields?game=` so each game surfaces its own
  * tokens (e.g. Final Fantasy `element:fire`) instead of a hardcoded MTG-flavored hint.
  */
@@ -56,6 +57,7 @@ export function SearchBox({
   const { game: activeGame } = useGame();
   const effectiveGame = game ?? activeGame;
   const [helpAnchor, setHelpAnchor] = useState<HTMLElement | null>(null);
+  const ac = useQueryAutocomplete({ value, onChange, game: effectiveGame, context });
 
   const { data: schema } = useQuery({
     queryKey: ['searchFields', effectiveGame ?? 'all', context],
@@ -89,6 +91,9 @@ export function SearchBox({
         value={value}
         autoFocus={autoFocus}
         onChange={(e) => onChange(e.target.value)}
+        inputRef={ac.inputRef}
+        onKeyDown={(e) => ac.onKeyDown(e)}
+        inputProps={ac.htmlInputProps}
         InputProps={{
           endAdornment: (
             <InputAdornment position="end">
@@ -107,6 +112,7 @@ export function SearchBox({
           ),
         }}
       />
+      {ac.popup}
 
       <Popover
         open={Boolean(helpAnchor)}

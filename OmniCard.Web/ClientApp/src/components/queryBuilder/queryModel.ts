@@ -162,7 +162,8 @@ function mergeTopLevelTokens(root: QbGroup, schema: SearchSchemaDto | undefined)
 /** A plain word the parser would read as a name search on its own. */
 const BARE_WORD = /^[^\s()"':=<>!-][^\s()"':=<>!]*$/;
 
-function quote(value: string): string {
+/** A value as search text: quoted when it has spaces or brackets, or could be misread. */
+export function quoteValue(value: string): string {
   const v = value.replace(/"/g, '');
   return /[\s()]/.test(v) || v === '' || v.startsWith('-') || /^or$/i.test(v) ? `"${v}"` : v;
 }
@@ -171,7 +172,7 @@ const filled = (r: QbRule) => r.values.map((v) => v.trim()).filter((v) => v.leng
 
 function ruleToken(rule: QbRule, value: string): string {
   if (rule.field === 'name' && rule.op === ':' && BARE_WORD.test(value) && !/^or$/i.test(value)) return value;
-  return `${rule.field}${rule.op}${quote(value)}`;
+  return `${rule.field}${rule.op}${quoteValue(value)}`;
 }
 
 /** Builder rows as search text. Rules without a value are left out. */
@@ -374,4 +375,72 @@ export function duplicateNode(root: QbGroup, id: string): QbGroup {
     children: group.children.flatMap((c) => (c.id === id ? [c, clone(c)] : [c.type === 'group' ? visit(c) : c])),
   });
   return visit(root);
+}
+
+/** The node with this id, anywhere in the tree. */
+export function findNode(root: QbGroup, id: string): QbNode | undefined {
+  if (root.id === id) return root;
+  for (const c of root.children) {
+    if (c.id === id) return c;
+    if (c.type === 'group') {
+      const found = findNode(c, id);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+/** The group holding this node (undefined for the root). */
+export function parentOf(root: QbGroup, id: string): QbGroup | undefined {
+  for (const c of root.children) {
+    if (c.id === id) return root;
+    if (c.type === 'group') {
+      const found = parentOf(c, id);
+      if (found) return found;
+    }
+  }
+  return undefined;
+}
+
+/** Whether `id` is `ancestorId` or sits somewhere inside it. */
+export function isWithin(root: QbGroup, id: string, ancestorId: string): boolean {
+  const ancestor = findNode(root, ancestorId);
+  return !!ancestor && (ancestor.id === id || (ancestor.type === 'group' && !!findNode(ancestor, id)));
+}
+
+export type DropPosition = 'before' | 'after' | 'inside';
+
+/**
+ * Move a node next to another (before / after it) or to the end of a group (inside). Moving a group into
+ * itself or one of its own groups does nothing.
+ */
+export function moveNodeTo(root: QbGroup, id: string, targetId: string, pos: DropPosition): QbGroup {
+  const node = findNode(root, id);
+  if (!node || node.id === root.id || isWithin(root, targetId, id)) return root;
+  return insertNode(updateNode(root, id, null), node, targetId, pos);
+}
+
+function insertNode(root: QbGroup, node: QbNode, targetId: string, pos: DropPosition): QbGroup {
+  const visit = (group: QbGroup): QbGroup => {
+    if (pos === 'inside' && group.id === targetId) return { ...group, children: [...group.children, node] };
+    const at = group.children.findIndex((c) => c.id === targetId);
+    if (at >= 0 && pos !== 'inside') {
+      const children = [...group.children];
+      children.splice(pos === 'before' ? at : at + 1, 0, node);
+      return { ...group, children };
+    }
+    return { ...group, children: group.children.map((c) => (c.type === 'group' ? visit(c) : c)) };
+  };
+  return visit(root);
+}
+
+/**
+ * Add a node where the user is working: into the focused group, or right after the focused condition;
+ * with nothing focused, at the end of the whole search.
+ */
+export function addNear(root: QbGroup, focusedId: string | null, node: QbNode): QbGroup {
+  const focused = focusedId ? findNode(root, focusedId) : undefined;
+  if (!focused) return insertNode(root, node, root.id, 'inside');
+  if (focused.type === 'group') return insertNode(root, node, focused.id, 'inside');
+  return insertNode(root, node, focused.id, 'after');
 }
