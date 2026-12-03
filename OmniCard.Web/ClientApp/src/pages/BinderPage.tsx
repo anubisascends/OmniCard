@@ -54,6 +54,7 @@ import { CardEditDrawer } from '../components/dialogs/CardEditDrawer';
 import { AddCardDialog, type AddCardFoilRule } from '../components/dialogs/AddCardDialog';
 import { SearchBox } from '../components/SearchBox';
 import { QueryBuilderButton } from '../components/queryBuilder/QueryBuilderButton';
+import { useQueryAutocomplete } from '../components/queryBuilder/useQueryAutocomplete';
 import { SetMultiSelect } from '../components/SetMultiSelect';
 import { useDefaultSets } from '../components/locationCardFilter';
 import { Kbd } from '../components/Kbd';
@@ -717,6 +718,12 @@ export function BinderPage() {
   }, [binderId, locQuery.data, locSets.ready]);
   const spreadGame = gameName(data?.leftSlots.concat(data.rightSlots).find((s) => s.card)?.card?.game);
   const setsGame = locGame ?? filterGame ?? spreadGame;
+  const foilRuleAc = useQueryAutocomplete({
+    value: foilRule.query,
+    onChange: (query) => updateFoilRule({ query }),
+    game: setsGame ?? undefined,
+    context: 'catalog',
+  });
   const foilTypes = useQuery({
     queryKey: ['scan-foil-types', setsGame],
     queryFn: () => api.scanFoilTypes(setsGame),
@@ -1424,7 +1431,9 @@ export function BinderPage() {
                 placeholder={t('binder.foilRule.placeholder')}
                 value={foilRule.query}
                 onChange={(e) => updateFoilRule({ query: e.target.value })}
+                inputRef={foilRuleAc.inputRef}
                 onKeyDown={(e) => {
+                  if (foilRuleAc.onKeyDown(e)) return;
                   // Done with the rule: back to the pockets.
                   if (quick && (e.key === 'Enter' || e.key === 'Escape')) {
                     e.preventDefault();
@@ -1433,6 +1442,7 @@ export function BinderPage() {
                 }}
                 sx={{ width: 260 }}
                 slotProps={{
+                  htmlInput: foilRuleAc.htmlInputProps,
                   input: {
                     startAdornment: (
                       <InputAdornment position="start">
@@ -1454,6 +1464,7 @@ export function BinderPage() {
                 }}
               />
             </Tooltip>
+            {foilRuleAc.popup}
             {foilRule.query.trim() && finishes.length > 0 && (
               <SelectField
                 size="small"

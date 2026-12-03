@@ -39,7 +39,10 @@ the game the host bar passes) and the bar's **context**.
   `SavedSearch` entity + migration `AddSavedSearches`, `SavedSearchService`, `/api/saved-searches`, recents recorded on
   Apply, saved/recent queries rewritten by `SetCodeChangeService`.
 
-### Phase 3 — speed
+### Phase 3 — speed (done 2026-12-03)
 - Autocomplete inside the search box itself (field names, then values from the same sources).
 - Drag to reorder rows/groups; more keyboard shortcuts.
 - Help screenshots.
+- Built: `useQueryAutocomplete` + `completion.ts` + shared `useValueOptions` on SearchBox, scan validation, lane rules and
+  the binder foil rule; native HTML5 drag (`BuilderTree`, `moveNodeTo`, drop before/after/inside); Alt+R/G/↑↓/C/Del/N/O;
+  screenshots `search-autocomplete.png`, `search-query-builder.png`, `search-query-templates.png` (HelpDemo).

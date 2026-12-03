@@ -214,7 +214,22 @@
         "andMore_one": "and {{number}} more",
         "andMore_other": "and {{number}} more",
         "foil": "Foil"
+      },
+      "dragToMove": "Drag to move",
+      "shortcuts": {
+        "title": "Keyboard shortcuts",
+        "addRule": "Add a condition here",
+        "addGroup": "Add a group here",
+        "move": "Move this row up / down",
+        "duplicate": "Duplicate this row",
+        "remove": "Remove this row",
+        "not": "Turn NOT on or off",
+        "allAny": "Switch the group between ALL and ANY",
+        "apply": "Apply"
       }
+    },
+    "autocomplete": {
+      "hint": "Tab to complete · ↑↓ to choose · Esc to close"
     }
   }
 }

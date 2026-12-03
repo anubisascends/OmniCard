@@ -16,23 +16,53 @@ Most fields work in both. Fields about your own copies (tags, condition, locatio
 
 ![The search syntax help popover listing fields and examples](search-syntax-help-popover.png)
 
+## Suggestions as you type
+
+Every box that takes this language suggests as you type. Start a field name and it offers the fields that begin that way (`se` offers `set:`); after the colon it offers that field's values: sets, tags, languages, locations, conditions, `is:` flags and each game's own values.
+
+![Typing set:dom in the Collection search box lists Dominaria first, then other sets containing "dom"](search-autocomplete.png)
+
+- **Tab** completes the first suggestion (or the one you picked).
+- **↑** and **↓** pick a suggestion; **Enter** then completes it.
+- **Esc** hides the list.
+
+A plain **Enter**, without picking a suggestion, still runs the search as before, so typing a card name and pressing **Enter** works the same. Values with spaces are put in quotes for you.
+
 ## Query builder
 
 Don't want to remember the syntax? Click the **Query builder** button at the right of a search box to build the search by clicking. It's on every box that takes this language: Collection, a location's page, Locations, a binder's Unplaced pool, the **Listings** tab, dashboard search widgets, tag rules, lane rules, the Scan page's validation box and a binder's foil rule.
 
 The builder shows your search as rows. Each row is one condition: a **Field**, an **Operator** and a **Value**.
 
+![The query builder with four conditions, the search text underneath and a preview of five matching cards](search-query-builder.png)
+
 - **Add condition** adds a row. **Add group** adds a group of rows inside the current one, for searches like "(goblins or elves) that are green".
 - **Match ALL of these** means every row must match (AND). Switch a group to **ANY** to let any one row match (OR).
 - **NOT** on a row or a group excludes the cards that match it.
 - The value box fits the field: set, tag, language and location lists, a date picker (by day, month or year), an amount for prices, color toggles for Magic, and a list of known values for each game's own fields. Some fields let you pick several values, which means "is any of them".
 - The arrows move a row or group up or down, and you can duplicate or remove it.
+- To move a row or group anywhere, including into or out of a group, drag it by its grip (the dotted handle at its left). A line shows where it will land; drop it on a group's **Add condition** bar to put it at the end of that group.
 
 Underneath, **Search text** shows the search as you build it, and **In plain words** says what it will find. You can also edit the search text directly, and the rows update to match. Rows with a problem, such as a missing value or a date that can't be read, say what's wrong.
 
 Opening the builder on a box that already has a search turns that search into rows, so you can change it. The fields offered follow the game selected in the top bar (or the game of the rule you're editing), and each box only offers the fields it understands. For example, tag rules leave out location, tags, prices and dates.
 
 **Apply** (or **Ctrl+Enter**) puts the search text into the box. It doesn't run the search: press **Enter** or the box's own button as usual.
+
+### Keyboard shortcuts
+
+These work on the row you're in. The keyboard button at the bottom of the builder lists them too.
+
+| Keys | What they do |
+|---|---|
+| **Alt+R** | Add a condition after this row (or at the end of this group). |
+| **Alt+G** | Add a group after this row (or at the end of this group). |
+| **Alt+↑** / **Alt+↓** | Move this row up or down. |
+| **Alt+C** | Duplicate this row. |
+| **Alt+Del** | Remove this row. |
+| **Alt+N** | Turn **NOT** on or off. |
+| **Alt+O** | Switch the group between **ALL** and **ANY**. |
+| **Ctrl+Enter** | Apply. |
 
 ### Preview
 
@@ -41,6 +71,8 @@ Opening the builder on a box that already has a search turns that search into ro
 ### Templates, saved and recent searches
 
 The buttons along the top of the builder load a search into it, replacing what's there. Nothing changes in the box until you press **Apply**.
+
+![The Templates menu listing starter searches such as Worth $10 or more, Foils and Not Near Mint](search-query-templates.png)
 
 - **Templates** offers ready-made starting points, such as **Worth $10 or more**, **Foils**, **Not Near Mint** or **Added this month**. A box only offers the templates it can use, so the Listings tab offers **Listed on eBay** and Magic offers **Rare and up**.
 - **Saved** lists the searches you've saved, then those shared with everyone. Saved searches are kept per kind of box and per game, so a Listings search doesn't show up on the Collection page.

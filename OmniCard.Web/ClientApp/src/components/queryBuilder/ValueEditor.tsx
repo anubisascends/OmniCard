@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   Autocomplete,
   Chip,
@@ -16,15 +16,10 @@ import {
 import PlaceIcon from '@mui/icons-material/Place';
 import { api } from '../../api/client';
 import type { SearchFieldDto } from '../../api/types';
-import { languageName } from '../../lib/languageName';
 import { SelectField } from '../SelectField';
 import { LocationPickerDialog } from '../dialogs/LocationPickerDialog';
 import { allowsMany, isDateValue } from './queryModel';
-
-interface Option {
-  value: string;
-  label: string;
-}
+import { useValueOptions } from './useValueOptions';
 
 const STALE = 5 * 60 * 1000;
 
@@ -59,59 +54,7 @@ export function ValueEditor({
   const first = values[0] ?? '';
   const label = t('search.builder.value');
 
-  // ---- option sources (each only fetched for the kind that needs it)
-  const sets = useQuery({
-    queryKey: ['sets', game],
-    queryFn: () => api.sets(game!),
-    enabled: kind === 'set' && !!game,
-    staleTime: STALE,
-  });
-  const tags = useQuery({ queryKey: ['tags'], queryFn: api.tags, enabled: kind === 'tag', staleTime: STALE });
-  const languages = useQuery({
-    queryKey: ['cardLanguages'],
-    queryFn: api.cardLanguages,
-    enabled: kind === 'language',
-    staleTime: STALE,
-  });
-  const locations = useQuery({
-    queryKey: ['locations', game],
-    queryFn: () => api.locations(game),
-    enabled: kind === 'location',
-    staleTime: STALE,
-  });
-  const wantsSuggestions =
-    !!field && (kind === 'rarity' || fieldName === 'lane' || (field.kind === 'game' && (kind === 'text' || kind === 'choice')));
-  const suggestions = useQuery({
-    queryKey: ['searchValues', game ?? 'all', fieldName],
-    queryFn: () => api.searchValues(game, fieldName),
-    enabled: wantsSuggestions,
-    staleTime: STALE,
-  });
-
-  const options: Option[] = useMemo(() => {
-    const plain = (vs: string[]) => vs.map((v) => ({ value: v, label: v }));
-    switch (kind) {
-      case 'set':
-        return (sets.data ?? []).map((s) => ({ value: s.setCode, label: `${s.setName} (${s.setCode})` }));
-      case 'tag':
-        return (tags.data ?? []).map((tg) => ({ value: tg.name, label: tg.name }));
-      case 'language': {
-        const codes = game
-          ? (languages.data?.[game] ?? [])
-          : [...new Set(Object.values(languages.data ?? {}).flat())];
-        return codes.map((c) => ({ value: c, label: `${languageName(t, c)} (${c})` }));
-      }
-      case 'location':
-        return [...new Set((locations.data ?? []).map((l) => l.name))]
-          .sort((a, b) => a.localeCompare(b))
-          .map((n) => ({ value: n, label: n }));
-      default: {
-        const fromServer = suggestions.data ?? [];
-        const fixed = field?.choices ?? [];
-        return plain([...new Set([...fixed, ...fromServer])]);
-      }
-    }
-  }, [kind, sets.data, tags.data, languages.data, locations.data, suggestions.data, field, game, t]);
+  const options = useValueOptions(field, fieldName, game);
 
   // ---- numbers, money, dates, colours, yes/no
   if (kind === 'number' || kind === 'money') {
