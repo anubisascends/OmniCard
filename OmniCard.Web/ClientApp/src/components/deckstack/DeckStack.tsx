@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useState, type MouseEvent } from 'react';
+import type { CardDto } from '../../api/types';
 import { Box, Stack, Typography } from '@mui/material';
 import type { DeckGroup } from '../../lib/deckGrouping';
 import { DeckStackCard } from './DeckStackCard';
@@ -17,11 +18,13 @@ export function DeckStack({
   width,
   selectedId,
   onSelect,
+  onCardContextMenu,
 }: {
   group: DeckGroup;
   width: number;
   selectedId: number | null;
   onSelect: (id: number) => void;
+  onCardContextMenu?: (e: MouseEvent<HTMLElement>, card: CardDto) => void;
 }) {
   const [hoveredId, setHoveredId] = useState<number | null>(null);
 
@@ -49,6 +52,7 @@ export function DeckStack({
             selected={selectedId === card.id}
             shiftedDown={activeIndex >= 0 && i > activeIndex}
             onClick={() => onSelect(card.id)}
+            onContextMenu={onCardContextMenu && ((e) => onCardContextMenu(e, card))}
             onHoverChange={(hovered) => setHoveredId((prev) => (hovered ? card.id : prev === card.id ? null : prev))}
           />
         ))}

@@ -797,6 +797,8 @@ export interface ListingRowDto {
   id: number;
   lotId: number;
   game: string;
+  /** The catalog card id (View on TCGplayer resolves the printing from it). */
+  gameCardId: string;
   name: string;
   setName: string;
   setCode: string;
@@ -805,6 +807,7 @@ export interface ListingRowDto {
   condition: string;
   language: string;
   isFoil: boolean;
+  foilType?: string | null;
   imageUri?: string | null;
   containerName?: string | null;
   channel: string;
@@ -1097,6 +1100,8 @@ export interface BinderCardDto {
   listingChannel?: string | null; // "Manual" | "TcgPlayer" | "Ebay"
   listedPriceRaw?: number | null;
   listedPrice?: string | null; // pre-formatted currency
+  /** The catalog card id (View on TCGplayer resolves the printing from it). */
+  gameCardId?: string | null;
 }
 
 export interface BinderSlotDto {

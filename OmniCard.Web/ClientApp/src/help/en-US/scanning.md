@@ -118,6 +118,7 @@ Click a row to see it in the detail panel:
 - **Uploaded scan** and **Matched art** right next to each other, so you can spot differences.
 - To make the pictures bigger or smaller, drag the bar below them up or down. You can also click the bar and press **↑** or **↓**. Double-click it to go back to the default size. OmniCard remembers the size for your account, on every device. (Phones always use the standard size.)
 - **View scan** opens a large version of your picture so you can read small print.
+- **View on TCGplayer** opens the matched card on TCGplayer.com in a new tab. You can also right-click a matched card in the list. See [Look a card up on TCGplayer](help:collection#look-a-card-up-on-tcgplayer).
 - The card's name, set, collector number and rarity.
 - **Confirm match** marks the match as correct (the button then reads **Looks correct**). Confirming also checks the card, then selects the next card that still needs review.
 - **Search catalog** opens the correction search.
@@ -189,7 +190,7 @@ To jump to a card, type its number in **Go to #** above the list and press Enter
 1. Select the card and click **Search catalog**.
 2. Type at least two letters of the card's name, or enter its **Collector #**, or both.
 3. Each result shows the card name, set, collector number and rarity. If the game's catalog has more than one language, the result also shows the language (for example *English* or *Japanese*). Hover over a result's small picture to see it larger. On a phone, press and hold the result instead. Results are sorted by card name, then by set code from Z to A, then by collector number from lowest to highest (2 comes before 10), with the English printing ahead of the same card in other languages. Printings you've picked earlier in this browser tab are listed first, under **Recently selected**, with the most recent pick at the top. The rest follow under **Other results**. Click **Clear** to forget the recent picks for this game. They're also forgotten when you close the tab.
-4. Click the correct result.
+4. Click the correct result. Not sure which printing it is? Right-click a result and choose **View on TCGplayer** to compare it on TCGplayer.com first.
 
 The card is now marked **Corrected**, and it is confirmed and checked. The next card that needs review is selected. Click **Cancel** to close the search without changing anything.
 

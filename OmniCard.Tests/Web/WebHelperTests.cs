@@ -1,6 +1,7 @@
 using OmniCard.Web.Services;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
+using OmniCard.Shared.Games;
 using OmniCard.Web.Helpers;
 
 namespace OmniCard.Tests.Web;
@@ -45,6 +46,89 @@ public class WebHelperTests
     {
         var url = TcgPlayerLink.Build(CardGame.OnePiece, "OP01-001", "Nami", setName: null);
         Assert.EndsWith("product?q=" + Uri.EscapeDataString("Nami"), url);
+    }
+
+    // --- TcgPlayerLink.Resolve (catalog row lookup) ---
+
+    private static OmniCard.Tests.Fakes.ConfigurableGameService Catalog(object? row) =>
+        new() { OnFindCardById = _ => row };
+
+    [Theory]
+    [InlineData(false, "https://www.tcgplayer.com/product/100")]
+    [InlineData(true, "https://www.tcgplayer.com/product/200")]
+    public void Resolve_Mtg_UsesScryfallRow_EtchedPrefersEtchedProduct(bool etched, string expected)
+    {
+        var row = new Card { Id = Guid.NewGuid(), Name = "Sol Ring", SetName = "Commander", TcgplayerId = 100, TcgplayerEtchedId = 200 };
+        var url = TcgPlayerLink.Resolve(Catalog(row), CardGame.Mtg, row.Id.ToString(), null, null, etched);
+        Assert.Equal(expected, url);
+    }
+
+    [Fact]
+    public void Resolve_OnePieceLegacyRow_DeepLinksThroughItsTcgplayerId()
+    {
+        // Pre-TCGCSV One Piece rows are keyed by card-set id, not the product id: only the row knows it.
+        var row = new OptcgCard { CardSetId = "OP01-001", CardName = "Roronoa Zoro", SetName = "Romance Dawn", TcgplayerId = 4321 };
+        var url = TcgPlayerLink.Resolve(Catalog(row), CardGame.OnePiece, "OP01-001", null, null, etched: false);
+        Assert.Equal("https://www.tcgplayer.com/product/4321", url);
+    }
+
+    [Fact]
+    public void Resolve_RiftboundLegacyRow_ParsesItsStringTcgplayerId()
+    {
+        var row = new RiftboundCard { Id = "ogn-001", Name = "Jinx", SetName = "Origins", TcgplayerId = "777" };
+        var url = TcgPlayerLink.Resolve(Catalog(row), CardGame.Riftbound, "ogn-001", null, null, etched: false);
+        Assert.Equal("https://www.tcgplayer.com/product/777", url);
+    }
+
+    [Fact]
+    public void Resolve_RowWithoutProduct_SearchesByTheRowsNameAndSet()
+    {
+        var row = new OptcgCard { CardSetId = "P-001", CardName = "Nami", SetName = "Promos" };
+        var url = TcgPlayerLink.Resolve(Catalog(row), CardGame.OnePiece, "P-001", "ignored", "ignored", etched: false);
+        Assert.EndsWith("product?q=" + Uri.EscapeDataString("Nami Promos"), url);
+    }
+
+    [Fact]
+    public void Resolve_NoCatalogRow_NumericIdIsTheProduct_ElseSearchesTheGivenName()
+    {
+        Assert.Equal("https://www.tcgplayer.com/product/555",
+            TcgPlayerLink.Resolve(Catalog(null), CardGame.Pokemon, "555", "Pikachu", null, etched: false));
+        Assert.EndsWith("product?q=" + Uri.EscapeDataString("Luffy OP01"),
+            TcgPlayerLink.Resolve(null, CardGame.OnePiece, null, "Luffy", "OP01", etched: false));
+    }
+
+    [Fact]
+    public void Resolve_CatalogUnreachable_FallsBackToSearch()
+    {
+        var broken = new OmniCard.Tests.Fakes.ConfigurableGameService
+        {
+            OnFindCardById = _ => throw new Microsoft.Data.Sqlite.SqliteException("unavailable", 1),
+        };
+        var url = TcgPlayerLink.Resolve(broken, CardGame.Mtg, Guid.NewGuid().ToString(), "Sol Ring", null, etched: false);
+        Assert.StartsWith("https://www.tcgplayer.com/search/magic/product?q=", url);
+    }
+
+    // --- TcgPlayerController ---
+
+    [Fact]
+    public void TcgPlayerController_Go_RedirectsToTheResolvedLink()
+    {
+        var row = new Card { Id = Guid.NewGuid(), Name = "Sol Ring", SetName = "Commander", TcgplayerId = 100 };
+        var controller = new OmniCard.Web.Api.Controllers.TcgPlayerController([Catalog(row)]);
+
+        var result = Assert.IsType<Microsoft.AspNetCore.Mvc.RedirectResult>(
+            controller.Go("Mtg", row.Id.ToString(), null, null));
+        Assert.Equal("https://www.tcgplayer.com/product/100", result.Url);
+    }
+
+    [Theory]
+    [InlineData("NotAGame", "x", null)]
+    [InlineData("99", "x", null)]
+    [InlineData("Mtg", null, null)]
+    public void TcgPlayerController_Go_RejectsUnknownGameOrNothingToLookUp(string game, string? id, string? name)
+    {
+        var controller = new OmniCard.Web.Api.Controllers.TcgPlayerController([Catalog(null)]);
+        Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(controller.Go(game, id, name, null));
     }
 
     // --- MarketPriceHydrator ---

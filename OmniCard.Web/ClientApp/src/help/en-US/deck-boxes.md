@@ -151,6 +151,7 @@ Each group heading shows its number of copies. The line above the stacks shows t
 
 - Hover over a card to bring it to the front. The cards below it slide down so you can see it in full.
 - Click a card to open its details. It stays expanded while the details are open.
+- Right-click a card for **Card details** or **View on TCGplayer**.
 - Use the search box above the view to narrow the cards shown. See [Search syntax](help:search-syntax).
 
 ## Build a deck box from a decklist

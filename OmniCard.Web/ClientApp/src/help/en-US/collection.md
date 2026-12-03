@@ -107,11 +107,11 @@ To make the preview bigger or smaller, go to **Administration ▸ Appearance** a
 
 ## View and edit a card
 
-Click any row (when you're not in Select mode) to open the card details panel on the right.
+Click any row (when you're not in Select mode) to open the card details panel on the right. You can also right-click a row and choose **Card details**.
 
 ![The card details panel with condition, language, foil, quantity and location](collection-card-details.png)
 
-The top of the panel shows the card name, set, collector number, rarity and art. A chip shows the current **Market** price, and another chip appears if the card is **Listed for sale** or **Picked for sale**.
+The top of the panel shows the card name, set, collector number, rarity and art. A chip shows the current **Market** price, and another chip appears if the card is **Listed for sale** or **Picked for sale**. **View on TCGplayer** opens the card on TCGplayer.com. See [Look a card up on TCGplayer](#look-a-card-up-on-tcgplayer).
 
 ### Change a card's details
 
@@ -173,6 +173,21 @@ Click **Add to trade** to put the card into your current trade. A message confir
 ### Delete a card
 
 Click **Delete** at the bottom of the panel and confirm. This removes the card from your collection and can't be undone.
+
+## Look a card up on TCGplayer
+
+**View on TCGplayer** opens the card's page on TCGplayer.com in a new browser tab, so you can check its prices and listings. It opens the exact printing when TCGplayer has it, and for a Magic etched foil it opens the etched version. When TCGplayer doesn't have the printing (some foreign-language printings, for example), it opens a TCGplayer search for the card's name and set instead.
+
+You'll find it:
+
+- In the card details panel, under the market price, and on a card's own page (where a label's QR code leads).
+- When you right-click a card in the Collection list, on a location page (table or stacked view), in a binder, in the [Sets](help:sets) checklist, in **Sales ▸ Listings** and in a list's **Owned** and **To buy** grids. On the Collection list and location pages the menu also has **Card details**.
+- On the [Scan](help:scanning) page: next to **View scan** in the detail panel, when you right-click a matched card in the list, and when you right-click a result in the correction search (to check a printing before you pick it).
+- In **Add card**: right-click a search result, or click the **View on TCGplayer** icon next to **Change** once you've picked a printing.
+- On the [Buy List](help:buy-list) and on an [intake](help:intake) quote: the **View on TCGplayer** icon on each card.
+
+> [!NOTE]
+> On a phone or tablet, pressing and holding a card shows its picture rather than a menu. Open the card's details and use **View on TCGplayer** there.
 
 ## List a card for sale
 
