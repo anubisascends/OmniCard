@@ -1313,7 +1313,7 @@ public sealed class OptcgService : ICardGameService, ILowPriceSource, IGameField
            .Str("cn", nameof(OptcgCard.CardNumber))
            .Str("type", nameof(OptcgCard.CardType))
            .Str("color", nameof(OptcgCard.CardColor))
-           .Str("rarity", nameof(OptcgCard.Rarity))
+           .Field("rarity", (p, op, v) => CatalogSearchExpressionBuilder.RarityPredicate(p, nameof(OptcgCard.Rarity), CardGame.OnePiece, op, v))
            .Str("cost", nameof(OptcgCard.CardCost))
            .Str("power", nameof(OptcgCard.CardPower))
            .Num("counter", nameof(OptcgCard.CounterAmount))
