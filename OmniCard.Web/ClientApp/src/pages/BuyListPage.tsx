@@ -33,6 +33,7 @@ import { api } from '../api/client';
 import type { BuyListEntryDto, BuyListPriority } from '../api/types';
 import { BuyListChip, buyListFrameSx } from '../components/BuyListBadge';
 import { CardImage } from '../components/CardImage';
+import { TcgPlayerButton } from '../components/TcgPlayerLink';
 import { LocationPickerField } from '../components/LocationPickerField';
 import { AddCardDialog } from '../components/dialogs/AddCardDialog';
 import { useGame } from '../context/GameContext';
@@ -275,20 +276,32 @@ function EntryRow({
             </Typography>
           )}
         </Box>
-        {canEdit && (
-          <Stack direction={{ xs: 'column', sm: 'row' }}>
-            <Tooltip title={t('common.actions.edit')}>
-              <IconButton aria-label={t('common.actions.edit')} onClick={onEdit}>
-                <EditIcon />
-              </IconButton>
-            </Tooltip>
-            <Tooltip title={t('buyList.delete.confirm')}>
-              <IconButton aria-label={t('buyList.delete.confirm')} onClick={onRemove}>
-                <DeleteIcon />
-              </IconButton>
-            </Tooltip>
-          </Stack>
-        )}
+        <Stack direction={{ xs: 'column', sm: 'row' }} alignItems="center">
+          {/* Any printing: a name search lists them all; a pinned printing opens its product. */}
+          <TcgPlayerButton
+            iconOnly
+            size="medium"
+            card={
+              entry.pinPrinting
+                ? { game: entry.game, gameCardId: entry.gameCardId, name: entry.name, setName: entry.setName, isFoil: entry.foil }
+                : { game: entry.game, name: entry.name }
+            }
+          />
+          {canEdit && (
+            <>
+              <Tooltip title={t('common.actions.edit')}>
+                <IconButton aria-label={t('common.actions.edit')} onClick={onEdit}>
+                  <EditIcon />
+                </IconButton>
+              </Tooltip>
+              <Tooltip title={t('buyList.delete.confirm')}>
+                <IconButton aria-label={t('buyList.delete.confirm')} onClick={onRemove}>
+                  <DeleteIcon />
+                </IconButton>
+              </Tooltip>
+            </>
+          )}
+        </Stack>
       </Stack>
     </Paper>
   );

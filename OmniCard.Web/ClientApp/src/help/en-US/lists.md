@@ -77,7 +77,7 @@ Each grid has these columns:
 | **List qty** | How many the list needs in total. Type a new number to change it. |
 | **Price** | The current market price for one copy. A dash means no price is known. |
 
-Click the delete icon at the end of a row to take that card off the list.
+Click the delete icon at the end of a row to take that card off the list. Right-click a row and choose **View on TCGplayer** to open the card on TCGplayer.com.
 
 ### Icons in the first column
 

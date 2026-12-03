@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type MouseEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -20,6 +20,8 @@ import type { SetChecklistCardDto, SetInfoDto } from '../api/types';
 import { useGame } from '../context/GameContext';
 import { CardHoverPreview, type CardHover } from '../components/CardHoverPreview';
 import { useFormatters } from '../i18n/format';
+import { CardContextMenu, useCardMenu } from '../components/TcgPlayerLink';
+import type { TcgCardRef } from '../lib/tcgplayer';
 import { LONG_PRESS_SX, useIsPhone, useLongPress } from '../lib/responsive';
 
 // The columns a phone keeps (number, name, owned, price), narrowed to fit.
@@ -114,6 +116,7 @@ export function SetsPage() {
   const [ownedCardsOnly, setOwnedCardsOnly] = useState(() => loadFlag(OWNED_CARDS_KEY));
   const isPhone = useIsPhone();
   const longPress = useLongPress();
+  const cardMenu = useCardMenu<TcgCardRef>();
   const allColumns = buildColumns(t, (n) => (n == null ? '' : fmt.money(n)), setHover, longPress);
   const columns = isPhone
     ? allColumns.filter((c) => c.field in PHONE_COLUMNS).map((c) => ({ ...c, ...PHONE_COLUMNS[c.field] }))
@@ -233,6 +236,17 @@ export function SetsPage() {
           disableColumnMenu={isPhone}
           disableRowSelectionOnClick
           localeText={ownedCardsOnly ? { noRowsLabel: t('sets.noOwnedCards') } : undefined}
+          slotProps={{
+            row: {
+              // Right-click a card: View on TCGplayer.
+              onContextMenu: (e: MouseEvent<HTMLElement>) => {
+                const id = e.currentTarget.getAttribute('data-id');
+                const row = rows.find((r) => r.gameCardId === id);
+                if (row)
+                  cardMenu.open(e, { game, gameCardId: row.gameCardId, name: row.name, setName: checklist?.setName });
+              },
+            },
+          }}
           getRowClassName={(p) => (p.row.ownedQuantity > 0 ? '' : 'unowned-row')}
           sx={{ '& .unowned-row': { opacity: 0.55 } }}
         />
@@ -240,6 +254,7 @@ export function SetsPage() {
 
       {/* Hover artwork preview — mirrors the collection list */}
       <CardHoverPreview hover={hover} onClose={() => setHover(null)} />
+      <CardContextMenu menu={cardMenu} />
     </Stack>
   );
 }

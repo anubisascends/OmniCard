@@ -34,6 +34,8 @@ import { api } from '../../api/client';
 import type { BuyListPriority, CardDto, CardListItemDto, ScanSearchResultDto, SetInfoDto } from '../../api/types';
 import { usePermissions } from '../../context/usePermissions';
 import { CardHoverPreview, type CardHover } from '../CardHoverPreview';
+import { CardContextMenu, TcgPlayerButton, useCardMenu } from '../TcgPlayerLink';
+import type { TcgCardRef } from '../../lib/tcgplayer';
 import { Kbd } from '../Kbd';
 import { SetMultiSelect } from '../SetMultiSelect';
 import {
@@ -226,6 +228,7 @@ export function AddCardDialog({
   // The sets this search is limited to — the caller's filter to start with, changeable for this sitting.
   const [searchSets, setSearchSets] = useState<SetInfoDto[]>([]);
   const longPress = useLongPress();
+  const cardMenu = useCardMenu<TcgCardRef>();
   const nameRef = useRef<HTMLInputElement>(null);
   const setsRef = useRef<HTMLInputElement>(null);
   // A picked printing: the panel holds the keyboard (single-key shortcuts), and these are what they reach.
@@ -831,7 +834,13 @@ export function AddCardDialog({
     'aria-activedescendant': activeIndex >= 0 ? rowId(activeIndex) : undefined,
   };
 
-  const resultRowProps = (index: number, url: string | null | undefined, foil: boolean, onClick: () => void) => ({
+  const resultRowProps = (
+    index: number,
+    url: string | null | undefined,
+    foil: boolean,
+    onClick: () => void,
+    card: TcgCardRef,
+  ) => ({
     id: rowId(index),
     selected: index === activeIndex,
     onClick: () => {
@@ -842,8 +851,16 @@ export function AddCardDialog({
     tabIndex: -1,
     onMouseEnter: (e: MouseEvent<HTMLElement>) => url && setHover({ el: e.currentTarget, url, foil }),
     onMouseLeave: () => setHover(null),
-    ...longPress((el) => url && setHover({ el, url, foil, touch: true })),
+    ...withCardMenu(longPress((el) => url && setHover({ el, url, foil, touch: true })), card),
     sx: LONG_PRESS_SX,
+  });
+  // Right-click a result: View on TCGplayer. A long-press on a touch screen stays the art preview.
+  const withCardMenu = (props: ReturnType<ReturnType<typeof useLongPress>>, card: TcgCardRef) => ({
+    ...props,
+    onContextMenu: (e: MouseEvent<HTMLElement>) => {
+      props.onContextMenu(e);
+      if (!e.defaultPrevented) cardMenu.open(e, card);
+    },
   });
 
   const catalogList =
@@ -852,7 +869,14 @@ export function AddCardDialog({
     ) : catalog.data && catalog.data.length > 0 ? (
       <List dense disablePadding sx={{ maxHeight: showOwned ? 200 : 260, overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
         {catalog.data.map((r, i) => (
-          <ListItemButton key={r.gameCardId} {...resultRowProps((showOwned ? ownedItems.length : 0) + i, r.imageUri, false, () => pick(r))}>
+          <ListItemButton key={r.gameCardId} {...resultRowProps((showOwned ? ownedItems.length : 0) + i, r.imageUri, false, () => pick(r), {
+            game,
+            gameCardId: r.gameCardId,
+            name: r.name,
+            setName: r.setName,
+            isFoil: r.foil,
+            foilType: r.foilType,
+          })}>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ width: '100%' }}>
               {r.imageUri && (
                 <Box component="img" src={r.imageUri} alt="" sx={{ width: 32, aspectRatio: '0.72', objectFit: 'contain', flexShrink: 0 }} />
@@ -1022,7 +1046,7 @@ export function AddCardDialog({
                   ) : ownedItems.length > 0 ? (
                     <List dense disablePadding sx={{ maxHeight: 200, overflowY: 'auto', border: 1, borderColor: 'divider', borderRadius: 1 }}>
                       {ownedItems.map((c, i) => (
-                        <ListItemButton key={c.id} disabled={busy} {...resultRowProps(i, c.imageUri, c.isFoil, () => addOwned(c))}>
+                        <ListItemButton key={c.id} disabled={busy} {...resultRowProps(i, c.imageUri, c.isFoil, () => addOwned(c), c)}>
                           <Stack direction="row" spacing={1} alignItems="center" sx={{ width: '100%' }}>
                             {c.imageUri && (
                               <Box component="img" src={c.imageUri} alt="" sx={{ width: 32, aspectRatio: '0.72', objectFit: 'contain', flexShrink: 0 }} />
@@ -1106,6 +1130,10 @@ export function AddCardDialog({
                     {selected.setName} · #{selected.collectorNumber} · {selected.rarity}
                   </Typography>
                 </Box>
+                <TcgPlayerButton
+                  iconOnly
+                  card={{ game, gameCardId: selected.gameCardId, name: selected.name, setName: selected.setName, isFoil, foilType }}
+                />
                 <Button size="small" onClick={unpick}>{t('common.actions.change')}</Button>
               </Stack>
               {canHover && <KeyHints hints={pickedKeyHints} />}
@@ -1288,6 +1316,7 @@ export function AddCardDialog({
           )}
         </Stack>
         <CardHoverPreview hover={hover} onClose={() => setHover(null)} />
+        <CardContextMenu menu={cardMenu} />
       </DialogContent>
       <DialogActions>
         <Button onClick={onClose}>{multiAdd ? t('common.actions.done') : t('common.actions.cancel')}</Button>

@@ -25,7 +25,7 @@ The list follows the game in the top bar. **All Games** shows every game's list 
 
 Adding a card that's already on the list raises its **Copies wanted** instead of adding a second row.
 
-To change a card later, select the pencil. To take it off the list, select the trash can.
+To change a card later, select the pencil. To take it off the list, select the trash can. Select **View on TCGplayer** (the icon before the pencil) to open the card on TCGplayer.com. For a card wanted in **Any printing**, it opens a search that shows every printing.
 
 > [!NOTE]
 > **Any printing** matches by card name, so printing details in the name, such as "(Parallel)" or "- 199/165", don't get in the way.

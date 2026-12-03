@@ -123,7 +123,7 @@ This matches what you'd see through a clear pocket, and helps you recognize the 
 
 Click any card to open its details. From there you can edit its condition, foil, quantity, purchase price, note and tags, list it for sale, add it to a trade, split a stack, move it to another location, or delete it. See [Collection](help:collection).
 
-You can also right-click a card and choose **Card details** or **List for sale**.
+You can also right-click a card and choose **Card details**, **List for sale** or **View on TCGplayer**. See [Look a card up on TCGplayer](help:collection#look-a-card-up-on-tcgplayer).
 
 ## Arrange cards in edit mode
 
@@ -146,7 +146,7 @@ Cards end up in the Unplaced pool when you move or import them into a binder wit
 - The heading shows how many unplaced cards there are, for example *Unplaced cards (14)*.
 - Each entry shows the card's set, number, condition, foil, market price and sale status.
 - Use the search box to filter the list. It accepts the full search syntax, such as `set:mh3`, `t:dragon` or `tag:trade`. See [Search syntax](help:search-syntax).
-- Click an entry to open its details, or right-click it for **Card details**, **List for sale** and **Delete from collection…**. Deleting asks first, then removes that copy from your collection for good. To keep a card but take it out of the binder, move it to another location instead.
+- Click an entry to open its details, or right-click it for **Card details**, **List for sale**, **View on TCGplayer** and **Delete from collection…**. Deleting asks first, then removes that copy from your collection for good. To keep a card but take it out of the binder, move it to another location instead.
 
 When everything is placed, the panel says *Everything in this binder is placed.*
 

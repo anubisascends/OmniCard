@@ -899,6 +899,8 @@ public sealed record ListingRowDto
     public int Id { get; init; }
     public int LotId { get; init; }
     public string Game { get; init; } = "";
+    /// <summary>The catalog card id (View on TCGplayer resolves the printing from it).</summary>
+    public string GameCardId { get; init; } = "";
     public string Name { get; init; } = "";
     public string SetName { get; init; } = "";
     public string SetCode { get; init; } = "";
@@ -907,6 +909,7 @@ public sealed record ListingRowDto
     public string Condition { get; init; } = "";
     public string Language { get; init; } = "";
     public bool IsFoil { get; init; }
+    public string? FoilType { get; init; }
     public string? ImageUri { get; init; }
     public string? ContainerName { get; init; }
     public string Channel { get; init; } = "";
