@@ -20,17 +20,53 @@ public sealed record ComponentDto(
 
 /// <summary>The searchable fields for a game, driving the search box's dynamic placeholder and syntax
 /// help popover. <see cref="Game"/> is the enum name, or "all" for the game-agnostic core schema.</summary>
-public sealed record SearchSchemaDto(string Game, IReadOnlyList<SearchFieldDto> Fields);
+public sealed record SearchSchemaDto(string Game, IReadOnlyList<SearchFieldDto> Fields)
+{
+    /// <summary>The search bar this schema was cut for (collection, listings, tagRule, laneRule,
+    /// scanValidation, catalog) — fields a bar can't use are left out.</summary>
+    public string Context { get; init; } = "collection";
+
+    /// <summary>The bar rejects unknown fields (rules) instead of treating them as a name search.</summary>
+    public bool Strict { get; init; }
+}
 
 /// <summary>One searchable field: its canonical token, accepted aliases, value shorthands
-/// (e.g. "f=Fire"), a human description, an example query, and its kind (core/game/special).</summary>
+/// (e.g. "f=Fire"), a human description, an example query, and its kind (core/game/special).
+/// The query builder also reads <see cref="Ops"/> (operator tokens it accepts), <see cref="ValueKind"/>
+/// (text, number, money, date, choice, flag, boolean, set, rarity, color, condition, language, location,
+/// tag) and <see cref="Choices"/>.</summary>
 public sealed record SearchFieldDto(
     string Canonical,
     IReadOnlyList<string> Aliases,
     IReadOnlyList<string> ValueAliases,
     string Description,
     string Example,
-    string Kind);
+    string Kind)
+{
+    public IReadOnlyList<string> Ops { get; init; } = [":", "=", "!="];
+    public string ValueKind { get; init; } = "text";
+    public IReadOnlyList<string> Choices { get; init; } = [];
+
+    /// <summary>Only understood outside any group (Sales ▸ Listings' channel:/status:).</summary>
+    public bool TopLevelOnly { get; init; }
+}
+
+/// <summary>One node of a parsed search: <c>field</c> (field/op/value/negated), <c>and</c>/<c>or</c>
+/// (children), or <c>not</c> (one child).</summary>
+public sealed record SearchNodeDto(
+    string Kind,
+    string? Field = null,
+    string? Op = null,
+    string? Value = null,
+    bool Negated = false,
+    IReadOnlyList<SearchNodeDto>? Children = null);
+
+/// <summary>Query-builder parse request.</summary>
+public sealed record SearchParseRequest(string? Game, string? Context, string? Query);
+
+/// <summary>A search parsed into a tree (null when empty), plus the bar's own complaints about it
+/// (rule bars only; server text, shown as-is).</summary>
+public sealed record SearchParseResultDto(SearchNodeDto? Tree, IReadOnlyList<string> Issues);
 
 /// <summary>A single collection card (one owned lot of a single printing) for list/detail views.</summary>
 public sealed record CardDto

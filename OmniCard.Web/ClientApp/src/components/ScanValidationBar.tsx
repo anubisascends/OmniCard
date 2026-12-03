@@ -32,6 +32,7 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import RuleIcon from '@mui/icons-material/Rule';
 import { api } from '../api/client';
+import { QueryBuilderButton } from './queryBuilder/QueryBuilderButton';
 import { usePermissions } from '../context/usePermissions';
 import type { ScanValidationRuleDto } from '../api/types';
 
@@ -118,7 +119,12 @@ export function ScanValidationBar({
               onValidate();
             }
           }}
-          InputProps={{ startAdornment: <RuleIcon fontSize="small" sx={{ mr: 0.5, color: 'text.secondary' }} /> }}
+          InputProps={{
+            startAdornment: <RuleIcon fontSize="small" sx={{ mr: 0.5, color: 'text.secondary' }} />,
+            endAdornment: (
+              <QueryBuilderButton edge="end" value={query} onApply={onQueryChange} game={game} context="scanValidation" />
+            ),
+          }}
           sx={{ flex: '1 1 280px', minWidth: 220 }}
         />
         <Tooltip title={t('scan.validation.savedRules')}>

@@ -133,6 +133,8 @@ import type {
   LabelDataRequest,
   LabelDataDto,
   SearchSchemaDto,
+  SearchContext,
+  SearchParseResultDto,
   TagRuleDto,
   TagRuleInput,
   TagRulePreviewDto,
@@ -411,7 +413,17 @@ export const api = {
   games: () => request<GameDto[]>('/api/meta/games'),
   components: () => request<ComponentDto[]>('/api/meta/components'),
   permissionCatalog: () => request<PermissionCatalogDto>('/api/meta/permissions'),
-  searchFields: (game?: string) => request<SearchSchemaDto>(`/api/meta/search-fields${qs({ game })}`),
+  searchFields: (game?: string, context?: SearchContext) =>
+    request<SearchSchemaDto>(`/api/meta/search-fields${qs({ game, context })}`),
+  /** Parse search text into a tree with the search's own parser (the query builder reads queries back with it). */
+  searchParse: (game: string | undefined, context: SearchContext, query: string) =>
+    request<SearchParseResultDto>('/api/search/parse', {
+      method: 'POST',
+      body: JSON.stringify({ game, context, query }),
+    }),
+  /** Suggested values for a search field (owned rarities, lane names, a game field's catalog values). */
+  searchValues: (game: string | undefined, field: string) =>
+    request<string[]>(`/api/search/values${qs({ game, field })}`),
   /** Languages an owned copy of each game can be tagged with, keyed by game id. */
   cardLanguages: () => request<Record<string, string[]>>('/api/meta/card-languages'),
   /** Languages each game's catalog can hold rows in (what catalog search can filter by), keyed by game id. */

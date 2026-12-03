@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  InputAdornment,
   MenuItem,
   Stack,
   TextField,
@@ -23,6 +24,7 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { api } from '../../api/client';
+import { QueryBuilderButton } from '../queryBuilder/QueryBuilderButton';
 import type { LocationLaneDto, LocationSummaryDto, SetInfoDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { useIsPhone } from '../../lib/responsive';
@@ -338,7 +340,22 @@ export function LocationLanesDialog({
                           placeholder={t('locations.lanes.rulePlaceholder')}
                           value={lane.ruleQuery ?? ''}
                           onChange={(e) => update(lane.key, { ruleQuery: e.target.value || null })}
-                          slotProps={{ htmlInput: { maxLength: 500 } }}
+                          slotProps={{
+                            htmlInput: { maxLength: 500 },
+                            input: {
+                              endAdornment: (
+                                <InputAdornment position="end">
+                                  <QueryBuilderButton
+                                    edge="end"
+                                    value={lane.ruleQuery ?? ''}
+                                    onApply={(query) => update(lane.key, { ruleQuery: query || null })}
+                                    game={lane.game}
+                                    context="laneRule"
+                                  />
+                                </InputAdornment>
+                              ),
+                            },
+                          }}
                         />
                       </>
                     ) : (

@@ -121,8 +121,9 @@ public static class ScryfallQueryParser
             var value = ExtractValue(q, ref pos);
             var field = schema is not null ? schema.ResolveField(rawField) : NormalizeField(rawField);
 
-            // not: is syntactic sugar for negated is:
-            if (field == "not")
+            // not: is syntactic sugar for negated is:. Checked on the raw token: a schema lists "not" as an
+            // alias of "is", so the resolved name alone would turn not:foil into is:foil.
+            if (rawField == "not" || field == "not")
                 return new FieldFilter("is", op, value, !negated);
 
             return new FieldFilter(field, op, value, negated);

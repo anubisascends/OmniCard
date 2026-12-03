@@ -29,11 +29,57 @@ export interface SearchFieldDto {
   description: string;
   example: string;
   kind: 'core' | 'game' | 'special';
+  /** Operator tokens the field accepts (":", "=", "!=", "<", ">", "<=", ">="). */
+  ops: string[];
+  /** The value editor the query builder shows. */
+  valueKind: SearchValueKind;
+  /** Known values for a pick-list field (formats, conditions, is: flags…). */
+  choices: string[];
+  /** Only understood outside any group (Sales ▸ Listings' channel:/status:). */
+  topLevelOnly: boolean;
 }
+
+export type SearchValueKind =
+  | 'text'
+  | 'number'
+  | 'money'
+  | 'date'
+  | 'choice'
+  | 'flag'
+  | 'boolean'
+  | 'set'
+  | 'rarity'
+  | 'color'
+  | 'condition'
+  | 'language'
+  | 'location'
+  | 'tag';
+
+/** Which search bar a query is for — each understands a different set of fields. */
+export type SearchContext = 'collection' | 'listings' | 'tagRule' | 'laneRule' | 'scanValidation' | 'catalog';
 
 export interface SearchSchemaDto {
   game: string; // enum name, or "all" for the core schema
   fields: SearchFieldDto[];
+  context: SearchContext;
+  /** Rule bars: an unknown field is an error, not a name search. */
+  strict: boolean;
+}
+
+/** A parsed search: `field` (field/op/value/negated), `and`/`or` (children) or `not` (one child). */
+export interface SearchNodeDto {
+  kind: 'field' | 'and' | 'or' | 'not';
+  field?: string | null;
+  op?: string | null;
+  value?: string | null;
+  negated: boolean;
+  children?: SearchNodeDto[] | null;
+}
+
+export interface SearchParseResultDto {
+  tree: SearchNodeDto | null;
+  /** The bar's own complaints (rule bars only; server text). */
+  issues: string[];
 }
 
 export interface CardDto {

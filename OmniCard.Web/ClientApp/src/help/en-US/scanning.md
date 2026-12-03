@@ -253,6 +253,8 @@ A validation rule checks that every card in the list belongs there. Say a box sh
 2. Scan and review the cards as usual.
 3. Click **Validate**, or press **Enter** in the box. (**Validate** is available once there is a rule and at least one scan in the list.)
 
+To build the rule by clicking, use the **Query builder** button at the right of the box. See the [query builder](help:search-syntax#query-builder).
+
 Every scan in the list is checked, including scans hidden by a filter. A card that doesn't match the rule gets a red frame and a **Failed validation** chip. When you select it, its detail panel says which rule it failed.
 
 ![The validated list: Giant Growth and Shivan Fire have a red frame and a Failed validation chip, and the detail panel explains that Shivan Fire doesn't match set:dom t:creature](scanning-validation.webp)

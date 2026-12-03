@@ -299,7 +299,7 @@ The next pocket starts with the toolbar's sets again.
 
 If you keep foils of some cards in a binder, for example only the commons and uncommons, you can have OmniCard set **Foil** for you on every card you add to a pocket.
 
-1. In edit mode, type a search in **Foil if** in the edit toolbar. It uses the same syntax as card searches, for example `r<rare` for Magic, or `r:common or r:uncommon` for any game. See [Search syntax](help:search-syntax).
+1. In edit mode, type a search in **Foil if** in the edit toolbar. It uses the same syntax as card searches, for example `r<rare` for Magic, or `r:common or r:uncommon` for any game. See [Search syntax](help:search-syntax). The **Query builder** button in the box builds the rule by clicking, using the fields of the binder's game.
 2. Choose the **Finish** these cards get. The list shows the finishes of the game on screen. The first one is the game's usual foil.
 
 ![A picked common card, turned foil by the binder's foil rule](binders-foil-rule.webp)

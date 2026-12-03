@@ -12,9 +12,27 @@ The same language works in two kinds of search box:
 Most fields work in both. Fields about your own copies (tags, condition, location) only work in collection search, and the `order:` and `unique:` directives only work in card search. The tables below say which.
 
 > [!TIP]
-> Click the **Search syntax help** icon (**?**) at the right of a collection search box to see the fields for the game selected in the top bar, each with an example you can copy.
+> Click the **Search syntax help** icon (**?**) at the right of a collection search box to see the fields for the game selected in the top bar, each with an example you can copy. Or let the [query builder](help:search-syntax#query-builder) write the search for you.
 
 ![The search syntax help popover listing fields and examples](search-syntax-help-popover.png)
+
+## Query builder
+
+Don't want to remember the syntax? Click the **Query builder** button at the right of a search box to build the search by clicking. It's on every box that takes this language: Collection, a location's page, Locations, a binder's Unplaced pool, the **Listings** tab, dashboard search widgets, tag rules, lane rules, the Scan page's validation box and a binder's foil rule.
+
+The builder shows your search as rows. Each row is one condition: a **Field**, an **Operator** and a **Value**.
+
+- **Add condition** adds a row. **Add group** adds a group of rows inside the current one, for searches like "(goblins or elves) that are green".
+- **Match ALL of these** means every row must match (AND). Switch a group to **ANY** to let any one row match (OR).
+- **NOT** on a row or a group excludes the cards that match it.
+- The value box fits the field: set, tag, language and location lists, a date picker (by day, month or year), an amount for prices, color toggles for Magic, and a list of known values for each game's own fields. Some fields let you pick several values, which means "is any of them".
+- The arrows move a row or group up or down, and you can duplicate or remove it.
+
+Underneath, **Search text** shows the search as you build it, and **In plain words** says what it will find. You can also edit the search text directly, and the rows update to match. Rows with a problem, such as a missing value or a date that can't be read, say what's wrong.
+
+Opening the builder on a box that already has a search turns that search into rows, so you can change it. The fields offered follow the game selected in the top bar (or the game of the rule you're editing), and each box only offers the fields it understands. For example, tag rules leave out location, tags, prices and dates.
+
+**Apply** (or **Ctrl+Enter**) puts the search text into the box. It doesn't run the search: press **Enter** or the box's own button as usual.
 
 ## The basics
 
@@ -74,6 +92,8 @@ These fields work in collection search for every game.
 | tag | `tags` | `tag:trade` | One of your tags on the card. |
 | is | `not` | `is:foil` | Flags on your copy (see below). |
 | foil | | `foil:true` | Foil (`true`) or non-foil (`false`). |
+| price | | `price>=5` | Your copy's market price. Supports < >. |
+| date | | `date>=2024-03` | The date your copy was added. Supports < >. |
 
 ### Details
 
@@ -81,6 +101,8 @@ These fields work in collection search for every game.
 - **Language.** Use a code such as `en`, `ja`, `de`, `fr`, `it`, `es`, `pt`, `ko`, `ru`, `zhs` or `zht`. Magic's one-off languages work too, such as `lang:tlh` (Klingon), `lang:dw` (Dwarven) and `lang:qya` (Quenya). Many spellings also work, such as `lang:jp`, `lang:japanese` or `lang:klingon`. Cards with no language set count as English.
 - **Tags.** `tag:foo` matches any tag containing "foo". `tag=foo` matches the tag "foo" exactly. `-tag:foo` finds cards without it.
 - **Location.** `loc:binder` matches every location with "binder" in its name. Use `loc="Red Binder"` for one exact location.
+- **Price.** `price>=5` finds copies whose current market price is $5 or more, and `price<1` finds those under $1. Traded copies have no price. A search with `price` takes a little longer, because prices are looked up for every card it checks.
+- **Date added.** Give a day (`2024-03-15`), a month (`2024-03`) or a year (`2024`). `date:2024` finds copies added during 2024, `date>=2024-03` those added in March 2024 or later, and `date<2024` those added before 2024.
 
 ### is: flags
 
@@ -110,9 +132,6 @@ Colors use the letters W (white), U (blue), B (black), R (red) and G (green), or
 
 When Magic is selected in the top bar, `id:` (also `ci:`, `identity:`, `commander:`) searches **color identity** instead, so `t:land id:multi` finds lands whose identity has two or more colors. It takes the same values as `c:`, plus a number for how many colors, for example `id>=3`. With other games or **All Games** selected, `id:` behaves the same as `c:`.
 
-> [!NOTE]
-> The **price** and **date** fields appear in the help list but don't filter your collection yet. To find your most valuable cards, sort the list by the **Market** column instead.
-
 ## Magic: The Gathering
 
 ### Extra fields in collection search
@@ -130,7 +149,7 @@ When Magic is selected in the top bar, collection search also understands these 
 
 For `cmc`, use `-cmc:3` rather than `cmc!=3`.
 
-Collection search for Magic also understands the card search fields below, such as `pow>=5`, `kw:flying`, `f:modern` or `usd<1`. They describe the printing you own. A few keep their collection meaning: `c` uses the **Magic colors** rules above and `id` is color identity, `lang` is your copy's language, and `date` isn't available (use `year` for the printing's release year).
+Collection search for Magic also understands the card search fields below, such as `pow>=5`, `kw:flying`, `f:modern` or `usd<1`. They describe the printing you own. A few keep their collection meaning: `c` uses the **Magic colors** rules above and `id` is color identity, `lang` is your copy's language, and `date` is the date your copy was added (use `year` for the printing's release year).
 
 ### Card search (full Scryfall syntax)
 
@@ -320,6 +339,7 @@ Select a single game for the full set of short forms.
 | `tag:trade or tag:sell` | Cards tagged trade or sell. |
 | `lang:ja is:foil` | Japanese foil copies. |
 | `set:dom -cond:nm` | Dominaria cards that aren't Near Mint. |
+| `price>=10 date>=2025` | Copies worth $10 or more that you added in 2025 or later. |
 | `o:"draw a card" t:instant` | Instants that draw a card (Magic). |
 | `e:f cost>=5` | Fire cards costing 5 or more (Final Fantasy TCG). |
 | `hp>=200 stage:basic` | Basic Pokémon with 200+ HP. |

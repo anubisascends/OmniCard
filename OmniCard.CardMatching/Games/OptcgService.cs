@@ -19,7 +19,7 @@ using OmniCard.Data.Catalogs;
 
 namespace OmniCard.CardMatching.Games;
 
-public sealed class OptcgService : ICardGameService, ILowPriceSource, IGameFieldResolver, ICatalogLanguageAware, IDisposable
+public sealed class OptcgService : ICardGameService, ILowPriceSource, IGameFieldResolver, ISearchValueSource, ICatalogLanguageAware, IDisposable
 {
     private const string ApiBaseUrl = "https://api.poneglyph.one";
 
@@ -1354,6 +1354,21 @@ public sealed class OptcgService : ICardGameService, ILowPriceSource, IGameField
             LocalImagePath = ResolveLocalArtPath(c.LocalImagePath),
             Source = c
         }).ToList();
+    }
+
+    private readonly SearchValueCache _searchValues = new();
+
+    /// <summary>The values a game-specific text field takes in the catalog (query-builder suggestions).</summary>
+    public IReadOnlyList<string> SearchFieldValues(string canonicalField)
+    {
+        var def = SearchSchema.Find(canonicalField);
+        if (!CatalogFieldValues.Suggestable(def)) return [];
+        var column = def!.SourceKey ?? def.Canonical;
+        return _searchValues.Get(column, () =>
+        {
+            using var ctx = _dbContextFactory.CreateDbContext();
+            return CatalogFieldValues.FromColumn<OptcgCard>(ctx, column);
+        });
     }
 
     public IReadOnlySet<string>? ResolveFieldCardIds(string field, ComparisonOp op, string value)

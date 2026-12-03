@@ -14,6 +14,8 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import { Trans, useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { useGame } from '../context/GameContext';
+import type { SearchContext } from '../api/types';
+import { QueryBuilderButton } from './queryBuilder/QueryBuilderButton';
 
 interface SearchBoxProps {
   /** Current input text. */
@@ -26,10 +28,13 @@ interface SearchBoxProps {
   /** Override the game whose fields drive the hints (defaults to the app-wide selected game). */
   game?: string;
   autoFocus?: boolean;
+  /** Which bar this is (decides the fields the help and the query builder offer). Default: collection. */
+  context?: SearchContext;
 }
 
 /**
- * Collection/catalog search input with a game-aware dynamic placeholder and a syntax-help popover.
+ * Collection/catalog search input with a game-aware dynamic placeholder, the query builder button and a
+ * syntax-help popover.
  * The field vocabulary comes from `/api/meta/search-fields?game=` so each game surfaces its own
  * tokens (e.g. Final Fantasy `element:fire`) instead of a hardcoded MTG-flavored hint.
  */
@@ -41,6 +46,7 @@ export function SearchBox({
   fullWidth = true,
   game,
   autoFocus,
+  context = 'collection',
 }: SearchBoxProps) {
   const { t } = useTranslation();
   const { game: activeGame } = useGame();
@@ -48,8 +54,8 @@ export function SearchBox({
   const [helpAnchor, setHelpAnchor] = useState<HTMLElement | null>(null);
 
   const { data: schema } = useQuery({
-    queryKey: ['searchFields', effectiveGame ?? 'all'],
-    queryFn: () => api.searchFields(effectiveGame),
+    queryKey: ['searchFields', effectiveGame ?? 'all', context],
+    queryFn: () => api.searchFields(effectiveGame, context),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -82,6 +88,7 @@ export function SearchBox({
         InputProps={{
           endAdornment: (
             <InputAdornment position="end">
+              <QueryBuilderButton value={value} onApply={onChange} game={effectiveGame} context={context} />
               <Tooltip title={t('search.syntaxHelp')}>
                 <IconButton
                   edge="end"
