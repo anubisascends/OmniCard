@@ -31,6 +31,7 @@ Each card shows its market (and low) price, its condition adjustment, and what i
 - Tap **Cash** or **Trade** to choose how that card is paid. **All cash** and **All trade** set every card at once.
 - Clear the checkbox to leave the card out (the seller keeps it).
 - Type a **Price** when the catalog has no price for the card. The card is marked **Price entered**.
+- Tap **View on TCGplayer** (the icon next to the checkbox) to check the card on TCGplayer.com. The customer view doesn't show it.
 
 Cards worth less than the bulk threshold are marked **Bulk**. Depending on your settings they pay a flat rate, or start out unchecked.
 

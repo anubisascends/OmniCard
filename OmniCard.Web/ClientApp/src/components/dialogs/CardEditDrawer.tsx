@@ -32,6 +32,7 @@ import { api } from '../../api/client';
 import { ENGLISH, LanguageSelect } from '../../lib/cardLanguages';
 import { useFormatters } from '../../i18n/format';
 import { CardImage } from '../CardImage';
+import { TcgPlayerButton } from '../TcgPlayerLink';
 import { LocationPickerDialog } from './LocationPickerDialog';
 import { ListForSaleDialog } from './ListForSaleDialog';
 
@@ -202,6 +203,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
                 />
               )}
             </Stack>
+            <TcgPlayerButton card={{ ...card, isFoil }} sx={{ alignSelf: 'flex-start' }} />
             <Divider />
 
             <SelectField

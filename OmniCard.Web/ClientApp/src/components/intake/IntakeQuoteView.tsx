@@ -45,6 +45,7 @@ import { usePermissions } from '../../context/usePermissions';
 import { useIsPhone } from '../../lib/responsive';
 import { BuyListHitChip, buyListFrameSx } from '../BuyListBadge';
 import { CardImage } from '../CardImage';
+import { TcgPlayerButton } from '../TcgPlayerLink';
 import type { IntakeScanCard } from '../../pages/ScanPage';
 
 /** Per-card offers keep sub-cent precision when only the totals are rounded; show them rounded DOWN
@@ -368,6 +369,8 @@ function QuoteLine({
                 {t('intake.quote.condition', { condition: it.condition, percent: pct(line.conditionPercent) })}
               </Typography>
             </Box>
+            {/* Staff only — the customer view never links out. */}
+            <TcgPlayerButton iconOnly card={it} />
             <FormControlLabel
               sx={{ mr: 0 }}
               control={<Checkbox size="small" checked={!line.excluded} onChange={(e) => onInclude(e.target.checked)} />}

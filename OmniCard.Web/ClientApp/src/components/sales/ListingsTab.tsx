@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type MouseEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link as RouterLink } from 'react-router-dom';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -45,6 +45,7 @@ import { useFormatters } from '../../i18n/format';
 import { LanguageChip, languageName } from '../../lib/cardLanguages';
 import { orderColumns, PAGE_SIZES } from '../../lib/savedViews';
 import { CardHoverPreview, type CardHover } from '../CardHoverPreview';
+import { CardContextMenu, useCardMenu } from '../TcgPlayerLink';
 import { EbayReviseDialog, type EbayReviseTarget } from '../dialogs/EbayReviseDialog';
 import { SearchBox } from '../SearchBox';
 import { SelectField } from '../SelectField';
@@ -74,7 +75,7 @@ export const LISTING_GROUPABLE_FIELDS = [
 type Row = ListingRowDto & { group?: CardGroupDto };
 
 const EMPTY_LISTING: ListingRowDto = {
-  id: 0, lotId: 0, game: '', name: '', setName: '', setCode: '', number: '', rarity: '', condition: '',
+  id: 0, lotId: 0, game: '', gameCardId: '', name: '', setName: '', setCode: '', number: '', rarity: '', condition: '',
   language: '', isFoil: false, channel: '', status: '', listedPrice: 0, quantity: 0, marketPrice: 0, listedAt: '',
 };
 
@@ -229,6 +230,7 @@ export function ListingsTab() {
   const [selectMode, setSelectMode] = useState(false);
   const [selected, setSelected] = useState<Map<number, ListingRowDto>>(new Map());
   const [hover, setHover] = useState<CardHover | null>(null);
+  const cardMenu = useCardMenu<Row>();
   const [editing, setEditing] = useState<ListingRowDto | null>(null);
   const [editOpen, setEditOpen] = useState(false);
   const openEditor = (l: ListingRowDto) => {
@@ -752,6 +754,16 @@ export function ListingsTab() {
             if (row.group) toggleGroup(row.group.id);
             else if (!selectMode) openEditor(row);
           }}
+          slotProps={{
+            row: {
+              // Right-click a listing: View on TCGplayer. Group header rows keep the browser's menu.
+              onContextMenu: (e: MouseEvent<HTMLElement>) => {
+                const id = Number(e.currentTarget.getAttribute('data-id'));
+                const row = rows.find((r) => !r.group && r.id === id);
+                if (row) cardMenu.open(e, row);
+              },
+            },
+          }}
           getRowClassName={(p) =>
             p.row.group ? 'row-group' : p.indexRelativeToCurrentPage % 2 === 0 ? 'row-even' : 'row-odd'
           }
@@ -765,6 +777,7 @@ export function ListingsTab() {
       </Box>
 
       <CardHoverPreview hover={hover} onClose={() => setHover(null)} />
+      <CardContextMenu menu={cardMenu} />
       <ListingDialog open={editOpen} initial={editing} onClose={() => setEditOpen(false)} />
       <EbayReviseDialog target={reviseTarget} onClose={() => setReviseTarget(null)} />
     </Stack>

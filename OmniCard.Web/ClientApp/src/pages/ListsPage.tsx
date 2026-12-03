@@ -49,6 +49,8 @@ import { ListUpdateDialog } from '../components/dialogs/ListUpdateDialog';
 import { LocationPickerDialog } from '../components/dialogs/LocationPickerDialog';
 import { useGame } from '../context/GameContext';
 import { useFormatters } from '../i18n/format';
+import { CardContextMenu, useCardMenu } from '../components/TcgPlayerLink';
+import type { TcgCardRef } from '../lib/tcgplayer';
 import { LanguageSelect, languageName } from '../lib/cardLanguages';
 import type { CardListDto, CardListItemDto, ListExportScope } from '../api/types';
 
@@ -139,6 +141,8 @@ function ListItemsSection({
   const [expanded, setExpanded] = useSectionExpanded(section);
   const copies = rows.reduce((sum, it) => sum + portion(it), 0);
   const listLanguage = list.language;
+  // Right-click a card: View on TCGplayer.
+  const cardMenu = useCardMenu<TcgCardRef>();
 
   return (
     <Box sx={{ mb: 1.5 }}>
@@ -173,6 +177,7 @@ function ListItemsSection({
           {t('lists.detail.export')}
         </Button>
       </Stack>
+      <CardContextMenu menu={cardMenu} />
       <Collapse in={expanded} unmountOnExit>
         {rows.length === 0 ? (
           <Typography color="text.secondary" variant="body2" sx={{ px: 1, py: 1 }}>
@@ -193,7 +198,19 @@ function ListItemsSection({
             </TableHead>
             <TableBody>
               {rows.map((it) => (
-                <TableRow key={it.id} hover>
+                <TableRow
+                  key={it.id}
+                  hover
+                  onContextMenu={(e) =>
+                    cardMenu.open(e, {
+                      game: list.game,
+                      gameCardId: it.gameCardId,
+                      name: it.cardName,
+                      isFoil: it.isFoil,
+                      foilType: it.foilType,
+                    })
+                  }
+                >
                   <TableCell padding="checkbox">
                     {it.awaitingPurchase ? (
                       <Tooltip title={t('lists.detail.awaitingPurchaseTooltip')}>

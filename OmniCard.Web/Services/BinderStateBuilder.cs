@@ -238,7 +238,8 @@ public sealed class BinderStateBuilder
             listing?.Status.ToString(),
             listing?.Channel.ToString(),
             listing?.ListedPrice,
-            listing is not null ? listing.ListedPrice.ToString("C") : null);
+            listing is not null ? listing.ListedPrice.ToString("C") : null,
+            c.GameCardId);
     }
 }
 
@@ -250,7 +251,9 @@ public sealed record BinderCardDto(
     // Active-listing badges: null when the card isn't listed. Status is "Listed"/"Picked"; Channel is
     // the SalesChannel name ("Manual"/"TcgPlayer"/"Ebay"); ListedPrice is the pre-formatted amount.
     string? ListingStatus = null, string? ListingChannel = null,
-    decimal? ListedPriceRaw = null, string? ListedPrice = null);
+    decimal? ListedPriceRaw = null, string? ListedPrice = null,
+    // The catalog card id, for links that resolve the printing server-side (View on TCGplayer).
+    string? GameCardId = null);
 
 /// <summary>One pocket in the editor spread. <see cref="ReverseGame"/> is set only for an empty
 /// pocket whose mirrored pocket on the reverse side of the sheet is filled — the client shows that

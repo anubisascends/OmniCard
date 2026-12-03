@@ -56,6 +56,8 @@ import { SearchBox } from '../components/SearchBox';
 import { SetMultiSelect } from '../components/SetMultiSelect';
 import { useDefaultSets } from '../components/locationCardFilter';
 import { Kbd } from '../components/Kbd';
+import { TcgPlayerMenuItem } from '../components/TcgPlayerLink';
+import type { TcgCardRef } from '../lib/tcgplayer';
 import { BinderDividerDialog, BinderDividerMarker, BinderDividerTabs, sectionOf } from '../components/BinderDividers';
 import { useFormatters } from '../i18n/format';
 
@@ -72,6 +74,15 @@ const cardBackSrc = (game: number): string | undefined => {
 const GAME_NAMES = ['Mtg', 'OnePiece', 'Riftbound', 'Pokemon', 'YuGiOh', 'FinalFantasy', 'Cyberpunk', 'Lorcana'];
 const gameName = (game?: number | null): string =>
   (game != null && GAME_NAMES[game]) || 'Mtg';
+// What View on TCGplayer needs from a binder card.
+const binderTcgRef = (c: BinderCardDto): TcgCardRef => ({
+  game: c.game,
+  gameCardId: c.gameCardId,
+  name: c.name,
+  setName: c.setName,
+  isFoil: c.foil,
+  foilType: c.foilType,
+});
 
 // Friendly labels for the SalesChannel enum names sent by the API, via the shared common.channels.* keys.
 const channelLabel = (c: string | null | undefined, t: TFunction): string =>
@@ -1792,6 +1803,7 @@ export function BinderPage() {
           <SellIcon fontSize="small" sx={{ mr: 1 }} />
           {t('binder.listForSale')}
         </MenuItem>
+        <TcgPlayerMenuItem card={cardMenu && binderTcgRef(cardMenu.card)} onClick={() => setCardMenu(null)} />
         {can('collection.delete') && (
           <MenuItem
             onClick={() => {
@@ -1843,6 +1855,9 @@ export function BinderPage() {
             <SellIcon fontSize="small" sx={{ mr: 1 }} />
             {t('binder.listForSale')}
           </MenuItem>
+        )}
+        {slotMenu?.card && (
+          <TcgPlayerMenuItem card={binderTcgRef(slotMenu.card)} onClick={() => setSlotMenu(null)} />
         )}
       </Menu>
 

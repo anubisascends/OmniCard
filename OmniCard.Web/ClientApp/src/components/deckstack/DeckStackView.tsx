@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -11,6 +12,8 @@ import {
 import { api } from '../../api/client';
 import { groupDeckCards, totalDeckCards, type DeckGroupMode } from '../../lib/deckGrouping';
 import { CardEditDrawer } from '../dialogs/CardEditDrawer';
+import { CardContextMenu, useCardMenu } from '../TcgPlayerLink';
+import type { CardDto } from '../../api/types';
 import { DeckStack } from './DeckStack';
 
 import { SelectField } from '../SelectField';
@@ -41,6 +44,7 @@ export function DeckStackView({
   // Selection is tied to the detail drawer: a card is "selected" (and stays expanded) exactly while
   // its drawer is open. Closing the drawer deselects it. Only ever one card at a time — no multi-select.
   const [detailId, setDetailId] = useState<number | null>(null);
+  const cardMenu = useCardMenu<CardDto>();
 
   const query = useQuery({
     queryKey: ['deck-stack', containerId, game ?? null, q ?? ''],
@@ -112,11 +116,26 @@ export function DeckStackView({
             width={CARD_WIDTH}
             selectedId={detailId}
             onSelect={select}
+            onCardContextMenu={cardMenu.open}
           />
         ))}
       </Box>
 
       <CardEditDrawer cardId={detailId} onClose={() => setDetailId(null)} />
+      <CardContextMenu menu={cardMenu}>
+        {(card, close) => [
+          <MenuItem
+            key="details"
+            onClick={() => {
+              select(card.id);
+              close();
+            }}
+          >
+            <InfoOutlinedIcon fontSize="small" sx={{ mr: 1 }} />
+            {t('common.actions.cardDetails')}
+          </MenuItem>,
+        ]}
+      </CardContextMenu>
     </Stack>
   );
 }

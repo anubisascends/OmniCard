@@ -18,10 +18,10 @@ import {
   Typography,
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
-import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import { ApiError, api } from '../api/client';
 import { CardImage } from '../components/CardImage';
 import { CardEditDrawer } from '../components/dialogs/CardEditDrawer';
+import { TcgPlayerButton } from '../components/TcgPlayerLink';
 import { usePermissions } from '../context/usePermissions';
 import { useFormatters } from '../i18n/format';
 import { languageName } from '../lib/cardLanguages';
@@ -77,11 +77,7 @@ export function CardDetailPage() {
         <Typography variant="h4" sx={{ flexGrow: 1 }}>
           {card.name}
         </Typography>
-        {card.tcgPlayerUrl && (
-          <Button variant="outlined" endIcon={<OpenInNewIcon />} href={card.tcgPlayerUrl} target="_blank" rel="noopener">
-            {t('labels.cardPage.openTcgplayer')}
-          </Button>
-        )}
+        <TcgPlayerButton card={card} size="medium" />
         {can('collection.edit') && (
           <Button variant="contained" startIcon={<EditIcon />} onClick={() => setEditing(true)}>
             {t('labels.cardPage.edit')}
