@@ -374,13 +374,9 @@ public static class ScryfallCardFilter
         };
     }
 
-    private static bool RarityMatch(string rarity, ComparisonOp op, string v)
-    {
-        if (op is ComparisonOp.Contains or ComparisonOp.Exact)
-            return rarity.Equals(v, StringComparison.OrdinalIgnoreCase);
-        return ScryfallQueryParser.RaritiesMatching(op, v)
-            .Any(r => r.Equals(rarity, StringComparison.OrdinalIgnoreCase));
-    }
+    // Same rules as the collection's rarity search (r:m → mythic, r>=rare, …).
+    private static bool RarityMatch(string rarity, ComparisonOp op, string v) =>
+        RarityScale.Matches(CardGame.Mtg, rarity, op, v);
 
     private static bool YearMatch(string releasedAt, ComparisonOp op, string v)
     {

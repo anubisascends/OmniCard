@@ -854,7 +854,7 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
                CatalogSearchExpressionBuilder.StringPredicate(p, nameof(RiftboundCard.SetName), op, v)))
            .Num("cn", nameof(RiftboundCard.CollectorNumber))
            .Str("type", nameof(RiftboundCard.CardType))
-           .Str("rarity", nameof(RiftboundCard.Rarity))
+           .Field("rarity", (p, op, v) => CatalogSearchExpressionBuilder.RarityPredicate(p, nameof(RiftboundCard.Rarity), CardGame.Riftbound, op, v))
            .Str("domain", nameof(RiftboundCard.Domain))
            .Num("energy", nameof(RiftboundCard.Energy))
            .Num("might", nameof(RiftboundCard.Might))

@@ -304,7 +304,7 @@ public static class CollectionQueryBuilder
             "set" => BuildSetExpression(param, filter.Op, filter.Value),
             "cn" => BuildCnExpression(param, filter.Op, filter.Value),
             "type" => BuildNullableStringExpression(param, nameof(CollectionCard.CardType), filter.Op, filter.Value),
-            "rarity" => BuildRarityExpression(param, filter.Op, filter.Value),
+            "rarity" => BuildRarityExpression(param, filter.Op, filter.Value, gameFilter),
             "color" => BuildColorExpression(param, filter.Op, filter.Value),
             "is" when IsBuyListFlag(filter.Value) => BuildBuyListExpression(param, context),
             "is" => BuildIsExpression(param, filter.Value)!, // an ownership flag (catalog flags returned above)
@@ -464,20 +464,34 @@ public static class CollectionQueryBuilder
         return LinqExpression.AndAlso(notNull, CallLike(prop, pattern));
     }
 
-    private static LinqExpression BuildRarityExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)
+    /// <summary>r&lt;hero, r&gt;=rare, r:h… ordered by each game's own ladder (<see cref="RarityScale"/>; semantics
+    /// in <see cref="RarityScale.Matches"/>, which <see cref="CollectionCardMatcher"/> uses). With one game in
+    /// view that game's ladder applies; under All Games each game with its own ladder gets its own clause and
+    /// the rest share MTG's.</summary>
+    private static LinqExpression BuildRarityExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value,
+        CardGame? gameFilter)
     {
         var prop = LinqExpression.Property(param, nameof(CollectionCard.Rarity));
+        if (gameFilter.HasValue)
+            return RarityFor(gameFilter.Value);
 
-        if (op == ComparisonOp.Contains || op == ComparisonOp.Exact)
-            return CallLike(prop, value);
+        var gameProp = LinqExpression.Property(param, nameof(CollectionCard.Game));
+        LinqExpression IsGame(CardGame game) => LinqExpression.Equal(gameProp, LinqExpression.Constant(game));
+        var ownLadder = RarityScale.GamesWithOwnLadder.ToList();
+        LinqExpression expr = LinqExpression.AndAlso(
+            LinqExpression.Not(ownLadder.Select(IsGame).Aggregate(LinqExpression.OrElse)),
+            RarityFor(null));
+        foreach (var game in ownLadder)
+            expr = LinqExpression.OrElse(expr, LinqExpression.AndAlso(IsGame(game), RarityFor(game)));
+        return expr;
 
-        var matching = ScryfallQueryParser.RaritiesMatching(op, value);
-        if (matching.Count == 0)
-            return LinqExpression.Constant(false);
-
-        return matching
-            .Select(r => CallLike(prop, r))
-            .Aggregate(LinqExpression.OrElse);
+        LinqExpression RarityFor(CardGame? game)
+        {
+            if (RarityScale.IsPartial(game, op, value))
+                return CallLike(prop, $"%{RarityScale.Normalize(game, value)}%");
+            var any = RarityScale.Targets(game, op, value).Select(r => CallLike(prop, r)).Aggregate(LinqExpression.OrElse);
+            return op == ComparisonOp.NotEqual ? LinqExpression.Not(any) : any;
+        }
     }
 
     private static LinqExpression BuildColorExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)

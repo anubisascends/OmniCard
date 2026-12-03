@@ -84,7 +84,7 @@ public static class CollectionCardMatcher
             "set" => f.Op == ComparisonOp.NotEqual ? !Eq(c.SetCode, f.Value) : Eq(c.SetCode, f.Value),
             "cn" => f.Op == ComparisonOp.NotEqual ? c.Number != f.Value : c.Number == f.Value,
             "type" => NullableStrOp(c.CardType, f.Op, f.Value),
-            "rarity" => RarityMatch(c.Rarity, f.Op, f.Value),
+            "rarity" => RarityScale.Matches(c.Game, c.Rarity, f.Op, f.Value),
             "color" => ColorMatch(c.Color, f.Op, f.Value),
             // Ownership flags from the lot; any other is: is a catalog flag (is:commander, …), and one
             // no game recognizes matches nothing — mirrors CollectionQueryBuilder.
@@ -133,15 +133,6 @@ public static class CollectionCardMatcher
         ComparisonOp.Exact => value is not null && Eq(value, term),
         _ => value is not null && Contains(value, term),
     };
-
-    private static bool RarityMatch(string? rarity, ComparisonOp op, string value)
-    {
-        if (op is ComparisonOp.Contains or ComparisonOp.Exact)
-            return Eq(rarity, value);
-
-        var matching = ScryfallQueryParser.RaritiesMatching(op, value);
-        return matching.Any(r => Eq(rarity, r));
-    }
 
     private static bool? IsMatch(CollectionCard c, string value) => value.ToLowerInvariant() switch
     {

@@ -62,16 +62,23 @@ public static class SharedSearchSchema
     /// appended last so their aliases win any collision (e.g. FFTCG's <c>e</c>→element beats core
     /// <c>e</c>→set) — see <see cref="SearchSchema"/>'s alias map. A claimed alias is also dropped
     /// from the core field's list (or the core field dropped, when the game redefines it outright) so
-    /// the syntax-help popover doesn't show it twice.</summary>
+    /// the syntax-help popover doesn't show it twice. A game field of kind <see cref="SearchFieldKind.Core"/>
+    /// with a core field's name is that game's wording of the same field (FFTCG's rarity ladder in the help
+    /// text): it takes the core field's place.</summary>
     public static SearchSchema WithGameFields(IEnumerable<SearchFieldDefinition> gameFields)
     {
         var games = gameFields.ToList();
-        var claimed = games.SelectMany(f => f.Aliases.Append(f.Canonical)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var restated = games
+            .Where(g => g.Kind == SearchFieldKind.Core && CoreFields.Any(c => c.Canonical == g.Canonical))
+            .ToDictionary(g => g.Canonical, StringComparer.OrdinalIgnoreCase);
+        var added = games.Where(g => !restated.ContainsKey(g.Canonical)).ToList();
+        var claimed = added.SelectMany(f => f.Aliases.Append(f.Canonical)).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var core = CoreFields
+            .Select(f => restated.GetValueOrDefault(f.Canonical) ?? f)
             .Where(f => !claimed.Contains(f.Canonical))
             .Select(f => f.Aliases.Any(claimed.Contains)
                 ? f with { Aliases = f.Aliases.Where(a => !claimed.Contains(a)).ToList() }
                 : f);
-        return new(core.Concat(games));
+        return new(core.Concat(added));
     }
 }

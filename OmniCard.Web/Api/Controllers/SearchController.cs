@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.CardMatching.Search;
 using OmniCard.Data;
+using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 using OmniCard.Web.Api.Infrastructure;
@@ -60,7 +61,10 @@ public sealed class SearchController(
                     .Select(p => p.Rarity!)
                     .Distinct()
                     .ToList();
-                return RarityOrder(rarities);
+                // A game with its own ladder offers all of it (r<hero needs Hero listed even before one is owned).
+                if (parsed is { } rg && RarityScale.GamesWithOwnLadder.Contains(rg))
+                    rarities.AddRange(RarityScale.OrderFor(rg));
+                return RarityOrder(rarities, parsed);
             }
             case "lane":
             {
@@ -80,10 +84,13 @@ public sealed class SearchController(
         return Array.Empty<string>();
     }
 
-    /// <summary>MTG's rarity ladder first (common → mythic), then any others alphabetically.</summary>
-    private static List<string> RarityOrder(IEnumerable<string> rarities)
+    /// <summary>The game's rarity ladder first (MTG's common → mythic → special → bonus when it has none of its
+    /// own, or no game), then any others alphabetically.</summary>
+    private static List<string> RarityOrder(IEnumerable<string> rarities, CardGame? game)
     {
-        string[] ladder = ["common", "uncommon", "rare", "mythic", "special", "bonus"];
+        string[] ladder = game is { } g && RarityScale.GamesWithOwnLadder.Contains(g)
+            ? RarityScale.OrderFor(g).Select(r => r.ToLowerInvariant()).ToArray()
+            : ["common", "uncommon", "rare", "mythic", "special", "bonus"];
         return rarities
             .DistinctBy(r => r.ToLowerInvariant())
             .OrderBy(r => Array.IndexOf(ladder, r.ToLowerInvariant()) is var i && i >= 0 ? i : int.MaxValue)

@@ -77,6 +77,11 @@ public sealed record SearchFieldDefinition
     /// fields that the shared builders already know how to handle.</summary>
     public string? SourceKey { get; init; }
 
+    /// <summary>Set when a card can hold several values in one cell (FFTCG Element "Earth;Fire"): the separator
+    /// between them. The field then matches by entry — see <see cref="FieldOperatorEvaluator.MatchesList"/>.
+    /// Null = a single value.</summary>
+    public char? ListSeparator { get; init; }
+
     /// <summary>The value editor the query builder shows. Null = derived (see <see cref="EffectiveValueKind"/>).</summary>
     public SearchValueKind? ValueKind { get; init; }
 

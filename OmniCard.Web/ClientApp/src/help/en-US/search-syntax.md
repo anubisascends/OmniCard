@@ -131,7 +131,7 @@ These fields work in collection search for every game.
 | set | `s`, `e`, `edition` | `set:dom` | Set code, exactly. |
 | cn | `number` | `cn:123` | Collector number, exactly. |
 | type | `t` | `t:creature` | Words in the card's type. |
-| rarity | `r` | `r:rare` | Rarity. Supports < > for Magic rarities. |
+| rarity | `r` | `r:rare` | Rarity. Supports < > (see **Rarity order** below). |
 | color | `c`, `id`, `ci`, `identity`, `commander` | `c:wu` | Magic colors (see below). |
 | condition | `cond` | `cond:nm` | Your copy's condition. |
 | lang | `language` | `lang:ja` | Your copy's language. |
@@ -145,12 +145,23 @@ These fields work in collection search for every game.
 
 ### Details
 
-- **Rarity order.** For Magic, `r>=rare` finds rares and mythics, and `r<rare` finds commons and uncommons. The order is common, uncommon, rare, mythic. For other games, use the rarity name, for example `r:"super rare"`.
+- **Rarity order.** `r>=rare` finds rares and better, and `r<rare` the rarities below rare. Each game has its own order. See [Rarity order](#rarity-order).
 - **Language.** Use a code such as `en`, `ja`, `de`, `fr`, `it`, `es`, `pt`, `ko`, `ru`, `zhs` or `zht`. Magic's one-off languages work too, such as `lang:tlh` (Klingon), `lang:dw` (Dwarven) and `lang:qya` (Quenya). Many spellings also work, such as `lang:jp`, `lang:japanese` or `lang:klingon`. Cards with no language set count as English.
 - **Tags.** `tag:foo` matches any tag containing "foo". `tag=foo` matches the tag "foo" exactly. `-tag:foo` finds cards without it.
 - **Location.** `loc:binder` matches every location with "binder" in its name. Use `loc="Red Binder"` for one exact location.
 - **Price.** `price>=5` finds copies whose current market price is $5 or more, and `price<1` finds those under $1. Traded copies have no price. A search with `price` takes a little longer, because prices are looked up for every card it checks.
 - **Date added.** Give a day (`2024-03-15`), a month (`2024-03`) or a year (`2024`). `date:2024` finds copies added during 2024, `date>=2024-03` those added in March 2024 or later, and `date<2024` those added before 2024.
+
+### Rarity order
+
+| Game | Order (lowest first) | Short forms |
+|---|---|---|
+| Magic and games not listed | common, uncommon, rare, mythic | `c`, `u`, `r`, `m` (also `s` special, `b` bonus) |
+| Final Fantasy TCG | Common, Rare, Hero, Legend | `c`, `r`, `h`, `l` (also `s` Starter, `p` Promo) |
+| One Piece Card Game | C, UC, R, SR, SEC | The words work too, for example `r>="super rare"` or `r:leader`. |
+| Riftbound | Common, Uncommon, Rare, Epic, Showcase | |
+
+Rarities outside the order, such as Final Fantasy's Starter and Promo, are found by name (`r:promo`) but never by `<` or `>`. `r!=hero` finds every rarity except Hero, including those. With **All Games** selected, each game's cards follow that game's order. `r:` with a word of three or more letters also finds rarities that contain it, for example `r:holo` finds Pokémon's Holo Rare and Shiny Holo Rare.
 
 ### is: flags
 
@@ -323,13 +334,19 @@ In card search, `set:` matches the set code or set name, and `cn:` supports < >.
 
 | Field | Short forms | Example | What it matches |
 |---|---|---|---|
-| element | `e`, `el` | `element:fire` | Element. |
+| element | `e`, `el`, `c`, `color` | `element:fire` | Element. |
 | cost | | `cost>=5` | Casting cost. Supports < >. |
 | power | `pow` | `power>=8000` | Power. Supports < >. |
 | job | | `job:warrior` | Job. |
 | category | `cat` | `category:vii` | Category, for example VII or XIV. |
 
 Element shorthands: `f` Fire, `i` Ice, `l` Lightning, `w` Water, `wi` Wind, `ea` Earth, `li` Light, `d` Dark. So `e:f` finds Fire cards.
+
+- **Several elements.** `e:fire` finds every card with Fire among its elements, including Fire and Earth cards. `e=fire` finds only cards whose one element is Fire, and `e="fire,earth"` cards that are exactly Fire and Earth. `e:light` finds Light cards, not Lightning ones.
+- **Category** works the same way: `category:vi` finds VI cards, including cards that are VI and DFF, but not VII or XVI.
+- **Numbers.** `cost:1` finds cost 1 only, not 10, and `power:1000` finds 1000, not 10000.
+- **Rarity** follows Common, Rare, Hero, Legend: `r<hero` finds Commons and Rares, and `r>=h` finds Heroes and Legends.
+- **Colors.** Final Fantasy cards have elements instead of colors, so `c:` and `color:` search elements: `c:fire` is the same as `e:fire`.
 
 > [!WARNING]
 > In Final Fantasy TCG, `e:` means element, not set. Use `s:` or `set:` to search by set.

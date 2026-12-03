@@ -24,18 +24,27 @@ public sealed class FinalFantasyService : TcgCsvGameService<FinalFantasyDbContex
     protected override bool SplitReprintNumbers => true;
 
     // Searchable FFTCG attributes (stored in ExtendedDataJson, queried in memory). SourceKey is the
-    // TCGCSV extendedData name. Element is the headline field: element:fire / e:f / element:f.
+    // TCGCSV extendedData name. Element is the headline field: element:fire / e:f / element:f. It is FFTCG's
+    // colour, so it also takes c:/color: (the MTG WUBRG colour search means nothing here). Element and
+    // Category hold several values on some cards ("Earth;Fire", "VII;DFF"), matched by entry.
     protected override IEnumerable<SearchFieldDefinition> GameSearchFields =>
     [
+        SharedSearchSchema.CoreFields.Single(f => f.Canonical == "rarity") with
+        {
+            Description = "Rarity, ordered Common < Rare < Hero < Legend (Starter and Promo are unranked). " +
+                          "Shorthands: c, r, h, l, s, p.",
+            Example = "r>=hero",
+        },
         new()
         {
-            Canonical = "element", Aliases = ["element", "e", "el"], SourceKey = "Element",
+            Canonical = "element", Aliases = ["element", "e", "el", "color", "c"], SourceKey = "Element", ListSeparator = ';',
             ValueAliases = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 ["f"] = "Fire", ["i"] = "Ice", ["l"] = "Lightning",
                 ["w"] = "Water", ["wi"] = "Wind", ["ea"] = "Earth", ["li"] = "Light", ["d"] = "Dark",
             },
-            Description = "Element (Fire, Ice, Wind, …). Shorthands: f, i, l, w, wi, ea.",
+            Description = "Element (Fire, Ice, Wind, …); also c:. Shorthands: f, i, l, w, wi, ea, li, d. " +
+                          "Use = for exactly that element (element=fire).",
             Example = "element:fire",
         },
         new() { Canonical = "cost", Aliases = ["cost"], SourceKey = "Cost", Kind = SearchFieldKind.GameSpecific,
@@ -47,7 +56,8 @@ public sealed class FinalFantasyService : TcgCsvGameService<FinalFantasyDbContex
                     ComparisonOp.LessThan, ComparisonOp.GreaterThan, ComparisonOp.LessOrEqual, ComparisonOp.GreaterOrEqual],
                 Description = "Power.", Example = "power>=8000" },
         new() { Canonical = "job", Aliases = ["job"], SourceKey = "Job", Description = "Job.", Example = "job:warrior" },
-        new() { Canonical = "category", Aliases = ["category", "cat"], SourceKey = "Category", Description = "Category (e.g. VII, XIV).", Example = "category:vii" },
+        new() { Canonical = "category", Aliases = ["category", "cat"], SourceKey = "Category", ListSeparator = ';',
+                Description = "Category (e.g. VII, XIV, DFF).", Example = "category:vii" },
     ];
 
     // TCGplayer sometimes gives an opus the wrong code (Journey of Discovery, Opus 27, came as "28" — the
