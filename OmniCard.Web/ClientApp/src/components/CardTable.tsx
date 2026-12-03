@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -36,6 +36,7 @@ import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
+import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import SortIcon from '@mui/icons-material/Sort';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -64,6 +65,7 @@ import { orderColumns, PAGE_SIZES, type ViewState } from '../lib/savedViews';
 import { ColumnLayoutMenu } from './views/ColumnLayoutMenu';
 import { GROUPABLE_FIELDS, GroupByMenu } from './views/GroupByMenu';
 import { useIsPhone } from '../lib/responsive';
+import { CardContextMenu, useCardMenu } from './TcgPlayerLink';
 import { combineQueries } from './locationCardFilter';
 
 import { SelectField } from './SelectField';
@@ -145,6 +147,7 @@ export function CardTable({
   // Bumped when the scope changes, so a group fetch that started before it is ignored.
   const scopeVersion = useRef(0);
   const [detailCardId, setDetailCardId] = useState<number | null>(null);
+  const cardMenu = useCardMenu<CardDto>();
   const [moveOpen, setMoveOpen] = useState(false);
   const [hover, setHover] = useState<CardHover | null>(null);
   const isPhone = useIsPhone();
@@ -801,6 +804,16 @@ export function CardTable({
               if (row.group) toggleGroup(row.group.id);
               else if (!selectMode) setDetailCardId(row.id);
             }}
+            slotProps={{
+              row: {
+                // Right-click a card: details / View on TCGplayer. Group header rows keep the browser's menu.
+                onContextMenu: (e: MouseEvent<HTMLElement>) => {
+                  const id = Number(e.currentTarget.getAttribute('data-id'));
+                  const row = rows.find((r) => r.id === id);
+                  if (row) cardMenu.open(e, row);
+                },
+              },
+            }}
             getRowClassName={(p) =>
               p.row.group ? 'row-group' : p.indexRelativeToCurrentPage % 2 === 0 ? 'row-even' : 'row-odd'
             }
@@ -818,6 +831,20 @@ export function CardTable({
       <CardHoverPreview hover={hover} onClose={() => setHover(null)} />
 
       <CardEditDrawer cardId={detailCardId} onClose={() => setDetailCardId(null)} />
+      <CardContextMenu menu={cardMenu}>
+        {(card, close) => [
+          <MenuItem
+            key="details"
+            onClick={() => {
+              setDetailCardId(card.id);
+              close();
+            }}
+          >
+            <InfoOutlinedIcon fontSize="small" sx={{ mr: 1 }} />
+            {t('common.actions.cardDetails')}
+          </MenuItem>,
+        ]}
+      </CardContextMenu>
 
       <PrintLabelsDialog
         open={labelsOpen}

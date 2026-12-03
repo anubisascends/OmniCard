@@ -1,5 +1,9 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { KeyboardEvent as ReactKeyboardEvent, PointerEvent as ReactPointerEvent } from 'react';
+import type {
+  KeyboardEvent as ReactKeyboardEvent,
+  MouseEvent as ReactMouseEvent,
+  PointerEvent as ReactPointerEvent,
+} from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -101,6 +105,8 @@ import type {
   LocationLaneDto,
 } from '../api/types';
 import { CardHoverPreview, type CardHover } from '../components/CardHoverPreview';
+import { CardContextMenu, TcgPlayerButton, useCardMenu } from '../components/TcgPlayerLink';
+import type { TcgCardRef } from '../lib/tcgplayer';
 import { Kbd } from '../components/Kbd';
 import { SetMultiSelect } from '../components/SetMultiSelect';
 import { LONG_PRESS_SX, useIsPhone, useLongPress } from '../lib/responsive';
@@ -603,6 +609,8 @@ function CorrectionSearch({
   // Hovering a result's thumbnail pops the enlarged art (same preview as the location grids).
   const [hover, setHover] = useState<CardHover | null>(null);
   const longPress = useLongPress();
+  // Right-click a result: look it up on TCGplayer before picking it.
+  const cardMenu = useCardMenu<TcgCardRef>();
   // Debounce so fast typing doesn't fan out overlapping requests (which previously raced on the
   // server's shared DbContext and returned spurious "No matches").
   const [dq, setDq] = useState('');
@@ -636,7 +644,9 @@ function CorrectionSearch({
     rememberScanPick(game, r.gameCardId);
     onPick(r);
   };
-  const resultButton = (r: ScanSearchResultDto) => (
+  const resultButton = (r: ScanSearchResultDto) => {
+    const press = longPress((el) => r.imageUri && setHover({ el, url: r.imageUri, foil: false, touch: true }));
+    return (
     <Button
       key={`${r.gameCardId}-${r.setCode}-${r.collectorNumber}`}
       data-scan-result
@@ -655,7 +665,13 @@ function CorrectionSearch({
         ) : undefined
       }
       sx={{ ...LONG_PRESS_SX, justifyContent: 'flex-start', textAlign: 'left', textTransform: 'none' }}
-      {...longPress((el) => r.imageUri && setHover({ el, url: r.imageUri, foil: false, touch: true }))}
+      {...press}
+      onContextMenu={(e) => {
+        // A long-press on a touch screen stays the art preview.
+        press.onContextMenu(e);
+        if (!e.defaultPrevented)
+          cardMenu.open(e, { game, gameCardId: r.gameCardId, name: r.name, setName: r.setName, isFoil: r.foil, foilType: r.foilType });
+      }}
       onClick={() => pick(r)}
     >
       {r.name} · {r.setCode.toUpperCase()} #{r.collectorNumber}
@@ -663,7 +679,8 @@ function CorrectionSearch({
       {/* Language-aware catalogs hold one row per language, so name it to tell them apart. */}
       {r.language ? ` · ${languageName(t, r.language)}` : ''}
     </Button>
-  );
+    );
+  };
   // Keyboard review: Esc cancels; ↓/↑ walk from the search boxes through the results, and Enter on
   // a focused result picks it (it's a button).
   const onKeyDown = (e: ReactKeyboardEvent) => {
@@ -683,6 +700,7 @@ function CorrectionSearch({
     else results[next].focus();
   };
   return (
+    <>
     <Box ref={rootRef} sx={{ mt: 1 }} onKeyDown={onKeyDown}>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <TextField
@@ -756,6 +774,9 @@ function CorrectionSearch({
       )}
       <CardHoverPreview hover={hover} onClose={() => setHover(null)} />
     </Box>
+    {/* Outside the box: its Esc / arrow-key handling would otherwise catch the menu's keys. */}
+    <CardContextMenu menu={cardMenu} />
+    </>
   );
 }
 
@@ -1042,6 +1063,7 @@ const MasterRow = memo(function MasterRow({
   badgeSettings,
   onSelect,
   onToggle,
+  onContextMenu,
   readOnly = false,
   failedValidation = false,
   laneLabel = null,
@@ -1055,6 +1077,8 @@ const MasterRow = memo(function MasterRow({
   badgeSettings?: ScanBadgeSettingsDto;
   onSelect: (key: string) => void;
   onToggle: (key: string, v: boolean, shiftKey: boolean) => void;
+  /** Right-click on the row (the card menu). */
+  onContextMenu?: (e: ReactMouseEvent<HTMLElement>, key: string) => void;
   readOnly?: boolean;
   /** Failed the last validation: drawn with a red frame AND a labelled chip (never colour alone). */
   failedValidation?: boolean;
@@ -1086,6 +1110,7 @@ const MasterRow = memo(function MasterRow({
       ref={rowRef}
       data-scan-row={item.key}
       onClick={() => onSelect(item.key)}
+      onContextMenu={onContextMenu && ((e: ReactMouseEvent<HTMLElement>) => onContextMenu(e, item.key))}
       sx={{
         p: { xs: 1, sm: 1.5 },
         display: 'flex',
@@ -1441,6 +1466,12 @@ function DetailPanel({
             unresolved={item.match?.listReprintUnresolved}
           />
           <Box sx={{ flexGrow: 1 }} />
+          {id?.gameCardId && (
+            <TcgPlayerButton
+              card={{ game, gameCardId: id.gameCardId, name: id.name, setName: id.setName, isFoil: item.isFoil, foilType: item.foilType }}
+              size="medium"
+            />
+          )}
           <Button variant="outlined" startIcon={<ZoomInIcon />} onClick={() => setScanOpen(true)}>
             {t('scan.detail.viewScan')}
           </Button>
@@ -2233,6 +2264,19 @@ export function ScanPage({
   const itemsRef = useRef(items);
   itemsRef.current = items;
   useEffect(() => () => itemsRef.current.forEach((it) => URL.revokeObjectURL(it.previewUrl)), []);
+
+  // Right-click a matched scan: View on TCGplayer. Unmatched rows keep the browser's own menu.
+  const cardMenu = useCardMenu<TcgCardRef>();
+  const openCardMenu = cardMenu.open;
+  const rowContextMenu = useCallback(
+    (e: ReactMouseEvent<HTMLElement>, key: string) => {
+      const it = itemsRef.current.find((x) => x.key === key);
+      const id = it && identityOf(it);
+      if (!it || !id?.gameCardId) return;
+      openCardMenu(e, { game, gameCardId: id.gameCardId, name: id.name, setName: id.setName, isFoil: it.isFoil, foilType: it.foilType });
+    },
+    [game, openCardMenu],
+  );
 
   const gamesQuery = useQuery({ queryKey: ['games'], queryFn: api.games });
   const setsQuery = useQuery({ queryKey: ['sets', game], queryFn: () => api.sets(game), enabled: !!game });
@@ -3976,6 +4020,7 @@ export function ScanPage({
                   badgeSettings={badgeSettings}
                   onSelect={openRow}
                   onToggle={toggleRow}
+                  onContextMenu={rowContextMenu}
                   readOnly={readOnly}
                   failedValidation={!!validation?.failed.has(item.key)}
                   laneLabel={laneTarget ? laneOf(item) : null}
@@ -3992,6 +4037,7 @@ export function ScanPage({
                 </Box>
               )}
             </Stack>
+            <CardContextMenu menu={cardMenu} />
           </Paper>
 
           {/* Detail: the selected card's full-size compare + verify/correct/remove + properties. */}

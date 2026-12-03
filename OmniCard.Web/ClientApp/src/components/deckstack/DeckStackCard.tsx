@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { Box, Chip } from '@mui/material';
 import type { CardDto } from '../../api/types';
 import { CardImage } from '../CardImage';
@@ -22,6 +23,7 @@ export function DeckStackCard({
   selected,
   shiftedDown,
   onClick,
+  onContextMenu,
   onHoverChange,
 }: {
   card: CardDto;
@@ -31,6 +33,7 @@ export function DeckStackCard({
   selected: boolean;
   shiftedDown: boolean;
   onClick: () => void;
+  onContextMenu?: (e: MouseEvent<HTMLElement>) => void;
   onHoverChange: (hovered: boolean) => void;
 }) {
   const height = width / ASPECT;
@@ -50,6 +53,7 @@ export function DeckStackCard({
   return (
     <Box
       onClick={onClick}
+      onContextMenu={onContextMenu}
       onMouseEnter={() => onHoverChange(true)}
       onMouseLeave={() => onHoverChange(false)}
       title={card.name}

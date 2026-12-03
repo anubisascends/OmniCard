@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OmniCard.Data.Catalogs;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
+using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 
 namespace OmniCard.Web.Helpers;
@@ -56,6 +57,50 @@ public static class TcgPlayerLink
         }
         return result;
     }
+
+    /// <summary>The TCGplayer link for one catalog printing, looked up through the game's own catalog
+    /// row so every game deep-links when the source knows the product: MTG's Scryfall row (etched foils
+    /// prefer the etched product), One Piece's and Riftbound's pre-TCGCSV rows (their stored
+    /// TCGplayer id) and the TCGCSV games' rows (the product id itself). Without a catalog row (no
+    /// <paramref name="gameCardId"/>, an unknown id, an unreachable catalog) a numeric id is still taken
+    /// as the product id, else it falls back to a name + set search. <paramref name="name"/> /
+    /// <paramref name="setName"/> fill the search when the catalog row doesn't.</summary>
+    public static string Resolve(
+        ICardGameService? service, CardGame game, string? gameCardId, string? name, string? setName, bool etched)
+    {
+        object? row = null;
+        if (service is not null && !string.IsNullOrWhiteSpace(gameCardId))
+        {
+            try { row = service.FindCardById(gameCardId); }
+            catch (Exception ex) when (ex is System.Data.Common.DbException or InvalidOperationException)
+            {
+                // Catalog missing or unreachable: a search link still gets the user there.
+            }
+        }
+
+        var (rowName, rowSet) = NameAndSetOf(row);
+        return Build(game, gameCardId, rowName ?? name ?? "", rowSet ?? setName, ProductIdOf(row, etched));
+    }
+
+    /// <summary>The TCGplayer product id a catalog row (as <see cref="ICardGameService.FindCardById"/>
+    /// returns it) carries, or null when it has none.</summary>
+    public static int? ProductIdOf(object? catalogRow, bool etched) => catalogRow switch
+    {
+        Card c => new ScryfallTcgIdResolver.Ids(c.TcgplayerId, c.TcgplayerEtchedId).Pick(etched),
+        OptcgCard o => o.TcgplayerId,
+        RiftboundCard r => int.TryParse(r.TcgplayerId, out var id) ? id : null,
+        TcgCsvCard t => t.ProductId > 0 ? t.ProductId : null,
+        _ => null,
+    };
+
+    private static (string? Name, string? SetName) NameAndSetOf(object? catalogRow) => catalogRow switch
+    {
+        Card c => (c.Name, c.SetName),
+        OptcgCard o => (o.CardName, o.SetName),
+        RiftboundCard r => (r.Name, r.SetName),
+        TcgCsvCard t => (t.Name, t.SetName),
+        _ => (null, null),
+    };
 
     private static string LineSlug(CardGame game) => game switch
     {

@@ -97,7 +97,7 @@ Above the grid, a summary shows how many listings and copies match, what they're
 
 ### Row buttons
 
-Click a row to edit the listing. The buttons at the end of each row:
+Click a row to edit the listing. Right-click a row and choose **View on TCGplayer** to open the card on TCGplayer.com, for example to compare your price. The buttons at the end of each row:
 
 - **Mark picked (move to sales location)**: the check mark, shown on listings that are still **Listed**. See [Pick listed cards](help:sales#pick-listed-cards).
 - **Edit**: change the listing's price, channel, quantity or note.

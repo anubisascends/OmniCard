@@ -40,6 +40,8 @@ Every card in the set is listed in collector-number order.
 
 Cards you don't own are shown faded, so the gaps in your set stand out. To hide them and list only the cards you have at least one copy of, turn on **Owned cards only** next to the **Set** box. The summary line and progress bar still count the whole set. Like **Owned sets only**, the switch stays on the next time you open the page.
 
+Right-click a card and choose **View on TCGplayer** to open it on TCGplayer.com, whether you own it or not. See [Look a card up on TCGplayer](help:collection#look-a-card-up-on-tcgplayer).
+
 Click a column header to sort the checklist, for example by **Normal** price to see which missing cards cost the most. Large sets are split into pages. Use the controls at the bottom of the list to move between them.
 
 ## What counts toward your total
