@@ -16,6 +16,7 @@ import { api } from '../api/client';
 import { useGame } from '../context/GameContext';
 import type { SearchContext } from '../api/types';
 import { QueryBuilderButton } from './queryBuilder/QueryBuilderButton';
+import type { PreviewScope } from './queryBuilder/QueryPreview';
 
 interface SearchBoxProps {
   /** Current input text. */
@@ -30,6 +31,8 @@ interface SearchBoxProps {
   autoFocus?: boolean;
   /** Which bar this is (decides the fields the help and the query builder offer). Default: collection. */
   context?: SearchContext;
+  /** Narrows the query builder's live preview (e.g. to the page's location). */
+  previewScope?: PreviewScope;
 }
 
 /**
@@ -47,6 +50,7 @@ export function SearchBox({
   game,
   autoFocus,
   context = 'collection',
+  previewScope,
 }: SearchBoxProps) {
   const { t } = useTranslation();
   const { game: activeGame } = useGame();
@@ -88,7 +92,7 @@ export function SearchBox({
         InputProps={{
           endAdornment: (
             <InputAdornment position="end">
-              <QueryBuilderButton value={value} onApply={onChange} game={effectiveGame} context={context} />
+              <QueryBuilderButton value={value} onApply={onChange} game={effectiveGame} context={context} previewScope={previewScope} />
               <Tooltip title={t('search.syntaxHelp')}>
                 <IconButton
                   edge="end"

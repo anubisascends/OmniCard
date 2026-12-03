@@ -135,6 +135,8 @@ import type {
   SearchSchemaDto,
   SearchContext,
   SearchParseResultDto,
+  SavedSearchDto,
+  SavedSearchListDto,
   TagRuleDto,
   TagRuleInput,
   TagRulePreviewDto,
@@ -421,6 +423,18 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ game, context, query }),
     }),
+  /** The query builder's named (own + shared) and recent searches for a search box kind + game. */
+  savedSearches: (context: SearchContext, game?: string) =>
+    request<SavedSearchListDto>(`/api/saved-searches${qs({ context, game })}`),
+  /** Save a search by name (same name = replace); `shared` is for administrators. */
+  savedSearchSave: (body: { name: string; query: string; context: SearchContext; game?: string; shared: boolean }) =>
+    request<SavedSearchDto>('/api/saved-searches', { method: 'POST', body: JSON.stringify(body) }),
+  savedSearchDelete: (id: number) => request<void>(`/api/saved-searches/${id}`, { method: 'DELETE' }),
+  /** Remember a search the user just applied from the query builder. */
+  recentSearchRecord: (context: SearchContext, game: string | undefined, query: string) =>
+    request<void>('/api/saved-searches/recent', { method: 'POST', body: JSON.stringify({ context, game, query }) }),
+  recentSearchClear: (context: SearchContext, game?: string) =>
+    request<void>(`/api/saved-searches/recent${qs({ context, game })}`, { method: 'DELETE' }),
   /** Suggested values for a search field (owned rarities, lane names, a game field's catalog values). */
   searchValues: (game: string | undefined, field: string) =>
     request<string[]>(`/api/search/values${qs({ game, field })}`),

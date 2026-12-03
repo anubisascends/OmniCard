@@ -4,6 +4,7 @@ import { IconButton, Tooltip } from '@mui/material';
 import AccountTreeOutlinedIcon from '@mui/icons-material/AccountTreeOutlined';
 import type { SearchContext } from '../../api/types';
 import { QueryBuilderDialog } from './QueryBuilderDialog';
+import type { PreviewScope } from './QueryPreview';
 
 /**
  * The button beside a search/filter box that opens the query builder on the box's text. Apply only
@@ -16,6 +17,7 @@ export function QueryBuilderButton({
   context = 'collection',
   disabled,
   edge,
+  previewScope,
 }: {
   value: string;
   onApply: (query: string) => void;
@@ -24,6 +26,8 @@ export function QueryBuilderButton({
   context?: SearchContext;
   disabled?: boolean;
   edge?: 'start' | 'end' | false;
+  /** Narrows the live preview (e.g. to the page's location). */
+  previewScope?: PreviewScope;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
@@ -48,6 +52,7 @@ export function QueryBuilderButton({
           initialQuery={value}
           game={game || undefined}
           context={context}
+          previewScope={previewScope}
           onApply={onApply}
           onClose={() => setOpen(false)}
         />

@@ -34,6 +34,22 @@ Opening the builder on a box that already has a search turns that search into ro
 
 **Apply** (or **Ctrl+Enter**) puts the search text into the box. It doesn't run the search: press **Enter** or the box's own button as usual.
 
+### Preview
+
+**Preview**, beside the rows (below them on a narrow screen), shows how many cards the search finds and the first few, updating a moment after you stop editing. It looks where the box looks: your collection (only the sites you can see), the location whose page you're on, your active listings on the **Listings** tab, or the game's card catalog for a binder's foil rule. Rule boxes (tag rules, lane rules, scan validation) preview against your collection. Fix any rows with problems first; the preview waits until the search can be read.
+
+### Templates, saved and recent searches
+
+The buttons along the top of the builder load a search into it, replacing what's there. Nothing changes in the box until you press **Apply**.
+
+- **Templates** offers ready-made starting points, such as **Worth $10 or more**, **Foils**, **Not Near Mint** or **Added this month**. A box only offers the templates it can use, so the Listings tab offers **Listed on eBay** and Magic offers **Rare and up**.
+- **Saved** lists the searches you've saved, then those shared with everyone. Saved searches are kept per kind of box and per game, so a Listings search doesn't show up on the Collection page.
+- **Recent** lists the last 10 searches you applied in this kind of box for this game. **Clear recent searches** empties the list.
+- **Save search** keeps the current search under a name. Saving under a name you already use replaces that search. Administrators can tick **Share with everyone** to give every user the search; only administrators can change or delete shared searches.
+
+> [!TIP]
+> When an administrator corrects a set code, saved and recent searches are updated to match, so they keep finding the same cards.
+
 ## The basics
 
 | You type | What it finds |

@@ -61,6 +61,27 @@ public sealed record SearchNodeDto(
     bool Negated = false,
     IReadOnlyList<SearchNodeDto>? Children = null);
 
+/// <summary>A named search kept for the query builder. <see cref="Game"/> is a game id or "all".</summary>
+public sealed record SavedSearchDto(
+    int Id, string Name, string Query, string Context, string Game, bool Shared, bool CanEdit, DateTime UpdatedAt);
+
+/// <summary>One of the user's recent query-builder searches.</summary>
+public sealed record RecentSearchDto(int Id, string Query, DateTime UsedAt);
+
+/// <summary>The searches offered for one search box kind + game: named ones (the user's, then shared)
+/// and the user's recent ones, newest first.</summary>
+public sealed record SavedSearchListDto(IReadOnlyList<SavedSearchDto> Saved, IReadOnlyList<RecentSearchDto> Recent);
+
+/// <summary>Save a search by name. Saving over a name the owner already uses (same box kind + game)
+/// replaces that search. <see cref="Shared"/> (administrators only) saves it for everyone.</summary>
+public sealed record SaveSearchRequest(string? Name, string? Query, string? Context, string? Game, bool Shared = false);
+
+/// <summary>Rename a saved search and/or change its query (null = keep).</summary>
+public sealed record UpdateSavedSearchRequest(string? Name, string? Query);
+
+/// <summary>Remember a search the user just applied.</summary>
+public sealed record RecentSearchRequest(string? Query, string? Context, string? Game);
+
 /// <summary>Query-builder parse request.</summary>
 public sealed record SearchParseRequest(string? Game, string? Context, string? Query);
 
