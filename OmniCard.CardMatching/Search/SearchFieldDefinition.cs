@@ -18,6 +18,30 @@ public enum SearchFieldKind
 }
 
 /// <summary>
+/// What kind of value a field takes — drives the query builder's value editor (a set picker, a date
+/// picker, a fixed list…). The parser doesn't use it.
+/// </summary>
+public enum SearchValueKind
+{
+    Text,
+    Number,
+    Money,
+    Date,
+    /// <summary>One of <see cref="SearchFieldDefinition.Choices"/> (or the value aliases' targets).</summary>
+    Choice,
+    /// <summary>An <c>is:</c> flag.</summary>
+    Flag,
+    Boolean,
+    Set,
+    Rarity,
+    Color,
+    Condition,
+    Language,
+    Location,
+    Tag,
+}
+
+/// <summary>
 /// Declares one searchable field for a game: its canonical name, the aliases users may type
 /// (e.g. <c>element</c>/<c>e</c>), optional value aliases (<c>f</c>→<c>Fire</c>), the operators it
 /// supports, and UI hint text. The <see cref="SourceKey"/> tells the owning game service which
@@ -52,4 +76,25 @@ public sealed record SearchFieldDefinition
     /// Consumed only by the owning game service. Null for <see cref="SearchFieldKind.Core"/>/<see cref="SearchFieldKind.Special"/>
     /// fields that the shared builders already know how to handle.</summary>
     public string? SourceKey { get; init; }
+
+    /// <summary>The value editor the query builder shows. Null = derived (see <see cref="EffectiveValueKind"/>).</summary>
+    public SearchValueKind? ValueKind { get; init; }
+
+    /// <summary>Known values for a <see cref="SearchValueKind.Choice"/> field (e.g. MTG formats). Empty = use the
+    /// value aliases' targets, or suggestions from the catalog.</summary>
+    public IReadOnlyList<string> Choices { get; init; } = [];
+
+    /// <summary>The value kind: <see cref="ValueKind"/> when set; else a field with choices or value shorthands is a
+    /// choice, one with ordering operators a number, anything else text.</summary>
+    public SearchValueKind EffectiveValueKind =>
+        ValueKind
+        ?? (Choices.Count > 0 || ValueAliases.Count > 0 ? SearchValueKind.Choice
+            : SupportedOps.Contains(ComparisonOp.LessThan) ? SearchValueKind.Number
+            : SearchValueKind.Text);
+
+    /// <summary>The choices a builder offers: <see cref="Choices"/>, else the value aliases' targets.</summary>
+    public IReadOnlyList<string> EffectiveChoices =>
+        Choices.Count > 0
+            ? Choices
+            : ValueAliases.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
 }

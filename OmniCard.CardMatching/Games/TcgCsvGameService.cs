@@ -22,7 +22,7 @@ namespace OmniCard.CardMatching.Games;
 // Abstract base for all TCGCSV-backed games. Concrete games subclass this, supplying a
 // category id, extended-data mapping, and sub-type→price mapping. Catalog download, image
 // hashing, price refresh, matching, and queries live here — implemented once.
-public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceSource, IGameFieldResolver, ICatalogLanguageAware, ISetCodeAware, IDisposable
+public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceSource, IGameFieldResolver, ICatalogLanguageAware, ISetCodeAware, ISearchValueSource, IDisposable
     where TContext : TcgCsvDbContext
 {
     protected const string TcgCsvBaseUrl = "https://tcgcsv.com";
@@ -1182,6 +1182,24 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
             }
             return f.Negated ? !result : result;
         }
+    }
+
+    private readonly SearchValueCache _searchValues = new();
+
+    /// <summary>The values a game-specific field takes across the catalog's extendedData (query-builder suggestions).</summary>
+    public IReadOnlyList<string> SearchFieldValues(string canonicalField)
+    {
+        var def = SearchSchema.Find(canonicalField);
+        if (!CatalogFieldValues.Suggestable(def)) return [];
+        var key = def!.SourceKey ?? def.Canonical;
+        return _searchValues.Get(key, () =>
+        {
+            using var ctx = _dbContextFactory.CreateDbContext();
+            return CatalogFieldValues.Distinct(ctx.Cards.AsNoTracking()
+                .Select(c => c.ExtendedDataJson)
+                .AsEnumerable()
+                .Select(json => ExtendedDataParser.ParseToLookup(json).GetValueOrDefault(key)));
+        });
     }
 
     public IReadOnlySet<string>? ResolveFieldCardIds(string field, ComparisonOp op, string value)

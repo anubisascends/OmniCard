@@ -16,7 +16,7 @@ using OmniCard.Data.Catalogs;
 
 namespace OmniCard.CardMatching.Games;
 
-public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameFieldResolver, IDisposable
+public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameFieldResolver, ISearchValueSource, IDisposable
 {
     private const int CorrectionTrustBonus = 5;
     private const int RiftboundCategoryId = 89;
@@ -874,6 +874,21 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         var lambda = CatalogSearchExpressionBuilder.Build(node, SearchSchema, FieldMap);
         if (lambda is not null) cards = cards.Where(lambda);
         return cards.OrderBy(c => c.Name).Take(maxResults).AsEnumerable().Select(c => ToMatch(c)).ToList();
+    }
+
+    private readonly SearchValueCache _searchValues = new();
+
+    /// <summary>The values a game-specific text field takes in the catalog (query-builder suggestions).</summary>
+    public IReadOnlyList<string> SearchFieldValues(string canonicalField)
+    {
+        var def = SearchSchema.Find(canonicalField);
+        if (!CatalogFieldValues.Suggestable(def)) return [];
+        var column = def!.SourceKey ?? def.Canonical;
+        return _searchValues.Get(column, () =>
+        {
+            using var ctx = _dbContextFactory.CreateDbContext();
+            return CatalogFieldValues.FromColumn<RiftboundCard>(ctx, column);
+        });
     }
 
     public IReadOnlySet<string>? ResolveFieldCardIds(string field, ComparisonOp op, string value)

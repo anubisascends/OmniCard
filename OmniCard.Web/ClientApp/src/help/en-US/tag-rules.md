@@ -6,7 +6,7 @@ Tag rules tag cards for you. Each rule is a search for one game, such as `t:crea
 
 - **Rules only add tags.** They never remove a tag, even if a card stops matching. If you change a rule, fix any cards that were tagged under the old rule yourself.
 - **Each rule is for one game.** It can use every search field that game has. See [Search syntax](help:search-syntax).
-- **Rules look at the card itself.** They can use the printing (name, set, type, rarity, colors, rules text and so on) and your copy's foil, condition and language. They can't use location (`loc:`), tags (`tag:`), prices (`usd`, `price` and so on) or `date:`. A scanned card's location isn't known until it's added, and prices change after a tag is applied.
+- **Rules look at the card itself.** They can use the printing (name, set, type, rarity, colors, rules text and so on) and your copy's foil, condition and language. They can't use location (`loc:`), tags (`tag:`), prices (`usd`, `price` and so on) or `date:`. A scanned card's location isn't known until it's added, and prices change after a tag is applied. The **Query builder** button in the query box only offers the fields a rule can use. See the [query builder](help:search-syntax#query-builder).
 - **Only administrators** can create, change or run rules. Everyone's scans and imports get the tags.
 
 ## Create a rule

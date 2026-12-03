@@ -1,0 +1,276 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Dialog,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
+  Divider,
+  IconButton,
+  Stack,
+  TextField,
+  Tooltip,
+  Typography,
+} from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import { api } from '../../api/client';
+import type { SearchContext } from '../../api/types';
+import { useIsPhone } from '../../lib/responsive';
+import { GroupEditor, type RowActions } from './BuilderRows';
+import {
+  duplicateNode,
+  emptyRoot,
+  fromDto,
+  moveNode,
+  serialize,
+  summarize,
+  updateNode,
+  validate,
+  type QbGroup,
+} from './queryModel';
+
+/**
+ * The visual query builder: nested ALL/ANY groups of field ▸ operator ▸ value rows that write the search
+ * text. The text box underneath shows that text as it's built and can be edited directly — the rows follow
+ * it. Apply only hands the text back to the search bar; running the search stays the bar's job.
+ */
+export function QueryBuilderDialog({
+  open,
+  initialQuery,
+  game,
+  context,
+  onApply,
+  onClose,
+}: {
+  open: boolean;
+  initialQuery: string;
+  game: string | undefined;
+  context: SearchContext;
+  onApply: (query: string) => void;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const phone = useIsPhone();
+  const [root, setRoot] = useState<QbGroup>(emptyRoot);
+  const [text, setText] = useState(initialQuery);
+  const [loading, setLoading] = useState(false);
+  const [parseError, setParseError] = useState<string | null>(null);
+  const [serverIssues, setServerIssues] = useState<string[]>([]);
+  // True while the text was typed and the rows haven't caught up yet.
+  const [textPending, setTextPending] = useState(false);
+  const parseSeq = useRef(0);
+  // The bar's text is read into rows once; a later schema refetch must not wipe the edits.
+  const started = useRef(false);
+
+  const { data: schema } = useQuery({
+    queryKey: ['searchFields', game ?? 'all', context],
+    queryFn: () => api.searchFields(game, context),
+    staleTime: 5 * 60 * 1000,
+    enabled: open,
+  });
+
+  /** Read text into rows with the server's parser (the same one the search uses). */
+  const parseInto = useCallback(
+    async (query: string) => {
+      const seq = ++parseSeq.current;
+      if (!query.trim()) {
+        setRoot(emptyRoot());
+        setServerIssues([]);
+        setTextPending(false);
+        setParseError(null);
+        return;
+      }
+      try {
+        const result = await api.searchParse(game, context, query);
+        if (seq !== parseSeq.current) return;
+        setRoot(fromDto(result.tree, schema));
+        setServerIssues(result.issues);
+        setParseError(null);
+      } catch (e) {
+        if (seq === parseSeq.current) setParseError((e as Error).message);
+      } finally {
+        if (seq === parseSeq.current) setTextPending(false);
+      }
+    },
+    [game, context, schema],
+  );
+
+  // Opening: read the bar's text into rows once the field list is in.
+  useEffect(() => {
+    if (!open || !schema || started.current) return;
+    started.current = true;
+    setText(initialQuery);
+    setLoading(true);
+    void parseInto(initialQuery).finally(() => setLoading(false));
+    // Once, when the field list first arrives — not on every parseInto identity change.
+  }, [open, schema]);
+
+  // Typing in the text box: re-read the rows after a pause.
+  useEffect(() => {
+    if (!textPending) return;
+    const timer = window.setTimeout(() => void parseInto(text), 400);
+    return () => window.clearTimeout(timer);
+  }, [text, textPending, parseInto]);
+
+  // Rule bars: re-check the built text with the bar's own validator after a pause.
+  useEffect(() => {
+    if (!open || !schema?.strict || textPending) return;
+    const timer = window.setTimeout(() => {
+      if (!text.trim()) return setServerIssues([]);
+      api
+        .searchParse(game, context, text)
+        .then((r) => setServerIssues(r.issues))
+        .catch(() => undefined);
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [open, schema?.strict, text, textPending, game, context]);
+
+  /** A row edit: new rows, and the text written from them. */
+  const editRows = useCallback(
+    (next: QbGroup) => {
+      parseSeq.current++; // a pending text parse must not overwrite this edit
+      setTextPending(false);
+      setRoot(next);
+      setText(serialize(next, schema));
+    },
+    [schema],
+  );
+
+  const actions: RowActions = useMemo(
+    () => ({
+      replace: (id, node) => editRows(updateNode(root, id, node)),
+      move: (id, delta) => editRows(moveNode(root, id, delta)),
+      duplicate: (id) => editRows(duplicateNode(root, id)),
+    }),
+    [root, editRows],
+  );
+
+  const issues = useMemo(() => validate(root, schema, t), [root, schema, t]);
+  const errors = issues.filter((i) => i.level === 'error').length + serverIssues.length;
+  const summary = useMemo(() => summarize(root, schema, t), [root, schema, t]);
+
+  const apply = () => {
+    onApply(text.trim());
+    onClose();
+  };
+
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      fullWidth
+      maxWidth="lg"
+      fullScreen={phone}
+      onKeyDown={(e) => {
+        // The dialog sits inside the search box's React tree: keys must not reach the box's own handlers
+        // (Enter runs Validate on the Scan page, Esc leaves the binder's foil rule box).
+        e.stopPropagation();
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          apply();
+        }
+      }}
+      onKeyUp={(e) => e.stopPropagation()}
+    >
+      <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1, pr: 6 }}>
+        {t('search.builder.title')}
+        <Chip size="small" label={game ?? t('search.builder.allGames')} />
+        {context !== 'collection' && <Chip size="small" variant="outlined" label={t(`search.builder.contexts.${context}`)} />}
+        <IconButton aria-label={t('common.actions.close')} onClick={onClose} sx={{ position: 'absolute', right: 8, top: 8 }}>
+          <CloseIcon />
+        </IconButton>
+      </DialogTitle>
+      <DialogContent dividers>
+        {loading || !schema ? (
+          <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
+            <CircularProgress />
+          </Box>
+        ) : (
+          <Stack spacing={2}>
+            {schema.strict && (
+              <Alert severity="info" variant="outlined">
+                {t('search.builder.strictHint')}
+              </Alert>
+            )}
+            <GroupEditor
+              group={root}
+              depth={0}
+              index={0}
+              siblings={1}
+              schema={schema}
+              game={game}
+              issues={issues}
+              actions={actions}
+            />
+
+            <Divider />
+
+            <Box>
+              <Typography variant="subtitle2" gutterBottom>
+                {t('search.builder.queryText')}
+              </Typography>
+              <TextField
+                fullWidth
+                multiline
+                minRows={2}
+                value={text}
+                placeholder={t('search.builder.queryTextPlaceholder')}
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setTextPending(true);
+                }}
+                InputProps={{ sx: { fontFamily: 'monospace' } }}
+                helperText={textPending ? t('search.builder.readingText') : t('search.builder.queryTextHint')}
+              />
+              {parseError && (
+                <Alert severity="error" sx={{ mt: 1 }}>
+                  {parseError}
+                </Alert>
+              )}
+            </Box>
+
+            <Box>
+              <Typography variant="subtitle2" gutterBottom>
+                {t('search.builder.summaryTitle')}
+              </Typography>
+              <Typography variant="body2" color={summary ? 'text.primary' : 'text.secondary'}>
+                {summary || t('search.builder.summaryEmpty')}
+              </Typography>
+            </Box>
+
+            {serverIssues.length > 0 && (
+              <Alert severity="error">
+                {serverIssues.map((i) => (
+                  <div key={i}>{i}</div>
+                ))}
+              </Alert>
+            )}
+          </Stack>
+        )}
+      </DialogContent>
+      <DialogActions sx={{ flexWrap: 'wrap', gap: 1 }}>
+        <Button onClick={() => editRows(emptyRoot())} disabled={!text.trim()}>
+          {t('search.builder.clearAll')}
+        </Button>
+        <Box sx={{ flex: 1 }} />
+        {errors > 0 && (
+          <Typography variant="body2" color="error.main">
+            {t('search.builder.problemCount', { count: errors })}
+          </Typography>
+        )}
+        <Button onClick={onClose}>{t('common.actions.cancel')}</Button>
+        <Tooltip title={t('search.builder.applyHint')}>
+          <Button variant="contained" onClick={apply} disabled={loading}>
+            {t('search.builder.apply')}
+          </Button>
+        </Tooltip>
+      </DialogActions>
+    </Dialog>
+  );
+}

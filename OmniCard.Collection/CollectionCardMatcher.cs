@@ -95,6 +95,9 @@ public static class CollectionCardMatcher
             "location" or "loc" => LocationMatch(c.Container?.Name, f.Op, f.Value),
             "lane" => NullableStrOp(c.Section, f.Op == ComparisonOp.Contains ? ComparisonOp.Exact : f.Op, f.Value),
             "tag" => TagMatch(c.Tags, f.Op, f.Value),
+            // Acquisition date / market price — CollectionQueryBuilder.BuildDateExpression / the in-memory price path.
+            "date" => SearchValueRanges.DateMatches(c.DateAdded, f.Op, f.Value),
+            "price" => !c.IsTraded && SearchValueRanges.PriceMatches(c.MarketPrice, f.Op, f.Value),
             // Unknown field: try the card's game resolver (element:, might:, …); else name search.
             _ => GameFieldMatch(c, f, resolve) ?? StrOp(c.Name, f.Op, f.Value),
         };

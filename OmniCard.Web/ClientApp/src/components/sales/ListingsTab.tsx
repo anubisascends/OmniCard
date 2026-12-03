@@ -612,7 +612,7 @@ export function ListingsTab() {
 
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
         <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 240 } }}>
-          <SearchBox value={search} onChange={setSearch} onSubmit={(q) => sv.setState({ q })} />
+          <SearchBox value={search} onChange={setSearch} onSubmit={(q) => sv.setState({ q })} context="listings" />
         </Box>
         <SelectField
           label={t('common.labels.channel')}

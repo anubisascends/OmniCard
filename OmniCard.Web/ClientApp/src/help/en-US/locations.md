@@ -227,7 +227,7 @@ When you pick a box with lanes as the destination for cards (in **Move to…**, 
 
 ### Lane rules
 
-A lane can have a **Rule (optional)**, a search such as `set:mh3` or `r:mythic`. The lane needs a game first. New cards (scans, imports and **Add card**) that aren't given a lane go into the first lane whose rule they match. Rules use the same strict syntax as [tag rules](help:tag-rules), and can't use `lane:`, `loc:`, tags or prices. Rules never move cards that are already stored, and moving cards between locations doesn't use them.
+A lane can have a **Rule (optional)**, a search such as `set:mh3` or `r:mythic`. The lane needs a game first. New cards (scans, imports and **Add card**) that aren't given a lane go into the first lane whose rule they match. Rules use the same strict syntax as [tag rules](help:tag-rules), and can't use `lane:`, `loc:`, tags or prices. Rules never move cards that are already stored, and moving cards between locations doesn't use them. The **Query builder** button in the rule box builds a rule by clicking and only offers the fields a rule can use. See the [query builder](help:search-syntax#query-builder).
 
 ### Lane labels
 

@@ -53,6 +53,7 @@ import { ListForSaleDialog } from '../components/dialogs/ListForSaleDialog';
 import { CardEditDrawer } from '../components/dialogs/CardEditDrawer';
 import { AddCardDialog, type AddCardFoilRule } from '../components/dialogs/AddCardDialog';
 import { SearchBox } from '../components/SearchBox';
+import { QueryBuilderButton } from '../components/queryBuilder/QueryBuilderButton';
 import { SetMultiSelect } from '../components/SetMultiSelect';
 import { useDefaultSets } from '../components/locationCardFilter';
 import { Kbd } from '../components/Kbd';
@@ -1430,12 +1431,23 @@ export function BinderPage() {
                     gridRef.current?.focus({ preventScroll: true });
                   }
                 }}
-                sx={{ width: 220 }}
+                sx={{ width: 260 }}
                 slotProps={{
                   input: {
                     startAdornment: (
                       <InputAdornment position="start">
                         <AutoAwesomeIcon fontSize="small" color={foilRule.query.trim() ? 'primary' : 'disabled'} />
+                      </InputAdornment>
+                    ),
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <QueryBuilderButton
+                          edge="end"
+                          value={foilRule.query}
+                          onApply={(query) => updateFoilRule({ query })}
+                          game={setsGame ?? undefined}
+                          context="catalog"
+                        />
                       </InputAdornment>
                     ),
                   },

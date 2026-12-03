@@ -163,7 +163,7 @@ function TagRuleDialog({
             <Typography variant="caption" color="text.secondary">
               {t('settings.tagRules.queryLabel')}
             </Typography>
-            <SearchBox value={form.query} onChange={(v) => set({ query: v })} game={form.game} />
+            <SearchBox value={form.query} onChange={(v) => set({ query: v })} game={form.game} context="tagRule" />
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
               {t('settings.tagRules.queryHelp')}
             </Typography>
