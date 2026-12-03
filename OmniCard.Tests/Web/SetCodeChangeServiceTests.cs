@@ -203,6 +203,25 @@ public class SetCodeChangeServiceTests : IDisposable
     }
 
     [Fact]
+    public void QueryBuilderSearches_SavedAndRecent_AreRewritten()
+    {
+        using (var ctx = Db())
+        {
+            ctx.SavedSearches.AddRange(
+                new SavedSearch { Kind = SavedSearchKind.Saved, Context = "collection", GameKey = "FinalFantasy", Name = "Opus", Query = "set:28" },
+                new SavedSearch { Kind = SavedSearchKind.Saved, Context = "collection", GameKey = "Pokemon", Name = "Other", Query = "set:28" });
+            ctx.SaveChanges();
+        }
+
+        var report = _service.Apply(Ff, [Split]);
+
+        using var check = Db();
+        Assert.Equal("(set:28 or set:27)", check.SavedSearches.Single(s => s.Name == "Opus").Query);
+        Assert.Equal("set:28", check.SavedSearches.Single(s => s.Name == "Other").Query);
+        Assert.Equal(1, report.SavedSearches);
+    }
+
+    [Fact]
     public void ScanFolders_SwapOnARename_AddOnASplit()
     {
         _folders.Settings.Folders.Add(new ScanFolderConfig { Game = Ff, Path = "a", SetCodes = ["28"] });

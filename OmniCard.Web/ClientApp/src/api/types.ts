@@ -76,6 +76,32 @@ export interface SearchNodeDto {
   children?: SearchNodeDto[] | null;
 }
 
+/** A named search kept for the query builder (`game` is a game id or "all"). */
+export interface SavedSearchDto {
+  id: number;
+  name: string;
+  query: string;
+  context: SearchContext;
+  game: string;
+  /** Shared by an administrator with everyone. */
+  shared: boolean;
+  /** The user may rename / delete it (their own; shared ones: administrators). */
+  canEdit: boolean;
+  updatedAt: string;
+}
+
+/** One of the user's recent query-builder searches. */
+export interface RecentSearchDto {
+  id: number;
+  query: string;
+  usedAt: string;
+}
+
+export interface SavedSearchListDto {
+  saved: SavedSearchDto[];
+  recent: RecentSearchDto[];
+}
+
 export interface SearchParseResultDto {
   tree: SearchNodeDto | null;
   /** The bar's own complaints (rule bars only; server text). */

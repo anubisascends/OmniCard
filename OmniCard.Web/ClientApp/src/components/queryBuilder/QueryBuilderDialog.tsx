@@ -23,6 +23,8 @@ import { api } from '../../api/client';
 import type { SearchContext } from '../../api/types';
 import { useIsPhone } from '../../lib/responsive';
 import { GroupEditor, type RowActions } from './BuilderRows';
+import { QueryLibrary } from './QueryLibrary';
+import { QueryPreview, type PreviewScope } from './QueryPreview';
 import {
   duplicateNode,
   emptyRoot,
@@ -45,6 +47,7 @@ export function QueryBuilderDialog({
   initialQuery,
   game,
   context,
+  previewScope,
   onApply,
   onClose,
 }: {
@@ -52,6 +55,8 @@ export function QueryBuilderDialog({
   initialQuery: string;
   game: string | undefined;
   context: SearchContext;
+  /** Narrow the preview to one location (a location page's own search box). */
+  previewScope?: PreviewScope;
   onApply: (query: string) => void;
   onClose: () => void;
 }) {
@@ -151,12 +156,22 @@ export function QueryBuilderDialog({
     [root, editRows],
   );
 
+  /** Load a template / saved / recent search: the text, then the rows read from it. */
+  const loadQuery = (query: string) => {
+    setText(query);
+    setTextPending(true);
+    void parseInto(query);
+  };
+
   const issues = useMemo(() => validate(root, schema, t), [root, schema, t]);
   const errors = issues.filter((i) => i.level === 'error').length + serverIssues.length;
   const summary = useMemo(() => summarize(root, schema, t), [root, schema, t]);
 
   const apply = () => {
-    onApply(text.trim());
+    const query = text.trim();
+    onApply(query);
+    // Remembered for the Recent list; a failure here mustn't stop the apply.
+    if (query) void api.recentSearchRecord(context, game, query).catch(() => undefined);
     onClose();
   };
 
@@ -165,7 +180,7 @@ export function QueryBuilderDialog({
       open={open}
       onClose={onClose}
       fullWidth
-      maxWidth="lg"
+      maxWidth="xl"
       fullScreen={phone}
       onKeyDown={(e) => {
         // The dialog sits inside the search box's React tree: keys must not reach the box's own handlers
@@ -193,64 +208,89 @@ export function QueryBuilderDialog({
           </Box>
         ) : (
           <Stack spacing={2}>
+            <QueryLibrary context={context} game={game} schema={schema} query={text} onLoad={loadQuery} />
             {schema.strict && (
               <Alert severity="info" variant="outlined">
                 {t('search.builder.strictHint')}
               </Alert>
             )}
-            <GroupEditor
-              group={root}
-              depth={0}
-              index={0}
-              siblings={1}
-              schema={schema}
-              game={game}
-              issues={issues}
-              actions={actions}
-            />
+            <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="flex-start">
+              <Stack spacing={2} sx={{ flex: 1, minWidth: 0, width: '100%' }}>
+                <GroupEditor
+                  group={root}
+                  depth={0}
+                  index={0}
+                  siblings={1}
+                  schema={schema}
+                  game={game}
+                  issues={issues}
+                  actions={actions}
+                />
 
-            <Divider />
+                <Divider />
 
-            <Box>
-              <Typography variant="subtitle2" gutterBottom>
-                {t('search.builder.queryText')}
-              </Typography>
-              <TextField
-                fullWidth
-                multiline
-                minRows={2}
-                value={text}
-                placeholder={t('search.builder.queryTextPlaceholder')}
-                onChange={(e) => {
-                  setText(e.target.value);
-                  setTextPending(true);
+                <Box>
+                  <Typography variant="subtitle2" gutterBottom>
+                    {t('search.builder.queryText')}
+                  </Typography>
+                  <TextField
+                    fullWidth
+                    multiline
+                    minRows={2}
+                    value={text}
+                    placeholder={t('search.builder.queryTextPlaceholder')}
+                    onChange={(e) => {
+                      setText(e.target.value);
+                      setTextPending(true);
+                    }}
+                    InputProps={{ sx: { fontFamily: 'monospace' } }}
+                    helperText={textPending ? t('search.builder.readingText') : t('search.builder.queryTextHint')}
+                  />
+                  {parseError && (
+                    <Alert severity="error" sx={{ mt: 1 }}>
+                      {parseError}
+                    </Alert>
+                  )}
+                </Box>
+
+                <Box>
+                  <Typography variant="subtitle2" gutterBottom>
+                    {t('search.builder.summaryTitle')}
+                  </Typography>
+                  <Typography variant="body2" color={summary ? 'text.primary' : 'text.secondary'}>
+                    {summary || t('search.builder.summaryEmpty')}
+                  </Typography>
+                </Box>
+
+                {serverIssues.length > 0 && (
+                  <Alert severity="error">
+                    {serverIssues.map((i) => (
+                      <div key={i}>{i}</div>
+                    ))}
+                  </Alert>
+                )}
+              </Stack>
+              <Box
+                sx={{
+                  width: { xs: '100%', lg: 340 },
+                  flexShrink: 0,
+                  position: { lg: 'sticky' },
+                  top: { lg: 0 },
+                  p: 1.5,
+                  border: 1,
+                  borderColor: 'divider',
+                  borderRadius: 1,
                 }}
-                InputProps={{ sx: { fontFamily: 'monospace' } }}
-                helperText={textPending ? t('search.builder.readingText') : t('search.builder.queryTextHint')}
-              />
-              {parseError && (
-                <Alert severity="error" sx={{ mt: 1 }}>
-                  {parseError}
-                </Alert>
-              )}
-            </Box>
-
-            <Box>
-              <Typography variant="subtitle2" gutterBottom>
-                {t('search.builder.summaryTitle')}
-              </Typography>
-              <Typography variant="body2" color={summary ? 'text.primary' : 'text.secondary'}>
-                {summary || t('search.builder.summaryEmpty')}
-              </Typography>
-            </Box>
-
-            {serverIssues.length > 0 && (
-              <Alert severity="error">
-                {serverIssues.map((i) => (
-                  <div key={i}>{i}</div>
-                ))}
-              </Alert>
-            )}
+              >
+                <QueryPreview
+                  query={text}
+                  game={game}
+                  context={context}
+                  scope={previewScope}
+                  blocked={errors > 0 || !!parseError}
+                />
+              </Box>
+            </Stack>
           </Stack>
         )}
       </DialogContent>

@@ -13,7 +13,7 @@ namespace OmniCard.Collection.Sets;
 /// <summary>What <see cref="SetCodeChangeService.Apply"/> updated.</summary>
 public sealed record SetCodeFixupReport(
     int Products, int BuyListEntries, int ListItems, int DeckBoxMissingCards,
-    int Locations, int Lanes, int Rules, int SavedViews, int ScanFolders, int DashboardLayouts = 0)
+    int Locations, int Lanes, int Rules, int SavedViews, int ScanFolders, int DashboardLayouts = 0, int SavedSearches = 0)
 {
     public static readonly SetCodeFixupReport Empty = new(0, 0, 0, 0, 0, 0, 0, 0, 0);
 
@@ -32,6 +32,7 @@ public sealed record SetCodeFixupReport(
         Add(SavedViews, "saved view", "saved views");
         Add(ScanFolders, "scan folder", "scan folders");
         Add(DashboardLayouts, "dashboard", "dashboards");
+        Add(SavedSearches, "saved search", "saved searches");
         return parts.Count == 0 ? "nothing stored needed updating" : "updated " + string.Join(", ", parts);
     }
 }
@@ -45,8 +46,8 @@ public sealed record SetCodeFixupReport(
 /// <item>Location / lane <b>default sets</b>: a rename swaps the code. A split (the old code still names
 /// another set) looks at what the location holds: only cards of the moved set → swap; only cards of the
 /// set that kept the code → leave; both or empty → keep the old code and add the new one.</item>
-/// <item>Searches (tag rules, lane rules, scan validation rules, saved views, dashboard search widgets
-/// set to the game) are rewritten by
+/// <item>Searches (tag rules, lane rules, scan validation rules, saved views, the query builder's saved and
+/// recent searches, dashboard search widgets set to the game) are rewritten by
 /// <see cref="SetCodeQueryRewriter"/> — a split widens them to both codes, so they match what they did.</item>
 /// <item>Watched scan folders' "Sets (art fallback)": swapped on a rename, the new code added on a split.</item>
 /// </list>
@@ -61,7 +62,7 @@ public sealed class SetCodeChangeService(
     {
         if (changes.Count == 0) return SetCodeFixupReport.Empty;
 
-        int products = 0, buyList = 0, listItems = 0, missing = 0, locations = 0, lanes = 0, rules = 0, views = 0, dashboards = 0;
+        int products = 0, buyList = 0, listItems = 0, missing = 0, locations = 0, lanes = 0, rules = 0, views = 0, dashboards = 0, searches = 0;
         using var db = dbContextFactory.CreateDbContext();
         var gameKey = game.ToString();
 
@@ -144,6 +145,9 @@ public sealed class SetCodeChangeService(
             foreach (var view in db.SavedViews.Where(v => v.GameKey == gameKey || gameContainers.Contains(v.ContainerId)).ToList())
                 if (RewriteViewState(view.StateJson, change) is { } json) { view.StateJson = json; views++; }
 
+            foreach (var search in db.SavedSearches.Where(q => q.GameKey == gameKey).ToList())
+                if (Rewrite(search.Query, change) is { } q && q.Length <= Shared.Views.SavedSearch.MaxQueryLength) { search.Query = q; searches++; }
+
             foreach (var layout in db.DashboardLayouts.ToList())
                 if (RewriteDashboard(layout.LayoutJson, gameKey, change) is { } json) { layout.LayoutJson = json; dashboards++; }
 
@@ -151,7 +155,7 @@ public sealed class SetCodeChangeService(
         }
 
         var folders = RecodeScanFolders(game, changes);
-        var report = new SetCodeFixupReport(products, buyList, listItems, missing, locations, lanes, rules, views, folders, dashboards);
+        var report = new SetCodeFixupReport(products, buyList, listItems, missing, locations, lanes, rules, views, folders, dashboards, searches);
         logger?.LogInformation("{Game} set code changes ({Changes}): {Report}", game,
             string.Join(", ", changes.Select(c => $"{c.SetName} {c.OldCode}->{c.NewCode}")), report.Describe());
         return report;

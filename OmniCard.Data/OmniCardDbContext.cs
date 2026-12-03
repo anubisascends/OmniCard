@@ -54,6 +54,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<Site> Sites => Set<Site>();
     public DbSet<SiteAccessGrant> SiteAccessGrants => Set<SiteAccessGrant>();
     public DbSet<SavedView> SavedViews => Set<SavedView>();
+    public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
     public DbSet<SavedViewDefault> SavedViewDefaults => Set<SavedViewDefault>();
     public DbSet<TagRule> TagRules => Set<TagRule>();
     public DbSet<ScanValidationRule> ScanValidationRules => Set<ScanValidationRule>();
@@ -497,6 +498,24 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(d => new { d.UserId, d.Page, d.ContainerId, d.GameKey }).IsUnique().HasFilter(null);
             e.HasIndex(d => d.SavedViewId);
             e.HasOne<SavedView>().WithMany().HasForeignKey(d => d.SavedViewId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Query-builder searches: named (personal or shared) and each user's recent ones. Personal rows go
+        // with their user.
+        modelBuilder.Entity<SavedSearch>(e =>
+        {
+            e.HasKey(q => q.Id);
+            e.Property(q => q.Id).ValueGeneratedOnAdd();
+            e.Property(q => q.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(q => q.Context).IsRequired().HasMaxLength(SavedSearch.MaxContextLength);
+            e.Property(q => q.GameKey).IsRequired().HasMaxLength(32);
+            e.Property(q => q.Name).IsRequired().HasMaxLength(SavedSearch.MaxNameLength);
+            e.Property(q => q.Query).IsRequired().HasMaxLength(SavedSearch.MaxQueryLength);
+            e.Ignore(q => q.IsShared);
+            e.HasIndex(q => new { q.UserId, q.Context, q.GameKey, q.Kind });
+            e.HasIndex(q => q.GameKey);
+            e.HasOne<User>().WithMany().HasForeignKey(q => q.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

@@ -31,10 +31,13 @@ the game the host bar passes) and the bar's **context**.
   direct editing, plain-English summary, per-row checks, Ctrl+Enter to apply.
 - Help + i18n.
 
-### Phase 2 — results and reuse
+### Phase 2 — results and reuse (done 2026-12-03)
 - Live preview: match count + first cards for the collection/listings contexts.
 - Saved + recent queries in the builder (personal + admin-shared).
 - Starter templates.
+- Built: `QueryPreview` (600 ms settle; collection/location/listings/catalog), `QueryLibrary` + `templates.ts`,
+  `SavedSearch` entity + migration `AddSavedSearches`, `SavedSearchService`, `/api/saved-searches`, recents recorded on
+  Apply, saved/recent queries rewritten by `SetCodeChangeService`.
 
 ### Phase 3 — speed
 - Autocomplete inside the search box itself (field names, then values from the same sources).

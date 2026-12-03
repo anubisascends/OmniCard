@@ -386,6 +386,7 @@ builder.Services.AddSingleton<StoreCreditService>();
 builder.Services.AddSingleton<IntakeService>();
 // Saved views of the Collection / Location pages (per user, plus admin-shared views and defaults).
 builder.Services.AddSingleton(sp => new SavedViewService(writableFactory, sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton(sp => new OmniCard.Web.Services.Search.SavedSearchService(writableFactory, sp.GetRequiredService<TimeProvider>()));
 // Dashboard widgets: per-user layouts + everyone's default, each widget's data, and the read-only SQL
 // widgets. SQL runs against the main store or one game's catalog; ConnectionStrings:OmniCardDashboard
 // (optional) points it at a read-only login instead of the app's own (the catalog DB names are kept).
