@@ -12,7 +12,6 @@
     <PackageReference Include="Microsoft.EntityFrameworkCore.InMemory" Version="10.0.9" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Moq" Version="4.*" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.0-rc.3.26522.148" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
@@ -41,4 +40,4 @@
     <Compile Remove="Tools\**" />
   </ItemGroup>
 
-</Project>
+</Project>
