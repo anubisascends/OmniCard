@@ -218,6 +218,16 @@ public class ScryfallQueryParserTests
         Assert.True(field.Negated);
     }
 
+    // A game schema lists "not" as an alias of "is"; not:foil must still negate.
+    [Fact]
+    public void ParseFilter_NotFoil_WithGameSchema_BecomesNegatedIs()
+    {
+        var result = ScryfallQueryParser.ParseFilter("not:foil", SharedSearchSchema.Default);
+        var field = Assert.IsType<FieldFilter>(result);
+        Assert.Equal("is", field.Field);
+        Assert.True(field.Negated);
+    }
+
     [Fact]
     public void ParseFilter_NegatedNotFoil_DoubleNegation()
     {

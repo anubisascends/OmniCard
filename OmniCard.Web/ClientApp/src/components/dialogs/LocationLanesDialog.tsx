@@ -11,6 +11,7 @@ import {
   DialogContent,
   DialogTitle,
   IconButton,
+  InputAdornment,
   MenuItem,
   Stack,
   TextField,
@@ -23,6 +24,8 @@ import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import RemoveIcon from '@mui/icons-material/Remove';
 import { api } from '../../api/client';
+import { QueryBuilderButton } from '../queryBuilder/QueryBuilderButton';
+import { useQueryAutocomplete } from '../queryBuilder/useQueryAutocomplete';
 import type { LocationLaneDto, LocationSummaryDto, SetInfoDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { useIsPhone } from '../../lib/responsive';
@@ -332,13 +335,10 @@ export function LocationLanesDialog({
                     {lane.game ? (
                       <>
                         <LaneSetsField game={lane.game} codes={lane.sets} onChange={(sets) => update(lane.key, { sets })} />
-                        <TextField
-                          size="small"
-                          label={t('locations.lanes.rule')}
-                          placeholder={t('locations.lanes.rulePlaceholder')}
+                        <LaneRuleField
+                          game={lane.game}
                           value={lane.ruleQuery ?? ''}
-                          onChange={(e) => update(lane.key, { ruleQuery: e.target.value || null })}
-                          slotProps={{ htmlInput: { maxLength: 500 } }}
+                          onChange={(query) => update(lane.key, { ruleQuery: query || null })}
                         />
                       </>
                     ) : (
@@ -429,5 +429,35 @@ function LaneSetsField({ game, codes, onChange }: { game: string; codes: string[
       onChange={(next: SetInfoDto[]) => onChange(next.map((s) => s.setCode))}
       label={t('locations.cardFilter.defaultSets')}
     />
+  );
+}
+
+/** A lane's rule: a search box (lane-rule fields) with autocomplete and the query builder. */
+function LaneRuleField({ game, value, onChange }: { game: string; value: string; onChange: (query: string) => void }) {
+  const { t } = useTranslation();
+  const ac = useQueryAutocomplete({ value, onChange, game, context: 'laneRule' });
+  return (
+    <>
+      <TextField
+        size="small"
+        label={t('locations.lanes.rule')}
+        placeholder={t('locations.lanes.rulePlaceholder')}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        inputRef={ac.inputRef}
+        onKeyDown={(e) => ac.onKeyDown(e)}
+        slotProps={{
+          htmlInput: { maxLength: 500, ...ac.htmlInputProps },
+          input: {
+            endAdornment: (
+              <InputAdornment position="end">
+                <QueryBuilderButton edge="end" value={value} onApply={onChange} game={game} context="laneRule" />
+              </InputAdornment>
+            ),
+          },
+        }}
+      />
+      {ac.popup}
+    </>
   );
 }

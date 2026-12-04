@@ -20,6 +20,14 @@ public static class MtgSearchSchema
         ComparisonOp.LessThan, ComparisonOp.GreaterThan, ComparisonOp.LessOrEqual, ComparisonOp.GreaterOrEqual,
     ];
 
+    /// <summary>Scryfall's format names (for f:/banned:/restricted:).</summary>
+    private static readonly string[] Formats =
+    [
+        "standard", "pioneer", "modern", "legacy", "vintage", "commander", "pauper", "historic", "timeless",
+        "explorer", "alchemy", "brawl", "standardbrawl", "oathbreaker", "paupercommander", "penny", "gladiator",
+        "duel", "predh", "premodern", "oldschool", "future",
+    ];
+
     /// <summary>Catalog-only fields (everything beyond the shared core name/set/cn/type/rarity/color/…).
     /// Marked <see cref="SearchFieldKind.GameSpecific"/> so the collection query routes them through
     /// <c>ResolveFieldCardIds</c>.</summary>
@@ -40,35 +48,35 @@ public static class MtgSearchSchema
         F("artist", ["artist", "a"], "Illustrator.", "a:\"rebecca guay\""),
         F("flavor", ["flavor", "ft"], "Flavor text.", "ft:goblin"),
         F("watermark", ["watermark", "wm"], "Watermark.", "wm:azorius"),
-        F("border", ["border"], "Border colour (black, white, silver, borderless).", "border:borderless"),
-        F("frame", ["frame"], "Frame year or effect (2015, showcase, extendedart).", "frame:showcase"),
-        F("stamp", ["stamp"], "Security stamp (oval, triangle, acorn, …).", "stamp:acorn"),
-        F("layout", ["layout"], "Card layout (normal, split, transform, …).", "layout:transform"),
-        F("game", ["game"], "Availability (paper, mtgo, arena).", "game:arena"),
-        F("lang", ["lang", "language"], "Language (en, ja, de, …).", "lang:ja"),
+        F("border", ["border"], "Border colour (black, white, silver, borderless).", "border:borderless") with { Choices = ["black", "white", "borderless", "silver", "gold", "yellow"] },
+        F("frame", ["frame"], "Frame year or effect (2015, showcase, extendedart).", "frame:showcase") with { Choices = ["1993", "1997", "2003", "2015", "future", "showcase", "extendedart", "legendary", "colorshifted", "enchantment", "etched", "inverted", "tombstone"] },
+        F("stamp", ["stamp"], "Security stamp (oval, triangle, acorn, …).", "stamp:acorn") with { Choices = ["oval", "acorn", "triangle", "arena", "heart", "circle"] },
+        F("layout", ["layout"], "Card layout (normal, split, transform, …).", "layout:transform") with { Choices = ["normal", "split", "flip", "transform", "modal_dfc", "meld", "leveler", "class", "case", "saga", "adventure", "mutate", "prototype", "battle", "planar", "scheme", "vanguard", "token", "double_faced_token", "emblem", "augment", "host", "art_series", "reversible_card"] },
+        F("game", ["game"], "Availability (paper, mtgo, arena).", "game:arena") with { Choices = ["paper", "mtgo", "arena"] },
+        F("lang", ["lang", "language"], "Language (en, ja, de, …).", "lang:ja") with { ValueKind = SearchValueKind.Language },
         N("year", ["year"], "Release year (supports <, >, <=, >=).", "year>=2020"),
-        N("usd", ["usd"], "Price in US dollars.", "usd<1"),
-        N("eur", ["eur"], "Price in euros.", "eur<1"),
-        N("tix", ["tix"], "Price in MTGO tickets.", "tix<5"),
+        N("usd", ["usd"], "Price in US dollars.", "usd<1") with { ValueKind = SearchValueKind.Money },
+        N("eur", ["eur"], "Price in euros.", "eur<1") with { ValueKind = SearchValueKind.Money },
+        N("tix", ["tix"], "Price in MTGO tickets.", "tix<5") with { ValueKind = SearchValueKind.Money },
         N("edhrec", ["edhrec"], "EDHREC popularity rank (lower = more popular).", "edhrec<1000"),
-        F("format", ["format", "f", "legal"], "Legal (or restricted) in a format.", "f:modern"),
-        F("banned", ["banned"], "Banned in a format.", "banned:legacy"),
-        F("restricted", ["restricted"], "Restricted in a format.", "restricted:vintage"),
-        F("st", ["st", "settype"], "Set type (expansion, masters, commander, …).", "st:masters"),
-        F("in", ["in"], "Printed for a game (paper, mtgo, arena).", "in:paper"),
-        F("has", ["has"], "Presence flags: has:watermark, has:indicator.", "has:watermark"),
+        F("format", ["format", "f", "legal"], "Legal (or restricted) in a format.", "f:modern") with { Choices = Formats },
+        F("banned", ["banned"], "Banned in a format.", "banned:legacy") with { Choices = Formats },
+        F("restricted", ["restricted"], "Restricted in a format.", "restricted:vintage") with { Choices = Formats },
+        F("st", ["st", "settype"], "Set type (expansion, masters, commander, …).", "st:masters") with { Choices = ["core", "expansion", "masters", "commander", "draft_innovation", "funny", "starter", "duel_deck", "from_the_vault", "spellbook", "premium_deck", "masterpiece", "arsenal", "planechase", "archenemy", "alchemy", "treasure_chest", "box", "promo", "token", "memorabilia", "minigame", "vanguard"] },
+        F("in", ["in"], "Printed for a game (paper, mtgo, arena).", "in:paper") with { Choices = ["paper", "mtgo", "arena"] },
+        F("has", ["has"], "Presence flags: has:watermark, has:indicator.", "has:watermark") with { Choices = ["watermark", "indicator"] },
     ];
 
     /// <summary>Colour identity — catalog-only (the owned Product's Color column holds the card's
     /// colours, so a land's identity would be lost), resolved through <c>ResolveFieldCardIds</c>.</summary>
     public static SearchFieldDefinition IdentityField { get; } =
-        new() { Canonical = "identity", Aliases = ["identity", "id", "ci", "commander"], Kind = SearchFieldKind.GameSpecific,
+        new() { Canonical = "identity", Aliases = ["identity", "id", "ci", "commander"], Kind = SearchFieldKind.GameSpecific, ValueKind = SearchValueKind.Color,
                 SupportedOps = AllOps, Description = "Colour identity (WUBRG, colorless, multicolor, or a count).", Example = "id<=wu" };
 
     /// <summary>Colour fields split the way the catalog stores them (Colors vs ColorIdentity).</summary>
     private static readonly SearchFieldDefinition[] SplitColorFields =
     [
-        new() { Canonical = "colors", Aliases = ["colors", "color", "c"], Kind = SearchFieldKind.GameSpecific,
+        new() { Canonical = "colors", Aliases = ["colors", "color", "c"], Kind = SearchFieldKind.GameSpecific, ValueKind = SearchValueKind.Color,
                 SupportedOps = AllOps, Description = "Card colours (WUBRG, colorless, multicolor, or a count).", Example = "c:rg" },
         IdentityField,
     ];

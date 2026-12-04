@@ -6,6 +6,7 @@ using OmniCard.Shared.Security;
 using OmniCard.CardMatching.Search;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
+using OmniCard.Web.Services.Search;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -17,17 +18,19 @@ public sealed class MetaController(IEnumerable<ICardGameService> gameServices) :
     public ActionResult<IReadOnlyList<GameDto>> Games() =>
         gameServices.Select(g => DtoMapping.ToDto(g.Game)).ToList();
 
-    /// <summary>The searchable-field schema for a game (its aliases, value shorthands, and help text),
-    /// driving the search box's dynamic placeholder and syntax help popover. With no/unknown
+    /// <summary>The searchable-field schema for a game (its aliases, operators, value kinds and choices,
+    /// value shorthands, and help text), driving the search box's placeholder, syntax help and query
+    /// builder. <paramref name="context"/> names the bar (collection, listings, tagRule, laneRule,
+    /// scanValidation, catalog) and leaves out the fields it can't use. With no/unknown
     /// <paramref name="game"/>, returns the game-agnostic core schema (the "All Games" view).</summary>
     [HttpGet("search-fields")]
-    public ActionResult<SearchSchemaDto> SearchFields([FromQuery] string? game)
+    public ActionResult<SearchSchemaDto> SearchFields([FromQuery] string? game, [FromQuery] string? context = null)
     {
         var parsed = LocationsController.ParseGame(game);
-        if (parsed is { } g && gameServices.FirstOrDefault(s => s.Game == g) is IGameFieldResolver resolver)
-            return DtoMapping.ToDto(resolver.SearchSchema, DtoMapping.GameId(g));
-
-        return DtoMapping.ToDto(SharedSearchSchema.Default, "all");
+        if (parsed is { } g && !gameServices.Any(s => s.Game == g && s is IGameFieldResolver))
+            parsed = null;
+        var ctx = SearchContexts.Parse(context);
+        return SearchContexts.Describe(SearchContexts.SchemaFor(parsed, ctx, gameServices), parsed, ctx);
     }
 
     /// <summary>The languages an owned copy of each game can be tagged with (CardLanguages codes, English

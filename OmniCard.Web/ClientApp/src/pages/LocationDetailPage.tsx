@@ -228,7 +228,12 @@ export function LocationDetailPage() {
       )}
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
         <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 0 } }}>
-          <SearchBox value={search} onChange={setSearch} onSubmit={(q) => sv.setState({ q })} />
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            onSubmit={(q) => sv.setState({ q })}
+            previewScope={{ containerId: locationId }}
+          />
         </Box>
         <SavedViewPicker sv={sv} />
         <ToggleButtonGroup

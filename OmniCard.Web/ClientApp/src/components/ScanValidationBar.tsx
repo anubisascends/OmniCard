@@ -32,6 +32,8 @@ import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import RuleIcon from '@mui/icons-material/Rule';
 import { api } from '../api/client';
+import { QueryBuilderButton } from './queryBuilder/QueryBuilderButton';
+import { useQueryAutocomplete } from './queryBuilder/useQueryAutocomplete';
 import { usePermissions } from '../context/usePermissions';
 import type { ScanValidationRuleDto } from '../api/types';
 
@@ -102,6 +104,7 @@ export function ScanValidationBar({
   });
 
   const stale = result !== null && result.query !== query.trim();
+  const ac = useQueryAutocomplete({ value: query, onChange: onQueryChange, game, context: 'scanValidation' });
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
@@ -112,15 +115,24 @@ export function ScanValidationBar({
           placeholder={t('scan.validation.placeholder')}
           value={query}
           onChange={(e) => onQueryChange(e.target.value)}
+          inputRef={ac.inputRef}
+          inputProps={ac.htmlInputProps}
           onKeyDown={(e) => {
+            if (ac.onKeyDown(e)) return;
             if (e.key === 'Enter' && canValidate && !validating) {
               e.preventDefault();
               onValidate();
             }
           }}
-          InputProps={{ startAdornment: <RuleIcon fontSize="small" sx={{ mr: 0.5, color: 'text.secondary' }} /> }}
+          InputProps={{
+            startAdornment: <RuleIcon fontSize="small" sx={{ mr: 0.5, color: 'text.secondary' }} />,
+            endAdornment: (
+              <QueryBuilderButton edge="end" value={query} onApply={onQueryChange} game={game} context="scanValidation" />
+            ),
+          }}
           sx={{ flex: '1 1 280px', minWidth: 220 }}
         />
+        {ac.popup}
         <Tooltip title={t('scan.validation.savedRules')}>
           <IconButton aria-label={t('scan.validation.savedRules')} onClick={(e) => setRulesAnchor(e.currentTarget)}>
             <BookmarksIcon />

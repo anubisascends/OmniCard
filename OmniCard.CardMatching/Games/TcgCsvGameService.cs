@@ -22,7 +22,7 @@ namespace OmniCard.CardMatching.Games;
 // Abstract base for all TCGCSV-backed games. Concrete games subclass this, supplying a
 // category id, extended-data mapping, and sub-type→price mapping. Catalog download, image
 // hashing, price refresh, matching, and queries live here — implemented once.
-public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceSource, IGameFieldResolver, ICatalogLanguageAware, ISetCodeAware, IDisposable
+public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceSource, IGameFieldResolver, ICatalogLanguageAware, ISetCodeAware, ISearchValueSource, IDisposable
     where TContext : TcgCsvDbContext
 {
     protected const string TcgCsvBaseUrl = "https://tcgcsv.com";
@@ -1081,8 +1081,10 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         var preFilter = CatalogSearchExpressionBuilder.Build(CorePreFilter(node), schema, CoreFieldMap);
         if (preFilter is not null) cards = cards.Where(preFilter);
 
+        // Loaded before the rows stream: a second query can't run while their reader is open.
+        var listEntries = ListEntriesFor(node, schema);
         return cards.AsEnumerable()
-            .Where(c => MatchesInMemory(c, node, schema))
+            .Where(c => MatchesInMemory(c, node, schema, listEntries))
             .OrderBy(c => c.Name)
             .Take(maxResults)
             .Select(c => ToMatch(c))
@@ -1090,24 +1092,33 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     }
 
     // Core-column field map for the SQL pre-filter (game-specific fields are absent, so a query that
-    // references them contributes nothing here and falls to the in-memory pass).
-    private static readonly CatalogFieldMap<TcgCsvCard> CoreFieldMap = new()
-    {
-        NamePredicate = (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.Name), op, v),
-    };
+    // references them contributes nothing here and falls to the in-memory pass). Per instance: rarity
+    // orders by this game's ladder.
+    private CatalogFieldMap<TcgCsvCard>? _coreFieldMap;
+    private CatalogFieldMap<TcgCsvCard> CoreFieldMap => _coreFieldMap ??= BuildCoreFieldMap(Game);
 
-    static TcgCsvGameService()
+    /// <summary>Fields that describe an owned copy, not a printing: no meaning in the catalog, so they match
+    /// every card (as <see cref="MatchesInMemory"/> treats them).</summary>
+    private static readonly string[] OwnershipFields = ["is", "foil", "tag", "condition", "location", "lane", "price", "date"];
+
+    private static CatalogFieldMap<TcgCsvCard> BuildCoreFieldMap(CardGame game)
     {
-        CoreFieldMap
-            .Field("name", (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.Name), op, v))
+        var map = new CatalogFieldMap<TcgCsvCard>
+        {
+            NamePredicate = (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.Name), op, v),
+        };
+        map.Field("name", (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.Name), op, v))
             .Field("set", (p, op, v) => System.Linq.Expressions.Expression.OrElse(
                 CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.SetCode), op, v),
                 CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.SetName), op, v)))
             .Field("cn", (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.CollectorNumber), op, v))
             .Field("type", (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.CardType), op, v))
-            .Field("rarity", (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.Rarity), op, v))
+            .Field("rarity", (p, op, v) => CatalogSearchExpressionBuilder.RarityPredicate(p, nameof(TcgCsvCard.Rarity), game, op, v))
             .Field("lang", (p, op, v) => CatalogSearchExpressionBuilder.StringPredicate(p, nameof(TcgCsvCard.Lang), op,
                 CardLanguages.Normalize(v) ?? v));
+        foreach (var field in OwnershipFields)
+            map.Field(field, (_, _, _) => System.Linq.Expressions.Expression.Constant(true));
+        return map;
     }
 
     /// <summary>The subset of <paramref name="node"/> safe to push to SQL: top-level, non-negated,
@@ -1141,7 +1152,8 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         _ => false,
     };
 
-    private bool MatchesInMemory(TcgCsvCard c, FilterNode node, SearchSchema schema)
+    private bool MatchesInMemory(TcgCsvCard c, FilterNode node, SearchSchema schema,
+        IReadOnlyDictionary<string, IReadOnlySet<string>> listEntries)
     {
         Dictionary<string, string>? blob = null;
         Dictionary<string, string> Blob() => blob ??= ExtendedDataParser.ParseToLookup(c.ExtendedDataJson);
@@ -1160,23 +1172,23 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         {
             var value = schema.ResolveValue(f.Field, f.Value);
             bool result;
-            if (schema.IsGameSpecific(f.Field))
+            if (schema.IsGameSpecific(f.Field) && schema.Find(f.Field) is { } def)
             {
-                var key = schema.Find(f.Field)?.SourceKey ?? f.Field;
-                result = Blob().TryGetValue(key, out var v) && FieldOperatorEvaluator.Matches(v, f.Op, value);
+                result = Blob().TryGetValue(def.SourceKey ?? f.Field, out var v) && GameFieldMatches(def, listEntries.GetValueOrDefault(def.Canonical), v, f.Op, value);
             }
             else
             {
+                // Mirrors CoreFieldMap (the SQL form of the same query), field for field.
                 result = f.Field switch
                 {
                     "name" => FieldOperatorEvaluator.Matches(c.Name, f.Op, value),
                     "set" => FieldOperatorEvaluator.Matches(c.SetCode, f.Op, value) || FieldOperatorEvaluator.Matches(c.SetName, f.Op, value),
                     "cn" => FieldOperatorEvaluator.Matches(c.CollectorNumber, f.Op, value),
                     "type" => FieldOperatorEvaluator.Matches(c.CardType, f.Op, value),
-                    "rarity" => FieldOperatorEvaluator.Matches(c.Rarity, f.Op, value),
+                    "rarity" => RarityScale.Matches(Game, c.Rarity, f.Op, value),
                     "lang" => FieldOperatorEvaluator.Matches(c.Lang, f.Op, CardLanguages.Normalize(value) ?? value),
                     // Ownership-only fields (is/foil/tag/location/price/date) have no catalog meaning.
-                    "is" or "foil" or "tag" or "condition" or "location" or "price" or "date" => true,
+                    _ when OwnershipFields.Contains(f.Field) => true,
                     _ => FieldOperatorEvaluator.Matches(c.Name, f.Op, value),
                 };
             }
@@ -1184,11 +1196,85 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         }
     }
 
+    /// <summary>One game-specific field against a card's extendedData value (<paramref name="value"/> already
+    /// alias-resolved): multi-value fields by entry (<paramref name="entries"/> = <see cref="ListEntries"/>),
+    /// number fields numerically, the rest as text.</summary>
+    private static bool GameFieldMatches(SearchFieldDefinition def, IReadOnlySet<string>? entries, string? cardValue,
+        ComparisonOp op, string value) =>
+        def.ListSeparator is { } separator
+            ? FieldOperatorEvaluator.MatchesList(cardValue, separator, op, value, entries ?? new HashSet<string>())
+            : FieldOperatorEvaluator.Matches(cardValue, op, value, numeric: def.EffectiveValueKind == SearchValueKind.Number);
+
+    /// <summary><see cref="ListEntries"/> of every multi-value field <paramref name="node"/> uses, by canonical name.</summary>
+    private Dictionary<string, IReadOnlySet<string>> ListEntriesFor(FilterNode node, SearchSchema schema)
+    {
+        var result = new Dictionary<string, IReadOnlySet<string>>(StringComparer.OrdinalIgnoreCase);
+        void Visit(FilterNode n)
+        {
+            switch (n)
+            {
+                case FieldFilter f when schema.IsGameSpecific(f.Field)
+                        && schema.Find(f.Field) is { ListSeparator: { } separator } def && !result.ContainsKey(def.Canonical):
+                    result[def.Canonical] = ListEntries(def, separator);
+                    break;
+                case AndFilter a: foreach (var c in a.Children) Visit(c); break;
+                case OrFilter o: foreach (var c in o.Children) Visit(c); break;
+                case NotFilter x: Visit(x.Inner); break;
+            }
+        }
+        Visit(node);
+        return result;
+    }
+
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, (DateTime At, IReadOnlySet<string> Entries)> _listEntries =
+        new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Every entry a multi-value field holds across the catalog (e.g. FFTCG's elements), so <c>:</c> can
+    /// tell a whole entry ("Light") from part of one ("Lightning"). The field's value shorthands count too.
+    /// Cached for half an hour, like the query builder's suggestions (the catalog changes only on a refresh).</summary>
+    private IReadOnlySet<string> ListEntries(SearchFieldDefinition def, char separator)
+    {
+        var key = def.SourceKey ?? def.Canonical;
+        if (_listEntries.TryGetValue(key, out var hit) && DateTime.UtcNow - hit.At < TimeSpan.FromMinutes(30))
+            return hit.Entries;
+
+        using var ctx = _dbContextFactory.CreateDbContext();
+        var entries = ctx.Cards.AsNoTracking()
+            .Select(c => c.ExtendedDataJson)
+            .AsEnumerable()
+            .Select(json => ExtendedDataParser.ParseToLookup(json).GetValueOrDefault(key))
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .SelectMany(v => FieldOperatorEvaluator.SplitEntries(v!, separator))
+            .Concat(def.ValueAliases.Values)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        _listEntries[key] = (DateTime.UtcNow, entries);
+        return entries;
+    }
+
+    private readonly SearchValueCache _searchValues = new();
+
+    /// <summary>The values a game-specific field takes across the catalog's extendedData (query-builder suggestions).</summary>
+    public IReadOnlyList<string> SearchFieldValues(string canonicalField)
+    {
+        var def = SearchSchema.Find(canonicalField);
+        if (!CatalogFieldValues.Suggestable(def)) return [];
+        var key = def!.SourceKey ?? def.Canonical;
+        return _searchValues.Get(key, () =>
+        {
+            using var ctx = _dbContextFactory.CreateDbContext();
+            return CatalogFieldValues.Distinct(ctx.Cards.AsNoTracking()
+                .Select(c => c.ExtendedDataJson)
+                .AsEnumerable()
+                .Select(json => ExtendedDataParser.ParseToLookup(json).GetValueOrDefault(key)));
+        });
+    }
+
     public IReadOnlySet<string>? ResolveFieldCardIds(string field, ComparisonOp op, string value)
     {
-        if (!SearchSchema.IsGameSpecific(field)) return null;
+        if (!SearchSchema.IsGameSpecific(field) || SearchSchema.Find(field) is not { } def) return null;
         var resolved = SearchSchema.ResolveValue(field, value);
-        var key = SearchSchema.Find(field)?.SourceKey ?? field;
+        var key = def.SourceKey ?? field;
+        var entries = def.ListSeparator is { } separator ? ListEntries(def, separator) : null; // before the rows stream
 
         var ids = new HashSet<string>();
         using var ctx = _dbContextFactory.CreateDbContext();
@@ -1197,7 +1283,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                      .Select(c => new { c.ProductId, c.ExtendedDataJson }))
         {
             var dict = ExtendedDataParser.ParseToLookup(row.ExtendedDataJson);
-            if (dict.TryGetValue(key, out var v) && FieldOperatorEvaluator.Matches(v, op, resolved))
+            if (dict.TryGetValue(key, out var v) && GameFieldMatches(def, entries, v, op, resolved))
                 ids.Add(row.ProductId.ToString());
         }
         return ids;

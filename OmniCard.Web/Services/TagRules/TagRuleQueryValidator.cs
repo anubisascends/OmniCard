@@ -25,6 +25,12 @@ public static class TagRuleQueryValidator
         ["date"] = "Rules can't use date: — use year: for a printing's release year.",
     };
 
+    /// <summary>Fields a rule may not use (the query builder leaves them out).</summary>
+    public static IReadOnlyCollection<string> DisallowedFields => Disallowed.Keys;
+
+    /// <summary>The copy's own is: flags a rule may use.</summary>
+    public static IReadOnlyCollection<string> AllowedOwnedFlags => OwnedIsFlags;
+
     private static readonly HashSet<string> Directives = new(StringComparer.OrdinalIgnoreCase)
         { "order", "direction", "unique", "display", "prefer" };
 

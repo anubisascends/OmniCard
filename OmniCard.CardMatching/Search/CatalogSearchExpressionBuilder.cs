@@ -1,5 +1,6 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using OmniCard.Shared.Cards;
 
 namespace OmniCard.CardMatching.Search;
 
@@ -107,6 +108,25 @@ public static class CatalogSearchExpressionBuilder
                 Expression.Not(Like(prop, value))),
             _ => Expression.AndAlso(notNull, Like(prop, $"%{value}%")),
         };
+    }
+
+    /// <summary>Rarity column predicate ordered by <paramref name="game"/>'s ladder (<see cref="RarityScale"/>):
+    /// <c>r&lt;hero</c> → Common or Rare. <c>:</c>/<c>=</c> are that exact rarity, <c>!=</c> anything else (blank
+    /// included). An unranked value compares literally — except a 3+ letter <c>:</c>, a substring match so a
+    /// partial word (Pokémon <c>r:holo</c>) still finds its rarities.</summary>
+    public static Expression RarityPredicate(ParameterExpression p, string propertyName, CardGame game, ComparisonOp op, string value)
+    {
+        var prop = Expression.Property(p, propertyName);
+        var notNull = Expression.NotEqual(prop, Expression.Constant(null, typeof(string)));
+
+        if (RarityScale.IsPartial(game, op, value))
+            return StringPredicate(p, propertyName, op, RarityScale.Normalize(game, value));
+
+        var targets = RarityScale.Targets(game, op, value);
+        var any = targets.Select(t => Like(prop, t)).Aggregate(Expression.OrElse);
+        return op == ComparisonOp.NotEqual
+            ? Expression.OrElse(Expression.Not(notNull), Expression.Not(any))
+            : Expression.AndAlso(notNull, any);
     }
 
     /// <summary>Numeric column predicate for int?/decimal?/int/decimal columns. Supports ordering.</summary>

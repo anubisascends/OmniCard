@@ -84,7 +84,7 @@ public static class CollectionCardMatcher
             "set" => f.Op == ComparisonOp.NotEqual ? !Eq(c.SetCode, f.Value) : Eq(c.SetCode, f.Value),
             "cn" => f.Op == ComparisonOp.NotEqual ? c.Number != f.Value : c.Number == f.Value,
             "type" => NullableStrOp(c.CardType, f.Op, f.Value),
-            "rarity" => RarityMatch(c.Rarity, f.Op, f.Value),
+            "rarity" => RarityScale.Matches(c.Game, c.Rarity, f.Op, f.Value),
             "color" => ColorMatch(c.Color, f.Op, f.Value),
             // Ownership flags from the lot; any other is: is a catalog flag (is:commander, …), and one
             // no game recognizes matches nothing — mirrors CollectionQueryBuilder.
@@ -95,6 +95,9 @@ public static class CollectionCardMatcher
             "location" or "loc" => LocationMatch(c.Container?.Name, f.Op, f.Value),
             "lane" => NullableStrOp(c.Section, f.Op == ComparisonOp.Contains ? ComparisonOp.Exact : f.Op, f.Value),
             "tag" => TagMatch(c.Tags, f.Op, f.Value),
+            // Acquisition date / market price — CollectionQueryBuilder.BuildDateExpression / the in-memory price path.
+            "date" => SearchValueRanges.DateMatches(c.DateAdded, f.Op, f.Value),
+            "price" => !c.IsTraded && SearchValueRanges.PriceMatches(c.MarketPrice, f.Op, f.Value),
             // Unknown field: try the card's game resolver (element:, might:, …); else name search.
             _ => GameFieldMatch(c, f, resolve) ?? StrOp(c.Name, f.Op, f.Value),
         };
@@ -130,15 +133,6 @@ public static class CollectionCardMatcher
         ComparisonOp.Exact => value is not null && Eq(value, term),
         _ => value is not null && Contains(value, term),
     };
-
-    private static bool RarityMatch(string? rarity, ComparisonOp op, string value)
-    {
-        if (op is ComparisonOp.Contains or ComparisonOp.Exact)
-            return Eq(rarity, value);
-
-        var matching = ScryfallQueryParser.RaritiesMatching(op, value);
-        return matching.Any(r => Eq(rarity, r));
-    }
 
     private static bool? IsMatch(CollectionCard c, string value) => value.ToLowerInvariant() switch
     {

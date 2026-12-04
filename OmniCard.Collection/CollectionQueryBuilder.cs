@@ -125,7 +125,9 @@ public static class CollectionQueryBuilder
         if (filter is null)
             return cards;
 
-        if (gameServices is not null && HasCatalogFieldUnderOrOrNot(filter, gameFilter, gameServices, under: false))
+        // Market price isn't a column (it's looked up live in each game's catalog), so price: is matched in memory.
+        if (gameServices is not null
+            && (HasCatalogFieldUnderOrOrNot(filter, gameFilter, gameServices, under: false) || UsesField(filter, "price")))
             return ApplyInMemory(cards, filter, context, gameServices);
 
         var param = LinqExpression.Parameter(typeof(CollectionCard), "c");
@@ -168,9 +170,32 @@ public static class CollectionQueryBuilder
                     && BuyListMatcher.Matches(e, card.Name, card.GameCardId, card.IsFoil));
         }
 
+        if (UsesField(filter, "price"))
+            PopulateMarketPrices(loaded, gameServices);
+
         var resolve = CollectionCardMatcher.CreateResolver(gameServices, loaded);
         var matching = loaded.Where(c => CollectionCardMatcher.Matches(c, filter, resolve)).Select(c => c.Id).ToList();
         return cards.Where(c => EF.Parameter(matching).Contains(c.Id));
+    }
+
+    /// <summary>Live market prices for <paramref name="cards"/> from each game's catalog, batched by game + foil
+    /// (the same lookup the Collection page prices its rows with). Traded copies and unpriced printings stay 0.</summary>
+    private static void PopulateMarketPrices(IReadOnlyCollection<CollectionCard> cards,
+        IReadOnlyDictionary<CardGame, ICardGameService> gameServices)
+    {
+        foreach (var byGame in cards.Where(c => !c.IsTraded && c.GameCardId.Length > 0).GroupBy(c => c.Game))
+        {
+            if (!gameServices.TryGetValue(byGame.Key, out var svc)) continue;
+            foreach (var byFoil in byGame.GroupBy(c => c.IsFoil))
+            {
+                IReadOnlyDictionary<string, decimal> prices;
+                try { prices = svc.GetCurrentPrices(byFoil.Select(c => c.GameCardId).Distinct(), byFoil.Key); }
+                catch { continue; } // catalog unavailable — those cards keep 0
+                foreach (var card in byFoil)
+                    if (prices.TryGetValue(card.GameCardId, out var price))
+                        card.MarketPrice = price;
+            }
+        }
     }
 
     /// <summary>The ownership <c>is:</c> flags, read from the lot (see <see cref="BuildIsExpression"/>) or,
@@ -257,7 +282,7 @@ public static class CollectionQueryBuilder
     private static readonly HashSet<string> CollectionFields =
     [
         "name", "set", "cn", "type", "rarity", "color", "foil", "condition", "cond", "lang", "language",
-        "location", "loc", "lane", "tag",
+        "location", "loc", "lane", "tag", "date", "price",
     ];
 
     private static LinqExpression BuildFieldExpression(System.Linq.Expressions.ParameterExpression param, FieldFilter filter, OmniCardDbContext context,
@@ -279,7 +304,7 @@ public static class CollectionQueryBuilder
             "set" => BuildSetExpression(param, filter.Op, filter.Value),
             "cn" => BuildCnExpression(param, filter.Op, filter.Value),
             "type" => BuildNullableStringExpression(param, nameof(CollectionCard.CardType), filter.Op, filter.Value),
-            "rarity" => BuildRarityExpression(param, filter.Op, filter.Value),
+            "rarity" => BuildRarityExpression(param, filter.Op, filter.Value, gameFilter),
             "color" => BuildColorExpression(param, filter.Op, filter.Value),
             "is" when IsBuyListFlag(filter.Value) => BuildBuyListExpression(param, context),
             "is" => BuildIsExpression(param, filter.Value)!, // an ownership flag (catalog flags returned above)
@@ -291,6 +316,9 @@ public static class CollectionQueryBuilder
             "lane" => BuildNullableStringExpression(param, nameof(CollectionCard.Section),
                 filter.Op == ComparisonOp.Contains ? ComparisonOp.Exact : filter.Op, filter.Value),
             "tag" => BuildTagExpression(param, context, filter.Op, filter.Value),
+            "date" => BuildDateExpression(param, filter.Op, filter.Value),
+            // Only reached without game services (no catalog to price from): nothing can match.
+            "price" => LinqExpression.Constant(false),
             // A field no game recognized (tried above) falls back to a name search.
             _ => BuildNameExpression(param, filter.Op, filter.Value),
         };
@@ -436,20 +464,34 @@ public static class CollectionQueryBuilder
         return LinqExpression.AndAlso(notNull, CallLike(prop, pattern));
     }
 
-    private static LinqExpression BuildRarityExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)
+    /// <summary>r&lt;hero, r&gt;=rare, r:h… ordered by each game's own ladder (<see cref="RarityScale"/>; semantics
+    /// in <see cref="RarityScale.Matches"/>, which <see cref="CollectionCardMatcher"/> uses). With one game in
+    /// view that game's ladder applies; under All Games each game with its own ladder gets its own clause and
+    /// the rest share MTG's.</summary>
+    private static LinqExpression BuildRarityExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value,
+        CardGame? gameFilter)
     {
         var prop = LinqExpression.Property(param, nameof(CollectionCard.Rarity));
+        if (gameFilter.HasValue)
+            return RarityFor(gameFilter.Value);
 
-        if (op == ComparisonOp.Contains || op == ComparisonOp.Exact)
-            return CallLike(prop, value);
+        var gameProp = LinqExpression.Property(param, nameof(CollectionCard.Game));
+        LinqExpression IsGame(CardGame game) => LinqExpression.Equal(gameProp, LinqExpression.Constant(game));
+        var ownLadder = RarityScale.GamesWithOwnLadder.ToList();
+        LinqExpression expr = LinqExpression.AndAlso(
+            LinqExpression.Not(ownLadder.Select(IsGame).Aggregate(LinqExpression.OrElse)),
+            RarityFor(null));
+        foreach (var game in ownLadder)
+            expr = LinqExpression.OrElse(expr, LinqExpression.AndAlso(IsGame(game), RarityFor(game)));
+        return expr;
 
-        var matching = ScryfallQueryParser.RaritiesMatching(op, value);
-        if (matching.Count == 0)
-            return LinqExpression.Constant(false);
-
-        return matching
-            .Select(r => CallLike(prop, r))
-            .Aggregate(LinqExpression.OrElse);
+        LinqExpression RarityFor(CardGame? game)
+        {
+            if (RarityScale.IsPartial(game, op, value))
+                return CallLike(prop, $"%{RarityScale.Normalize(game, value)}%");
+            var any = RarityScale.Targets(game, op, value).Select(r => CallLike(prop, r)).Aggregate(LinqExpression.OrElse);
+            return op == ComparisonOp.NotEqual ? LinqExpression.Not(any) : any;
+        }
     }
 
     private static LinqExpression BuildColorExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)
@@ -580,6 +622,25 @@ public static class CollectionQueryBuilder
         return LinqExpression.Equal(
             LinqExpression.Property(param, nameof(CollectionCard.IsFoil)),
             LinqExpression.Constant(isFoil));
+    }
+
+    /// <summary><c>date:2024</c>, <c>date&gt;=2024-03</c>, <c>date&lt;2024-03-15</c> — the copy's acquisition date
+    /// (see <see cref="SearchValueRanges.DateBounds"/>). An unreadable date matches nothing.</summary>
+    private static LinqExpression BuildDateExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)
+    {
+        if (!SearchValueRanges.TryParseDateRange(value, out var start, out var end))
+            return LinqExpression.Constant(false);
+        var date = LinqExpression.Property(param, nameof(CollectionCard.DateAdded));
+        var (from, until) = SearchValueRanges.DateBounds(op, start, end);
+        LinqExpression inside = LinqExpression.Constant(true);
+        if (from is { } f)
+            inside = LinqExpression.GreaterThanOrEqual(date, LinqExpression.Constant(f));
+        if (until is { } u)
+        {
+            var below = LinqExpression.LessThan(date, LinqExpression.Constant(u));
+            inside = from is null ? below : LinqExpression.AndAlso(inside, below);
+        }
+        return op == ComparisonOp.NotEqual ? LinqExpression.Not(inside) : inside;
     }
 
     private static LinqExpression BuildLocationExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)
