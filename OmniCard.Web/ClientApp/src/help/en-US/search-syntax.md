@@ -12,9 +12,75 @@ The same language works in two kinds of search box:
 Most fields work in both. Fields about your own copies (tags, condition, location) only work in collection search, and the `order:` and `unique:` directives only work in card search. The tables below say which.
 
 > [!TIP]
-> Click the **Search syntax help** icon (**?**) at the right of a collection search box to see the fields for the game selected in the top bar, each with an example you can copy.
+> Click the **Search syntax help** icon (**?**) at the right of a collection search box to see the fields for the game selected in the top bar, each with an example you can copy. Or let the [query builder](help:search-syntax#query-builder) write the search for you.
 
 ![The search syntax help popover listing fields and examples](search-syntax-help-popover.png)
+
+## Suggestions as you type
+
+Every box that takes this language suggests as you type. Start a field name and it offers the fields that begin that way (`se` offers `set:`); after the colon it offers that field's values: sets, tags, languages, locations, conditions, `is:` flags and each game's own values.
+
+![Typing set:dom in the Collection search box lists Dominaria first, then other sets containing "dom"](search-autocomplete.png)
+
+- **Tab** completes the first suggestion (or the one you picked).
+- **↑** and **↓** pick a suggestion; **Enter** then completes it.
+- **Esc** hides the list.
+
+A plain **Enter**, without picking a suggestion, still runs the search as before, so typing a card name and pressing **Enter** works the same. Values with spaces are put in quotes for you.
+
+## Query builder
+
+Don't want to remember the syntax? Click the **Query builder** button at the right of a search box to build the search by clicking. It's on every box that takes this language: Collection, a location's page, Locations, a binder's Unplaced pool, the **Listings** tab, dashboard search widgets, tag rules, lane rules, the Scan page's validation box and a binder's foil rule.
+
+The builder shows your search as rows. Each row is one condition: a **Field**, an **Operator** and a **Value**.
+
+![The query builder with four conditions, the search text underneath and a preview of five matching cards](search-query-builder.png)
+
+- **Add condition** adds a row. **Add group** adds a group of rows inside the current one, for searches like "(goblins or elves) that are green".
+- **Match ALL of these** means every row must match (AND). Switch a group to **ANY** to let any one row match (OR).
+- **NOT** on a row or a group excludes the cards that match it.
+- The value box fits the field: set, tag, language and location lists, a date picker (by day, month or year), an amount for prices, color toggles for Magic, and a list of known values for each game's own fields. Some fields let you pick several values, which means "is any of them".
+- The arrows move a row or group up or down, and you can duplicate or remove it.
+- To move a row or group anywhere, including into or out of a group, drag it by its grip (the dotted handle at its left). A line shows where it will land; drop it on a group's **Add condition** bar to put it at the end of that group.
+
+Underneath, **Search text** shows the search as you build it, and **In plain words** says what it will find. You can also edit the search text directly, and the rows update to match. Rows with a problem, such as a missing value or a date that can't be read, say what's wrong.
+
+Opening the builder on a box that already has a search turns that search into rows, so you can change it. The fields offered follow the game selected in the top bar (or the game of the rule you're editing), and each box only offers the fields it understands. For example, tag rules leave out location, tags, prices and dates.
+
+**Apply** (or **Ctrl+Enter**) puts the search text into the box. It doesn't run the search: press **Enter** or the box's own button as usual.
+
+### Keyboard shortcuts
+
+These work on the row you're in. The keyboard button at the bottom of the builder lists them too.
+
+| Keys | What they do |
+|---|---|
+| **Alt+R** | Add a condition after this row (or at the end of this group). |
+| **Alt+G** | Add a group after this row (or at the end of this group). |
+| **Alt+↑** / **Alt+↓** | Move this row up or down. |
+| **Alt+C** | Duplicate this row. |
+| **Alt+Del** | Remove this row. |
+| **Alt+N** | Turn **NOT** on or off. |
+| **Alt+O** | Switch the group between **ALL** and **ANY**. |
+| **Ctrl+Enter** | Apply. |
+
+### Preview
+
+**Preview**, beside the rows (below them on a narrow screen), shows how many cards the search finds and the first few, updating a moment after you stop editing. It looks where the box looks: your collection (only the sites you can see), the location whose page you're on, your active listings on the **Listings** tab, or the game's card catalog for a binder's foil rule. Rule boxes (tag rules, lane rules, scan validation) preview against your collection. Fix any rows with problems first; the preview waits until the search can be read.
+
+### Templates, saved and recent searches
+
+The buttons along the top of the builder load a search into it, replacing what's there. Nothing changes in the box until you press **Apply**.
+
+![The Templates menu listing starter searches such as Worth $10 or more, Foils and Not Near Mint](search-query-templates.png)
+
+- **Templates** offers ready-made starting points, such as **Worth $10 or more**, **Foils**, **Not Near Mint** or **Added this month**. A box only offers the templates it can use, so the Listings tab offers **Listed on eBay** and Magic offers **Rare and up**.
+- **Saved** lists the searches you've saved, then those shared with everyone. Saved searches are kept per kind of box and per game, so a Listings search doesn't show up on the Collection page.
+- **Recent** lists the last 10 searches you applied in this kind of box for this game. **Clear recent searches** empties the list.
+- **Save search** keeps the current search under a name. Saving under a name you already use replaces that search. Administrators can tick **Share with everyone** to give every user the search; only administrators can change or delete shared searches.
+
+> [!TIP]
+> When an administrator corrects a set code, saved and recent searches are updated to match, so they keep finding the same cards.
 
 ## The basics
 
@@ -65,7 +131,7 @@ These fields work in collection search for every game.
 | set | `s`, `e`, `edition` | `set:dom` | Set code, exactly. |
 | cn | `number` | `cn:123` | Collector number, exactly. |
 | type | `t` | `t:creature` | Words in the card's type. |
-| rarity | `r` | `r:rare` | Rarity. Supports < > for Magic rarities. |
+| rarity | `r` | `r:rare` | Rarity. Supports < > (see **Rarity order** below). |
 | color | `c`, `id`, `ci`, `identity`, `commander` | `c:wu` | Magic colors (see below). |
 | condition | `cond` | `cond:nm` | Your copy's condition. |
 | lang | `language` | `lang:ja` | Your copy's language. |
@@ -74,13 +140,28 @@ These fields work in collection search for every game.
 | tag | `tags` | `tag:trade` | One of your tags on the card. |
 | is | `not` | `is:foil` | Flags on your copy (see below). |
 | foil | | `foil:true` | Foil (`true`) or non-foil (`false`). |
+| price | | `price>=5` | Your copy's market price. Supports < >. |
+| date | | `date>=2024-03` | The date your copy was added. Supports < >. |
 
 ### Details
 
-- **Rarity order.** For Magic, `r>=rare` finds rares and mythics, and `r<rare` finds commons and uncommons. The order is common, uncommon, rare, mythic. For other games, use the rarity name, for example `r:"super rare"`.
+- **Rarity order.** `r>=rare` finds rares and better, and `r<rare` the rarities below rare. Each game has its own order. See [Rarity order](#rarity-order).
 - **Language.** Use a code such as `en`, `ja`, `de`, `fr`, `it`, `es`, `pt`, `ko`, `ru`, `zhs` or `zht`. Magic's one-off languages work too, such as `lang:tlh` (Klingon), `lang:dw` (Dwarven) and `lang:qya` (Quenya). Many spellings also work, such as `lang:jp`, `lang:japanese` or `lang:klingon`. Cards with no language set count as English.
 - **Tags.** `tag:foo` matches any tag containing "foo". `tag=foo` matches the tag "foo" exactly. `-tag:foo` finds cards without it.
 - **Location.** `loc:binder` matches every location with "binder" in its name. Use `loc="Red Binder"` for one exact location.
+- **Price.** `price>=5` finds copies whose current market price is $5 or more, and `price<1` finds those under $1. Traded copies have no price. A search with `price` takes a little longer, because prices are looked up for every card it checks.
+- **Date added.** Give a day (`2024-03-15`), a month (`2024-03`) or a year (`2024`). `date:2024` finds copies added during 2024, `date>=2024-03` those added in March 2024 or later, and `date<2024` those added before 2024.
+
+### Rarity order
+
+| Game | Order (lowest first) | Short forms |
+|---|---|---|
+| Magic and games not listed | common, uncommon, rare, mythic | `c`, `u`, `r`, `m` (also `s` special, `b` bonus) |
+| Final Fantasy TCG | Common, Rare, Hero, Legend | `c`, `r`, `h`, `l` (also `s` Starter, `p` Promo) |
+| One Piece Card Game | C, UC, R, SR, SEC | The words work too, for example `r>="super rare"` or `r:leader`. |
+| Riftbound | Common, Uncommon, Rare, Epic, Showcase | |
+
+Rarities outside the order, such as Final Fantasy's Starter and Promo, are found by name (`r:promo`) but never by `<` or `>`. `r!=hero` finds every rarity except Hero, including those. With **All Games** selected, each game's cards follow that game's order. `r:` with a word of three or more letters also finds rarities that contain it, for example `r:holo` finds Pokémon's Holo Rare and Shiny Holo Rare.
 
 ### is: flags
 
@@ -110,9 +191,6 @@ Colors use the letters W (white), U (blue), B (black), R (red) and G (green), or
 
 When Magic is selected in the top bar, `id:` (also `ci:`, `identity:`, `commander:`) searches **color identity** instead, so `t:land id:multi` finds lands whose identity has two or more colors. It takes the same values as `c:`, plus a number for how many colors, for example `id>=3`. With other games or **All Games** selected, `id:` behaves the same as `c:`.
 
-> [!NOTE]
-> The **price** and **date** fields appear in the help list but don't filter your collection yet. To find your most valuable cards, sort the list by the **Market** column instead.
-
 ## Magic: The Gathering
 
 ### Extra fields in collection search
@@ -130,7 +208,7 @@ When Magic is selected in the top bar, collection search also understands these 
 
 For `cmc`, use `-cmc:3` rather than `cmc!=3`.
 
-Collection search for Magic also understands the card search fields below, such as `pow>=5`, `kw:flying`, `f:modern` or `usd<1`. They describe the printing you own. A few keep their collection meaning: `c` uses the **Magic colors** rules above and `id` is color identity, `lang` is your copy's language, and `date` isn't available (use `year` for the printing's release year).
+Collection search for Magic also understands the card search fields below, such as `pow>=5`, `kw:flying`, `f:modern` or `usd<1`. They describe the printing you own. A few keep their collection meaning: `c` uses the **Magic colors** rules above and `id` is color identity, `lang` is your copy's language, and `date` is the date your copy was added (use `year` for the printing's release year).
 
 ### Card search (full Scryfall syntax)
 
@@ -256,13 +334,19 @@ In card search, `set:` matches the set code or set name, and `cn:` supports < >.
 
 | Field | Short forms | Example | What it matches |
 |---|---|---|---|
-| element | `e`, `el` | `element:fire` | Element. |
+| element | `e`, `el`, `c`, `color` | `element:fire` | Element. |
 | cost | | `cost>=5` | Casting cost. Supports < >. |
 | power | `pow` | `power>=8000` | Power. Supports < >. |
 | job | | `job:warrior` | Job. |
 | category | `cat` | `category:vii` | Category, for example VII or XIV. |
 
 Element shorthands: `f` Fire, `i` Ice, `l` Lightning, `w` Water, `wi` Wind, `ea` Earth, `li` Light, `d` Dark. So `e:f` finds Fire cards.
+
+- **Several elements.** `e:fire` finds every card with Fire among its elements, including Fire and Earth cards. `e=fire` finds only cards whose one element is Fire, and `e="fire,earth"` cards that are exactly Fire and Earth. `e:light` finds Light cards, not Lightning ones.
+- **Category** works the same way: `category:vi` finds VI cards, including cards that are VI and DFF, but not VII or XVI.
+- **Numbers.** `cost:1` finds cost 1 only, not 10, and `power:1000` finds 1000, not 10000.
+- **Rarity** follows Common, Rare, Hero, Legend: `r<hero` finds Commons and Rares, and `r>=h` finds Heroes and Legends.
+- **Colors.** Final Fantasy cards have elements instead of colors, so `c:` and `color:` search elements: `c:fire` is the same as `e:fire`.
 
 > [!WARNING]
 > In Final Fantasy TCG, `e:` means element, not set. Use `s:` or `set:` to search by set.
@@ -320,6 +404,7 @@ Select a single game for the full set of short forms.
 | `tag:trade or tag:sell` | Cards tagged trade or sell. |
 | `lang:ja is:foil` | Japanese foil copies. |
 | `set:dom -cond:nm` | Dominaria cards that aren't Near Mint. |
+| `price>=10 date>=2025` | Copies worth $10 or more that you added in 2025 or later. |
 | `o:"draw a card" t:instant` | Instants that draw a card (Magic). |
 | `e:f cost>=5` | Fire cards costing 5 or more (Final Fantasy TCG). |
 | `hp>=200 stage:basic` | Basic Pokémon with 200+ HP. |

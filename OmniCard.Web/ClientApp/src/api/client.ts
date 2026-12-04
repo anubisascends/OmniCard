@@ -133,6 +133,10 @@ import type {
   LabelDataRequest,
   LabelDataDto,
   SearchSchemaDto,
+  SearchContext,
+  SearchParseResultDto,
+  SavedSearchDto,
+  SavedSearchListDto,
   TagRuleDto,
   TagRuleInput,
   TagRulePreviewDto,
@@ -411,7 +415,29 @@ export const api = {
   games: () => request<GameDto[]>('/api/meta/games'),
   components: () => request<ComponentDto[]>('/api/meta/components'),
   permissionCatalog: () => request<PermissionCatalogDto>('/api/meta/permissions'),
-  searchFields: (game?: string) => request<SearchSchemaDto>(`/api/meta/search-fields${qs({ game })}`),
+  searchFields: (game?: string, context?: SearchContext) =>
+    request<SearchSchemaDto>(`/api/meta/search-fields${qs({ game, context })}`),
+  /** Parse search text into a tree with the search's own parser (the query builder reads queries back with it). */
+  searchParse: (game: string | undefined, context: SearchContext, query: string) =>
+    request<SearchParseResultDto>('/api/search/parse', {
+      method: 'POST',
+      body: JSON.stringify({ game, context, query }),
+    }),
+  /** The query builder's named (own + shared) and recent searches for a search box kind + game. */
+  savedSearches: (context: SearchContext, game?: string) =>
+    request<SavedSearchListDto>(`/api/saved-searches${qs({ context, game })}`),
+  /** Save a search by name (same name = replace); `shared` is for administrators. */
+  savedSearchSave: (body: { name: string; query: string; context: SearchContext; game?: string; shared: boolean }) =>
+    request<SavedSearchDto>('/api/saved-searches', { method: 'POST', body: JSON.stringify(body) }),
+  savedSearchDelete: (id: number) => request<void>(`/api/saved-searches/${id}`, { method: 'DELETE' }),
+  /** Remember a search the user just applied from the query builder. */
+  recentSearchRecord: (context: SearchContext, game: string | undefined, query: string) =>
+    request<void>('/api/saved-searches/recent', { method: 'POST', body: JSON.stringify({ context, game, query }) }),
+  recentSearchClear: (context: SearchContext, game?: string) =>
+    request<void>(`/api/saved-searches/recent${qs({ context, game })}`, { method: 'DELETE' }),
+  /** Suggested values for a search field (owned rarities, lane names, a game field's catalog values). */
+  searchValues: (game: string | undefined, field: string) =>
+    request<string[]>(`/api/search/values${qs({ game, field })}`),
   /** Languages an owned copy of each game can be tagged with, keyed by game id. */
   cardLanguages: () => request<Record<string, string[]>>('/api/meta/card-languages'),
   /** Languages each game's catalog can hold rows in (what catalog search can filter by), keyed by game id. */

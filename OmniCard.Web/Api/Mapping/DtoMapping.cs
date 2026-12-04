@@ -34,7 +34,12 @@ public static class DtoMapping
             SearchFieldKind.Core => "core",
             SearchFieldKind.GameSpecific => "game",
             _ => "special",
-        });
+        })
+    {
+        Ops = f.SupportedOps.Select(Services.Search.SearchContexts.OpToken).ToList(),
+        ValueKind = char.ToLowerInvariant(f.EffectiveValueKind.ToString()[0]) + f.EffectiveValueKind.ToString()[1..],
+        Choices = f.EffectiveChoices,
+    };
 
     public static string ContainerTypeDisplay(ContainerType type) => type switch
     {

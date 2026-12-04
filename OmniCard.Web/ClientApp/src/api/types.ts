@@ -29,11 +29,83 @@ export interface SearchFieldDto {
   description: string;
   example: string;
   kind: 'core' | 'game' | 'special';
+  /** Operator tokens the field accepts (":", "=", "!=", "<", ">", "<=", ">="). */
+  ops: string[];
+  /** The value editor the query builder shows. */
+  valueKind: SearchValueKind;
+  /** Known values for a pick-list field (formats, conditions, is: flags…). */
+  choices: string[];
+  /** Only understood outside any group (Sales ▸ Listings' channel:/status:). */
+  topLevelOnly: boolean;
 }
+
+export type SearchValueKind =
+  | 'text'
+  | 'number'
+  | 'money'
+  | 'date'
+  | 'choice'
+  | 'flag'
+  | 'boolean'
+  | 'set'
+  | 'rarity'
+  | 'color'
+  | 'condition'
+  | 'language'
+  | 'location'
+  | 'tag';
+
+/** Which search bar a query is for — each understands a different set of fields. */
+export type SearchContext = 'collection' | 'listings' | 'tagRule' | 'laneRule' | 'scanValidation' | 'catalog';
 
 export interface SearchSchemaDto {
   game: string; // enum name, or "all" for the core schema
   fields: SearchFieldDto[];
+  context: SearchContext;
+  /** Rule bars: an unknown field is an error, not a name search. */
+  strict: boolean;
+}
+
+/** A parsed search: `field` (field/op/value/negated), `and`/`or` (children) or `not` (one child). */
+export interface SearchNodeDto {
+  kind: 'field' | 'and' | 'or' | 'not';
+  field?: string | null;
+  op?: string | null;
+  value?: string | null;
+  negated: boolean;
+  children?: SearchNodeDto[] | null;
+}
+
+/** A named search kept for the query builder (`game` is a game id or "all"). */
+export interface SavedSearchDto {
+  id: number;
+  name: string;
+  query: string;
+  context: SearchContext;
+  game: string;
+  /** Shared by an administrator with everyone. */
+  shared: boolean;
+  /** The user may rename / delete it (their own; shared ones: administrators). */
+  canEdit: boolean;
+  updatedAt: string;
+}
+
+/** One of the user's recent query-builder searches. */
+export interface RecentSearchDto {
+  id: number;
+  query: string;
+  usedAt: string;
+}
+
+export interface SavedSearchListDto {
+  saved: SavedSearchDto[];
+  recent: RecentSearchDto[];
+}
+
+export interface SearchParseResultDto {
+  tree: SearchNodeDto | null;
+  /** The bar's own complaints (rule bars only; server text). */
+  issues: string[];
 }
 
 export interface CardDto {

@@ -16,7 +16,8 @@ public static class CardAttributeExtractor
             CardGame.Riftbound => (match.Source as RiftboundCard)?.Domain,
             CardGame.Pokemon => (match.Source as TcgCsvCard)?.CardType,
             CardGame.YuGiOh => (match.Source as TcgCsvCard)?.CardType,
-            CardGame.FinalFantasy => (match.Source as TcgCsvCard)?.CardType,
+            // FFTCG's colour is its element ("Fire", "Earth;Fire"), not its card type.
+            CardGame.FinalFantasy => TcgCsvAttribute(match.Source as TcgCsvCard, "Element"),
             CardGame.Cyberpunk => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
             CardGame.Lorcana => TcgCsvAttribute(match.Source as TcgCsvCard, "InkType"),
             _ => null
