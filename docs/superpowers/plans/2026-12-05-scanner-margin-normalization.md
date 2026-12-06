@@ -127,7 +127,15 @@ What to ship instead, in order of preference:
 2. **The settings table above** in the Help topic, with screenshots. It always works, and survives software version changes.
 3. Sanitized backups only as a last resort, re-exported from a clean install (no cached batches, generic output folder) and labelled as replacing all settings.
 
-Downloads are served as static files (e.g. `wwwroot/downloads/scanner-settings/`), linked from the built-in profile and the Help topic. Update `THIRD-PARTY-NOTICES.txt` if a vendor file format needs a note.
+Downloads are served as static files from `wwwroot/downloads/scanner-settings/`, linked from the built-in profile and the Help topic. The default `UseStaticFiles` in `Program.cs` won't serve unknown extensions, so map `.pav`/`.cot` to `application/octet-stream` (a `FileExtensionContentTypeProvider` on that path only) and send them as attachments. They are public by design: no sign-in needed. Update `THIRD-PARTY-NOTICES.txt` if a vendor file format needs a note. `.gitattributes` marks `*.pav`/`*.cot` binary.
+
+**Shipped so far:**
+
+- `OmniCard_fi-8170_TCG_Default.pav` (2026-12-06): the PaperStream IP driver's single-profile export of "TCG Default" (driver 3.40.2, fi-8170).
+  - It was cleaned with two same-length text swaps (24 bytes): driver setting 41112, a folder path, changed from the owner's OneDrive Documents folder to `C:\Users\Public\Documents\Scanner`, and "Richo" → "Ricoh" in the description.
+  - Test-imported successfully by the owner.
+  - Import it via PaperStream IP's profile import.
+- RS40: still needed; CaptureOnTouch's full backup is not suitable (see above).
 
 ## Auto-detecting the margin (safety net)
 
@@ -177,4 +185,5 @@ The region overlay is also a useful debugging tool on its own: an admin "show OC
 - [x] **Sample scans:** 75 paired Ricoh + RS40 scans committed 2026-12-06 (Lorcana, MTG, Riftbound, FFTCG and more; no Yu-Gi-Oh! seen in the spot checks, so a few Yu-Gi-Oh! pairs would still help, since its card size differs).
 - [x] **Where the margin lives:** scanner profiles, with built-in Verified profiles for the fi-8170 and RS40 (decided 2026-12-06).
 - [ ] **Decide whether a site default is wanted** (the per-site step in the profile order).
-- [ ] **Clean settings exports** for download: single-profile exports, or backups re-made from a clean install, with no cached scans and a generic output folder (see "Downloadable settings files"). Not needed for phase 1.
+- [x] **fi-8170 settings export:** cleaned single-profile `.pav`, test-imported (2026-12-06).
+- [ ] **RS40 settings export:** a CaptureOnTouch export of only the "TCG Cards" job, or a backup re-made from a clean install with a generic save folder. Not needed for phase 1.
