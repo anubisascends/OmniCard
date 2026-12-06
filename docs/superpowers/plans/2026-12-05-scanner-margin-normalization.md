@@ -202,7 +202,7 @@ and the built-in `ScannerCalibrationProfiles` (`OmniCard.Shared/Scanning`); the 
 ## Phases
 
 1. **Normalization step + built-in profiles** (done 2026-12-06, see above): built-in Verified fi-8170 + RS40 profiles, one admin default, settings downloads, Settings card.
-2. **Scanner profiles everywhere:** admin CRUD (copy from built-in), user preference, Scan page picker, per-folder profile, **a default per site** (decided 2026-12-06). Order: scan's own choice → folder → user → site → admin default.
+2. **Scanner profiles everywhere** (done 2026-12-06): custom profiles (copy, edit, delete; admin), the Scan page **Scanner** picker remembered per user (`scan.scanner` preference), a scanner per watched folder (snapshotted on `ScanBatch.ScannerProfileId`; Save-as-batch images keep theirs on `ScanBatchItem.ScannerProfileId`, migration `AddScanBatchScannerProfile`), and **a default per site** keyed by the destination location's site. Order: the scan's own choice (picker / folder / item) → site of the destination location → overall default → fi-8170. The user preference *is* the picker, so it sits above the site: a user who scans at two sites leaves it on Automatic.
 3. **Auto-detect + disagreement warning.**
 4. **Calibration screen + OCR region overlay.**
 5. **Help topic** (Scanning ▸ Scanner setup) and the README section on scanner settings; i18n strings.

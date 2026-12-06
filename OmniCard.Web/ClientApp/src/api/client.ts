@@ -121,6 +121,8 @@ import type {
   ScanBatchSummaryDto,
   ScanFolderSettingsDto,
   ScanFolderSettingsResponse,
+  ScannerProfileDto,
+  ScannerProfileSaveRequest,
   ScannerProfilesResponse,
   AuditCommitResultDto,
   ScanMatchDto,
@@ -1227,15 +1229,25 @@ export const api = {
 
   // Scan (server-side image matching)
   /** `language` is the scan session's card language (blank = auto: read off the card / taken from
-   * the matched printing). `scanner` is the scanner profile the image came from (blank = the default;
-   * `reference` for webcam / photo captures, already in the reference layout). */
-  scanMatch: async (image: File, game: string, isFoil: boolean, sets?: string[], language?: string, scanner?: string) => {
+   * the matched printing). `scanner` is the scanner profile the image came from (blank = the default of
+   * `locationId`'s site, else the overall default; `reference` for webcam / photo captures, already in the
+   * reference layout). */
+  scanMatch: async (
+    image: File,
+    game: string,
+    isFoil: boolean,
+    sets?: string[],
+    language?: string,
+    scanner?: string,
+    locationId?: number | null,
+  ) => {
     const form = new FormData();
     form.append('image', image);
     form.append('game', game);
     form.append('isFoil', String(isFoil));
     if (language) form.append('language', language);
     if (scanner) form.append('scanner', scanner);
+    if (locationId) form.append('locationId', String(locationId));
     // One `set` entry per chosen art-fallback set; the server unions them.
     for (const s of sets ?? []) if (s) form.append('set', s);
     const res = await fetch('/api/scan/match', {
@@ -1429,6 +1441,24 @@ export const api = {
   /** Admin only. */
   scannerProfileSetDefault: (profileId: string) =>
     request<void>('/api/scan/scanner-profiles/default', { method: 'PUT', body: JSON.stringify({ profileId }) }),
+  /** Admin only. A null profile clears the site's own default. */
+  scannerProfileSetSiteDefault: (siteId: number, profileId: string | null) =>
+    request<void>(`/api/scan/scanner-profiles/sites/${siteId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ profileId }),
+    }),
+  /** Admin only. */
+  scannerProfileCreate: (body: ScannerProfileSaveRequest) =>
+    request<ScannerProfileDto>('/api/scan/scanner-profiles', { method: 'POST', body: JSON.stringify(body) }),
+  /** Admin only; custom profiles only. */
+  scannerProfileUpdate: (id: string, body: ScannerProfileSaveRequest) =>
+    request<ScannerProfileDto>(`/api/scan/scanner-profiles/${encodeURIComponent(id)}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  /** Admin only; custom profiles only. */
+  scannerProfileDelete: (id: string) =>
+    request<void>(`/api/scan/scanner-profiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   scanFolderSettingsUpdate: (body: ScanFolderSettingsDto) =>
     request<void>('/api/settings/scan-folders', { method: 'PUT', body: JSON.stringify(body) }),
 

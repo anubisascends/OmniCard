@@ -1443,6 +1443,8 @@ export interface ScanBatchUploadItem {
   sequence: number;
   match?: ScanMatchDto | null;
   props: ScanBatchItemEdit;
+  /** The scanner profile the image came from (`reference` for captures); null = the default. */
+  scanner?: string | null;
 }
 
 /** A saved batch, released for review: `items` scans, `duplicates` exact copies set aside. */
@@ -1469,6 +1471,8 @@ export interface ScanFolderConfigDto {
   language?: string | null;
   setCodes: string[];
   defaultContainerId?: number | null;
+  /** The scanner saving into this folder; null = the default. */
+  scannerProfileId?: string | null;
 }
 
 export interface ScanFolderSettingsDto {
@@ -1513,11 +1517,47 @@ export interface ScannerProfileDto {
   settings: ScannerSettingLineDto[];
   /** The scanner-software settings file to import, when there is one. */
   settingsDownloadUrl: string | null;
+  calibration: ScannerCalibrationDto;
+}
+
+/** A per-channel colour curve: output levels at inputs 0, 16 … 240, 255 (17 each). */
+export interface ToneCurveDto {
+  red: number[];
+  green: number[];
+  blue: number[];
+}
+
+/** How a scanner frames a card. Only `isReference` counts when it's true. */
+export interface ScannerCalibrationDto {
+  isReference: boolean;
+  centerOffsetXMm: number;
+  centerOffsetYMm: number;
+  stretchX: number;
+  stretchY: number;
+  defaultDpi: number;
+  minCoverage: number;
+  maxCoverage: number;
+  tone: ToneCurveDto | null;
+}
+
+/** A site's own default scanner. */
+export interface ScannerSiteDefaultDto {
+  siteId: number;
+  profileId: string;
 }
 
 export interface ScannerProfilesResponse {
   profiles: ScannerProfileDto[];
   defaultProfileId: string;
+  siteDefaults: ScannerSiteDefaultDto[];
+}
+
+/** Creates or replaces a custom scanner profile (admin). */
+export interface ScannerProfileSaveRequest {
+  name: string;
+  software: string | null;
+  calibration: ScannerCalibrationDto;
+  settings: ScannerSettingLineDto[];
 }
 
 // --- eBay ---

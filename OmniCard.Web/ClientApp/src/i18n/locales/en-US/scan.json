@@ -36,7 +36,10 @@
       "seedHint": "Game / sets / language / condition / foil above seed each new scan; edit any card (or several at once) below before committing.",
       "language": "Card language",
       "languageAuto": "Auto (detect)",
-      "languageHelp": "Auto reads the language printed on MTG and Yu-Gi-Oh! cards; otherwise pick the language of the cards you’re scanning."
+      "languageHelp": "Auto reads the language printed on MTG and Yu-Gi-Oh! cards; otherwise pick the language of the cards you’re scanning.",
+      "scanner": "Scanner",
+      "scannerAutomatic": "Automatic ({{name}})",
+      "scannerHelp": "The scanner your image files come from, so OmniCard can line its scans up with the card. Automatic uses the scanner set for the destination location's site, else the default. Webcam and phone pictures don't use this."
     },
     "commit": {
       "addToLocation": "Add to location…",

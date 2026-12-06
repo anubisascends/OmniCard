@@ -61,6 +61,10 @@ public class ScanBatch
     public string? SetCodes { get; set; }
     public int? DefaultContainerId { get; set; }
 
+    /// <summary>The scanner profile the watched folder names for its scans (a snapshot, like the settings
+    /// above); null = the default of <see cref="DefaultContainerId"/>'s site, else the overall default.</summary>
+    public string? ScannerProfileId { get; set; }
+
     // Claim (one reviewer at a time)
     public int? ClaimedByUserId { get; set; }
     public string? ClaimedByName { get; set; }
@@ -106,6 +110,11 @@ public class ScanBatchItem
 
     /// <summary>A browser-renderable JPEG preview for TIFF scans; null when the stored file is fine.</summary>
     public string? PreviewFileName { get; set; }
+
+    /// <summary>The scanner profile this image came from when it differs per image (a batch saved from the
+    /// Scan page: webcam captures are already in the reference layout, uploads name their scanner). Wins
+    /// over the batch's <see cref="ScanBatch.ScannerProfileId"/>.</summary>
+    public string? ScannerProfileId { get; set; }
 
     public ScanBatchItemStatus Status { get; set; }
     public ScanBatchItemState State { get; set; }

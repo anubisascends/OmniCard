@@ -305,6 +305,7 @@ public class OmniCardDbContext : DbContext
             e.Property(b => b.FolderKey).IsRequired().HasMaxLength(260);
             e.Property(b => b.Condition).HasMaxLength(16);
             e.Property(b => b.Language).HasMaxLength(16);
+            e.Property(b => b.ScannerProfileId).HasMaxLength(64);
             e.Property(b => b.ClaimedByName).HasMaxLength(200);
             e.Ignore(b => b.IsOpen);
             e.Ignore(b => b.SetCodeList);
@@ -324,6 +325,7 @@ public class OmniCardDbContext : DbContext
             e.Property(i => i.OriginalFileName).IsRequired().HasMaxLength(260);
             e.Property(i => i.StoredFileName).IsRequired().HasMaxLength(260);
             e.Property(i => i.PreviewFileName).HasMaxLength(260);
+            e.Property(i => i.ScannerProfileId).HasMaxLength(64);
             e.Property(i => i.ProcessedPath).HasMaxLength(1024);
             e.Property(i => i.Condition).HasMaxLength(16);
             e.Property(i => i.Language).HasMaxLength(16);

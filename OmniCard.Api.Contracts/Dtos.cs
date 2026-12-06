@@ -1950,6 +1950,9 @@ public sealed record ScanBatchUploadItem
     public int Sequence { get; init; }
     public ScanMatchDto? Match { get; init; }
     public ScanBatchItemEdit Props { get; init; } = new();
+    /// <summary>The scanner profile the image came from (<c>reference</c> for webcam / photo captures);
+    /// null = the default. Used when the image still has to be matched.</summary>
+    public string? Scanner { get; init; }
 }
 
 /// <summary>Whether an uploaded scan was set aside as an exact copy of one already in a batch.</summary>
@@ -1982,6 +1985,8 @@ public sealed record ScanFolderConfigDto
     public string? Language { get; init; }
     public IReadOnlyList<string> SetCodes { get; init; } = [];
     public int? DefaultContainerId { get; init; }
+    /// <summary>The scanner saving into this folder (a scanner profile id); null = the default.</summary>
+    public string? ScannerProfileId { get; init; }
 }
 
 /// <summary>Live state of one game's watched folder: whether it exists, whether the app can move files
@@ -2004,12 +2009,45 @@ public sealed record ScannerProfileDto(
     bool Verified,
     bool IsReference,
     IReadOnlyList<ScannerSettingLineDto> Settings,
-    string? SettingsDownloadUrl);
+    string? SettingsDownloadUrl,
+    ScannerCalibrationDto Calibration);
 
-/// <summary>Every scanner profile, and the one used when nothing more specific is chosen.</summary>
-public sealed record ScannerProfilesResponse(IReadOnlyList<ScannerProfileDto> Profiles, string DefaultProfileId);
+/// <summary>A per-channel colour curve: output levels at inputs 0, 16 … 240, 255 (17 each).</summary>
+public sealed record ToneCurveDto(int[] Red, int[] Green, int[] Blue);
+
+/// <summary>How a scanner frames a card (see the server's <c>ScannerCalibration</c>). Ignored but for
+/// <see cref="IsReference"/> when that's true.</summary>
+public sealed record ScannerCalibrationDto(
+    bool IsReference,
+    double CenterOffsetXMm,
+    double CenterOffsetYMm,
+    double StretchX,
+    double StretchY,
+    int DefaultDpi,
+    double MinCoverage,
+    double MaxCoverage,
+    ToneCurveDto? Tone);
+
+/// <summary>A site's own default scanner.</summary>
+public sealed record ScannerSiteDefaultDto(int SiteId, string ProfileId);
+
+/// <summary>Every scanner profile, the overall default and the sites that have their own.</summary>
+public sealed record ScannerProfilesResponse(
+    IReadOnlyList<ScannerProfileDto> Profiles,
+    string DefaultProfileId,
+    IReadOnlyList<ScannerSiteDefaultDto> SiteDefaults);
 
 public sealed record ScannerProfileDefaultRequest(string ProfileId);
+
+/// <summary>A site's default scanner; null/blank = use the overall default.</summary>
+public sealed record ScannerSiteDefaultRequest(string? ProfileId);
+
+/// <summary>Creates or replaces a custom scanner profile (admin).</summary>
+public sealed record ScannerProfileSaveRequest(
+    string Name,
+    string? Software,
+    ScannerCalibrationDto Calibration,
+    IReadOnlyList<ScannerSettingLineDto>? Settings);
 
 // --- Auth ---
 

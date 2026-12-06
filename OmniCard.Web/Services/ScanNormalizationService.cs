@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using OmniCard.Data;
 using OmniCard.Imaging.Scanning;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Scanning;
@@ -11,27 +13,30 @@ public interface IScanNormalizer
     /// <summary>
     /// <paramref name="profileId"/> is the scanner profile the scan came from:
     /// <see cref="ScannerCalibrationProfiles.ReferenceId"/> for images already in the reference layout
-    /// (webcam / photo captures), null for the default profile. Never throws for a bad image or an unknown
-    /// profile: the input comes back unchanged (<see cref="NormalizedScan.Applied"/> false).
+    /// (webcam / photo captures), null for the default. The default is the scanner of the site that
+    /// <paramref name="locationId"/> (where the cards are going) belongs to, else the overall default. Never
+    /// throws for a bad image or an unknown profile: the input comes back unchanged
+    /// (<see cref="NormalizedScan.Applied"/> false).
     /// </summary>
-    NormalizedScan Normalize(byte[] image, CardGame game, string? profileId);
+    NormalizedScan Normalize(byte[] image, CardGame game, string? profileId, int? locationId = null);
 }
 
 /// <summary>
 /// <see cref="IScanNormalizer"/> over <see cref="ScanNormalizer"/>: resolves the scanner profile (the one
-/// asked for, else the admin's default) and logs what was done, so a scan that matched badly can be traced
-/// to its framing.
+/// asked for, else the default of the destination's site, else the overall default) and logs what was
+/// done, so a scan that matched badly can be traced to its framing.
 /// </summary>
 public sealed class ScanNormalizationService(
     IScannerCalibrationSettingsService settings,
-    ILogger<ScanNormalizationService> logger) : IScanNormalizer
+    ILogger<ScanNormalizationService> logger,
+    IDbContextFactory<OmniCardDbContext>? dbFactory = null) : IScanNormalizer
 {
-    public NormalizedScan Normalize(byte[] image, CardGame game, string? profileId)
+    public NormalizedScan Normalize(byte[] image, CardGame game, string? profileId, int? locationId = null)
     {
         if (string.Equals(profileId, ScannerCalibrationProfiles.ReferenceId, StringComparison.OrdinalIgnoreCase))
             return new(image, false, "reference layout (capture)");
 
-        var profile = Resolve(profileId);
+        var profile = Resolve(profileId, SiteOf(locationId));
         try
         {
             var result = ScanNormalizer.Normalize(image, game, profile.Calibration);
@@ -49,13 +54,20 @@ public sealed class ScanNormalizationService(
         }
     }
 
-    /// <summary>The profile asked for, else the default one.</summary>
-    internal ScannerCalibrationProfile Resolve(string? profileId)
+    /// <summary>The profile asked for, else the site's default, else the overall default.</summary>
+    internal ScannerCalibrationProfile Resolve(string? profileId, int? siteId = null)
     {
         if (settings.Find(profileId) is { } asked)
             return asked;
         if (!string.IsNullOrWhiteSpace(profileId))
             logger.LogWarning("Unknown scanner profile {Profile}; using the default", profileId);
-        return settings.Find(settings.Get().DefaultProfileId) ?? ScannerCalibrationProfiles.Fi8170;
+        return settings.DefaultFor(siteId);
+    }
+
+    private int? SiteOf(int? locationId)
+    {
+        if (locationId is not > 0 || dbFactory is null) return null;
+        using var db = dbFactory.CreateDbContext();
+        return db.StorageContainers.Where(c => c.Id == locationId).Select(c => (int?)c.SiteId).FirstOrDefault();
     }
 }

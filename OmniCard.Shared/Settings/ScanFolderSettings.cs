@@ -54,4 +54,7 @@ public sealed class ScanFolderConfig
     public List<string> SetCodes { get; set; } = [];
     /// <summary>Storage location pre-selected when a batch is committed.</summary>
     public int? DefaultContainerId { get; set; }
+    /// <summary>The scanner profile of the scanner saving into this folder; null = the default of the
+    /// default location's site, else the overall default.</summary>
+    public string? ScannerProfileId { get; set; }
 }

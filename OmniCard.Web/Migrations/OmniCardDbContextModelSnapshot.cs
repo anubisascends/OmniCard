@@ -1373,6 +1373,10 @@ namespace OmniCard.Web.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<string>("ScannerProfileId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<string>("SetCodes")
                         .HasColumnType("nvarchar(max)");
 
@@ -1466,6 +1470,10 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<int>("ScanBatchId")
                         .HasColumnType("int");
+
+                    b.Property<string>("ScannerProfileId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<int>("Sequence")
                         .HasColumnType("int");

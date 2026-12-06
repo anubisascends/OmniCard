@@ -105,6 +105,17 @@ public sealed class ScanBatchUploadServiceTests : IDisposable
     }
 
     [Fact]
+    public void AddItem_KeepsTheScannerTheImageCameFrom()
+    {
+        var id = Start();
+
+        Add(id, [1, 2, 3], Item(1) with { Scanner = " reference " });
+        Add(id, [4, 5, 6], Item(2));
+
+        Assert.Equal(["reference", null], Items(id).Select(i => i.ScannerProfileId));
+    }
+
+    [Fact]
     public void AddItem_WithBrowserMatch_KeepsMatchAndEdits()
     {
         var id = Start();

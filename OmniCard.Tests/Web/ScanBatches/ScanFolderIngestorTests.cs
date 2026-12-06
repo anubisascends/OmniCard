@@ -23,7 +23,7 @@ public sealed class ScanFolderIngestorTests : IDisposable
         {
             Enabled = true,
             QuietPeriodSeconds = 90,
-            Folders = [new() { Game = CardGame.Mtg, Path = _mtg, IsFoil = true, Condition = "LP", Language = "ja", SetCodes = ["neo", "dmu"], DefaultContainerId = 3 }],
+            Folders = [new() { Game = CardGame.Mtg, Path = _mtg, IsFoil = true, Condition = "LP", Language = "ja", SetCodes = ["neo", "dmu"], DefaultContainerId = 3, ScannerProfileId = "rs40" }],
         };
     }
 
@@ -129,6 +129,7 @@ public sealed class ScanFolderIngestorTests : IDisposable
         Assert.Equal("ja", batch.Language);
         Assert.Equal(["neo", "dmu"], batch.SetCodeList);
         Assert.Equal(3, batch.DefaultContainerId);
+        Assert.Equal("rs40", batch.ScannerProfileId);
 
         using var db = _f.Db();
         var items = db.ScanBatchItems.OrderBy(i => i.Sequence).ToList();

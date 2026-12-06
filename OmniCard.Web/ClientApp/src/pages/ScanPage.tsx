@@ -111,6 +111,7 @@ import { Kbd } from '../components/Kbd';
 import { SetMultiSelect } from '../components/SetMultiSelect';
 import { LONG_PRESS_SX, useIsPhone, useLongPress } from '../lib/responsive';
 import { useUserPreference } from '../lib/userPreferences';
+import { ScannerSelect, defaultScannerFor, useScannerProfiles } from '../components/ScannerSelect';
 
 import { SelectField } from '../components/SelectField';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -139,9 +140,10 @@ interface ScanItem extends ItemProps {
   previewUrl: string;
   /** The local image (uploads only; a background-batch item's image lives on the server). */
   file?: File;
-  /** A webcam / phone-photo capture: already padded into the reference scan layout, so the server must
-   * not normalize it for a scanner profile. */
-  captured?: boolean;
+  /** The scanner profile the image came from: `reference` for webcam / phone-photo captures (already
+   * padded into the reference scan layout), else the Scanner picked when it was added; unset = the default
+   * for the destination's site. */
+  scanner?: string;
   /** The server-side item id when this scan belongs to a background batch. */
   batchItemId?: number;
   status: ItemStatus;
@@ -388,6 +390,7 @@ function toUploadItem(it: ScanItem, sequence: number): ScanBatchUploadItem {
     sequence,
     match: it.status === 'done' && it.match ? { ...it.match, scanPreviewDataUri: null } : null,
     props: batchProps(it, 0),
+    scanner: it.scanner ?? null,
   };
 }
 
@@ -841,6 +844,13 @@ const holdEnterPace = (ms: unknown): number => {
 function useScanReviewPrefs() {
   return useUserPreference<ScanReviewPrefs>(SCAN_REVIEW_PREF, SCAN_REVIEW_DEFAULTS);
 }
+
+/** The scanner the signed-in user scans with (Scanner on the Scan page); '' = the site's default. */
+interface ScanScannerPrefs {
+  profileId: string;
+}
+const SCAN_SCANNER_PREF = 'scan.scanner';
+const SCAN_SCANNER_DEFAULTS: ScanScannerPrefs = { profileId: '' };
 
 /** Card proportions, used to reserve an image's width before it has loaded. */
 const CARD_ASPECT = '63 / 88';
@@ -2288,6 +2298,18 @@ export function ScanPage({
   const setsQuery = useQuery({ queryKey: ['sets', game], queryFn: () => api.sets(game), enabled: !!game });
   // Intake buys into the admin's location, so it never picks one (and intake staff may not see locations).
   const locations = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations(), enabled: !intake });
+  // The scanner new images come from: the user's pick, else the default of the destination's site.
+  const [scannerPrefs, setScannerPrefs] = useUserPreference<ScanScannerPrefs>(SCAN_SCANNER_PREF, SCAN_SCANNER_DEFAULTS);
+  const scannerProfiles = useScannerProfiles();
+  const scannerId =
+    typeof scannerPrefs.profileId === 'string' &&
+    scannerProfiles.data?.profiles.some((p) => p.id === scannerPrefs.profileId)
+      ? scannerPrefs.profileId
+      : '';
+  const defaultScanner = defaultScannerFor(
+    scannerProfiles.data,
+    containerId === '' ? null : locations.data?.find((l) => l.id === containerId)?.siteId,
+  );
   const foilTypesQuery = useQuery({
     queryKey: ['scan-foil-types', game],
     queryFn: () => api.scanFoilTypes(game),
@@ -2512,6 +2534,7 @@ export function ScanPage({
   // Stage a set of images and match them with bounded concurrency. Shared by the file-input paths and
   // the webcam capture dialog (each captured card arrives here as a one-element File[]).
   async function stageFiles(chosen: File[], captured = false) {
+    const scanner = captured ? SCANNER_REFERENCE : scannerId || undefined;
     if (chosen.length === 0) return;
     // Seed each new scan's per-copy properties from the current batch defaults. A TIFF gets no local
     // blob preview (browsers can't render it) — the server preview arrives with the match.
@@ -2520,7 +2543,7 @@ export function ScanPage({
       fileName: file.name,
       previewUrl: isTiff(file) ? '' : URL.createObjectURL(file),
       file,
-      captured: captured || undefined,
+      scanner,
       status: 'matching',
       include: false,
       condition,
@@ -2559,7 +2582,8 @@ export function ScanPage({
             staging.isFoil,
             setCodes,
             language,
-            staging.captured ? SCANNER_REFERENCE : undefined,
+            staging.scanner,
+            containerId === '' ? null : containerId,
           );
           // TIFF uploads carry no local preview; adopt the server-rendered one when present.
           const patch: Partial<ScanItem> = { status: 'done', match, include: match.matched };
@@ -3392,6 +3416,19 @@ export function ScanPage({
               control={<Checkbox checked={isFoil} onChange={(e) => setIsFoil(e.target.checked)} />}
               label={t('common.labels.foil')}
             />
+            <Tooltip title={t('scan.controls.scannerHelp')}>
+              <Box>
+                <ScannerSelect
+                  label={t('scan.controls.scanner')}
+                  value={scannerId}
+                  onChange={(profileId) => setScannerPrefs({ profileId })}
+                  automaticLabel={t('scan.controls.scannerAutomatic', {
+                    name: defaultScanner?.name ?? '…',
+                  })}
+                  sx={{ minWidth: 220 }}
+                />
+              </Box>
+            </Tooltip>
             <Button
               variant="contained"
               startIcon={findingCards ? <CircularProgress size={18} color="inherit" /> : <CameraAltIcon />}

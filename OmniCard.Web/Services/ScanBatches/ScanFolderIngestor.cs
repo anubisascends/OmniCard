@@ -193,6 +193,7 @@ public sealed class ScanFolderIngestor(
             Language = folder.Language,
             SetCodes = folder.SetCodes.Count == 0 ? null : string.Join(',', folder.SetCodes),
             DefaultContainerId = folder.DefaultContainerId,
+            ScannerProfileId = folder.ScannerProfileId,
         };
         ctx.ScanBatches.Add(batch);
         ctx.SaveChanges();
