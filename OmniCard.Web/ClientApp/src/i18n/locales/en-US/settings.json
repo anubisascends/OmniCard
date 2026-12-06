@@ -372,6 +372,7 @@
       "reference": "Reference scanner",
       "isDefault": "Default",
       "download": "Download settings file",
+      "backupWarning": "This settings file is a CaptureOnTouch backup. Restoring it in CaptureOnTouch replaces all your CaptureOnTouch jobs and settings and adds a \"TCG Cards\" job. If you already use CaptureOnTouch for other things, make your own backup first, or set the job up by hand from the settings below.",
       "software": "Scanner software: {{software}}",
       "referenceHelp": "Card recognition is measured on this scanner's scans, which are used as they are. Use these settings:",
       "normalizedHelp": "Scans from this scanner are reshaped to the reference framing before matching. Use these settings:",

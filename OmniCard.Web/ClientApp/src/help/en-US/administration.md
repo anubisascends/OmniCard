@@ -275,7 +275,10 @@ The amounts should go up from tier 1 to tier 4. If they don't, OmniCard warns yo
 
 ### Scanner profiles
 
-Lists the document scanners OmniCard knows how to read. Card recognition is measured on the **Reference scanner** (Ricoh fi-8170); scans from any other scanner are reshaped to its framing before matching. Each profile shows the settings to make in that scanner's own software, and **Download settings file** offers a file to import when there is one. **Verified** profiles were tested on sample scans of the same cards.
+Lists the document scanners OmniCard knows how to read. Card recognition is measured on the **Reference scanner** (Ricoh fi-8170); scans from any other scanner are reshaped to its framing before matching. Each profile shows the settings to make in that scanner's own software, and **Download settings file** offers a file to import when there is one: a PaperStream profile for the fi-8170, and a CaptureOnTouch backup for the RS40.
+
+> [!WARNING]
+> The RS40 file is a full CaptureOnTouch backup, because that's the only export CaptureOnTouch offers. Restoring it replaces all your CaptureOnTouch jobs and settings and adds a **TCG Cards** job. If you use CaptureOnTouch for anything else, make your own backup first, or set the job up by hand from the settings listed. **Verified** profiles were tested on sample scans of the same cards.
 
 Choose the **Default scanner** for scans added with **Add images** on the Scan page and for watched-folder batches. When there's more than one site, **Scanner at each site** sets the scanner used for scans going to a location in that site; **Same as the default** leaves a site on the default. A scanner picked on the Scan page, or set on a watched folder, comes first. Everyone can see the profiles; only administrators can change them. Webcam and phone pictures are never reshaped. See [Using a different scanner](help:scanning#using-a-different-scanner).
 

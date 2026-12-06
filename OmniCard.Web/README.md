@@ -482,8 +482,10 @@ matches the reference scanner's colours.
   also leaves alone an image whose size isn't the card cropped the way that scanner crops (a Ricoh scan
   under the RS40 profile, a landscape or whole-page image).
 - **Settings files:** served from `wwwroot/downloads/scanner-settings` at `/downloads/scanner-settings/`
-  (`.pav` = PaperStream IP profile). Never ship a scanner-software backup as-is: they carry user names,
-  network paths and cached scans.
+  (`.pav` = PaperStream IP profile for the fi-8170; `.cot` = CaptureOnTouch backup for the RS40, the only
+  export it has: restoring it replaces all CaptureOnTouch settings). Never ship a scanner-software backup
+  as-is: they carry user names, network paths and cached scans. The `.cot` is a zip of XML with only the
+  job's save folder changed (to the Pictures folder); keep its backslash entry names if you re-make it.
 - API: `GET /api/scan/scanner-profiles`; admin: `PUT …/default`, `PUT …/sites/{siteId}`, `POST …`,
   `PUT …/{id}`, `DELETE …/{id}`. `POST /api/scan/match` takes optional `scanner` (a profile id, or
   `reference`) and `locationId` form fields.

@@ -93,6 +93,9 @@ public static class ScannerCalibrationProfiles
         },
         BuiltIn = true,
         Verified = true,
+        // A full CaptureOnTouch backup (the only export it offers), cleaned of the owner's save folder:
+        // restoring it replaces every job and setting, and adds the "TCG Cards" job.
+        SettingsDownload = "OmniCard_RS40_TCG_Cards.cot",
         Settings =
         [
             new("Job", "Based on Photo scan"),

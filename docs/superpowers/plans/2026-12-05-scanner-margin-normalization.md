@@ -135,7 +135,9 @@ Downloads are served as static files from `wwwroot/downloads/scanner-settings/`,
   - It was cleaned with two same-length text swaps (24 bytes): driver setting 41112, a folder path, changed from the owner's OneDrive Documents folder to `C:\Users\Public\Documents\Scanner`, and "Richo" → "Ricoh" in the description.
   - Test-imported successfully by the owner.
   - Import it via PaperStream IP's profile import.
-- RS40: still needed; CaptureOnTouch's full backup is not suitable (see above).
+- `OmniCard_RS40_TCG_Cards.cot` (2026-12-06): option 3, since CaptureOnTouch has no job export. The owner's backup with the "TCG Cards" job's save folder changed from their OneDrive folder to CaptureOnTouch's Pictures-folder setting (`Save_Location` 1, empty `Save_Path`) and its usage counter reset; nothing else in it is personal (no serials, credentials or cached scans). Zip entry names keep CaptureOnTouch's backslashes.
+  - Test-restored successfully by the owner.
+  - It replaces every CaptureOnTouch job and setting: the Settings card shows a warning beside the download, and the Help says so.
 
 ## Auto-detecting the margin (safety net)
 
@@ -213,4 +215,4 @@ and the built-in `ScannerCalibrationProfiles` (`OmniCard.Shared/Scanning`); the 
 - [x] **Where the margin lives:** scanner profiles, with built-in Verified profiles for the fi-8170 and RS40 (decided 2026-12-06).
 - [x] **Site default:** yes, each site gets its own default profile (decided 2026-12-06; phase 2).
 - [x] **fi-8170 settings export:** cleaned single-profile `.pav`, test-imported (2026-12-06).
-- [ ] **RS40 settings export:** CaptureOnTouch can only make a full backup (`.cot`, a zip of XML). Next: a sanitized copy (generic save folder, no user paths) test-restored by the owner before shipping. Restoring a backup replaces all CaptureOnTouch settings, which the Help must say.
+- [x] **RS40 settings export:** CaptureOnTouch can only make a full backup (`.cot`, a zip of XML). Shipped a sanitized copy (`OmniCard_RS40_TCG_Cards.cot`: save folder → Pictures, usage counter reset), test-restored by the owner (2026-12-06). Restoring replaces all CaptureOnTouch settings; the Settings card and Help warn about it.

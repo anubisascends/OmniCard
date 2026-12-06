@@ -221,7 +221,7 @@ public sealed class ScanNormalizationServiceTests : IDisposable
         Assert.Equal("/downloads/scanner-settings/OmniCard_fi-8170_TCG_Default.pav", dto.SettingsDownloadUrl);
 
         var rs40 = ScannerProfilesController.ToDto(ScannerCalibrationProfiles.Rs40);
-        Assert.Null(rs40.SettingsDownloadUrl);
+        Assert.Equal("/downloads/scanner-settings/OmniCard_RS40_TCG_Cards.cot", rs40.SettingsDownloadUrl);
         var back = ScannerProfilesController.FromRequest(new ScannerProfileSaveRequest(
             "Copy", null, rs40.Calibration, rs40.Settings));
         var original = ScannerCalibrationProfiles.Rs40.Calibration;

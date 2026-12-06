@@ -236,6 +236,11 @@ function ProfileDetails({
           {t('settings.scannerProfiles.software', { software: profile.software })}
         </Typography>
       )}
+      {profile.settingsDownloadUrl?.toLowerCase().endsWith('.cot') && (
+        <Alert severity="warning" sx={{ mt: 1 }}>
+          {t('settings.scannerProfiles.backupWarning')}
+        </Alert>
+      )}
       <Typography variant="body2" sx={{ mt: 1 }}>
         {profile.isReference ? t('settings.scannerProfiles.referenceHelp') : t('settings.scannerProfiles.normalizedHelp')}
       </Typography>
