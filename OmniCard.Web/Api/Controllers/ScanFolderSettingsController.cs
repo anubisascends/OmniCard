@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using OmniCard.Api.Contracts;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
+using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Services.ScanBatches;
@@ -16,7 +17,8 @@ namespace OmniCard.Web.Api.Controllers;
 public sealed class ScanFolderSettingsController(
     IScanFolderSettingsService settings,
     ScanFolderIngestor ingestor,
-    IEnumerable<ICardGameService> gameServices) : ControllerBase
+    IEnumerable<ICardGameService> gameServices,
+    IScannerCalibrationSettingsService scanners) : ControllerBase
 {
     [HttpGet]
     public ActionResult<ScanFolderSettingsResponse> Get()
@@ -38,6 +40,14 @@ public sealed class ScanFolderSettingsController(
                 errors.Add($"Unknown game '{f.Game}'.");
                 continue;
             }
+            string? scanner = null;
+            if (!string.IsNullOrWhiteSpace(f.ScannerProfileId))
+            {
+                if (scanners.Find(f.ScannerProfileId) is { } profile)
+                    scanner = profile.Id;
+                else
+                    errors.Add($"Unknown scanner profile '{f.ScannerProfileId}'.");
+            }
             folders.Add(new ScanFolderConfig
             {
                 Game = game,
@@ -48,6 +58,7 @@ public sealed class ScanFolderSettingsController(
                 Language = f.Language,
                 SetCodes = [.. f.SetCodes],
                 DefaultContainerId = f.DefaultContainerId,
+                ScannerProfileId = scanner,
             });
         }
         if (errors.Count == 0)
@@ -82,6 +93,7 @@ public sealed class ScanFolderSettingsController(
             Language = f.Language,
             SetCodes = f.SetCodes,
             DefaultContainerId = f.DefaultContainerId,
+            ScannerProfileId = f.ScannerProfileId,
         }).ToList(),
     };
 

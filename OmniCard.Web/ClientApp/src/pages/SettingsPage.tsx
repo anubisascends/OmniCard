@@ -49,6 +49,7 @@ import { RolesCard } from '../components/settings/RolesCard';
 import { SitesCard } from '../components/settings/SitesCard';
 import { ResetCollectionCard } from '../components/settings/ResetCollectionCard';
 import { ScanFoldersCard } from '../components/settings/ScanFoldersCard';
+import { ScannerProfilesCard } from '../components/settings/ScannerProfilesCard';
 import { CatalogScheduleCard } from '../components/settings/CatalogScheduleCard';
 import { SetCodesCard } from '../components/settings/SetCodesCard';
 import { EbayConnectDialog } from '../components/settings/EbayConnectDialog';
@@ -1805,6 +1806,7 @@ const TABS: {
     render: () => (
       <Stack spacing={2}>
         <ScanBadgesCard />
+        <ScannerProfilesCard />
         <ScanFoldersCard />
       </Stack>
     ),

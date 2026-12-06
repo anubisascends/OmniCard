@@ -65,6 +65,41 @@ public sealed class ScanBatchProcessorTests : IDisposable
     }
 
     [Fact]
+    public async Task NormalizesWithTheItemsScanner_ElseTheFolders_ForTheDestinationsSite()
+    {
+        var id = SeedBatch(ScanBatchStatus.Matching, "a.jpg", "b.jpg");
+        using (var db = _f.Db())
+        {
+            var batch = db.ScanBatches.Single(b => b.Id == id);
+            batch.ScannerProfileId = ScannerCalibrationProfiles.Rs40Id;
+            batch.DefaultContainerId = 42;
+            db.ScanBatchItems.Single(i => i.ScanBatchId == id && i.Sequence == 2).ScannerProfileId =
+                ScannerCalibrationProfiles.ReferenceId;
+            db.SaveChanges();
+        }
+        var normalizer = new RecordingNormalizer();
+        var processor = new ScanBatchProcessor(_f.Factory, _matcher, (_, _) => false, _f.Storage, _f.Clock,
+            NullLogger<ScanBatchProcessor>.Instance, normalizer);
+
+        while (await processor.ProcessNextAsync()) { }
+
+        Assert.Equal(
+            [(ScannerCalibrationProfiles.Rs40Id, 42), (ScannerCalibrationProfiles.ReferenceId, 42)],
+            normalizer.Calls.Select(c => (c.Profile!, c.Location!.Value)));
+    }
+
+    private sealed class RecordingNormalizer : IScanNormalizer
+    {
+        public List<(string? Profile, int? Location)> Calls { get; } = [];
+
+        public ScannerReading Normalize(byte[] image, CardGame game, string? profileId, int? locationId = null)
+        {
+            Calls.Add((profileId, locationId));
+            return new(new(image, false, "recorded"));
+        }
+    }
+
+    [Fact]
     public async Task MatchesInSequence_ThenBatchIsReady()
     {
         var id = SeedBatch(ScanBatchStatus.Matching, "a.jpg", "b.jpg");

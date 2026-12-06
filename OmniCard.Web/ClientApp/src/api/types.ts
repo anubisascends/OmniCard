@@ -1220,6 +1220,16 @@ export interface BinderDividerDto {
 
 // --- Scan (server-side image matching; mirrors OmniCard.Api.Contracts scan DTOs) ---
 
+/** Which scanner profile a scan was read as (`detected`: chosen from its framing); `suggestedProfileId`
+ * when its framing fits that profile and not the one used. */
+export interface ScanScannerDto {
+  profileId: string;
+  profileName: string;
+  detected: boolean;
+  suggestedProfileId?: string | null;
+  suggestedProfileName?: string | null;
+}
+
 export interface ScanMatchDto {
   matched: boolean;
   game: string;
@@ -1241,6 +1251,9 @@ export interface ScanMatchDto {
    * in a browser <img>. Null for JPEG/PNG. */
   scanPreviewDataUri?: string | null;
   error?: string | null;
+  /** The scanner profile the scan was read as, and a better fit when its framing says it came from
+   * another scanner. Null for webcam / photo captures. */
+  scanner?: ScanScannerDto | null;
   /** Printed edition read from the scan (Yu-Gi-Oh! only): "1st Edition" / "Limited Edition", or null
    * when no edition text is printed (Unlimited) or not applicable. Informational at review time. */
   edition?: string | null;
@@ -1443,6 +1456,8 @@ export interface ScanBatchUploadItem {
   sequence: number;
   match?: ScanMatchDto | null;
   props: ScanBatchItemEdit;
+  /** The scanner profile the image came from (`reference` for captures); null = the default. */
+  scanner?: string | null;
 }
 
 /** A saved batch, released for review: `items` scans, `duplicates` exact copies set aside. */
@@ -1469,6 +1484,8 @@ export interface ScanFolderConfigDto {
   language?: string | null;
   setCodes: string[];
   defaultContainerId?: number | null;
+  /** The scanner saving into this folder; null = the default. */
+  scannerProfileId?: string | null;
 }
 
 export interface ScanFolderSettingsDto {
@@ -1492,6 +1509,70 @@ export interface ScanFolderStatusDto {
 export interface ScanFolderSettingsResponse {
   settings: ScanFolderSettingsDto;
   status: ScanFolderStatusDto[];
+}
+
+/** One setting to make in the scanner's own software (Settings ▸ Scan ▸ Scanner profiles). */
+export interface ScannerSettingLineDto {
+  setting: string;
+  value: string;
+}
+
+/** A scanner the app knows how to read: its scans are normalized into the reference layout before
+ * matching. Built-in profiles are read-only; Verified ones are proven on paired sample scans. */
+export interface ScannerProfileDto {
+  id: string;
+  name: string;
+  software: string | null;
+  builtIn: boolean;
+  verified: boolean;
+  /** The reference scanner: its scans are used as they are. */
+  isReference: boolean;
+  settings: ScannerSettingLineDto[];
+  /** The scanner-software settings file to import, when there is one. */
+  settingsDownloadUrl: string | null;
+  calibration: ScannerCalibrationDto;
+  /** "Detect from the image": not a scanner, picks one per scan. */
+  detect: boolean;
+}
+
+/** A per-channel colour curve: output levels at inputs 0, 16 … 240, 255 (17 each). */
+export interface ToneCurveDto {
+  red: number[];
+  green: number[];
+  blue: number[];
+}
+
+/** How a scanner frames a card. Only `isReference` counts when it's true. */
+export interface ScannerCalibrationDto {
+  isReference: boolean;
+  centerOffsetXMm: number;
+  centerOffsetYMm: number;
+  stretchX: number;
+  stretchY: number;
+  defaultDpi: number;
+  minCoverage: number;
+  maxCoverage: number;
+  tone: ToneCurveDto | null;
+}
+
+/** A site's own default scanner. */
+export interface ScannerSiteDefaultDto {
+  siteId: number;
+  profileId: string;
+}
+
+export interface ScannerProfilesResponse {
+  profiles: ScannerProfileDto[];
+  defaultProfileId: string;
+  siteDefaults: ScannerSiteDefaultDto[];
+}
+
+/** Creates or replaces a custom scanner profile (admin). */
+export interface ScannerProfileSaveRequest {
+  name: string;
+  software: string | null;
+  calibration: ScannerCalibrationDto;
+  settings: ScannerSettingLineDto[];
 }
 
 // --- eBay ---

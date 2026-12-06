@@ -61,3 +61,7 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Scanner software settings files (PaperStream IP profile, CaptureOnTouch): never touch line endings
+*.pav binary
+*.cot binary

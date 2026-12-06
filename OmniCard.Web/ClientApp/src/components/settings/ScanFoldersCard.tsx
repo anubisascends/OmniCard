@@ -24,6 +24,7 @@ import { LocationPickerDialog } from '../dialogs/LocationPickerDialog';
 import { SetMultiSelect } from '../SetMultiSelect';
 
 import { SelectField } from '../SelectField';
+import { ScannerSelect, defaultScannerFor, scannerName, useScannerProfiles } from '../ScannerSelect';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 
 const blankFolder = (game: string): ScanFolderConfigDto => ({
@@ -35,6 +36,7 @@ const blankFolder = (game: string): ScanFolderConfigDto => ({
   language: null,
   setCodes: [],
   defaultContainerId: null,
+  scannerProfileId: null,
 });
 
 /**
@@ -206,6 +208,11 @@ function FolderRow({
   const locations = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations(), enabled: hasPath });
   const sets = setsQuery.data ?? [];
   const chosenSets = sets.filter((s) => folder.setCodes.some((c) => c.toLowerCase() === s.setCode.toLowerCase()));
+  const scanners = useScannerProfiles();
+  const defaultScanner = defaultScannerFor(
+    scanners.data,
+    locations.data?.find((l) => l.id === folder.defaultContainerId)?.siteId,
+  );
   const locationName =
     folder.defaultContainerId != null
       ? (locations.data?.find((l) => l.id === folder.defaultContainerId)?.name ?? `#${folder.defaultContainerId}`)
@@ -265,6 +272,13 @@ function FolderRow({
           <FormControlLabel
             control={<Switch checked={folder.isFoil} onChange={(e) => onChange({ isFoil: e.target.checked })} />}
             label={t('common.labels.foil')}
+          />
+          <ScannerSelect
+            label={t('scan.controls.scanner')}
+            value={folder.scannerProfileId ?? ''}
+            onChange={(id) => onChange({ scannerProfileId: id || null })}
+            defaultLabel={t('scan.controls.scannerAutomatic', { name: scannerName(t, defaultScanner) })}
+            sx={{ minWidth: 220 }}
           />
           <Stack direction="row" spacing={1} alignItems="center">
             <Typography variant="body2" color="text.secondary">

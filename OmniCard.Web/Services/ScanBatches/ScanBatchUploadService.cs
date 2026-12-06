@@ -125,6 +125,7 @@ public sealed class ScanBatchUploadService(
             Status = match is null ? ScanBatchItemStatus.Pending : ScanBatchItemStatus.Matched,
             State = ScanBatchItemState.Open,
             MatchJson = match is null ? null : JsonSerializer.Serialize(match, ScanBatchStorage.Json),
+            ScannerProfileId = string.IsNullOrWhiteSpace(upload.Scanner) ? null : Truncate(upload.Scanner.Trim(), 64),
         };
         ScanBatchService.Apply(item, upload.Props);
         if (match is null)

@@ -1675,6 +1675,9 @@ public sealed record ScanMatchDto
     /// <summary>Set when matching could not run at all (e.g. game catalog unavailable); distinct
     /// from a clean "no match" (<see cref="Matched"/> false, no error).</summary>
     public string? Error { get; init; }
+    /// <summary>The scanner profile the scan was read as, and a better fit when its framing says it came
+    /// from another scanner. Null for webcam / photo captures.</summary>
+    public ScanScannerDto? Scanner { get; init; }
     /// <summary>The card's printed edition read from the scan (Yu-Gi-Oh! only): "1st Edition" or
     /// "Limited Edition" when that text is present, else null (Unlimited — no edition text printed,
     /// or edition not applicable to this game). Informational at review time.</summary>
@@ -1910,6 +1913,9 @@ public sealed record ScanBatchItemEdit
 public sealed record ScanBatchItemIdsRequest
 {
     public IReadOnlyList<int> ItemIds { get; init; } = [];
+    /// <summary>Rematch only: read the images as scans from this scanner profile from now on (null = keep
+    /// the scanner each was read with).</summary>
+    public string? Scanner { get; init; }
 }
 
 /// <summary>Commit the listed batch items (from the server's saved copy) into a storage location.</summary>
@@ -1950,6 +1956,9 @@ public sealed record ScanBatchUploadItem
     public int Sequence { get; init; }
     public ScanMatchDto? Match { get; init; }
     public ScanBatchItemEdit Props { get; init; } = new();
+    /// <summary>The scanner profile the image came from (<c>reference</c> for webcam / photo captures);
+    /// null = the default. Used when the image still has to be matched.</summary>
+    public string? Scanner { get; init; }
 }
 
 /// <summary>Whether an uploaded scan was set aside as an exact copy of one already in a batch.</summary>
@@ -1982,6 +1991,8 @@ public sealed record ScanFolderConfigDto
     public string? Language { get; init; }
     public IReadOnlyList<string> SetCodes { get; init; } = [];
     public int? DefaultContainerId { get; init; }
+    /// <summary>The scanner saving into this folder (a scanner profile id); null = the default.</summary>
+    public string? ScannerProfileId { get; init; }
 }
 
 /// <summary>Live state of one game's watched folder: whether it exists, whether the app can move files
@@ -1989,6 +2000,71 @@ public sealed record ScanFolderConfigDto
 public sealed record ScanFolderStatusDto(string Game, bool Exists, bool Writable, string? LastError);
 
 public sealed record ScanFolderSettingsResponse(ScanFolderSettingsDto Settings, IReadOnlyList<ScanFolderStatusDto> Status);
+
+/// <summary>One line of a scanner profile's scanner-software settings ("Resolution" → "300 dpi"). The
+/// labels are the scanner software's own (English) wording.</summary>
+public sealed record ScannerSettingLineDto(string Setting, string Value);
+
+/// <summary>Which scanner profile a scan was read as. <see cref="Detected"/>: chosen from the scan's framing
+/// ("detect from the image"). <see cref="SuggestedProfileId"/>: the scan's framing fits that profile and not
+/// the one used, so it was probably read as the wrong scanner (and may have matched badly).</summary>
+public sealed record ScanScannerDto(
+    string ProfileId,
+    string ProfileName,
+    bool Detected,
+    string? SuggestedProfileId,
+    string? SuggestedProfileName);
+
+/// <summary>A scanner profile (Settings ▸ Scan): how a scanner frames a card, so its scans can be brought into
+/// the layout the OCR is calibrated on. <see cref="IsReference"/>: its scans are used as they are.</summary>
+public sealed record ScannerProfileDto(
+    string Id,
+    string Name,
+    string? Software,
+    bool BuiltIn,
+    bool Verified,
+    bool IsReference,
+    IReadOnlyList<ScannerSettingLineDto> Settings,
+    string? SettingsDownloadUrl,
+    ScannerCalibrationDto Calibration,
+    bool Detect = false);
+
+/// <summary>A per-channel colour curve: output levels at inputs 0, 16 … 240, 255 (17 each).</summary>
+public sealed record ToneCurveDto(int[] Red, int[] Green, int[] Blue);
+
+/// <summary>How a scanner frames a card (see the server's <c>ScannerCalibration</c>). Ignored but for
+/// <see cref="IsReference"/> when that's true.</summary>
+public sealed record ScannerCalibrationDto(
+    bool IsReference,
+    double CenterOffsetXMm,
+    double CenterOffsetYMm,
+    double StretchX,
+    double StretchY,
+    int DefaultDpi,
+    double MinCoverage,
+    double MaxCoverage,
+    ToneCurveDto? Tone);
+
+/// <summary>A site's own default scanner.</summary>
+public sealed record ScannerSiteDefaultDto(int SiteId, string ProfileId);
+
+/// <summary>Every scanner profile, the overall default and the sites that have their own.</summary>
+public sealed record ScannerProfilesResponse(
+    IReadOnlyList<ScannerProfileDto> Profiles,
+    string DefaultProfileId,
+    IReadOnlyList<ScannerSiteDefaultDto> SiteDefaults);
+
+public sealed record ScannerProfileDefaultRequest(string ProfileId);
+
+/// <summary>A site's default scanner; null/blank = use the overall default.</summary>
+public sealed record ScannerSiteDefaultRequest(string? ProfileId);
+
+/// <summary>Creates or replaces a custom scanner profile (admin).</summary>
+public sealed record ScannerProfileSaveRequest(
+    string Name,
+    string? Software,
+    ScannerCalibrationDto Calibration,
+    IReadOnlyList<ScannerSettingLineDto>? Settings);
 
 // --- Auth ---
 

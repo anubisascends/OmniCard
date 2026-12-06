@@ -260,7 +260,7 @@ Fixes are applied when the server starts, after each **Download catalog**, and w
 
 ## Scan Badges
 
-This tab has two parts: value badges on the Scan page, and watched scan folders.
+This tab has three parts: value badges on the Scan page, scanner profiles, and watched scan folders.
 
 ### Scan badges
 
@@ -272,6 +272,28 @@ On the Scan page, matched cards show a gold star when the card isn't in your col
 4. Click **Save**.
 
 The amounts should go up from tier 1 to tier 4. If they don't, OmniCard warns you and sorts them when you save. See [Scanning cards](help:scanning).
+
+### Scanner profiles
+
+Lists the document scanners OmniCard knows how to read. Card recognition is measured on the **Reference scanner** (Ricoh fi-8170); scans from any other scanner are reshaped to its framing before matching. Each profile shows the settings to make in that scanner's own software, and **Download settings file** offers a file to import when there is one: a PaperStream profile for the fi-8170, and a CaptureOnTouch backup for the RS40.
+
+> [!WARNING]
+> The RS40 file is a full CaptureOnTouch backup, because that's the only export CaptureOnTouch offers. Restoring it replaces all your CaptureOnTouch jobs and settings and adds a **TCG Cards** job. If you use CaptureOnTouch for anything else, make your own backup first, or set the job up by hand from the settings listed. **Verified** profiles were tested on sample scans of the same cards.
+
+Choose the **Default scanner** for scans added with **Add images** on the Scan page and for watched-folder batches. Any of these can be **Detect from the image**, which works the scanner out from each image's size. When there's more than one site, **Scanner at each site** sets the scanner used for scans going to a location in that site; **Same as the default** leaves a site on the default. A scanner picked on the Scan page, or set on a watched folder, comes first. Everyone can see the profiles; only administrators can change them. Webcam and phone pictures are never reshaped. See [Using a different scanner](help:scanning#using-a-different-scanner).
+
+#### Custom scanner profiles
+
+To read another scanner, click **Copy to a new profile** on the profile closest to it, then adjust the copy: its name, the scanner software, the settings to make there, and how the scanner frames a card:
+
+- **Scans are already framed like the reference scanner** — turn on for a scanner set up to leave a 1 mm margin like the Ricoh. Its scans are used as they are.
+- **Centre offset across / down (mm)** — where the middle of a scan sits relative to the middle of the card.
+- **Stretch across / down** — the scanner's true scale against the resolution it records (1 = exact).
+- **Resolution if not recorded (dpi)** — used when an image file doesn't say.
+- **Covers at least / at most** — the share of the card one of its scans shows. Scans outside that range, such as webcam pictures, are left alone.
+- **Colour correction** — none, or the one of a profile that has it.
+
+Custom profiles aren't **Verified**: test one on a few cards before relying on it. Edit or delete them with the buttons on their card. Built-in profiles can't be changed. Deleting a profile puts the sites and folders that used it back on the default.
 
 ### Watched scan folders
 

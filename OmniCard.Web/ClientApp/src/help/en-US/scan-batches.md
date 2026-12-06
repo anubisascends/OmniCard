@@ -31,9 +31,11 @@ An administrator sets this up once in [Administration ▸ Scan Badges](/settings
 - **Quiet period (seconds)** is how long a batch's files must go unchanged (no new, renamed or growing files) before it starts on its own. Each batch counts down separately.
 - **Keep images (days)** is how long stored scans of committed or discarded batches are kept before they are deleted.
 - For each game, enter the **Folder on the server** and switch it **Active**. A chip shows **Found**, **Folder not found**, or **Can't move files** (OmniCard can see the folder but can't move files out of it).
-- For each folder, choose the defaults every scan in it gets: **Sets (art fallback)**, **Condition**, **Card language**, **Foil**, and an optional **Default location** that is pre-selected when someone reviews a batch from that folder.
+- For each folder, choose the defaults every scan in it gets: **Sets (art fallback)**, **Condition**, **Card language**, **Foil**, the **Scanner** that saves into it, and an optional **Default location** that is pre-selected when someone reviews a batch from that folder.
 
 Click **Save** when you are done. See [Administration](help:administration) for more about settings.
+
+Batches are read as scans from the folder's **Scanner** (or, with **Detect from the image**, each image as whichever scanner it looks like). Left on **Default**, that's the scanner of the default location's site, else the **Default scanner** under **Scanner profiles** in the same tab. A batch saved from the Scan page keeps the scanner each image was added with. See [Using a different scanner](help:scanning#using-a-different-scanner).
 
 ![The Watched scan folders settings with a folder path, its Found status and batch defaults](administration-scan-folders.png)
 

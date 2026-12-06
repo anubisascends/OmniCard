@@ -111,6 +111,13 @@ import { Kbd } from '../components/Kbd';
 import { SetMultiSelect } from '../components/SetMultiSelect';
 import { LONG_PRESS_SX, useIsPhone, useLongPress } from '../lib/responsive';
 import { useUserPreference } from '../lib/userPreferences';
+import {
+  ScannerChip,
+  ScannerSelect,
+  defaultScannerFor,
+  scannerName,
+  useScannerProfiles,
+} from '../components/ScannerSelect';
 
 import { SelectField } from '../components/SelectField';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -139,6 +146,10 @@ interface ScanItem extends ItemProps {
   previewUrl: string;
   /** The local image (uploads only; a background-batch item's image lives on the server). */
   file?: File;
+  /** The scanner profile the image came from: `reference` for webcam / phone-photo captures (already
+   * padded into the reference scan layout), else the Scanner picked when it was added; unset = the default
+   * for the destination's site. */
+  scanner?: string;
   /** The server-side item id when this scan belongs to a background batch. */
   batchItemId?: number;
   status: ItemStatus;
@@ -169,6 +180,9 @@ interface ScanItem extends ItemProps {
 }
 
 let seq = 0;
+
+/** The scanner profile id meaning "already in the reference layout" (ScannerCalibrationProfiles.ReferenceId). */
+const SCANNER_REFERENCE = 'reference';
 
 /** A browser can't render TIFF in an <img>, so we skip the local blob preview and use the
  * server-rendered JPEG preview (ScanMatchDto.scanPreviewDataUri) that the match returns instead. */
@@ -382,6 +396,7 @@ function toUploadItem(it: ScanItem, sequence: number): ScanBatchUploadItem {
     sequence,
     match: it.status === 'done' && it.match ? { ...it.match, scanPreviewDataUri: null } : null,
     props: batchProps(it, 0),
+    scanner: it.scanner ?? null,
   };
 }
 
@@ -836,6 +851,13 @@ function useScanReviewPrefs() {
   return useUserPreference<ScanReviewPrefs>(SCAN_REVIEW_PREF, SCAN_REVIEW_DEFAULTS);
 }
 
+/** The scanner the signed-in user scans with (Scanner on the Scan page); '' = the site's default. */
+interface ScanScannerPrefs {
+  profileId: string;
+}
+const SCAN_SCANNER_PREF = 'scan.scanner';
+const SCAN_SCANNER_DEFAULTS: ScanScannerPrefs = { profileId: '' };
+
 /** Card proportions, used to reserve an image's width before it has loaded. */
 const CARD_ASPECT = '63 / 88';
 const COMPARE_PADDING = 8;
@@ -1189,6 +1211,7 @@ const MasterRow = memo(function MasterRow({
             isListReprint={badgeMatch?.isListReprint}
             unresolved={badgeMatch?.listReprintUnresolved}
           />
+          <ScannerChip scanner={badgeMatch?.scanner} />
         </Stack>
       </Box>
     </Box>
@@ -1465,6 +1488,7 @@ function DetailPanel({
             isListReprint={item.match?.isListReprint}
             unresolved={item.match?.listReprintUnresolved}
           />
+          <ScannerChip scanner={item.match?.scanner} showDetected />
           <Box sx={{ flexGrow: 1 }} />
           {id?.gameCardId && (
             <TcgPlayerButton
@@ -2282,6 +2306,18 @@ export function ScanPage({
   const setsQuery = useQuery({ queryKey: ['sets', game], queryFn: () => api.sets(game), enabled: !!game });
   // Intake buys into the admin's location, so it never picks one (and intake staff may not see locations).
   const locations = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations(), enabled: !intake });
+  // The scanner new images come from: the user's pick, else the default of the destination's site.
+  const [scannerPrefs, setScannerPrefs] = useUserPreference<ScanScannerPrefs>(SCAN_SCANNER_PREF, SCAN_SCANNER_DEFAULTS);
+  const scannerProfiles = useScannerProfiles();
+  const scannerId =
+    typeof scannerPrefs.profileId === 'string' &&
+    scannerProfiles.data?.profiles.some((p) => p.id === scannerPrefs.profileId)
+      ? scannerPrefs.profileId
+      : '';
+  const defaultScanner = defaultScannerFor(
+    scannerProfiles.data,
+    containerId === '' ? null : locations.data?.find((l) => l.id === containerId)?.siteId,
+  );
   const foilTypesQuery = useQuery({
     queryKey: ['scan-foil-types', game],
     queryFn: () => api.scanFoilTypes(game),
@@ -2500,12 +2536,13 @@ export function ScanPage({
     } finally {
       setFindingCards(false);
     }
-    await stageFiles(cards);
+    await stageFiles(cards, true);
   }
 
   // Stage a set of images and match them with bounded concurrency. Shared by the file-input paths and
   // the webcam capture dialog (each captured card arrives here as a one-element File[]).
-  async function stageFiles(chosen: File[]) {
+  async function stageFiles(chosen: File[], captured = false) {
+    const scanner = captured ? SCANNER_REFERENCE : scannerId || undefined;
     if (chosen.length === 0) return;
     // Seed each new scan's per-copy properties from the current batch defaults. A TIFF gets no local
     // blob preview (browsers can't render it) — the server preview arrives with the match.
@@ -2514,6 +2551,7 @@ export function ScanPage({
       fileName: file.name,
       previewUrl: isTiff(file) ? '' : URL.createObjectURL(file),
       file,
+      scanner,
       status: 'matching',
       include: false,
       condition,
@@ -2546,7 +2584,15 @@ export function ScanPage({
         if (!staging) return;
         if (!staging.file) continue;
         try {
-          const match = await api.scanMatch(staging.file, matchGame, staging.isFoil, setCodes, language);
+          const match = await api.scanMatch(
+            staging.file,
+            matchGame,
+            staging.isFoil,
+            setCodes,
+            language,
+            staging.scanner,
+            containerId === '' ? null : containerId,
+          );
           // TIFF uploads carry no local preview; adopt the server-rendered one when present.
           const patch: Partial<ScanItem> = { status: 'done', match, include: match.matched };
           // The server's language (printed marker > session choice > matched printing) seeds the copy.
@@ -2878,6 +2924,62 @@ export function ScanPage({
     () => items.filter((it) => it.status === 'error' && it.batchItemId != null).map((it) => it.batchItemId!),
     [items],
   );
+  // Scans whose framing says they came from another scanner than the one they were read as (and may have
+  // matched badly): the largest such group, offered for reading again as that scanner. Confirmed and
+  // hand-corrected scans are left out.
+  const scannerMismatch = useMemo(() => {
+    const groups = new Map<string, { suggestedId: string; suggestedName: string; usedName: string; keys: string[] }>();
+    for (const it of items) {
+      const sc = it.match?.scanner;
+      if (it.status !== 'done' || !sc?.suggestedProfileId || it.verified || it.override) continue;
+      const g = groups.get(sc.suggestedProfileId) ?? {
+        suggestedId: sc.suggestedProfileId,
+        suggestedName: sc.suggestedProfileName ?? sc.suggestedProfileId,
+        usedName: sc.profileName,
+        keys: [],
+      };
+      g.keys.push(it.key);
+      groups.set(g.suggestedId, g);
+    }
+    return [...groups.values()].sort((a, b) => b.keys.length - a.keys.length)[0] ?? null;
+  }, [items]);
+  const [rereading, setRereading] = useState(false);
+
+  async function rereadAs(group: NonNullable<typeof scannerMismatch>) {
+    const keys = new Set(group.keys);
+    const reset = (it: ScanItem): ScanItem => ({
+      ...it,
+      status: 'matching',
+      error: undefined,
+      match: undefined,
+      include: false,
+      verified: false,
+    });
+    setRereading(true);
+    try {
+      if (batch) {
+        const ids = items.filter((it) => keys.has(it.key) && it.batchItemId != null).map((it) => it.batchItemId!);
+        try {
+          await api.scanBatchRematch(batchId!, ids, group.suggestedId);
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) batch.onClaimLost();
+          return;
+        }
+        setItems((prev) => prev.map((it) => (keys.has(it.key) ? reset(it) : it)));
+        batch.onChanged();
+        return;
+      }
+      // New images come from that scanner too.
+      setScannerPrefs({ profileId: group.suggestedId });
+      const again = items.filter((it) => keys.has(it.key) && it.file).map((it) => ({ ...reset(it), scanner: group.suggestedId }));
+      const byKey = new Map(again.map((it) => [it.key, it]));
+      setItems((prev) => prev.map((it) => byKey.get(it.key) ?? it));
+      await matchItems(again);
+    } finally {
+      setRereading(false);
+    }
+  }
+
   const rematch = useMutation({
     mutationFn: () => api.scanBatchRematch(batchId!, errorItemIds),
     onSuccess: () => {
@@ -3378,6 +3480,17 @@ export function ScanPage({
               control={<Checkbox checked={isFoil} onChange={(e) => setIsFoil(e.target.checked)} />}
               label={t('common.labels.foil')}
             />
+            <Tooltip title={t('scan.controls.scannerHelp')}>
+              <Box>
+                <ScannerSelect
+                  label={t('scan.controls.scanner')}
+                  value={scannerId}
+                  onChange={(profileId) => setScannerPrefs({ profileId })}
+                  defaultLabel={t('scan.controls.scannerAutomatic', { name: scannerName(t, defaultScanner) })}
+                  sx={{ minWidth: 220 }}
+                />
+              </Box>
+            </Tooltip>
             <Button
               variant="contained"
               startIcon={findingCards ? <CircularProgress size={18} color="inherit" /> : <CameraAltIcon />}
@@ -3431,6 +3544,27 @@ export function ScanPage({
             {t('scan.controls.seedHint')}
           </Typography>
         </Paper>
+      )}
+
+      {scannerMismatch && (
+        <Alert
+          severity="warning"
+          action={
+            !readOnly && (
+              <Button color="inherit" size="small" disabled={rereading} onClick={() => void rereadAs(scannerMismatch)}>
+                {t(batch ? 'scan.scanner.rematchAs' : 'scan.scanner.switchAndRematch', {
+                  name: scannerMismatch.suggestedName,
+                })}
+              </Button>
+            )
+          }
+        >
+          {t('scan.scanner.mismatchBanner', {
+            count: scannerMismatch.keys.length,
+            used: scannerMismatch.usedName,
+            suggested: scannerMismatch.suggestedName,
+          })}
+        </Alert>
       )}
 
       <ScanValidationBar
@@ -4122,7 +4256,7 @@ export function ScanPage({
       <WebcamScanDialog
         open={webcamOpen}
         game={game}
-        onCapture={(file) => void stageFiles([file])}
+        onCapture={(file) => void stageFiles([file], true)}
         onClose={() => setWebcamOpen(false)}
       />
     </Stack>

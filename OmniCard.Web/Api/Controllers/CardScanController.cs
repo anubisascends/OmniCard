@@ -29,6 +29,7 @@ namespace OmniCard.Web.Api.Controllers;
 [Route("api/scan")]
 public sealed class CardScanController(
     WebScanMatchingService matcher,
+    IScanNormalizer normalizer,
     ICardService cardService,
     WebBinderCardService binderCards,
     ITagService tags,
@@ -78,13 +79,18 @@ public sealed class CardScanController(
 
     /// <summary>Match one uploaded card image against <paramref name="game"/>'s catalog.
     /// <paramref name="language"/> is the scan session's card language ("ja", …); blank = auto — the
-    /// language is then read off the card where it prints one, else taken from the matched printing.</summary>
+    /// language is then read off the card where it prints one, else taken from the matched printing.
+    /// <paramref name="scanner"/> is the scanner profile the image came from (blank = the default;
+    /// <c>reference</c> for webcam / photo captures, already in the reference layout): the image is brought
+    /// into the layout the OCR is calibrated on before matching. The default is the scanner of the site
+    /// <paramref name="locationId"/> (the session's destination) belongs to, else the overall default.</summary>
     [HttpPost("match")]
     [RequestSizeLimit(MaxFileSize)]
     [RequirePermission(Permissions.ScanView, Permissions.IntakeQuote)]
     public async Task<ActionResult<ScanMatchDto>> Match(
         IFormFile image, [FromForm] string game, [FromForm] bool isFoil, [FromForm] string[]? set,
-        CancellationToken ct, [FromForm] string? language = null)
+        CancellationToken ct, [FromForm] string? language = null, [FromForm] string? scanner = null,
+        [FromForm] int? locationId = null)
     {
         if (image is null || image.Length == 0)
             return BadRequest(new { error = "No image provided" });
@@ -105,7 +111,9 @@ public sealed class CardScanController(
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .Select(s => s.Trim())
             .ToArray();
-        var result = await matcher.MatchAsync(bytes, parsedGame, isFoil, setCodes, CardLanguages.Normalize(language), ct);
+        var normalized = normalizer.Normalize(bytes, parsedGame, scanner, locationId);
+        var result = await matcher.MatchAsync(normalized.Image, parsedGame, isFoil, setCodes, CardLanguages.Normalize(language), ct);
+        result = result with { Scanner = normalized.ToDto() };
 
         // Flag whether this is a card the collection doesn't already hold (drives the "new card"
         // gold-star badge). IsNewCard opens its own DbContext, so it's safe alongside concurrent

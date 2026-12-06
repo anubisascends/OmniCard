@@ -456,6 +456,51 @@ its own row, and prices are live market prices.
   restores it with a "Restored N scans" banner. Scan and each location's audit keep separate sessions. The
   data stays in that browser and is cleared as scans are added, removed or discarded.
 
+## Scanner profiles (other scanners)
+
+OCR reads each card's printed code from fixed fractions of the image, measured on the **Ricoh fi-8170**
+(PaperStream, 1 mm margin): the *reference layout*. Every scan is reshaped into that layout on the server
+before matching (`ScanNormalizer`, `OmniCard.Imaging/Scanning`), using the scanner profile it came from:
+the image's DPI (from the file, else 300) places the card at its true size, the profile's offsets and
+stretch line it up, a cut-off edge is filled from the card's own border, and a per-channel tone curve
+matches the reference scanner's colours.
+
+- **Built-in profiles** (`ScannerCalibrationProfiles`): `fi-8170` (the reference: images used as they are)
+  and `rs40` (Canon RS40, CaptureOnTouch, which crops into the card). Both are **Verified**:
+  `ScannerProfileVerificationTests` reads the paired samples in `OmniCard.Tests/TestData/ScannerMargins`
+  (RS40 normalized: 65/67 card codes read as on the Ricoh; raw RS40: 12/67).
+- **Which profile a scan uses** (`ScanNormalizationService.Resolve`): the scan's own choice (the Scan page's
+  **Scanner** picker, remembered per user as the `scan.scanner` preference; a watched folder's **Scanner**,
+  snapshotted on `ScanBatch.ScannerProfileId`; a Save-as-batch image's `ScanBatchItem.ScannerProfileId`) →
+  the default of the site of the destination location (`locationId` on `/api/scan/match`, the batch's default
+  location) → the overall default → `fi-8170`. All of it lives in `scanner-calibration.json` in the data
+  directory (`DefaultProfileId`, `SiteDefaults`, `CustomProfiles`); deleting a site or a custom profile drops
+  the defaults that named it.
+- **Detection** (`ScannerDetection`, `OmniCard.Imaging/Scanning`): from the file header only (pixel size +
+  recorded dpi, else the profile's default), each profile whose coverage window holds the scan's coverage of
+  the card fits it (the reference's window is 0.985–1.08; RS40 0.92–1.00; the 75 sample pairs never overlap).
+  The pseudo-profile `auto` (**Detect from the image**, `ScannerCalibrationProfiles.Auto`) reads each scan
+  as the best fit, else as it is; it can be chosen anywhere a profile can. Under any other profile, a scan
+  that fits another profile but not its own comes back with `ScanMatchDto.Scanner.SuggestedProfileId`, which
+  the Scan page shows as a warning chip + banner offering to match again as that scanner (batches:
+  `POST /api/scan/batches/{id}/items/rematch` with `scanner`).
+- **Custom profiles** (admin): copied from another profile and edited (framing numbers, colour correction
+  from a profile that has one, scanner settings). Never Verified; validated on save and on load.
+- **Pass-through:** webcam and phone captures send `scanner=reference` and are never reshaped. A profile
+  also leaves alone an image whose size isn't the card cropped the way that scanner crops (a Ricoh scan
+  under the RS40 profile, a landscape or whole-page image).
+- **Settings files:** served from `wwwroot/downloads/scanner-settings` at `/downloads/scanner-settings/`
+  (`.pav` = PaperStream IP profile for the fi-8170; `.cot` = CaptureOnTouch backup for the RS40, the only
+  export it has: restoring it replaces all CaptureOnTouch settings). Never ship a scanner-software backup
+  as-is: they carry user names, network paths and cached scans. The `.cot` is a zip of XML with only the
+  job's save folder changed (to the Pictures folder); keep its backslash entry names if you re-make it.
+- API: `GET /api/scan/scanner-profiles`; admin: `PUT …/default`, `PUT …/sites/{siteId}`, `POST …`,
+  `PUT …/{id}`, `DELETE …/{id}`. `POST /api/scan/match` takes optional `scanner` (a profile id, or
+  `reference`) and `locationId` form fields.
+- Adding a scanner: scan the same cards on both scanners, fit its calibration, add it to
+  `ScannerCalibrationProfiles.BuiltIn` and give it a verification test. See
+  `docs/superpowers/plans/2026-12-05-scanner-margin-normalization.md`.
+
 ## Watched scan folders
 
 A scanner can save straight into a folder on the server, and OmniCard picks the images up and matches them

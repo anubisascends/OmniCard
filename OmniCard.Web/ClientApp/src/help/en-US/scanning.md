@@ -39,6 +39,25 @@ You can mix all three in one session. New scans appear at the top of the list.
 
 Pictures from **Take photo** and **Use webcam** are straightened and cropped to look like the output of a document scanner: the card upright, at scanner resolution, with a thin white margin. That's the layout OmniCard reads set codes and collector numbers from, so camera scans match as well as scanner scans.
 
+### Using a different scanner
+
+OmniCard reads each card's printed code from fixed spots on the scan, measured on a Ricoh fi-8170 that leaves a 1 mm margin around the card. Other scanners frame cards differently: the Canon RS40, for example, crops right into the card's edge. OmniCard reshapes each scan to the Ricoh's framing before matching, so it needs to know which scanner the image came from:
+
+- Pick it in **Scanner** at the top of the Scan page. OmniCard remembers your choice.
+- **Default** uses the scanner set for the site of the location you're adding the cards to, or the default scanner when that site has none or no location is chosen yet. The name in brackets shows which scanner that is.
+- **Detect from the image** works the scanner out for each image from its size: a Ricoh scan is a little bigger than the card, a Canon RS40 scan a little smaller. Use it when images from different scanners get mixed. An image that doesn't look like any known scanner's is used as it is.
+
+Choose the location (and scanner) before adding images: each image is read with the scanner chosen when it was added. Administrators set the default scanner and each site's scanner in [Administration ▸ Scan Badges](/settings?tab=scan) under **Scanner profiles**. The same section lists the settings to use in each scanner's own software, and offers a settings file to import where there is one.
+
+Pictures from **Take photo** and **Use webcam** are never reshaped: they're already framed that way.
+
+#### When a scan looks like another scanner's
+
+Whatever scanner is chosen, OmniCard also checks each image's size. When an image looks like it came from a different scanner than the one it was read as, the card shows a **Looks like …** warning chip, and a banner above the list counts those scans, since they may have matched badly. Click **Use … and match again** in the banner to switch **Scanner** to that scanner and match those scans again. Scans you've confirmed or corrected by hand are left alone. On a scan batch the button is **Match again as …**. In the card's details, **Read as …** shows which scanner **Detect from the image** chose.
+
+> [!TIP]
+> Scanner profiles marked **Verified** were tested on sample scans of the same cards: the card codes read the same as on the Ricoh. If codes from your scanner keep reading wrong, check that its settings match the profile.
+
 ### Several cards in one photo
 
 **Take photo** can scan a whole spread of cards at once:
@@ -78,6 +97,7 @@ The top panel controls apply to every scan you add **after** you set them:
 - **Sets (art fallback)** — pick one or more sets if you know what you are scanning. Type a set code (for example `MH3`) or part of a set name to find a set; a matching code is listed first, so typing the code and pressing Enter picks it. Chosen sets are shown by their codes. Matching is limited to those sets, and so is the catalog search when you correct a card. Leave it on **All sets** to search everything.
 - **Condition** — NM, LP, MP, HP or DMG.
 - **Card language** — **Auto (detect)** reads the language printed on Magic: The Gathering and Yu-Gi-Oh! cards. When no language can be read, the card is matched as English, even if the art matched another language's printing. A printing that only exists in another language keeps that language. For other games, or to scan a stack of non-English cards, pick the language of the cards you are scanning.
+- **Scanner** — the scanner your image files come from (see [Using a different scanner](#using-a-different-scanner)). OmniCard remembers your choice for next time.
 - **Foil** — tick this before scanning foil cards. It marks the new scans as foil, helps matching cope with foil shine, and shows the foil market value. Magic: The Gathering cards from Magic 2015 on print their finish themselves: a star (★) between the set code and the language means foil, a dot (•) means non-foil. OmniCard reads that mark and sets **Foil** on each scan to match, whatever this switch says, so you can scan foils and non-foils together.
 
 Changing these later does not change cards already in the list. To change existing cards, edit them individually or in bulk (see [Card properties](#card-properties)).

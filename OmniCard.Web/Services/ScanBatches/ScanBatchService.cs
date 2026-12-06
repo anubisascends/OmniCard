@@ -260,11 +260,13 @@ public sealed class ScanBatchService(
     }
 
     /// <summary>Queue items to be matched again (e.g. after an error). A Ready batch goes back to Matching.</summary>
-    public void Rematch(int id, int userId, IReadOnlyList<int> itemIds)
+    public void Rematch(int id, int userId, IReadOnlyList<int> itemIds, string? scanner = null)
     {
         using var ctx = dbFactory.CreateDbContext();
         RequireOwnedOpen(ctx, id, userId);
         var ids = itemIds.Distinct().ToList();
+        scanner = string.IsNullOrWhiteSpace(scanner) ? null : scanner.Trim();
+        if (scanner is { Length: > 64 }) throw new ScanBatchException(ScanBatchErrorKind.BadRequest, "Unknown scanner profile.");
         var count = ctx.ScanBatchItems
             .Where(i => i.ScanBatchId == id && ids.Contains(i.Id) && i.State == ScanBatchItemState.Open
                         && i.Status != ScanBatchItemStatus.Pending)
@@ -273,7 +275,8 @@ public sealed class ScanBatchService(
                 .SetProperty(i => i.MatchJson, (string?)null)
                 .SetProperty(i => i.Error, (string?)null)
                 .SetProperty(i => i.Include, false)
-                .SetProperty(i => i.Verified, false));
+                .SetProperty(i => i.Verified, false)
+                .SetProperty(i => i.ScannerProfileId, i => scanner ?? i.ScannerProfileId));
         if (count > 0)
             ctx.ScanBatches
                 .Where(b => b.Id == id && b.Status == ScanBatchStatus.Ready)

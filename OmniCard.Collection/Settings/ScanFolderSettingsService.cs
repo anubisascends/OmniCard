@@ -90,6 +90,7 @@ public sealed class ScanFolderSettingsService : IScanFolderSettingsService
                 .ToList();
             if (f.DefaultContainerId is <= 0)
                 f.DefaultContainerId = null;
+            f.ScannerProfileId = string.IsNullOrWhiteSpace(f.ScannerProfileId) ? null : f.ScannerProfileId.Trim();
         }
     }
 

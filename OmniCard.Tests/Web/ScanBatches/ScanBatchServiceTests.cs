@@ -293,6 +293,21 @@ public sealed class ScanBatchServiceTests : IDisposable
     }
 
     [Fact]
+    public void Rematch_AsAnotherScanner_SwitchesOnlyThoseItems()
+    {
+        var (id, items) = Seed();
+        _svc.Claim(id, Alice, "alice", false);
+
+        _svc.Rematch(id, Alice, [items[0]], "rs40");
+        _svc.Rematch(id, Alice, [items[1]]);
+
+        using var db = _f.Db();
+        var scanners = db.ScanBatchItems.Where(i => i.ScanBatchId == id).ToDictionary(i => i.Id, i => i.ScannerProfileId);
+        Assert.Equal("rs40", scanners[items[0]]);
+        Assert.Null(scanners[items[1]]);
+    }
+
+    [Fact]
     public void Discard_ByOtherUser_Conflicts_ButAdminCan()
     {
         var (id, _) = Seed();

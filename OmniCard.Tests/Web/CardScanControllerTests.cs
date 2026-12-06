@@ -51,7 +51,7 @@ public class CardScanControllerTests : IDisposable
     // Match is constructed with a null matcher for the validation cases below — they all short-circuit
     // before the matcher is ever invoked (no image / bad type / oversized / unknown game).
     private CardScanController CreateController() =>
-        new(matcher: null!, _cardService.Object, _binderCards, _tagService.Object,
+        new(matcher: null!, normalizer: null!, _cardService.Object, _binderCards, _tagService.Object,
             new CsvExportImportService(null, null, NullLogger<CsvExportImportService>.Instance),
             new ScanCommitService(_cardService.Object, _binderCards, _tagService.Object, BuyListServices.Create(new MockFactory(_opts)),
                 NullLogger<ScanCommitService>.Instance),

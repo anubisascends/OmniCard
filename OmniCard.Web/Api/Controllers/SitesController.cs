@@ -13,7 +13,10 @@ namespace OmniCard.Web.Api.Controllers;
 /// their access level; it backs the Locations page site filter and every site picker. Creating,
 /// editing, deleting and re-permissioning sites is administrator-only (Administration ▸ Sites).
 /// </summary>
-public sealed class SitesController(SiteService sites, RequestSiteAccess siteAccess) : ApiControllerBase
+public sealed class SitesController(
+    SiteService sites,
+    RequestSiteAccess siteAccess,
+    OmniCard.Shared.Scanning.IScannerCalibrationSettingsService? scanners = null) : ApiControllerBase
 {
     /// <summary>Sites visible to the current user (read or write), default first.</summary>
     [HttpGet]
@@ -67,7 +70,9 @@ public sealed class SitesController(SiteService sites, RequestSiteAccess siteAcc
     {
         try
         {
-            return sites.Delete(id, moveToSiteId) ? NoContent() : NotFound(new { error = "Site not found." });
+            if (!sites.Delete(id, moveToSiteId)) return NotFound(new { error = "Site not found." });
+            scanners?.SetSiteDefault(id, null); // its default scanner goes with it
+            return NoContent();
         }
         catch (LocationNameTakenException ex)
         {
