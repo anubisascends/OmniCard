@@ -1,6 +1,6 @@
 # Scanner margin normalization (support scanners without a margin)
 
-**Status:** design proposal, not built. Waiting on sample scans and a decision on where the margin setting lives (see the end).
+**Status:** design agreed, not built. Samples are in, and scanner profiles are chosen (2026-12-06). Still open: clean scanner-settings exports for download, and whether sites get a default profile (see the end).
 
 ## Problem
 
@@ -82,6 +82,53 @@ Which profile applies, first match wins:
 
 Admin CRUD lives under Settings, stored as a settings file (`scanner-profiles.json`) like the other scan settings, or an entity if site defaults need a foreign key. The webcam path keeps doing its own padding and is tagged "already normalized", so the server step is a no-op for it.
 
+### Built-in, verified profiles (decided 2026-12-06)
+
+The app ships read-only profiles for the scanners it has been tested with, marked **Verified** in the picker, so a user with one of these knows it works:
+
+- **Ricoh / Fujitsu fi-8170 (PaperStream, 1 mm margin):** the reference layout; the normalizer leaves these scans unchanged.
+- **Canon RS40 (CaptureOnTouch):** the per-side offsets measured from the paired samples (`TestData/ScannerMargins`).
+
+Admins can't edit or delete them, but can copy one to start a custom profile. A test runs both samples through the normalizer and OCR, and gates the Verified label: a built-in profile only ships if its samples pass. A new scanner becomes Verified the same way: paired sample scans, a test, a built-in entry.
+
+Each built-in profile carries **the scanner settings that produce that layout**, shown in the profile and in the Help topic, with an optional download of the scanner software's settings file (see below).
+
+#### Scanner settings
+
+Read from the user's own setup (2026-12-06):
+
+| | Ricoh fi-8170 | Canon RS40 |
+|---|---|---|
+| Software | PaperStream Capture + PaperStream IP (TWAIN) 3.40, driver profile "004 : TCG Default" | CaptureOnTouch v4, job "TCG Cards" (based on Photo scan), driver "Canon RS40 TWAIN" |
+| Colour | Color (24-bit) | 24-bit Color |
+| Resolution | 300 dpi | 300 dpi |
+| Source / sides | Feeder (Front Side) | Simplex |
+| Paper size | Letter | Auto-detection |
+| Cropping | Automatic Size, Background White, Output Size: Margin, 1 mm | Automatic (page size auto-detection); no margin option |
+| Deskew | (hardware, via Automatic Size) | On |
+| Rotation | 0° | — |
+| Output | Folder (watched folder) | PNG to a folder |
+
+#### Downloadable settings files: not the backups as they are
+
+The two files supplied (`PaperStream_TCGCards_Settings.dpav`, `CaptureOnTouch_v4_TCGCards_Backup.cot`) are **full program backups**, not single-profile exports. They are not committed, for three reasons:
+
+- **The PaperStream `.dpav` is 71 MB because it carries 104 scanned TIFFs** from PaperStream Capture's storage cache (several CAB layers deep), plus a 660 KB batch XML.
+- **Both contain private details:**
+  - the `.dpav`: the Windows user name, and the `\\GIZMO\OmniCardScans\MTG` output share;
+  - the `.cot`: `Save_Path` under the user's OneDrive.
+
+  Credential fields (FTP, SharePoint, mail) are empty.
+- **Restoring a full backup replaces all of the user's existing settings and jobs** in that program. That is the wrong behaviour for a "use these settings" download.
+
+What to ship instead, in order of preference:
+
+1. **Single-profile exports** where the software has them. Candidates are the PaperStream IP driver's profile export (`.pav`, just "TCG Default") and a PaperStream Capture or CaptureOnTouch job export, if those versions offer one. Each must have a blank or generic output folder and be test-imported on a clean machine.
+2. **The settings table above** in the Help topic, with screenshots. It always works, and survives software version changes.
+3. Sanitized backups only as a last resort, re-exported from a clean install (no cached batches, generic output folder) and labelled as replacing all settings.
+
+Downloads are served as static files (e.g. `wwwroot/downloads/scanner-settings/`), linked from the built-in profile and the Help topic. Update `THIRD-PARTY-NOTICES.txt` if a vendor file format needs a note.
+
 ## Auto-detecting the margin (safety net)
 
 The scan usually holds enough to measure the margin without a setting:
@@ -120,7 +167,7 @@ The region overlay is also a useful debugging tool on its own: an admin "show OC
 ## Phases
 
 1. **Normalization step** (`ScanLayout` + `ScanNormalizer` in `OmniCard.Imaging`, wired into `MatchAsync`), with the margin given by a single admin setting. Validate on the RS40 samples. This alone unblocks the new scanner.
-2. **Scanner profiles:** admin CRUD, user preference, Scan page picker, per-folder profile, optional site default.
+2. **Scanner profiles:** built-in Verified fi-8170 + RS40 profiles, admin CRUD (copy from built-in), user preference, Scan page picker, per-folder profile, optional site default, settings downloads.
 3. **Auto-detect + disagreement warning.**
 4. **Calibration screen + OCR region overlay.**
 5. **Help topic** (Scanning ▸ Scanner setup) and the README section on scanner settings; i18n strings.
@@ -128,5 +175,6 @@ The region overlay is also a useful debugging tool on its own: an admin "show OC
 ## Needed before building
 
 - [x] **Sample scans:** 75 paired Ricoh + RS40 scans committed 2026-12-06 (Lorcana, MTG, Riftbound, FFTCG and more; no Yu-Gi-Oh! seen in the spot checks, so a few Yu-Gi-Oh! pairs would still help, since its card size differs).
-- [ ] **Decide where the margin lives:** scanner profiles with a per-site default (recommended), or a plain per-user value with an admin default (the original idea; simpler, but a user who moves between scanners has to keep changing it, and folder batches need their own setting anyway).
+- [x] **Where the margin lives:** scanner profiles, with built-in Verified profiles for the fi-8170 and RS40 (decided 2026-12-06).
 - [ ] **Decide whether a site default is wanted** (the per-site step in the profile order).
+- [ ] **Clean settings exports** for download: single-profile exports, or backups re-made from a clean install, with no cached scans and a generic output folder (see "Downloadable settings files"). Not needed for phase 1.
