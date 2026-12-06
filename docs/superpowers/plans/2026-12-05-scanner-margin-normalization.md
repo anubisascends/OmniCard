@@ -22,6 +22,21 @@ The goal is to accept scans from any scanner, with or without a margin, and get 
 - **The existing card-edge detector can't find the edge here.** `OcrMatchingService.FindCardBounds` deliberately refuses a white or black background, because it looks the same as a white or black card border. The legacy `CardService.AutoCropScan` only crops; it doesn't pad.
 - **The pHash already tolerates a margin.** `WebScanMatchingService.ComputeHashCandidates` tries 0%, 2% and 4% edge trims. Normalizing won't hurt it.
 
+## What the RS40 samples show (2026-12-06, preliminary)
+
+The samples are 75 paired scans in `OmniCard.Tests/TestData/ScannerMargins/` (`Ricoh/` and `RS40/`, the same number = the same card). These figures are from spot checks of a few pairs, not yet measured across the set. Phase 1 should measure them properly.
+
+- **The RS40 crops *into* the card, not to its edge.** Ricoh scans are about 769 × 1058 px; RS40 scans are about 709–725 × 996–1010 px, both tagged 300 dpi.
+- **The scale is the same.** Printed features sit about 25 px up and left of their Ricoh position, at the same size. So the 300 dpi tag is right; it's the crop that differs.
+- **How much of the card is missing,** against the Ricoh card body: roughly 10 px left, 15 px right, 25 px top and 19 px bottom (about 0.8–2 mm). The amount varies a few px from card to card.
+- **Consequences for the design:**
+  - The margin can be **negative**. The normalizer must be able to *add back* missing card edge as padding, not only trim bed.
+  - "Auto" from dpi + card size reads a negative margin; that is correct, not an error.
+  - A per-scanner setting needs per-side values (top ≠ bottom ≠ left ≠ right) or, better, measurement.
+- **Measure by alignment, not by the edge.** The card edge isn't in the image, so the edge check in "Auto-detecting the margin" can't find it. A reliable fallback is aligning fixed printed features (frame lines, text boxes) per game; or simply profile values calibrated from these pairs.
+- **Collector lines survive.** The bottom code lines (Lorcana `57/204 • EN • 1`, MTG `MB2 • EN`, FFTCG `29-012H`, Riftbound `RAD • 053/167`) are still inside the image, but close to the bottom edge. The padded-back strip must be blank, not stretched card.
+- **Image quality:** RS40 output is lower contrast and shows faint horizontal banding on light areas. OCR binarization may need checking once the geometry is right.
+
 ## Recommendation: normalize the image, don't move the regions
 
 Add one step at the very start of `WebScanMatchingService.MatchAsync`, before decode, hashing and OCR. It turns any scan into the reference (Ricoh) layout:
@@ -112,6 +127,6 @@ The region overlay is also a useful debugging tool on its own: an admin "show OC
 
 ## Needed before building
 
-- [ ] **15–20 RS40 scans** covering MTG (black and white borders), Yu-Gi-Oh!, Lorcana and at least one other game, saved exactly as the scanner writes them (no re-saving), ideally of cards that already have Ricoh scans. Plus 2–3 Ricoh scans of the same cards if they aren't already in the test data.
+- [x] **Sample scans:** 75 paired Ricoh + RS40 scans committed 2026-12-06 (Lorcana, MTG, Riftbound, FFTCG and more; no Yu-Gi-Oh! seen in the spot checks, so a few Yu-Gi-Oh! pairs would still help, since its card size differs).
 - [ ] **Decide where the margin lives:** scanner profiles with a per-site default (recommended), or a plain per-user value with an admin default (the original idea; simpler, but a user who moves between scanners has to keep changing it, and folder batches need their own setting anyway).
 - [ ] **Decide whether a site default is wanted** (the per-site step in the profile order).
