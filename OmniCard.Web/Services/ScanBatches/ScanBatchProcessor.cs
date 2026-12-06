@@ -57,9 +57,10 @@ public sealed class ScanBatchProcessor(
             var bytes = await File.ReadAllBytesAsync(storage.ItemPath(batch.Id, item.StoredFileName), ct);
             // Into the layout the OCR is calibrated on, for the scanner the image came from: the item's own (a
             // batch saved from the Scan page), the folder's, else the default of the destination's site.
-            var toMatch = normalizer?.Normalize(bytes, batch.Game, item.ScannerProfileId ?? batch.ScannerProfileId,
-                batch.DefaultContainerId).Image ?? bytes;
-            var match = await matcher.MatchAsync(toMatch, batch.Game, item.IsFoil, batch.SetCodeList, batch.Language, ct);
+            var reading = normalizer?.Normalize(bytes, batch.Game, item.ScannerProfileId ?? batch.ScannerProfileId,
+                batch.DefaultContainerId);
+            var match = await matcher.MatchAsync(reading?.Image ?? bytes, batch.Game, item.IsFoil, batch.SetCodeList, batch.Language, ct);
+            match = match with { Scanner = reading?.ToDto() };
             if (match.Matched && !string.IsNullOrEmpty(match.GameCardId))
                 match = match with { IsNew = isNewCard(batch.Game, match.GameCardId) };
 

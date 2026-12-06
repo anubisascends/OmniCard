@@ -111,7 +111,13 @@ import { Kbd } from '../components/Kbd';
 import { SetMultiSelect } from '../components/SetMultiSelect';
 import { LONG_PRESS_SX, useIsPhone, useLongPress } from '../lib/responsive';
 import { useUserPreference } from '../lib/userPreferences';
-import { ScannerSelect, defaultScannerFor, useScannerProfiles } from '../components/ScannerSelect';
+import {
+  ScannerChip,
+  ScannerSelect,
+  defaultScannerFor,
+  scannerName,
+  useScannerProfiles,
+} from '../components/ScannerSelect';
 
 import { SelectField } from '../components/SelectField';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -1205,6 +1211,7 @@ const MasterRow = memo(function MasterRow({
             isListReprint={badgeMatch?.isListReprint}
             unresolved={badgeMatch?.listReprintUnresolved}
           />
+          <ScannerChip scanner={badgeMatch?.scanner} />
         </Stack>
       </Box>
     </Box>
@@ -1481,6 +1488,7 @@ function DetailPanel({
             isListReprint={item.match?.isListReprint}
             unresolved={item.match?.listReprintUnresolved}
           />
+          <ScannerChip scanner={item.match?.scanner} showDetected />
           <Box sx={{ flexGrow: 1 }} />
           {id?.gameCardId && (
             <TcgPlayerButton
@@ -2916,6 +2924,62 @@ export function ScanPage({
     () => items.filter((it) => it.status === 'error' && it.batchItemId != null).map((it) => it.batchItemId!),
     [items],
   );
+  // Scans whose framing says they came from another scanner than the one they were read as (and may have
+  // matched badly): the largest such group, offered for reading again as that scanner. Confirmed and
+  // hand-corrected scans are left out.
+  const scannerMismatch = useMemo(() => {
+    const groups = new Map<string, { suggestedId: string; suggestedName: string; usedName: string; keys: string[] }>();
+    for (const it of items) {
+      const sc = it.match?.scanner;
+      if (it.status !== 'done' || !sc?.suggestedProfileId || it.verified || it.override) continue;
+      const g = groups.get(sc.suggestedProfileId) ?? {
+        suggestedId: sc.suggestedProfileId,
+        suggestedName: sc.suggestedProfileName ?? sc.suggestedProfileId,
+        usedName: sc.profileName,
+        keys: [],
+      };
+      g.keys.push(it.key);
+      groups.set(g.suggestedId, g);
+    }
+    return [...groups.values()].sort((a, b) => b.keys.length - a.keys.length)[0] ?? null;
+  }, [items]);
+  const [rereading, setRereading] = useState(false);
+
+  async function rereadAs(group: NonNullable<typeof scannerMismatch>) {
+    const keys = new Set(group.keys);
+    const reset = (it: ScanItem): ScanItem => ({
+      ...it,
+      status: 'matching',
+      error: undefined,
+      match: undefined,
+      include: false,
+      verified: false,
+    });
+    setRereading(true);
+    try {
+      if (batch) {
+        const ids = items.filter((it) => keys.has(it.key) && it.batchItemId != null).map((it) => it.batchItemId!);
+        try {
+          await api.scanBatchRematch(batchId!, ids, group.suggestedId);
+        } catch (e) {
+          if (e instanceof ApiError && e.status === 409) batch.onClaimLost();
+          return;
+        }
+        setItems((prev) => prev.map((it) => (keys.has(it.key) ? reset(it) : it)));
+        batch.onChanged();
+        return;
+      }
+      // New images come from that scanner too.
+      setScannerPrefs({ profileId: group.suggestedId });
+      const again = items.filter((it) => keys.has(it.key) && it.file).map((it) => ({ ...reset(it), scanner: group.suggestedId }));
+      const byKey = new Map(again.map((it) => [it.key, it]));
+      setItems((prev) => prev.map((it) => byKey.get(it.key) ?? it));
+      await matchItems(again);
+    } finally {
+      setRereading(false);
+    }
+  }
+
   const rematch = useMutation({
     mutationFn: () => api.scanBatchRematch(batchId!, errorItemIds),
     onSuccess: () => {
@@ -3422,9 +3486,7 @@ export function ScanPage({
                   label={t('scan.controls.scanner')}
                   value={scannerId}
                   onChange={(profileId) => setScannerPrefs({ profileId })}
-                  automaticLabel={t('scan.controls.scannerAutomatic', {
-                    name: defaultScanner?.name ?? '…',
-                  })}
+                  defaultLabel={t('scan.controls.scannerAutomatic', { name: scannerName(t, defaultScanner) })}
                   sx={{ minWidth: 220 }}
                 />
               </Box>
@@ -3482,6 +3544,27 @@ export function ScanPage({
             {t('scan.controls.seedHint')}
           </Typography>
         </Paper>
+      )}
+
+      {scannerMismatch && (
+        <Alert
+          severity="warning"
+          action={
+            !readOnly && (
+              <Button color="inherit" size="small" disabled={rereading} onClick={() => void rereadAs(scannerMismatch)}>
+                {t(batch ? 'scan.scanner.rematchAs' : 'scan.scanner.switchAndRematch', {
+                  name: scannerMismatch.suggestedName,
+                })}
+              </Button>
+            )
+          }
+        >
+          {t('scan.scanner.mismatchBanner', {
+            count: scannerMismatch.keys.length,
+            used: scannerMismatch.usedName,
+            suggested: scannerMismatch.suggestedName,
+          })}
+        </Alert>
       )}
 
       <ScanValidationBar

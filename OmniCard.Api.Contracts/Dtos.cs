@@ -1675,6 +1675,9 @@ public sealed record ScanMatchDto
     /// <summary>Set when matching could not run at all (e.g. game catalog unavailable); distinct
     /// from a clean "no match" (<see cref="Matched"/> false, no error).</summary>
     public string? Error { get; init; }
+    /// <summary>The scanner profile the scan was read as, and a better fit when its framing says it came
+    /// from another scanner. Null for webcam / photo captures.</summary>
+    public ScanScannerDto? Scanner { get; init; }
     /// <summary>The card's printed edition read from the scan (Yu-Gi-Oh! only): "1st Edition" or
     /// "Limited Edition" when that text is present, else null (Unlimited — no edition text printed,
     /// or edition not applicable to this game). Informational at review time.</summary>
@@ -1910,6 +1913,9 @@ public sealed record ScanBatchItemEdit
 public sealed record ScanBatchItemIdsRequest
 {
     public IReadOnlyList<int> ItemIds { get; init; } = [];
+    /// <summary>Rematch only: read the images as scans from this scanner profile from now on (null = keep
+    /// the scanner each was read with).</summary>
+    public string? Scanner { get; init; }
 }
 
 /// <summary>Commit the listed batch items (from the server's saved copy) into a storage location.</summary>
@@ -1999,6 +2005,16 @@ public sealed record ScanFolderSettingsResponse(ScanFolderSettingsDto Settings, 
 /// labels are the scanner software's own (English) wording.</summary>
 public sealed record ScannerSettingLineDto(string Setting, string Value);
 
+/// <summary>Which scanner profile a scan was read as. <see cref="Detected"/>: chosen from the scan's framing
+/// ("detect from the image"). <see cref="SuggestedProfileId"/>: the scan's framing fits that profile and not
+/// the one used, so it was probably read as the wrong scanner (and may have matched badly).</summary>
+public sealed record ScanScannerDto(
+    string ProfileId,
+    string ProfileName,
+    bool Detected,
+    string? SuggestedProfileId,
+    string? SuggestedProfileName);
+
 /// <summary>A scanner profile (Settings ▸ Scan): how a scanner frames a card, so its scans can be brought into
 /// the layout the OCR is calibrated on. <see cref="IsReference"/>: its scans are used as they are.</summary>
 public sealed record ScannerProfileDto(
@@ -2010,7 +2026,8 @@ public sealed record ScannerProfileDto(
     bool IsReference,
     IReadOnlyList<ScannerSettingLineDto> Settings,
     string? SettingsDownloadUrl,
-    ScannerCalibrationDto Calibration);
+    ScannerCalibrationDto Calibration,
+    bool Detect = false);
 
 /// <summary>A per-channel colour curve: output levels at inputs 0, 16 … 240, 255 (17 each).</summary>
 public sealed record ToneCurveDto(int[] Red, int[] Green, int[] Blue);

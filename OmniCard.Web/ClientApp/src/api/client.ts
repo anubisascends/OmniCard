@@ -1389,8 +1389,12 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ itemIds }),
     }),
-  scanBatchRematch: (id: number, itemIds: number[]) =>
-    request<void>(`/api/scan/batches/${id}/items/rematch`, { method: 'POST', body: JSON.stringify({ itemIds }) }),
+  /** `scanner`: read the images as this scanner profile from now on (omit = keep each one's). */
+  scanBatchRematch: (id: number, itemIds: number[], scanner?: string) =>
+    request<void>(`/api/scan/batches/${id}/items/rematch`, {
+      method: 'POST',
+      body: JSON.stringify({ itemIds, scanner: scanner ?? null }),
+    }),
   scanBatchCommit: (id: number, containerId: number, itemIds: number[], lane: string | null = null) =>
     request<ScanBatchCommitResultDto>(`/api/scan/batches/${id}/commit`, {
       method: 'POST',

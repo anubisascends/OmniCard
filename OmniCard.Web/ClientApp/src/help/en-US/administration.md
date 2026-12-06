@@ -280,7 +280,7 @@ Lists the document scanners OmniCard knows how to read. Card recognition is meas
 > [!WARNING]
 > The RS40 file is a full CaptureOnTouch backup, because that's the only export CaptureOnTouch offers. Restoring it replaces all your CaptureOnTouch jobs and settings and adds a **TCG Cards** job. If you use CaptureOnTouch for anything else, make your own backup first, or set the job up by hand from the settings listed. **Verified** profiles were tested on sample scans of the same cards.
 
-Choose the **Default scanner** for scans added with **Add images** on the Scan page and for watched-folder batches. When there's more than one site, **Scanner at each site** sets the scanner used for scans going to a location in that site; **Same as the default** leaves a site on the default. A scanner picked on the Scan page, or set on a watched folder, comes first. Everyone can see the profiles; only administrators can change them. Webcam and phone pictures are never reshaped. See [Using a different scanner](help:scanning#using-a-different-scanner).
+Choose the **Default scanner** for scans added with **Add images** on the Scan page and for watched-folder batches. Any of these can be **Detect from the image**, which works the scanner out from each image's size. When there's more than one site, **Scanner at each site** sets the scanner used for scans going to a location in that site; **Same as the default** leaves a site on the default. A scanner picked on the Scan page, or set on a watched folder, comes first. Everyone can see the profiles; only administrators can change them. Webcam and phone pictures are never reshaped. See [Using a different scanner](help:scanning#using-a-different-scanner).
 
 #### Custom scanner profiles
 

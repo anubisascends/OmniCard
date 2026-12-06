@@ -111,6 +111,7 @@ public sealed class ScannerProfilesController(
             p.SettingsDownload is { } file ? DownloadsPath + Uri.EscapeDataString(file) : null,
             new ScannerCalibrationDto(c.IsReference, c.CenterOffsetXMm, c.CenterOffsetYMm, c.StretchX, c.StretchY,
                 c.DefaultDpi, c.MinCoverage, c.MaxCoverage,
-                c.Tone is { } t ? new ToneCurveDto(t.Red, t.Green, t.Blue) : null));
+                c.Tone is { } t ? new ToneCurveDto(t.Red, t.Green, t.Blue) : null),
+            p.Detect);
     }
 }

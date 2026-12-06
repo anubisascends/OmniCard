@@ -32,7 +32,7 @@ public sealed class ScannerCalibrationSettingsService : IScannerCalibrationSetti
         get
         {
             var custom = Load().CustomProfiles.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase);
-            return [.. ScannerCalibrationProfiles.BuiltIn, .. custom];
+            return [.. ScannerCalibrationProfiles.BuiltIn, ScannerCalibrationProfiles.Auto, .. custom];
         }
     }
 
@@ -42,6 +42,7 @@ public sealed class ScannerCalibrationSettingsService : IScannerCalibrationSetti
     {
         if (string.IsNullOrWhiteSpace(id)) return null;
         id = id.Trim();
+        if (Same(id, ScannerCalibrationProfiles.AutoId)) return ScannerCalibrationProfiles.Auto;
         return ScannerCalibrationProfiles.BuiltIn.FirstOrDefault(p => Same(p.Id, id))
             ?? s.CustomProfiles.FirstOrDefault(p => Same(p.Id, id));
     }
@@ -105,7 +106,7 @@ public sealed class ScannerCalibrationSettingsService : IScannerCalibrationSetti
             {
                 existing = s.CustomProfiles.FirstOrDefault(p => Same(p.Id, id));
                 if (existing is null)
-                    return (null, [ScannerCalibrationProfiles.BuiltIn.Any(p => Same(p.Id, id))
+                    return (null, [ScannerCalibrationProfiles.IsReserved(id)
                         ? "Built-in scanner profiles can't be changed. Copy one instead."
                         : $"Unknown scanner profile '{id}'."]);
             }
@@ -113,12 +114,15 @@ public sealed class ScannerCalibrationSettingsService : IScannerCalibrationSetti
             var cleaned = Clean(profile);
             var errors = Validate(cleaned);
             var name = cleaned.Name;
-            if (ScannerCalibrationProfiles.BuiltIn.Concat(s.CustomProfiles)
+            if (ScannerCalibrationProfiles.BuiltIn.Append(ScannerCalibrationProfiles.Auto).Concat(s.CustomProfiles)
                 .Any(p => p != existing && string.Equals(p.Name.Trim(), name, StringComparison.CurrentCultureIgnoreCase)))
                 errors.Add($"A scanner profile named '{name}' already exists.");
             if (errors.Count > 0) return (null, errors);
 
-            var saved = cleaned with { Id = existing?.Id ?? NewId(s, name), BuiltIn = false, Verified = false, SettingsDownload = null };
+            var saved = cleaned with
+            {
+                Id = existing?.Id ?? NewId(s, name), BuiltIn = false, Verified = false, Detect = false, SettingsDownload = null,
+            };
             if (existing is not null) s.CustomProfiles.Remove(existing);
             s.CustomProfiles.Add(saved);
             Write(s);
@@ -201,7 +205,7 @@ public sealed class ScannerCalibrationSettingsService : IScannerCalibrationSetti
             else if (slug.Length > 0 && slug[^1] != '-') slug.Append('-');
         var stem = "custom-" + (slug.ToString().Trim('-') is { Length: > 0 } x ? x[..Math.Min(x.Length, 40)] : "scanner");
         var id = stem;
-        for (int n = 2; Find(s, id) is not null || Same(id, ScannerCalibrationProfiles.ReferenceId); n++)
+        for (int n = 2; Find(s, id) is not null || ScannerCalibrationProfiles.IsReserved(id); n++)
             id = $"{stem}-{n}";
         return id;
     }
@@ -220,8 +224,8 @@ public sealed class ScannerCalibrationSettingsService : IScannerCalibrationSetti
                 // A hand-edited file can't smuggle in an unvalidated or "built-in" profile.
                 s.CustomProfiles = (s.CustomProfiles ?? [])
                     .Where(p => !string.IsNullOrWhiteSpace(p?.Id) && p.Calibration is not null
-                        && ScannerCalibrationProfiles.BuiltIn.All(b => !Same(b.Id, p.Id)) && Validate(Clean(p)).Count == 0)
-                    .Select(p => Clean(p) with { BuiltIn = false, Verified = false, SettingsDownload = null })
+                        && !ScannerCalibrationProfiles.IsReserved(p.Id) && Validate(Clean(p)).Count == 0)
+                    .Select(p => Clean(p) with { BuiltIn = false, Verified = false, Detect = false, SettingsDownload = null })
                     .ToList();
                 return s;
             }

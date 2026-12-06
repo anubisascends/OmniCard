@@ -113,6 +113,7 @@ public sealed class CardScanController(
             .ToArray();
         var normalized = normalizer.Normalize(bytes, parsedGame, scanner, locationId);
         var result = await matcher.MatchAsync(normalized.Image, parsedGame, isFoil, setCodes, CardLanguages.Normalize(language), ct);
+        result = result with { Scanner = normalized.ToDto() };
 
         // Flag whether this is a card the collection doesn't already hold (drives the "new card"
         // gold-star badge). IsNewCard opens its own DbContext, so it's safe alongside concurrent

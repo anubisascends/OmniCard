@@ -24,7 +24,7 @@ import { LocationPickerDialog } from '../dialogs/LocationPickerDialog';
 import { SetMultiSelect } from '../SetMultiSelect';
 
 import { SelectField } from '../SelectField';
-import { ScannerSelect, defaultScannerFor, useScannerProfiles } from '../ScannerSelect';
+import { ScannerSelect, defaultScannerFor, scannerName, useScannerProfiles } from '../ScannerSelect';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 
 const blankFolder = (game: string): ScanFolderConfigDto => ({
@@ -277,7 +277,7 @@ function FolderRow({
             label={t('scan.controls.scanner')}
             value={folder.scannerProfileId ?? ''}
             onChange={(id) => onChange({ scannerProfileId: id || null })}
-            automaticLabel={t('scan.controls.scannerAutomatic', { name: defaultScanner?.name ?? '…' })}
+            defaultLabel={t('scan.controls.scannerAutomatic', { name: scannerName(t, defaultScanner) })}
             sx={{ minWidth: 220 }}
           />
           <Stack direction="row" spacing={1} alignItems="center">

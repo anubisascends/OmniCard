@@ -476,6 +476,14 @@ matches the reference scanner's colours.
   location) → the overall default → `fi-8170`. All of it lives in `scanner-calibration.json` in the data
   directory (`DefaultProfileId`, `SiteDefaults`, `CustomProfiles`); deleting a site or a custom profile drops
   the defaults that named it.
+- **Detection** (`ScannerDetection`, `OmniCard.Imaging/Scanning`): from the file header only (pixel size +
+  recorded dpi, else the profile's default), each profile whose coverage window holds the scan's coverage of
+  the card fits it (the reference's window is 0.985–1.08; RS40 0.92–1.00; the 75 sample pairs never overlap).
+  The pseudo-profile `auto` (**Detect from the image**, `ScannerCalibrationProfiles.Auto`) reads each scan
+  as the best fit, else as it is; it can be chosen anywhere a profile can. Under any other profile, a scan
+  that fits another profile but not its own comes back with `ScanMatchDto.Scanner.SuggestedProfileId`, which
+  the Scan page shows as a warning chip + banner offering to match again as that scanner (batches:
+  `POST /api/scan/batches/{id}/items/rematch` with `scanner`).
 - **Custom profiles** (admin): copied from another profile and edited (framing numbers, colour correction
   from a profile that has one, scanner settings). Never Verified; validated on save and on load.
 - **Pass-through:** webcam and phone captures send `scanner=reference` and are never reshaped. A profile

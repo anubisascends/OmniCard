@@ -26,6 +26,16 @@
       "foilDetected": "Foil — star (★) read from the card",
       "nonFoilDetected": "Non-foil — dot (•) read from the card"
     },
+    "scanner": {
+      "mismatchChip": "Looks like {{name}}",
+      "mismatchTip": "This image is framed the way the {{suggested}} frames cards, but it was read as a {{used}} scan, so it may have matched badly.",
+      "detectedChip": "Read as {{name}}",
+      "detectedTip": "The scanner was detected from the image's size.",
+      "mismatchBanner_one": "{{count}} scan looks like it came from the {{suggested}}, but was read as a {{used}} scan, so it may have matched badly.",
+      "mismatchBanner_other": "{{count}} scans look like they came from the {{suggested}}, but were read as {{used}} scans, so they may have matched badly.",
+      "switchAndRematch": "Use {{name}} and match again",
+      "rematchAs": "Match again as {{name}}"
+    },
     "controls": {
       "artSets": "Sets (art fallback)",
       "allSets": "All sets",
@@ -38,8 +48,9 @@
       "languageAuto": "Auto (detect)",
       "languageHelp": "Auto reads the language printed on MTG and Yu-Gi-Oh! cards; otherwise pick the language of the cards you’re scanning.",
       "scanner": "Scanner",
-      "scannerAutomatic": "Automatic ({{name}})",
-      "scannerHelp": "The scanner your image files come from, so OmniCard can line its scans up with the card. Automatic uses the scanner set for the destination location's site, else the default. Webcam and phone pictures don't use this."
+      "scannerAutomatic": "Default ({{name}})",
+      "scannerDetect": "Detect from the image",
+      "scannerHelp": "The scanner your image files come from, so OmniCard can line its scans up with the card. Default uses the scanner set for the destination location's site, else the overall default. Detect from the image works it out from each image's size. Webcam and phone pictures don't use this."
     },
     "commit": {
       "addToLocation": "Add to location…",

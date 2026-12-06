@@ -92,10 +92,10 @@ public sealed class ScanBatchProcessorTests : IDisposable
     {
         public List<(string? Profile, int? Location)> Calls { get; } = [];
 
-        public OmniCard.Imaging.Scanning.NormalizedScan Normalize(byte[] image, CardGame game, string? profileId, int? locationId = null)
+        public ScannerReading Normalize(byte[] image, CardGame game, string? profileId, int? locationId = null)
         {
             Calls.Add((profileId, locationId));
-            return new(image, false, "recorded");
+            return new(new(image, false, "recorded"));
         }
     }
 

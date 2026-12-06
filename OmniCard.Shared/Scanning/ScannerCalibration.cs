@@ -43,8 +43,15 @@ public sealed record ScannerCalibration
     public double MaxCoverage { get; init; } = 1.15;
 
     /// <summary>Already in the reference layout: the reference scanner itself, and the SPA's webcam /
-    /// photo captures, which pad each card into that layout before upload.</summary>
-    public static ScannerCalibration Reference { get; } = new() { IsReference = true };
+    /// photo captures, which pad each card into that layout before upload. Its coverage window is only used
+    /// to recognise its scans (scanner detection): measured on 75 fi-8170 scans at 1.025–1.036 of the card
+    /// across and 0.996–1.031 down, where the RS40's cover at most 0.974 and 0.972.</summary>
+    public static ScannerCalibration Reference { get; } = new()
+    {
+        IsReference = true,
+        MinCoverage = 0.985,
+        MaxCoverage = 1.08,
+    };
 }
 
 /// <summary>

@@ -30,6 +30,10 @@ public sealed record ScannerCalibrationProfile
 
     /// <summary>Proven on paired sample scans (<c>OmniCard.Tests/TestData/ScannerMargins</c>).</summary>
     public bool Verified { get; init; }
+
+    /// <summary>Not a scanner: "detect from the image" (<see cref="ScannerCalibrationProfiles.Auto"/>), which
+    /// reads each scan with whichever profile its framing fits.</summary>
+    public bool Detect { get; init; }
 }
 
 /// <summary>The scanner profiles that ship with the app.</summary>
@@ -41,6 +45,27 @@ public static class ScannerCalibrationProfiles
 
     public const string Fi8170Id = "fi-8170";
     public const string Rs40Id = "rs40";
+
+    /// <summary>Picks the profile per scan from its framing (see <see cref="Auto"/>).</summary>
+    public const string AutoId = "auto";
+
+    /// <summary>"Detect from the image": each scan is read with the profile whose framing it fits best
+    /// (OmniCard.Imaging's ScannerDetection), else used as it is. Chosen like a profile (picker, folder, site or
+    /// overall default) but not listed with the scanners, and has no calibration of its own.</summary>
+    public static ScannerCalibrationProfile Auto { get; } = new()
+    {
+        Id = AutoId,
+        Name = "Detect from the image",
+        Calibration = ScannerCalibration.Reference,
+        BuiltIn = true,
+        Detect = true,
+    };
+
+    /// <summary>Ids a custom profile can't take.</summary>
+    public static bool IsReserved(string id) =>
+        string.Equals(id, ReferenceId, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(id, AutoId, StringComparison.OrdinalIgnoreCase)
+        || BuiltIn.Any(p => string.Equals(p.Id, id, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Ricoh / Fujitsu fi-8170: the reference scanner. Its scans pass through untouched.</summary>
     public static ScannerCalibrationProfile Fi8170 { get; } = new()

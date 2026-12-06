@@ -29,6 +29,7 @@ public sealed class ScanNormalizationServiceTests : IDisposable
     public void Dispose() => _f.Dispose();
 
     private static byte[] Rs40Sample => File.ReadAllBytes(TestImages.Fixture("ScannerMargins", "RS40", "0001.png"));
+    private static byte[] RicohSample => File.ReadAllBytes(TestImages.Fixture("ScannerMargins", "Ricoh", "0001.png"));
 
     private static ScannerCalibrationProfile Draft(string name, ScannerCalibration? calibration = null) => new()
     {
@@ -56,7 +57,58 @@ public sealed class ScanNormalizationServiceTests : IDisposable
     {
         Assert.Equal(ScannerCalibrationProfiles.Fi8170Id, _settings.Get().DefaultProfileId);
         Assert.Equal(ScannerCalibrationProfiles.Fi8170Id, _service.Resolve(null).Id);
-        Assert.False(_service.Normalize(Rs40Sample, CardGame.Lorcana, null).Applied);
+        var reading = _service.Normalize(Rs40Sample, CardGame.Lorcana, null);
+        Assert.False(reading.Applied);
+        // …but the scan's framing says RS40, which the Scan page flags.
+        Assert.Equal(ScannerCalibrationProfiles.Fi8170Id, reading.Profile!.Id);
+        Assert.Equal(ScannerCalibrationProfiles.Rs40Id, reading.Suggested!.Id);
+        var dto = reading.ToDto()!;
+        Assert.Equal(("fi-8170", "Ricoh fi-8170", false, "rs40", "Canon RS40"),
+            (dto.ProfileId, dto.ProfileName, dto.Detected, dto.SuggestedProfileId, dto.SuggestedProfileName));
+    }
+
+    [Fact]
+    public void ScanReadAsItsOwnScanner_GetsNoSuggestion()
+    {
+        Assert.Null(_service.Normalize(Rs40Sample, CardGame.Lorcana, ScannerCalibrationProfiles.Rs40Id).Suggested);
+        Assert.Null(_service.Normalize(RicohSample, CardGame.Lorcana, ScannerCalibrationProfiles.Fi8170Id).Suggested);
+        // A Ricoh scan read as an RS40 is left alone (the profile's window) and flagged.
+        var wrong = _service.Normalize(RicohSample, CardGame.Lorcana, ScannerCalibrationProfiles.Rs40Id);
+        Assert.False(wrong.Applied);
+        Assert.Equal(ScannerCalibrationProfiles.Fi8170Id, wrong.Suggested!.Id);
+    }
+
+    [Fact]
+    public void DetectFromTheImage_PicksTheScannerPerScan()
+    {
+        Assert.Empty(_settings.SetDefault("AUTO"));
+        Assert.Equal(ScannerCalibrationProfiles.AutoId, _settings.Get().DefaultProfileId);
+
+        var rs40 = _service.Normalize(Rs40Sample, CardGame.Lorcana, null);
+        Assert.True(rs40.Applied);
+        Assert.Equal((ScannerCalibrationProfiles.Rs40Id, true), (rs40.Profile!.Id, rs40.Detected));
+        Assert.Null(rs40.Suggested);
+
+        var ricoh = _service.Normalize(RicohSample, CardGame.Lorcana, null);
+        Assert.False(ricoh.Applied);
+        Assert.Equal(ScannerCalibrationProfiles.Fi8170Id, ricoh.Profile!.Id);
+
+        // A scan no scanner frames like that is used as it is.
+        var page = TestImages.Png(2550 / 4, 3300 / 4, SkiaSharp.SKColors.White);
+        var unknown = _service.Normalize(page, CardGame.Mtg, ScannerCalibrationProfiles.AutoId);
+        Assert.False(unknown.Applied);
+        Assert.Same(page, unknown.Image);
+    }
+
+    [Fact]
+    public void DetectFromTheImage_IsAChoiceNotAScanner()
+    {
+        Assert.Same(ScannerCalibrationProfiles.Auto, _settings.Find("Auto"));
+        Assert.Contains(_settings.Profiles, p => p.Detect);
+        Assert.NotEmpty(_settings.SaveCustom(null, Draft("Detect from the image")).Errors);
+        Assert.NotEmpty(_settings.SaveCustom(ScannerCalibrationProfiles.AutoId, Draft("Mine")).Errors);
+        Assert.False(_settings.DeleteCustom(ScannerCalibrationProfiles.AutoId));
+        Assert.True(ScannerProfilesController.ToDto(ScannerCalibrationProfiles.Auto).Detect);
     }
 
     [Fact]
@@ -170,7 +222,7 @@ public sealed class ScanNormalizationServiceTests : IDisposable
             _ => Draft("   "),
         };
         Assert.NotEmpty(_settings.SaveCustom(null, draft).Errors);
-        Assert.Equal(ScannerCalibrationProfiles.BuiltIn.Count, _settings.Profiles.Count);
+        Assert.DoesNotContain(_settings.Profiles, p => !p.BuiltIn);
     }
 
     [Fact]
@@ -207,7 +259,7 @@ public sealed class ScanNormalizationServiceTests : IDisposable
             ] }
             """);
         var profiles = new ScannerCalibrationSettingsService(_f.Paths).Profiles;
-        var custom = Assert.Single(profiles.Where(p => !p.BuiltIn));
+        var custom = Assert.Single(profiles, p => !p.BuiltIn);
         Assert.Equal("custom-ok", custom.Id);
         Assert.False(custom.Verified);
         Assert.Equal("Canon RS40", profiles.Single(p => p.Id == "rs40").Name);

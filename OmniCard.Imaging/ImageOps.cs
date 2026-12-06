@@ -39,6 +39,29 @@ public static class ImageOps
         return bitmap;
     }
 
+    /// <summary>An encoded image's pixel size from its header, without decoding the pixels (sized as
+    /// <see cref="Decode(byte[])"/> would return it). Null for unsupported or corrupt data.</summary>
+    public static (int Width, int Height)? ReadSize(byte[] data)
+    {
+        try
+        {
+            if (IsTiff(data))
+            {
+                using var tiff = Tiff.ClientOpen("image", "r", new MemoryStream(data), new TiffStream());
+                var width = tiff?.GetField(TiffTag.IMAGEWIDTH);
+                var height = tiff?.GetField(TiffTag.IMAGELENGTH);
+                return width is null || height is null ? null : (width[0].ToInt(), height[0].ToInt());
+            }
+            using var skData = SKData.CreateCopy(data);
+            using var codec = SKCodec.Create(skData);
+            return codec is null ? null : (codec.Info.Width, codec.Info.Height);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or IOException)
+        {
+            return null;
+        }
+    }
+
     public static SKBitmap Decode(Stream stream)
     {
         if (stream is MemoryStream ms)

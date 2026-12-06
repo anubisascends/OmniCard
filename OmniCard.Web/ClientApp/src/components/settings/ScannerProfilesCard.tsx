@@ -8,7 +8,6 @@ import {
   Chip,
   CircularProgress,
   IconButton,
-  MenuItem,
   Paper,
   Stack,
   Table,
@@ -27,8 +26,7 @@ import { api } from '../../api/client';
 import type { ScannerProfileDto, ScannerProfilesResponse } from '../../api/types';
 import { usePermissions } from '../../context/usePermissions';
 import { useFormatters } from '../../i18n/format';
-import { SelectField } from '../SelectField';
-import { ScannerSelect, useScannerProfiles } from '../ScannerSelect';
+import { ScannerSelect, scannerName, useScannerProfiles } from '../ScannerSelect';
 import { ScannerProfileEditorDialog, type ScannerProfileEditorTarget } from './ScannerProfileEditorDialog';
 
 /**
@@ -79,22 +77,18 @@ export function ScannerProfilesCard() {
       ) : (
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Box>
-            <SelectField
-              size="small"
+            <ScannerSelect
               label={t('settings.scannerProfiles.default')}
               value={data.defaultProfileId}
               disabled={!isAdmin || setDefault.isPending}
-              onChange={(e) => setDefault.mutate(String(e.target.value))}
+              onChange={(profileId) => setDefault.mutate(profileId)}
               sx={{ minWidth: 320 }}
-            >
-              {data.profiles.map((p) => (
-                <MenuItem key={p.id} value={p.id}>
-                  {p.name}
-                </MenuItem>
-              ))}
-            </SelectField>
+            />
             <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
               {isAdmin ? t('settings.scannerProfiles.defaultHelp') : t('settings.scannerProfiles.adminOnly')}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" display="block" sx={{ mt: 0.5 }}>
+              {t('settings.scannerProfiles.detectHelp')}
             </Typography>
           </Box>
 
@@ -115,7 +109,7 @@ export function ScannerProfilesCard() {
                       value={siteDefault(data, site.id)}
                       disabled={!isAdmin || setSiteDefault.isPending}
                       onChange={(profileId) => setSiteDefault.mutate({ siteId: site.id, profileId: profileId || null })}
-                      automaticLabel={t('settings.scannerProfiles.sameAsDefault', { name: overall?.name ?? '…' })}
+                      defaultLabel={t('settings.scannerProfiles.sameAsDefault', { name: scannerName(t, overall) })}
                       sx={{ minWidth: 320 }}
                     />
                   </Stack>
@@ -126,7 +120,7 @@ export function ScannerProfilesCard() {
 
           {error && <Alert severity="error">{(error as Error).message}</Alert>}
 
-          {data.profiles.map((p) => (
+          {data.profiles.filter((p) => !p.detect).map((p) => (
             <ProfileDetails
               key={p.id}
               profile={p}

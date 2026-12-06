@@ -378,6 +378,7 @@
       "normalizedHelp": "Scans from this scanner are reshaped to the reference framing before matching. Use these settings:",
       "siteDefaults": "Scanner at each site",
       "siteDefaultsHelp": "Scans whose destination location is in a site use that site's scanner, unless the scan names its own. Webcam and phone pictures are never reshaped.",
+      "detectHelp": "Any of these can be Detect from the image: each scan is then read as whichever scanner frames cards the way it is framed (judged by its size and resolution), and used as it is when none does. Whatever scanner is chosen, the Scan page warns when an image looks like it came from a different one.",
       "sameAsDefault": "Same as the default ({{name}})",
       "custom": "Custom",
       "customGroup": "Custom profiles",

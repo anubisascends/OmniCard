@@ -161,7 +161,7 @@ public sealed class ScanBatchesController(
     [HttpPost("{id:int}/items/rematch")]
     [RequirePermission(Permissions.ScanView)]
     public IActionResult Rematch(int id, [FromBody] ScanBatchItemIdsRequest request) =>
-        RunVoid(() => batches.Rematch(id, UserId ?? 0, request.ItemIds));
+        RunVoid(() => batches.Rematch(id, UserId ?? 0, request.ItemIds, request.Scanner));
 
     [HttpPost("{id:int}/commit")]
     [RequirePermission(Permissions.ScanCommit)]

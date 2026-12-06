@@ -43,7 +43,7 @@ public static class ScanNormalizer
         double pxPerMmX = dpiX / 25.4 * calibration.StretchX, pxPerMmY = dpiY / 25.4 * calibration.StretchY;
 
         var layout = ScanLayout.For(game);
-        double coverX = w / pxPerMmX / layout.CardWidthMm, coverY = h / pxPerMmY / layout.CardHeightMm;
+        var (coverX, coverY) = ScannerDetection.Coverage(w, h, dpiX, dpiY, game, calibration);
         // How far the scan's physical size may stray from the card's is the scanner's own: outside it, this
         // isn't that scanner's output (see ScannerCalibration.MinCoverage) and is left alone.
         double min = calibration.MinCoverage, max = calibration.MaxCoverage;

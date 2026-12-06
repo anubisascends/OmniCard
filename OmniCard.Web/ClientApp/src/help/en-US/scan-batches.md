@@ -35,7 +35,7 @@ An administrator sets this up once in [Administration ▸ Scan Badges](/settings
 
 Click **Save** when you are done. See [Administration](help:administration) for more about settings.
 
-Batches are read as scans from the folder's **Scanner**. Left on **Automatic**, that's the scanner of the default location's site, else the **Default scanner** under **Scanner profiles** in the same tab. A batch saved from the Scan page keeps the scanner each image was added with. See [Using a different scanner](help:scanning#using-a-different-scanner).
+Batches are read as scans from the folder's **Scanner** (or, with **Detect from the image**, each image as whichever scanner it looks like). Left on **Default**, that's the scanner of the default location's site, else the **Default scanner** under **Scanner profiles** in the same tab. A batch saved from the Scan page keeps the scanner each image was added with. See [Using a different scanner](help:scanning#using-a-different-scanner).
 
 ![The Watched scan folders settings with a folder path, its Found status and batch defaults](administration-scan-folders.png)
 

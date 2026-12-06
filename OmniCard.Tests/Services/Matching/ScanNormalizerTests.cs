@@ -132,6 +132,48 @@ public class ScanNormalizerTests
         return l;
     }
 
+    [Theory]
+    [InlineData("Ricoh", ScannerCalibrationProfiles.Fi8170Id)]
+    [InlineData("RS40", ScannerCalibrationProfiles.Rs40Id)]
+    public void Detection_RecognisesEverySampleScanner(string folder, string expected)
+    {
+        // Every one of the 75 scans fits its own scanner's framing and no other built-in's, with the
+        // resolution the file records and with none recorded (read at the profile's default 300 dpi).
+        foreach (var file in Directory.GetFiles(TestImages.Fixture("ScannerMargins", folder), "*.png"))
+        {
+            var bytes = File.ReadAllBytes(file);
+            var measure = ScannerDetection.Measure(bytes)!;
+            Assert.NotNull(measure.DpiX);
+            foreach (var m in new[] { measure, measure with { DpiX = null, DpiY = null } })
+            {
+                var fits = ScannerDetection.Rank(m, CardGame.Mtg, ScannerCalibrationProfiles.BuiltIn);
+                Assert.Equal([expected], fits.Select(p => p.Id));
+            }
+        }
+    }
+
+    [Fact]
+    public void Detection_IgnoresWhatIsNotOneCard()
+    {
+        var builtIn = ScannerCalibrationProfiles.BuiltIn;
+        Assert.Empty(ScannerDetection.Rank(new ScanMeasure(1061, 769, 300, 300), CardGame.Mtg, builtIn)); // landscape
+        Assert.Empty(ScannerDetection.Rank(new ScanMeasure(2550, 3300, 300, 300), CardGame.Mtg, builtIn)); // a page
+        Assert.Null(ScannerDetection.Measure([1, 2, 3]));
+        // The same pixels at 600 dpi are half the size: not a card from either scanner.
+        Assert.Empty(ScannerDetection.Rank(new ScanMeasure(769, 1061, 600, 600), CardGame.Mtg, builtIn));
+        Assert.Equal(ScannerCalibrationProfiles.Fi8170Id,
+            ScannerDetection.Rank(new ScanMeasure(1538, 2122, 600, 600), CardGame.Mtg, builtIn).Single().Id);
+    }
+
+    [Fact]
+    public void ImageOps_ReadSize_MatchesTheDecodedSize()
+    {
+        var bytes = Rs40("0001");
+        using var bmp = ImageOps.Decode(bytes);
+        Assert.Equal((bmp.Width, bmp.Height), ImageOps.ReadSize(bytes));
+        Assert.Null(ImageOps.ReadSize([1, 2, 3, 4]));
+    }
+
     [Fact]
     public void ImageResolution_ReadsWhatTheScannersRecord()
     {
