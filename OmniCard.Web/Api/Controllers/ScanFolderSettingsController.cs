@@ -24,7 +24,9 @@ public sealed class ScanFolderSettingsController(
     public ActionResult<ScanFolderSettingsResponse> Get()
     {
         var s = settings.Get();
-        return new ScanFolderSettingsResponse(ToDto(s), s.Folders.Select(Status).ToList());
+        var processors = Math.Max(1, Environment.ProcessorCount);
+        return new ScanFolderSettingsResponse(ToDto(s), s.Folders.Select(Status).ToList(), processors,
+            ScanFolderSettings.SuggestedMatchWorkers(processors));
     }
 
     [HttpPut]
@@ -70,6 +72,7 @@ public sealed class ScanFolderSettingsController(
                 QuietPeriodSeconds = request.QuietPeriodSeconds,
                 RetentionDays = request.RetentionDays,
                 DeleteOriginalsOnClose = request.DeleteOriginalsOnClose,
+                MatchWorkers = request.MatchWorkers,
                 Folders = folders,
             }));
         }
@@ -83,6 +86,7 @@ public sealed class ScanFolderSettingsController(
         QuietPeriodSeconds = s.QuietPeriodSeconds,
         RetentionDays = s.RetentionDays,
         DeleteOriginalsOnClose = s.DeleteOriginalsOnClose,
+        MatchWorkers = s.MatchWorkers,
         Folders = s.Folders.Select(f => new ScanFolderConfigDto
         {
             Game = f.Game.ToString(),

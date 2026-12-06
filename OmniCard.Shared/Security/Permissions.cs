@@ -23,6 +23,8 @@ public static class Permissions
     // Scan
     public const string ScanView = "scan.view";
     public const string ScanCommit = "scan.commit";
+    /// <summary>Upload a zip of scan images to become background scan batches (Scan ▸ Upload zip).</summary>
+    public const string ScanUpload = "scan.upload";
 
     // Collection
     public const string CollectionView = "collection.view";
@@ -141,6 +143,7 @@ public static class Permissions
         [
             new(ScanView, "view", "View"),
             new(ScanCommit, "commit", "Commit scans"),
+            new(ScanUpload, "upload", "Upload zip batches"),
         ]),
         new("collection", "Collection",
         [

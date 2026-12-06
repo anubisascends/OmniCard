@@ -5,7 +5,9 @@ namespace OmniCard.Web.Services.ScanBatches;
 /// <summary>
 /// The background loop behind watched scan folders. Each pass checks the folders for waiting batches and
 /// starts the ones that are due (<see cref="ScanFolderIngestor"/>), matches pending batch items
-/// (<see cref="ScanBatchProcessor"/>) and, hourly, purges expired batches. The folders are checked
+/// (<see cref="ScanBatchProcessor"/>, several at once per <see cref="ScanFolderSettings.MatchWorkers"/>)
+/// and, hourly, purges expired batches and old zip uploads. At startup it resumes zip uploads a restart
+/// cut off mid-unpack (<see cref="ScanZipUploadService"/>). The folders are checked
 /// every pass while any batch is waiting, so each batch's own timer is honored to within a few seconds
 /// and Run takes effect promptly. A <see cref="FileSystemWatcher"/> per folder only wakes the loop
 /// early; a full rescan every minute (and at startup) is what guarantees nothing is missed, since
@@ -19,6 +21,7 @@ public sealed class ScanBatchHostedService(
     ScanFolderIngestor ingestor,
     ScanBatchProcessor processor,
     ScanBatchService batches,
+    ScanZipUploadService zipUploads,
     TimeProvider clock,
     ILogger<ScanBatchHostedService> logger) : BackgroundService
 {
@@ -38,6 +41,14 @@ public sealed class ScanBatchHostedService(
     {
         settingsService.Changed += OnSettingsChanged;
         await Task.Yield(); // let host startup finish before the first scan
+        try
+        {
+            zipUploads.ResumeInterrupted();
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Couldn't resume interrupted zip uploads");
+        }
 
         var nextScan = DateTimeOffset.MinValue;
         var nextPurge = DateTimeOffset.MinValue;
@@ -63,19 +74,12 @@ public sealed class ScanBatchHostedService(
                         nextScan = now + RescanInterval;
                 }
 
-                var burstEnd = clock.GetUtcNow() + MatchBurst;
-                while (await processor.ProcessNextAsync(stoppingToken))
-                {
-                    if (clock.GetUtcNow() >= burstEnd)
-                    {
-                        moreWork = true;
-                        break;
-                    }
-                }
+                moreWork = await processor.ProcessAsync(settings.MatchWorkers, MatchBurst, stoppingToken);
 
                 if (now >= nextPurge)
                 {
                     batches.PurgeExpired(settings.RetentionDays);
+                    zipUploads.PurgeExpired();
                     nextPurge = now + PurgeInterval;
                 }
             }

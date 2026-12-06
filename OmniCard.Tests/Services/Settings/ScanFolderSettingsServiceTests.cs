@@ -26,6 +26,28 @@ public sealed class ScanFolderSettingsServiceTests : IDisposable
 
     private string Scans(string name) => Path.Combine(_root, "scans", name);
 
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(4, 1)]
+    [InlineData(8, 2)]
+    [InlineData(12, 4)]
+    [InlineData(32, 4)]
+    public void SuggestedMatchWorkers_IsAThirdOfTheProcessors_From1To4(int processors, int expected) =>
+        Assert.Equal(expected, ScanFolderSettings.SuggestedMatchWorkers(processors));
+
+    [Fact]
+    public void Save_ClampsMatchWorkers_BetweenOneAndTheProcessorCount()
+    {
+        var service = NewService();
+        service.Save(new ScanFolderSettings { MatchWorkers = 0 });
+        Assert.Equal(1, service.Get().MatchWorkers);
+
+        service.Save(new ScanFolderSettings { MatchWorkers = 500 });
+        Assert.Equal(Math.Min(ScanFolderSettings.MaxMatchWorkers, Environment.ProcessorCount), service.Get().MatchWorkers);
+
+        Assert.Equal(ScanFolderSettings.DefaultMatchWorkers, new ScanFolderSettings().MatchWorkers);
+    }
+
     [Fact]
     public void Get_WithNoSavedFile_ReturnsDisabledDefaults()
     {

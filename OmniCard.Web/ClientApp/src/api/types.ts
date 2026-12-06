@@ -1468,6 +1468,49 @@ export interface ScanBatchUploadFinishedDto {
   duplicates: number;
 }
 
+/** Start uploading a zip of scan images (Scan ▸ Upload zip); it becomes one batch per top-level folder. */
+export interface ScanZipUploadStartRequest {
+  game: string;
+  /** Blank = the zip's name without its extension. */
+  name: string | null;
+  fileName: string;
+  size: number;
+  isFoil: boolean;
+  condition: string | null;
+  language: string | null;
+  setCodes: string[];
+  defaultContainerId: number | null;
+  /** Blank = the default of the location's site. */
+  scannerProfileId: string | null;
+}
+
+export type ScanZipUploadState = 'Receiving' | 'Unpacking' | 'Done' | 'Failed';
+
+/** A zip upload: how much has arrived and, once unpacked, what came of it. */
+export interface ScanZipUploadDto {
+  id: string;
+  game: string;
+  name: string;
+  fileName: string;
+  size: number;
+  received: number;
+  chunkSize: number;
+  state: ScanZipUploadState;
+  error: string | null;
+  createdUtc: string;
+  batches: number;
+  images: number;
+  duplicates: number;
+  skipped: number;
+  skippedFiles: string[];
+}
+
+export interface ScanZipUploadLimitsDto {
+  maxZipBytes: number;
+  chunkSize: number;
+  maxImageBytes: number;
+}
+
 export interface ScanBatchCommitResultDto {
   imported: number;
   /** True once the batch has no open items left. */
@@ -1496,6 +1539,8 @@ export interface ScanFolderSettingsDto {
   retentionDays: number;
   /** Delete a batch's originals from _processed when it's committed or discarded. */
   deleteOriginalsOnClose: boolean;
+  /** Batch images matched at once in the background (1 – the server's logical processors). */
+  matchWorkers: number;
   folders: ScanFolderConfigDto[];
 }
 
@@ -1509,6 +1554,9 @@ export interface ScanFolderStatusDto {
 export interface ScanFolderSettingsResponse {
   settings: ScanFolderSettingsDto;
   status: ScanFolderStatusDto[];
+  /** The server's logical processors, and the matching worker count suggested for them. */
+  processorCount: number;
+  suggestedMatchWorkers: number;
 }
 
 /** One setting to make in the scanner's own software (Settings ▸ Scan ▸ Scanner profiles). */

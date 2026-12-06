@@ -234,6 +234,83 @@ public sealed class ScanBatchProcessorTests : IDisposable
         Assert.Equal(ScanBatchItemStatus.Pending, Items(id).Single(i => i.State == ScanBatchItemState.Duplicate).Status);
     }
 
+    [Fact]
+    public async Task ProcessAsync_MatchesUpToTheWorkerCountAtOnce_AndEveryItemOnce()
+    {
+        var id = SeedBatch(ScanBatchStatus.Matching, "a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg", "g.jpg");
+        var matcher = new ConcurrencyMatcher();
+        var processor = new ScanBatchProcessor(_f.Factory, matcher, (_, _) => false, _f.Storage, _f.Clock,
+            NullLogger<ScanBatchProcessor>.Instance);
+
+        var more = await processor.ProcessAsync(3, TimeSpan.FromMinutes(1));
+
+        Assert.False(more);
+        Assert.Equal(3, matcher.MaxConcurrent);
+        Assert.Equal(["a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg", "g.jpg"], matcher.Files.Order());
+        Assert.All(Items(id), i => Assert.Equal(ScanBatchItemStatus.Matched, i.Status));
+        Assert.Equal(ScanBatchStatus.Ready, Batch(id).Status);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_OneWorker_MatchesOneAtATimeInOrder()
+    {
+        SeedBatch(ScanBatchStatus.Matching, "a.jpg", "b.jpg", "c.jpg");
+        var matcher = new ConcurrencyMatcher();
+        var processor = new ScanBatchProcessor(_f.Factory, matcher, (_, _) => false, _f.Storage, _f.Clock,
+            NullLogger<ScanBatchProcessor>.Instance);
+
+        await processor.ProcessAsync(1, TimeSpan.FromMinutes(1));
+
+        Assert.Equal(1, matcher.MaxConcurrent);
+        Assert.Equal(["a.jpg", "b.jpg", "c.jpg"], matcher.Files);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_OutOfTime_FinishesWhatsInFlight_AndSaysMoreIsLeft()
+    {
+        var id = SeedBatch(ScanBatchStatus.Matching, "a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg");
+        // Each match takes "a minute" of the fake clock, counted as it finishes.
+        var matcher = new ConcurrencyMatcher { OnMatch = () => _f.Clock.Advance(TimeSpan.FromMinutes(1)) };
+        var processor = new ScanBatchProcessor(_f.Factory, matcher, (_, _) => false, _f.Storage, _f.Clock,
+            NullLogger<ScanBatchProcessor>.Instance);
+
+        var more = await processor.ProcessAsync(2, TimeSpan.FromSeconds(30));
+
+        Assert.True(more);
+        Assert.Equal(2, Items(id).Count(i => i.Status == ScanBatchItemStatus.Matched));
+        Assert.Equal(ScanBatchStatus.Matching, Batch(id).Status);
+
+        while (await processor.ProcessAsync(2, TimeSpan.FromSeconds(30))) { }
+        Assert.Equal(ScanBatchStatus.Ready, Batch(id).Status);
+    }
+
+    /// <summary>Holds each match briefly and records how many ran at once.</summary>
+    private sealed class ConcurrencyMatcher : IScanMatcher
+    {
+        private int _running;
+        private readonly object _lock = new();
+        public int MaxConcurrent { get; private set; }
+        public List<string> Files { get; } = [];
+        public Action? OnMatch { get; init; }
+
+        public async Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil,
+            IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default)
+        {
+            lock (_lock)
+            {
+                Files.Add(Encoding.UTF8.GetString(imageBytes));
+                MaxConcurrent = Math.Max(MaxConcurrent, ++_running);
+            }
+            await Task.Delay(50, ct);
+            lock (_lock)
+            {
+                _running--;
+                OnMatch?.Invoke(); // as it finishes, so both first matches start before the clock moves
+            }
+            return new ScanMatchDto { Matched = false, Game = "Mtg" };
+        }
+    }
+
     private sealed class FakeMatcher : IScanMatcher
     {
         public List<(string File, CardGame Game, IReadOnlyCollection<string>? Sets, string? Language)> Calls { get; } = [];

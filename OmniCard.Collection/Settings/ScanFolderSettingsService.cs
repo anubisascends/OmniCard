@@ -75,6 +75,8 @@ public sealed class ScanFolderSettingsService : IScanFolderSettingsService
             ScanFolderSettings.MinQuietPeriodSeconds, ScanFolderSettings.MaxQuietPeriodSeconds);
         s.RetentionDays = Math.Clamp(s.RetentionDays,
             ScanFolderSettings.MinRetentionDays, ScanFolderSettings.MaxRetentionDays);
+        s.MatchWorkers = Math.Clamp(s.MatchWorkers, ScanFolderSettings.MinMatchWorkers,
+            Math.Min(ScanFolderSettings.MaxMatchWorkers, Math.Max(1, Environment.ProcessorCount)));
         s.Folders = (s.Folders ?? [])
             .Where(f => f is not null && !string.IsNullOrWhiteSpace(f.Path))
             .ToList();
