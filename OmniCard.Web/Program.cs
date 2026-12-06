@@ -20,6 +20,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Lists;
 using OmniCard.Shared.Matching;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Sets;
 using OmniCard.Shared.Settings;
 using OmniCard.Shared.Storage;
@@ -258,6 +259,10 @@ builder.Services.AddSingleton<ISalesSettingsService, SalesSettingsService>();
 builder.Services.AddSingleton<IScanBadgeSettingsService, ScanBadgeSettingsService>();
 // Watched scan folders (Settings ▸ Scan); ScanBatchHostedService reconfigures on Changed.
 builder.Services.AddSingleton<IScanFolderSettingsService, ScanFolderSettingsService>();
+// Scanner profiles (Settings ▸ Scan): how each scanner frames a card; scans are normalized into the
+// reference layout the OCR is calibrated on before matching (interactive scans and batches).
+builder.Services.AddSingleton<IScannerCalibrationSettingsService, ScannerCalibrationSettingsService>();
+builder.Services.AddSingleton<IScanNormalizer, ScanNormalizationService>();
 // Per-game "languages to download" (Settings ▸ Catalog data); applied by CatalogRefreshService.
 builder.Services.AddSingleton<ICatalogLanguageSettingsService, CatalogLanguageSettingsService>();
 // Catalog set-code corrections (Settings ▸ Catalog data ▸ Set codes): applied by CatalogRefreshService,
@@ -328,7 +333,8 @@ builder.Services.AddSingleton(sp => new OmniCard.Web.Services.ScanBatches.ScanBa
     sp.GetRequiredService<WebBinderCardService>().IsNewCard,
     sp.GetRequiredService<OmniCard.Web.Services.ScanBatches.ScanBatchStorage>(),
     sp.GetRequiredService<TimeProvider>(),
-    sp.GetRequiredService<ILogger<OmniCard.Web.Services.ScanBatches.ScanBatchProcessor>>()));
+    sp.GetRequiredService<ILogger<OmniCard.Web.Services.ScanBatches.ScanBatchProcessor>>(),
+    sp.GetRequiredService<IScanNormalizer>()));
 builder.Services.AddSingleton(sp => new OmniCard.Web.Services.ScanBatches.ScanBatchService(
     writableFactory,
     sp.GetRequiredService<ScanCommitService>(),
@@ -599,6 +605,27 @@ app.UseStaticFiles(new StaticFileOptions
             ctx.Context.Response.Headers.CacheControl = "no-cache";
     },
 });
+// Scanner-software settings files offered with the built-in scanner profiles (Settings ▸ Scan): vendor
+// formats the default content-type map doesn't know, so the plain static-file handler 404s them. Public by
+// design (no personal data; cleaned before they were committed), and sent as downloads.
+{
+    var scannerSettingsDir = Path.Combine(app.Environment.WebRootPath ?? Path.Combine(AppContext.BaseDirectory, "wwwroot"),
+        "downloads", "scanner-settings");
+    if (Directory.Exists(scannerSettingsDir))
+    {
+        var types = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+        types.Mappings[".pav"] = "application/octet-stream";
+        types.Mappings[".cot"] = "application/octet-stream";
+        app.UseStaticFiles(new StaticFileOptions
+        {
+            FileProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(scannerSettingsDir),
+            RequestPath = "/downloads/scanner-settings",
+            ContentTypeProvider = types,
+            OnPrepareResponse = ctx =>
+                ctx.Context.Response.Headers.ContentDisposition = $"attachment; filename=\"{ctx.File.Name}\"",
+        });
+    }
+}
 app.UseSession();
 app.UseAuthentication();
 app.UseAuthorization();

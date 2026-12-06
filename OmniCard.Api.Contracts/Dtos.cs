@@ -1990,6 +1990,27 @@ public sealed record ScanFolderStatusDto(string Game, bool Exists, bool Writable
 
 public sealed record ScanFolderSettingsResponse(ScanFolderSettingsDto Settings, IReadOnlyList<ScanFolderStatusDto> Status);
 
+/// <summary>One line of a scanner profile's scanner-software settings ("Resolution" → "300 dpi"). The
+/// labels are the scanner software's own (English) wording.</summary>
+public sealed record ScannerSettingLineDto(string Setting, string Value);
+
+/// <summary>A scanner profile (Settings ▸ Scan): how a scanner frames a card, so its scans can be brought into
+/// the layout the OCR is calibrated on. <see cref="IsReference"/>: its scans are used as they are.</summary>
+public sealed record ScannerProfileDto(
+    string Id,
+    string Name,
+    string? Software,
+    bool BuiltIn,
+    bool Verified,
+    bool IsReference,
+    IReadOnlyList<ScannerSettingLineDto> Settings,
+    string? SettingsDownloadUrl);
+
+/// <summary>Every scanner profile, and the one used when nothing more specific is chosen.</summary>
+public sealed record ScannerProfilesResponse(IReadOnlyList<ScannerProfileDto> Profiles, string DefaultProfileId);
+
+public sealed record ScannerProfileDefaultRequest(string ProfileId);
+
 // --- Auth ---
 
 /// <summary>

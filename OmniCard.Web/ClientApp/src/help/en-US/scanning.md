@@ -39,6 +39,15 @@ You can mix all three in one session. New scans appear at the top of the list.
 
 Pictures from **Take photo** and **Use webcam** are straightened and cropped to look like the output of a document scanner: the card upright, at scanner resolution, with a thin white margin. That's the layout OmniCard reads set codes and collector numbers from, so camera scans match as well as scanner scans.
 
+### Using a different scanner
+
+OmniCard reads each card's printed code from fixed spots on the scan, measured on a Ricoh fi-8170 that leaves a 1 mm margin around the card. Other scanners frame cards differently: the Canon RS40, for example, crops right into the card's edge. The **default scanner** chosen in [Administration ▸ Scan Badges](/settings?tab=scan) under **Scanner profiles** tells OmniCard which scanner your images come from, and it reshapes them to the Ricoh's framing before matching. The same section lists the settings to use in each scanner's own software, and offers a settings file to import where there is one.
+
+Pictures from **Take photo** and **Use webcam** are never reshaped: they're already framed that way.
+
+> [!TIP]
+> Scanner profiles marked **Verified** were tested on sample scans of the same cards: the card codes read the same as on the Ricoh. If codes from your scanner keep reading wrong, check that its settings match the profile.
+
 ### Several cards in one photo
 
 **Take photo** can scan a whole spread of cards at once:

@@ -172,10 +172,37 @@ The region overlay is also a useful debugging tool on its own: an admin "show OC
 - Matching tests: RS40 and Ricoh scans of the same card give the same OCR read and the same match, per game.
 - The baseline tests stay green.
 
+## Phase 1 results (2026-12-06)
+
+Built: `ScanLayout`, `ImageResolution`, `ScanNormalizer` (`OmniCard.Imaging/Scanning`); `ScannerCalibration`
+and the built-in `ScannerCalibrationProfiles` (`OmniCard.Shared/Scanning`); the admin default
+(`scanner-calibration.json`, `ScannerCalibrationSettingsService`); `ScanNormalizationService` in
+`CardScanController.Match` (optional `scanner` form field) and `ScanBatchProcessor`; `GET|PUT
+/api/scan/scanner-profiles`; the Settings ▸ Scan ▸ Scanner profiles card; webcam/photo captures send
+`scanner=reference`. The C# types are `ScannerCalibration*` because the legacy TWAIN `ScannerProfile` /
+`scanner-profiles.json` still exist; users see "Scanner profiles".
+
+- **Reference layout** (median of 62 dark-bordered Ricoh cards): card body 742 × 1048 px for 63 × 88 mm,
+  pads left 15 / top 0 / right 12 / bottom 13, canvas 769 × 1061, bed grey 217. Yu-Gi-Oh! uses 59 × 86 mm.
+- **Placement is centre-anchored**: the RS40 image centre goes to the card centre plus a fitted offset
+  (−0.18 mm, +0.30 mm) after a per-axis stretch (0.9985, 1.0044). Spread after placement: 1.4 px across,
+  3.0 px down (the Ricoh's own heights vary 4.9 px). The cut-off edge is filled from the nearest card pixel.
+- **Tone was the bigger problem.** The RS40 renders blacks grey (~30) and washes out yellows, which broke
+  Cyberpunk's yellow-box number and MTG's collector line more than the geometry did. A 17-point per-channel
+  curve fitted by median mapping of aligned pairs fixes it.
+- **Coverage gate:** a profile only reshapes an image whose size is the card cropped the way that scanner
+  crops (RS40: 92–100% of the card). Ricoh and webcam images (≥102%) pass through untouched even under the
+  RS40 profile, so a wrong default can't damage them.
+- **OCR agreement with the Ricoh** (`ScannerProfileVerificationTests`, 67 identified cards in `cards.json`):
+  normalized RS40 65/67, raw RS40 12/67. Held out (fit on even-numbered cards, scored on odd): 34/34 on the
+  strict-reading games. The two misses are single MTG collector reads (KHM #33 vs #133, MH2 #253 vs #255),
+  which the matcher's multi-pass vote and pHash tie-break recover.
+- Not done: skew correction (RS40 deskew is on, and the samples didn't need it); 600 dpi samples.
+
 ## Phases
 
-1. **Normalization step** (`ScanLayout` + `ScanNormalizer` in `OmniCard.Imaging`, wired into `MatchAsync`), with the margin given by a single admin setting. Validate on the RS40 samples. This alone unblocks the new scanner.
-2. **Scanner profiles:** built-in Verified fi-8170 + RS40 profiles, admin CRUD (copy from built-in), user preference, Scan page picker, per-folder profile, optional site default, settings downloads.
+1. **Normalization step + built-in profiles** (done 2026-12-06, see above): built-in Verified fi-8170 + RS40 profiles, one admin default, settings downloads, Settings card.
+2. **Scanner profiles everywhere:** admin CRUD (copy from built-in), user preference, Scan page picker, per-folder profile, **a default per site** (decided 2026-12-06). Order: scan's own choice → folder → user → site → admin default.
 3. **Auto-detect + disagreement warning.**
 4. **Calibration screen + OCR region overlay.**
 5. **Help topic** (Scanning ▸ Scanner setup) and the README section on scanner settings; i18n strings.
@@ -184,6 +211,6 @@ The region overlay is also a useful debugging tool on its own: an admin "show OC
 
 - [x] **Sample scans:** 75 paired Ricoh + RS40 scans committed 2026-12-06 (Lorcana, MTG, Riftbound, FFTCG and more; no Yu-Gi-Oh! seen in the spot checks, so a few Yu-Gi-Oh! pairs would still help, since its card size differs).
 - [x] **Where the margin lives:** scanner profiles, with built-in Verified profiles for the fi-8170 and RS40 (decided 2026-12-06).
-- [ ] **Decide whether a site default is wanted** (the per-site step in the profile order).
+- [x] **Site default:** yes, each site gets its own default profile (decided 2026-12-06; phase 2).
 - [x] **fi-8170 settings export:** cleaned single-profile `.pav`, test-imported (2026-12-06).
-- [ ] **RS40 settings export:** a CaptureOnTouch export of only the "TCG Cards" job, or a backup re-made from a clean install with a generic save folder. Not needed for phase 1.
+- [ ] **RS40 settings export:** CaptureOnTouch can only make a full backup (`.cot`, a zip of XML). Next: a sanitized copy (generic save folder, no user paths) test-restored by the owner before shipping. Restoring a backup replaces all CaptureOnTouch settings, which the Help must say.

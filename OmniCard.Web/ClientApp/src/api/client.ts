@@ -121,6 +121,7 @@ import type {
   ScanBatchSummaryDto,
   ScanFolderSettingsDto,
   ScanFolderSettingsResponse,
+  ScannerProfilesResponse,
   AuditCommitResultDto,
   ScanMatchDto,
   ScanSearchResultDto,
@@ -1226,13 +1227,15 @@ export const api = {
 
   // Scan (server-side image matching)
   /** `language` is the scan session's card language (blank = auto: read off the card / taken from
-   * the matched printing). */
-  scanMatch: async (image: File, game: string, isFoil: boolean, sets?: string[], language?: string) => {
+   * the matched printing). `scanner` is the scanner profile the image came from (blank = the default;
+   * `reference` for webcam / photo captures, already in the reference layout). */
+  scanMatch: async (image: File, game: string, isFoil: boolean, sets?: string[], language?: string, scanner?: string) => {
     const form = new FormData();
     form.append('image', image);
     form.append('game', game);
     form.append('isFoil', String(isFoil));
     if (language) form.append('language', language);
+    if (scanner) form.append('scanner', scanner);
     // One `set` entry per chosen art-fallback set; the server unions them.
     for (const s of sets ?? []) if (s) form.append('set', s);
     const res = await fetch('/api/scan/match', {
@@ -1421,6 +1424,11 @@ export const api = {
     }),
   tagRuleRun: (id: number) => request<TagRuleRunResultDto>(`/api/tag-rules/${id}/run`, { method: 'POST' }),
   scanFolderSettings: () => request<ScanFolderSettingsResponse>('/api/settings/scan-folders'),
+  /** Scanner profiles (Settings ▸ Scan) and the default one. */
+  scannerProfiles: () => request<ScannerProfilesResponse>('/api/scan/scanner-profiles'),
+  /** Admin only. */
+  scannerProfileSetDefault: (profileId: string) =>
+    request<void>('/api/scan/scanner-profiles/default', { method: 'PUT', body: JSON.stringify({ profileId }) }),
   scanFolderSettingsUpdate: (body: ScanFolderSettingsDto) =>
     request<void>('/api/settings/scan-folders', { method: 'PUT', body: JSON.stringify(body) }),
 

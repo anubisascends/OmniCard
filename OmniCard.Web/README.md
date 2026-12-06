@@ -456,6 +456,33 @@ its own row, and prices are live market prices.
   restores it with a "Restored N scans" banner. Scan and each location's audit keep separate sessions. The
   data stays in that browser and is cleared as scans are added, removed or discarded.
 
+## Scanner profiles (other scanners)
+
+OCR reads each card's printed code from fixed fractions of the image, measured on the **Ricoh fi-8170**
+(PaperStream, 1 mm margin): the *reference layout*. Every scan is reshaped into that layout on the server
+before matching (`ScanNormalizer`, `OmniCard.Imaging/Scanning`), using the scanner profile it came from:
+the image's DPI (from the file, else 300) places the card at its true size, the profile's offsets and
+stretch line it up, a cut-off edge is filled from the card's own border, and a per-channel tone curve
+matches the reference scanner's colours.
+
+- **Built-in profiles** (`ScannerCalibrationProfiles`): `fi-8170` (the reference: images used as they are)
+  and `rs40` (Canon RS40, CaptureOnTouch, which crops into the card). Both are **Verified**:
+  `ScannerProfileVerificationTests` reads the paired samples in `OmniCard.Tests/TestData/ScannerMargins`
+  (RS40 normalized: 65/67 card codes read as on the Ricoh; raw RS40: 12/67).
+- **Default:** Administration ▸ Scan ▸ Scanner profiles (`scanner-calibration.json` in the data directory;
+  missing = `fi-8170`). It applies to Scan page uploads and to watched-folder batches.
+- **Pass-through:** webcam and phone captures send `scanner=reference` and are never reshaped. A profile
+  also leaves alone an image whose size isn't the card cropped the way that scanner crops (a Ricoh scan
+  under the RS40 profile, a landscape or whole-page image).
+- **Settings files:** served from `wwwroot/downloads/scanner-settings` at `/downloads/scanner-settings/`
+  (`.pav` = PaperStream IP profile). Never ship a scanner-software backup as-is: they carry user names,
+  network paths and cached scans.
+- API: `GET /api/scan/scanner-profiles`, `PUT /api/scan/scanner-profiles/default` (admin);
+  `POST /api/scan/match` takes an optional `scanner` form field (a profile id, or `reference`).
+- Adding a scanner: scan the same cards on both scanners, fit its calibration, add it to
+  `ScannerCalibrationProfiles.BuiltIn` and give it a verification test. See
+  `docs/superpowers/plans/2026-12-05-scanner-margin-normalization.md`.
+
 ## Watched scan folders
 
 A scanner can save straight into a folder on the server, and OmniCard picks the images up and matches them

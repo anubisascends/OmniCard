@@ -18,7 +18,8 @@ public sealed class ScanBatchProcessor(
     Func<Shared.Cards.CardGame, string, bool> isNewCard,
     ScanBatchStorage storage,
     TimeProvider clock,
-    ILogger<ScanBatchProcessor> logger)
+    ILogger<ScanBatchProcessor> logger,
+    IScanNormalizer? normalizer = null)
 {
     /// <summary>Mark finished batches Ready and match the next pending item. Returns false when there
     /// was nothing to match.</summary>
@@ -54,7 +55,10 @@ public sealed class ScanBatchProcessor(
         try
         {
             var bytes = await File.ReadAllBytesAsync(storage.ItemPath(batch.Id, item.StoredFileName), ct);
-            var match = await matcher.MatchAsync(bytes, batch.Game, item.IsFoil, batch.SetCodeList, batch.Language, ct);
+            // Into the layout the OCR is calibrated on, for the default scanner profile. Webcam captures saved
+            // as a batch are already in it; the normalizer leaves anything not framed like that scanner alone.
+            var toMatch = normalizer?.Normalize(bytes, batch.Game, null).Image ?? bytes;
+            var match = await matcher.MatchAsync(toMatch, batch.Game, item.IsFoil, batch.SetCodeList, batch.Language, ct);
             if (match.Matched && !string.IsNullOrEmpty(match.GameCardId))
                 match = match with { IsNew = isNewCard(batch.Game, match.GameCardId) };
 

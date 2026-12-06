@@ -260,7 +260,7 @@ Fixes are applied when the server starts, after each **Download catalog**, and w
 
 ## Scan Badges
 
-This tab has two parts: value badges on the Scan page, and watched scan folders.
+This tab has three parts: value badges on the Scan page, scanner profiles, and watched scan folders.
 
 ### Scan badges
 
@@ -272,6 +272,12 @@ On the Scan page, matched cards show a gold star when the card isn't in your col
 4. Click **Save**.
 
 The amounts should go up from tier 1 to tier 4. If they don't, OmniCard warns you and sorts them when you save. See [Scanning cards](help:scanning).
+
+### Scanner profiles
+
+Lists the document scanners OmniCard knows how to read. Card recognition is measured on the **Reference scanner** (Ricoh fi-8170); scans from any other scanner are reshaped to its framing before matching. Each profile shows the settings to make in that scanner's own software, and **Download settings file** offers a file to import when there is one. **Verified** profiles were tested on sample scans of the same cards.
+
+Choose the **Default scanner** for scans added with **Add images** on the Scan page and for watched-folder batches. Everyone can see the profiles; only administrators can change the default. Webcam and phone pictures are never reshaped. See [Using a different scanner](help:scanning#using-a-different-scanner).
 
 ### Watched scan folders
 

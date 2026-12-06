@@ -139,6 +139,9 @@ interface ScanItem extends ItemProps {
   previewUrl: string;
   /** The local image (uploads only; a background-batch item's image lives on the server). */
   file?: File;
+  /** A webcam / phone-photo capture: already padded into the reference scan layout, so the server must
+   * not normalize it for a scanner profile. */
+  captured?: boolean;
   /** The server-side item id when this scan belongs to a background batch. */
   batchItemId?: number;
   status: ItemStatus;
@@ -169,6 +172,9 @@ interface ScanItem extends ItemProps {
 }
 
 let seq = 0;
+
+/** The scanner profile id meaning "already in the reference layout" (ScannerCalibrationProfiles.ReferenceId). */
+const SCANNER_REFERENCE = 'reference';
 
 /** A browser can't render TIFF in an <img>, so we skip the local blob preview and use the
  * server-rendered JPEG preview (ScanMatchDto.scanPreviewDataUri) that the match returns instead. */
@@ -2500,12 +2506,12 @@ export function ScanPage({
     } finally {
       setFindingCards(false);
     }
-    await stageFiles(cards);
+    await stageFiles(cards, true);
   }
 
   // Stage a set of images and match them with bounded concurrency. Shared by the file-input paths and
   // the webcam capture dialog (each captured card arrives here as a one-element File[]).
-  async function stageFiles(chosen: File[]) {
+  async function stageFiles(chosen: File[], captured = false) {
     if (chosen.length === 0) return;
     // Seed each new scan's per-copy properties from the current batch defaults. A TIFF gets no local
     // blob preview (browsers can't render it) — the server preview arrives with the match.
@@ -2514,6 +2520,7 @@ export function ScanPage({
       fileName: file.name,
       previewUrl: isTiff(file) ? '' : URL.createObjectURL(file),
       file,
+      captured: captured || undefined,
       status: 'matching',
       include: false,
       condition,
@@ -2546,7 +2553,14 @@ export function ScanPage({
         if (!staging) return;
         if (!staging.file) continue;
         try {
-          const match = await api.scanMatch(staging.file, matchGame, staging.isFoil, setCodes, language);
+          const match = await api.scanMatch(
+            staging.file,
+            matchGame,
+            staging.isFoil,
+            setCodes,
+            language,
+            staging.captured ? SCANNER_REFERENCE : undefined,
+          );
           // TIFF uploads carry no local preview; adopt the server-rendered one when present.
           const patch: Partial<ScanItem> = { status: 'done', match, include: match.matched };
           // The server's language (printed marker > session choice > matched printing) seeds the copy.
@@ -4122,7 +4136,7 @@ export function ScanPage({
       <WebcamScanDialog
         open={webcamOpen}
         game={game}
-        onCapture={(file) => void stageFiles([file])}
+        onCapture={(file) => void stageFiles([file], true)}
         onClose={() => setWebcamOpen(false)}
       />
     </Stack>

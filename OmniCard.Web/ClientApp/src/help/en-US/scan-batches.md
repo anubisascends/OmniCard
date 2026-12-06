@@ -35,6 +35,8 @@ An administrator sets this up once in [Administration ▸ Scan Badges](/settings
 
 Click **Save** when you are done. See [Administration](help:administration) for more about settings.
 
+Batches are read as scans from the **Default scanner** chosen under **Scanner profiles** in the same tab. Set it to the scanner that saves into the folders. See [Using a different scanner](help:scanning#using-a-different-scanner).
+
 ![The Watched scan folders settings with a folder path, its Found status and batch defaults](administration-scan-folders.png)
 
 > [!NOTE]

@@ -361,6 +361,21 @@
       "levelWrite": "Write",
       "adminAllSites": "Administrator — every site"
     },
+    "scannerProfiles": {
+      "title": "Scanner profiles",
+      "description": "Card recognition reads each card's printed code from fixed spots on the scan, measured on the Ricoh fi-8170's scans. Scans from another scanner are framed differently, so the server reshapes them to that framing before matching. Set up the scanner's own software as its profile lists below. Webcam and phone photos are already framed this way and are never reshaped.",
+      "default": "Default scanner",
+      "defaultHelp": "Used for scans uploaded on the Scan page and for watched-folder batches.",
+      "adminOnly": "Only an administrator can change the default scanner.",
+      "verified": "Verified",
+      "verifiedHelp": "Tested on sample scans of the same cards: card codes read the same as on the reference scanner.",
+      "reference": "Reference scanner",
+      "isDefault": "Default",
+      "download": "Download settings file",
+      "software": "Scanner software: {{software}}",
+      "referenceHelp": "Card recognition is measured on this scanner's scans, which are used as they are. Use these settings:",
+      "normalizedHelp": "Scans from this scanner are reshaped to the reference framing before matching. Use these settings:"
+    },
     "scanFolders": {
       "title": "Watched scan folders",
       "description": "Point each game at a folder on the server and save scans into a subfolder named after the batch. Each batch appears on the Scan page right away, but its files are left untouched in the folder until it starts: when someone presses Run, or by itself once its files stop changing for the quiet period. Then the files are moved to a _processed subfolder and matched in the background.",

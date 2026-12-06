@@ -1494,6 +1494,32 @@ export interface ScanFolderSettingsResponse {
   status: ScanFolderStatusDto[];
 }
 
+/** One setting to make in the scanner's own software (Settings ▸ Scan ▸ Scanner profiles). */
+export interface ScannerSettingLineDto {
+  setting: string;
+  value: string;
+}
+
+/** A scanner the app knows how to read: its scans are normalized into the reference layout before
+ * matching. Built-in profiles are read-only; Verified ones are proven on paired sample scans. */
+export interface ScannerProfileDto {
+  id: string;
+  name: string;
+  software: string | null;
+  builtIn: boolean;
+  verified: boolean;
+  /** The reference scanner: its scans are used as they are. */
+  isReference: boolean;
+  settings: ScannerSettingLineDto[];
+  /** The scanner-software settings file to import, when there is one. */
+  settingsDownloadUrl: string | null;
+}
+
+export interface ScannerProfilesResponse {
+  profiles: ScannerProfileDto[];
+  defaultProfileId: string;
+}
+
 // --- eBay ---
 
 export interface EbayStatusDto {
