@@ -34,8 +34,9 @@ Only cards that are both **confirmed** and **checked** are added. Everything els
 | **Take photo** | Phones and tablets | Opens the device's rear camera. Photograph one card, or several laid out side by side. Each card in the photo becomes its own scan. On a computer it opens a normal file picker instead. |
 | **Use webcam** | A computer with a webcam, or a phone | Opens a live camera view that finds cards and captures them automatically. |
 | **Add images** | Scanner output or saved photos | Lets you pick one or many image files at once. JPEG, PNG and TIFF files are supported. |
+| **Upload zip** | Hundreds of scans made somewhere else | Sends one zip of scans to the server, which turns each folder in it into a scan batch matched in the background. You don't wait in the browser. See [Upload a zip of scans](help:scan-batches#upload-a-zip-of-scans). Needs the **Upload zip batches** permission. |
 
-You can mix all three in one session. New scans appear at the top of the list.
+You can mix the first three in one session. New scans appear at the top of the list.
 
 Pictures from **Take photo** and **Use webcam** are straightened and cropped to look like the output of a document scanner: the card upright, at scanner resolution, with a thin white margin. That's the layout OmniCard reads set codes and collector numbers from, so camera scans match as well as scanner scans.
 

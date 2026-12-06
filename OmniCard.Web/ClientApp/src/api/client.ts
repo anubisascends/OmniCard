@@ -118,6 +118,9 @@ import type {
   ScanBatchUploadFinishedDto,
   ScanBatchUploadItem,
   ScanBatchUploadStartRequest,
+  ScanZipUploadDto,
+  ScanZipUploadLimitsDto,
+  ScanZipUploadStartRequest,
   ScanBatchSummaryDto,
   ScanFolderSettingsDto,
   ScanFolderSettingsResponse,
@@ -1414,6 +1417,34 @@ export const api = {
   scanBatchUploadFinish: (id: number) =>
     request<ScanBatchUploadFinishedDto>(`/api/scan/batches/${id}/upload/finish`, { method: 'POST' }),
   scanBatchUploadCancel: (id: number) => request<void>(`/api/scan/batches/${id}/upload/cancel`, { method: 'POST' }),
+  // Upload a zip of scans (Scan ▸ Upload zip): start, send it in pieces (each says where it starts; a 409
+  // carries `received`, where to carry on from), then finish — the server unpacks it into batches.
+  scanZipLimits: () => request<ScanZipUploadLimitsDto>('/api/scan/batches/zip/limits'),
+  scanZipUploads: () => request<ScanZipUploadDto[]>('/api/scan/batches/zip'),
+  scanZipUpload: (id: string) => request<ScanZipUploadDto>(`/api/scan/batches/zip/${encodeURIComponent(id)}`),
+  scanZipStart: (req: ScanZipUploadStartRequest) =>
+    request<ScanZipUploadDto>('/api/scan/batches/zip', { method: 'POST', body: JSON.stringify(req) }),
+  scanZipPiece: async (id: string, offset: number, piece: Blob, signal?: AbortSignal): Promise<number> => {
+    const res = await fetch(`/api/scan/batches/zip/${encodeURIComponent(id)}${qs({ offset })}`, {
+      method: 'PUT',
+      body: piece,
+      headers: { 'Content-Type': 'application/octet-stream' },
+      credentials: 'same-origin',
+      signal,
+    });
+    let body: { received?: number; error?: string } | undefined;
+    try {
+      body = await res.json();
+    } catch {
+      /* non-JSON answer (a proxy's error page) */
+    }
+    if (!res.ok) throw new ApiError(res.status, body?.error || res.statusText || `HTTP ${res.status}`, body);
+    return body?.received ?? offset + piece.size;
+  },
+  scanZipFinish: (id: string) =>
+    request<ScanZipUploadDto>(`/api/scan/batches/zip/${encodeURIComponent(id)}/finish`, { method: 'POST' }),
+  scanZipCancel: (id: string) =>
+    request<void>(`/api/scan/batches/zip/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   // Tag rules (admin only).
   buyList: (game: string | undefined, fulfilled: boolean) =>
     request<BuyListPageDto>(`/api/buy-list${qs({ game, fulfilled })}`),

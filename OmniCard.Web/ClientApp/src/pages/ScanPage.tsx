@@ -85,6 +85,7 @@ import { ScanSessionStore } from '../lib/scanSessionStore';
 import { BatchItemStore } from '../lib/batchItemStore';
 import { usePermissions } from '../context/usePermissions';
 import { ScanBatchesPanel, invalidateScanBatches } from '../components/ScanBatchesPanel';
+import { ScanZipUploadDialog } from '../components/ScanZipUploadDialog';
 import { ScanValidationBar, type ScanValidationResult } from '../components/ScanValidationBar';
 import { BuyListHitChip, buyListFrameSx } from '../components/BuyListBadge';
 import type {
@@ -3067,6 +3068,9 @@ export function ScanPage({
   // the same scan as the one it already has. Only when a scan still can't be sent is the half-sent
   // batch thrown away, and the scans stay here. ---
   const canSaveBatch = !auditMode && !batch && !intake;
+  // Scan ▸ Upload zip: a zip of scans made elsewhere becomes server-side batches (its own dialog).
+  const canUploadZip = canSaveBatch && can('scan.upload');
+  const [zipUploadOpen, setZipUploadOpen] = useState(false);
   const savableItems = useMemo(() => items.filter((it) => it.file), [items]);
   const [saveBatchOpen, setSaveBatchOpen] = useState(false);
   const [saveBatchName, setSaveBatchName] = useState('');
@@ -3309,7 +3313,8 @@ export function ScanPage({
     // Leave keys alone inside dialogs, menus, dropdowns and the open search.
     if (target?.closest('[role="dialog"], [role="presentation"], [role="menu"], [role="listbox"], [role="combobox"]'))
       return;
-    if (confirmDelete || bulkOpen || pickerOpen || webcamOpen || zipOpen || exportAnchor || shortcutsOpen) return;
+    if (confirmDelete || bulkOpen || pickerOpen || webcamOpen || zipOpen || zipUploadOpen || exportAnchor || shortcutsOpen)
+      return;
     // Holding a key repeats the moves, and Enter at the user's chosen pace (handled below); holding X or
     // any other key must not run through a string of cards.
     const isMove = ['ArrowDown', 'ArrowUp', 'j', 'J', 'k', 'K'].includes(e.key);
@@ -3515,6 +3520,13 @@ export function ScanPage({
             >
               {t('scan.controls.addImages')}
             </Button>
+            {canUploadZip && (
+              <Tooltip title={t('scan.zipUpload.buttonHint')} describeChild>
+                <Button variant="outlined" startIcon={<FolderZipIcon />} onClick={() => setZipUploadOpen(true)}>
+                  {t('scan.zipUpload.button')}
+                </Button>
+              </Tooltip>
+            )}
             {/* Camera capture: on a phone this opens the rear camera directly; on desktop the
                 `capture` hint is ignored and it falls back to a normal file picker. */}
             <input
@@ -3604,6 +3616,22 @@ export function ScanPage({
           {t('scan.saveBatch.success', { count: savedBatch.items, name: savedBatch.name })}
           {savedBatch.duplicates > 0 && <> {t('scan.saveBatch.duplicates', { count: savedBatch.duplicates })}</>}
         </Alert>
+      )}
+
+      {canUploadZip && (
+        <ScanZipUploadDialog
+          open={zipUploadOpen}
+          onClose={() => setZipUploadOpen(false)}
+          defaults={{
+            game,
+            sets: artSets,
+            condition,
+            language,
+            isFoil,
+            containerId: containerId === '' ? null : containerId,
+            scannerId,
+          }}
+        />
       )}
 
       <Dialog

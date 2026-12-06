@@ -165,7 +165,7 @@ Deploy the published output to IIS:
 4. Set config via `web.config` `environmentVariables` (or `appsettings.json`): `DataDirectory`,
    `ConnectionStrings__OmniCard`, and the `eBay__*` keys as needed.
 5. Grant the app-pool identity (`IIS AppPool\<name>`):
-   - **read/write** on the data directory (`scans/`, `scan-batches/`, `card-images/`, `dataprotection-keys/`),
+   - **read/write** on the data directory (`scans/`, `scan-batches/`, `scan-uploads/`, `card-images/`, `dataprotection-keys/`),
    - **Modify** on each [watched scan folder](#watched-scan-folders) (picked-up files are moved to `_processed`),
    - access to SQL Server (or use a SQL login in the connection string instead of Windows auth).
 6. If you use watched scan folders, keep the app running (see [Keep the app running](#keep-the-app-running-iis)).
@@ -542,12 +542,42 @@ sets, condition, language, foil, default location).
   server's copy (site write access applies, as for normal scans); the batch closes when nothing is left.
 - **Retention:** images of committed or discarded batches are deleted after the retention period (default
   14 days).
-- Matching runs one image at a time in the background, so it doesn't slow down interactive scanning much.
-  An unfinished batch carries on after a restart.
+- **Matching** runs in the background with **Images matched at once** (`MatchWorkers`, default 2, at most the
+  server's logical processors) images in flight, for every batch (watched folders, Save as batch, zip
+  uploads). Only the matcher's short catalog lookup takes turns, so the OCR runs in parallel. It is
+  CPU-bound; each worker adds only ~10 MB. Measured on a 6-core/12-thread Ryzen 5 5600G (150 scans): 1
+  worker 43/min, 2 → 62, 4 → 115, 6 → 132. The settings card suggests a third of the logical processors
+  (1–4), leaving the rest to SQL Server, web requests and interactive scans. An unfinished batch carries on
+  after a restart.
 - API: `GET /api/scan/batches` (+ `/count`, `/{id}`, `/{id}/items/{itemId}/image`), `POST /run`, `/{id}/claim`,
   `/release`, `/commit`, `/discard`, `/items/remove`, `/items/rematch`, `PUT /{id}/items`. Settings:
   `GET|PUT /api/settings/scan-folders` (admin).
 - Assumes **one** app instance: a web garden or several servers would each watch the folders.
+
+### Zip uploads (Scan ▸ Upload zip)
+
+Scans made away from the server (another shop, a laptop) can be sent as one zip instead of image by image.
+Each top-level folder in the zip becomes a batch named `<batch name> / <folder>` (loose files: `<batch name>`,
+which defaults to the zip's name); a single folder wrapping everything is looked through. Needs the
+**Upload zip batches** permission (`scan.upload`, Administration ▸ Roles).
+
+- **Limits:** a zip of at most **4 GB**, unpacking to at most 16 GB; images over 30 MB are skipped. The
+  browser checks the size first; the server checks again and also refuses when the data drive has less free
+  than about twice the zip plus 1 GB.
+- **In pieces:** the zip is sent as 16 MB pieces (`PUT /api/scan/batches/zip/{id}?offset=`), which fits under
+  IIS's default request limit (`maxAllowedContentLength` 30,000,000) and Cloudflare's 100 MB per request, so
+  it works through the [Cloudflare Tunnel](#reach-it-from-the-internet-cloudflare-tunnel) and on the LAN with
+  no `web.config` change. A piece that starts at or before what the server has overwrites from there (resends
+  are harmless); a gap answers 409 with `received`. An upload that stops is kept for a day: choosing the same
+  zip again (same name and size) resumes it.
+- **On disk:** `{DataDirectory}\scan-uploads\{id}\upload.zip` + `upload.json`. Once all of it has arrived it
+  is unpacked in the background, straight into `scan-batches\{batchId}\` (entry names are never used as
+  paths); non-images and system files (`__MACOSX`, `._*`, `Thumbs.db`, `_`/`.` folders) are skipped,
+  duplicates set aside as above. Each batch is released (Matching, unclaimed) as soon as its folder is in,
+  then the zip is deleted. A restart mid-unpack resumes: released batches are kept, the half-made one is
+  redone. Upload records are purged a day after their last activity.
+- API: `GET /api/scan/batches/zip` (your uploads), `GET /limits`, `POST` (start), `PUT /{id}?offset=`,
+  `POST /{id}/finish`, `GET /{id}`, `DELETE /{id}`.
 
 ### Keep the app running (IIS)
 

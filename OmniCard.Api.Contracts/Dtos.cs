@@ -1968,6 +1968,56 @@ public sealed record ScanBatchUploadItemResultDto(bool Duplicate);
 /// exact copies set aside.</summary>
 public sealed record ScanBatchUploadFinishedDto(int Id, string Name, int Items, int Duplicates);
 
+/// <summary>Start uploading a zip of scan images (Scan ▸ Upload zip). The zip arrives in pieces
+/// (<see cref="ScanZipUploadDto.ChunkSize"/> bytes each); once it's all there the server unpacks it into
+/// one batch per top-level folder and matches them in the background.</summary>
+public sealed record ScanZipUploadStartRequest
+{
+    public string Game { get; init; } = "";
+    /// <summary>Batch name; blank = the zip's name without its extension.</summary>
+    public string? Name { get; init; }
+    public string FileName { get; init; } = "";
+    /// <summary>The zip's size in bytes.</summary>
+    public long Size { get; init; }
+    public bool IsFoil { get; init; }
+    public string? Condition { get; init; }
+    /// <summary>The cards' language; blank = auto.</summary>
+    public string? Language { get; init; }
+    public IReadOnlyList<string> SetCodes { get; init; } = [];
+    public int? DefaultContainerId { get; init; }
+    /// <summary>The scanner the images came from; blank = the default of the location's site.</summary>
+    public string? ScannerProfileId { get; init; }
+}
+
+/// <summary>A zip upload: how much has arrived and, once it's unpacked, what came of it.
+/// <c>State</c>: Receiving, Unpacking, Done or Failed.</summary>
+public sealed record ScanZipUploadDto
+{
+    public string Id { get; init; } = "";
+    public string Game { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string FileName { get; init; } = "";
+    public long Size { get; init; }
+    public long Received { get; init; }
+    public int ChunkSize { get; init; }
+    public string State { get; init; } = "";
+    public string? Error { get; init; }
+    public DateTime CreatedUtc { get; init; }
+    /// <summary>Batches made from it, so far.</summary>
+    public int Batches { get; init; }
+    /// <summary>Images taken in (duplicates included), so far.</summary>
+    public int Images { get; init; }
+    /// <summary>Exact copies of images already in a batch, set aside.</summary>
+    public int Duplicates { get; init; }
+    /// <summary>Files that weren't taken: not an image, or an image over the size limit.</summary>
+    public int Skipped { get; init; }
+    /// <summary>Up to 20 of the skipped files' paths in the zip.</summary>
+    public IReadOnlyList<string> SkippedFiles { get; init; } = [];
+}
+
+/// <summary>The zip upload limits, so the dialog can warn before it starts.</summary>
+public sealed record ScanZipUploadLimitsDto(long MaxZipBytes, int ChunkSize, long MaxImageBytes);
+
 /// <summary>Watched scan folder configuration (Settings ▸ Scan, admin only).</summary>
 public sealed record ScanFolderSettingsDto
 {
@@ -1978,6 +2028,8 @@ public sealed record ScanFolderSettingsDto
     public int RetentionDays { get; init; }
     /// <summary>Delete a batch's originals from <c>_processed</c> when it's committed or discarded.</summary>
     public bool DeleteOriginalsOnClose { get; init; }
+    /// <summary>Batch images matched at once in the background (1 – the server's logical processors).</summary>
+    public int MatchWorkers { get; init; } = 2;
     public IReadOnlyList<ScanFolderConfigDto> Folders { get; init; } = [];
 }
 
@@ -1999,7 +2051,10 @@ public sealed record ScanFolderConfigDto
 /// out of it, and the last error the watcher hit there (null when fine).</summary>
 public sealed record ScanFolderStatusDto(string Game, bool Exists, bool Writable, string? LastError);
 
-public sealed record ScanFolderSettingsResponse(ScanFolderSettingsDto Settings, IReadOnlyList<ScanFolderStatusDto> Status);
+/// <summary>The settings, each folder's status, and the server's logical processor count with the matching
+/// worker count suggested for it.</summary>
+public sealed record ScanFolderSettingsResponse(
+    ScanFolderSettingsDto Settings, IReadOnlyList<ScanFolderStatusDto> Status, int ProcessorCount, int SuggestedMatchWorkers);
 
 /// <summary>One line of a scanner profile's scanner-software settings ("Resolution" → "300 dpi"). The
 /// labels are the scanner software's own (English) wording.</summary>

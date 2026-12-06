@@ -4,6 +4,8 @@ Scan batches let a scanner drop images into a watched folder on the server, wher
 
 You can also turn the scans you're working on in the browser into a batch with **Save as batch** on the Scan page. See [Save scans as a batch](help:scanning#save-scans-as-a-batch). Those batches skip the watched folder and the waiting steps below: they appear in the panel as soon as they're saved, already matching (or **Ready**), with nobody reviewing them.
 
+Scanned somewhere without a watched folder, such as at another shop? Zip the images and send the zip with **Upload zip**. The server unpacks it into batches as if the folders had been dropped in a watched folder. See [Upload a zip of scans](#upload-a-zip-of-scans).
+
 ## How scan batches work
 
 With interactive scanning you upload pictures from your browser and wait while they match (see [Scanning cards](help:scanning)). Scan batches turn that around:
@@ -21,6 +23,42 @@ When a batch starts, its original files are moved into a **_processed** subfolde
 
 OmniCard also skips images it has already picked up. See [Duplicate images are skipped](#duplicate-images-are-skipped).
 
+## Upload a zip of scans
+
+Use **Upload zip** when the scans were made away from the server, for example on a scanner at another location. Instead of adding hundreds of images one by one with **Add images**, you send one zip file, and the server does the rest in the background.
+
+1. Put the scanner's images in a zip file. Each top-level folder in the zip becomes its own batch, so a folder per box works well. Loose images (not in a folder) go into one more batch.
+2. On the [Scan](/scan) page, click **Upload zip**.
+3. Click **Choose zip…** and pick the zip. **Batch name** fills in with the zip's name (without *.zip*) if it was empty; change it if you like.
+4. Check the settings every scan in it gets: **Game**, **Condition**, **Card language**, **Foil**, **Sets (art fallback)**, an optional **Location** to pre-select when the batches are reviewed, and the **Scanner** the images came from. They start out as the Scan page's current settings.
+5. Click **Upload**. A progress bar shows how much has been sent, the speed and about how long is left.
+6. When the upload finishes, the server unpacks the zip. You can close the window now: each batch appears in the **Scan batches** panel, already matching, as soon as its folder is unpacked. Nobody is reviewing it, so anyone can open it.
+
+![The Upload a zip of scans window with a zip chosen, its batch name filled in from the file name, and the batch settings](scan-zip-upload.png)
+
+Batches from a zip are named after the batch name and the folder, for example *Saturday / Box 12*. If the zip holds a single folder with everything inside it (which is what you get when you zip a folder), OmniCard looks inside that folder, so its subfolders become the batches.
+
+The largest zip you can upload is 4 GB. If yours is bigger, **Upload** stays greyed out and the window tells you to split the scans into smaller zips. Images barely shrink when zipped, so choosing "no compression" (*Store*) in your zip tool makes the zip faster to create without making it bigger.
+
+What OmniCard takes from the zip:
+
+- JPEG, PNG and TIFF images, in name order within each folder.
+- It skips other files and lists them when it's done (up to 20), along with images over 30 MB.
+- It quietly ignores system files such as *__MACOSX*, *._* files, *Thumbs.db* and *desktop.ini*, and folders starting with *_* or *.*.
+- Exact copies of images already in a batch for the same game are set aside, as with watched folders. See [Duplicate images are skipped](#duplicate-images-are-skipped). Uploading the same zip twice adds nothing new.
+
+### If the upload stops
+
+Keep the page open while the zip uploads. OmniCard keeps the screen on if the browser allows it, and retries each part when the connection drops for a moment (*The connection dropped; retrying…*).
+
+If the upload stops anyway, or you click **Stop**, what has arrived is kept on the server for a day. Click **Resume** to carry on. If you closed the window, open **Upload zip** again and choose the same zip: OmniCard recognizes it and carries on from where it stopped, with the settings the upload started with. To give up on an upload instead, click **Discard**.
+
+> [!NOTE]
+> You need the **Upload zip batches** permission (in the **Scan** section) to see the **Upload zip** button. Administrators always have it. See [Administration](help:administration#the-permissions).
+
+> [!TIP]
+> The server needs free disk space for about twice the zip's size while it unpacks. The zip itself is deleted once its images are in.
+
 ## Set up watched folders (administrators)
 
 An administrator sets this up once in [Administration ▸ Scan Badges](/settings?tab=scan), in the **Watched scan folders** section:
@@ -30,6 +68,7 @@ An administrator sets this up once in [Administration ▸ Scan Badges](/settings
 - **Delete originals when a batch is closed** deletes a batch's original files from **_processed** when it is committed or discarded. When it's off, the originals are kept there.
 - **Quiet period (seconds)** is how long a batch's files must go unchanged (no new, renamed or growing files) before it starts on its own. Each batch counts down separately.
 - **Keep images (days)** is how long stored scans of committed or discarded batches are kept before they are deleted.
+- **Images matched at once** is how many batch images the server matches at the same time. It applies to every batch: watched folders, **Save as batch** and **Upload zip**. The hint under it shows how many logical processors the server has and suggests a number. Higher is faster until the processors are fully busy; past that it gains little and slows down people scanning on the Scan page at the same time. On a 6-core, 12-thread processor, 4 matches about 2½ times as many cards a minute as 1.
 - For each game, enter the **Folder on the server** and switch it **Active**. A chip shows **Found**, **Folder not found**, or **Can't move files** (OmniCard can see the folder but can't move files out of it).
 - For each folder, choose the defaults every scan in it gets: **Sets (art fallback)**, **Condition**, **Card language**, **Foil**, the **Scanner** that saves into it, and an optional **Default location** that is pre-selected when someone reviews a batch from that folder.
 

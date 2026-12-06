@@ -113,7 +113,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Section | Permissions |
 |---|---|
 | Dashboard | View, Write SQL widgets ([SQL widgets](help:dashboard#sql-widgets)) |
-| Scan | View, Commit scans |
+| Scan | View, Commit scans, Upload zip batches ([Upload a zip of scans](help:scan-batches#upload-a-zip-of-scans)) |
 | Collection | View, Edit, Delete, Export |
 | Locations | View, Create, Edit, Delete |
 | Binder | View, Edit |
@@ -304,10 +304,11 @@ Only administrators see this part. It points OmniCard at folders on the server w
 1. Turn on **Watch folders**.
 2. Set the **Quiet period (seconds)**. This is how long a batch's files must go without changing before the batch starts on its own. Each batch counts down separately.
 3. Set **Keep images (days)**. Stored scans of batches that were added or discarded are deleted after this many days.
-4. For each game you scan, enter the **Folder on the server**, for example `D:\Scans\Mtg`, and make sure **Active** is on.
-5. Once a folder is entered, choose the defaults for that game's batches: **Sets (art fallback)**, **Condition**, **Card language** and **Foil**.
-6. Optionally, click **Choose…** next to **Default location** to pre-select where that game's batches are added. **Clear** removes it.
-7. Click **Save**.
+4. Set **Images matched at once**: how many batch images are matched at the same time, for every batch (watched folders, **Save as batch** and **Upload zip**). The hint shows the server's logical processors and a suggested number. More is faster until the processors are fully busy; leave some for people scanning and for the database.
+5. For each game you scan, enter the **Folder on the server**, for example `D:\Scans\Mtg`, and make sure **Active** is on.
+6. Once a folder is entered, choose the defaults for that game's batches: **Sets (art fallback)**, **Condition**, **Card language** and **Foil**.
+7. Optionally, click **Choose…** next to **Default location** to pre-select where that game's batches are added. **Clear** removes it.
+8. Click **Save**.
 
 A chip next to each folder shows its status:
 

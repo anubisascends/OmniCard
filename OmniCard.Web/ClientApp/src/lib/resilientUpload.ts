@@ -68,13 +68,14 @@ function whenVisible(signal?: AbortSignal): Promise<void> {
  * Run `attempt` until it succeeds: each try gets its own time limit (its signal aborts when it runs
  * out), and a retryable failure is tried again after a pause — once the page is visible again.
  * `signal` stops the whole thing (no further attempts, the current one aborted); `onRetry` hears of
- * each failed attempt that will be tried again.
+ * each failed attempt that will be tried again. `timeoutMs` replaces the per-attempt time limit (a
+ * large piece on a slow connection needs longer than a scan).
  */
 export async function withRetry<T>(
   attempt: (signal: AbortSignal) => Promise<T>,
-  options: { signal?: AbortSignal; onRetry?: (error: unknown) => void } = {},
+  options: { signal?: AbortSignal; onRetry?: (error: unknown) => void; timeoutMs?: number } = {},
 ): Promise<T> {
-  const { signal, onRetry } = options;
+  const { signal, onRetry, timeoutMs = ATTEMPT_TIMEOUT_MS } = options;
   for (let tryNo = 0; ; tryNo++) {
     await whenVisible(signal);
     const ctrl = new AbortController();
@@ -82,7 +83,7 @@ export async function withRetry<T>(
     const timer = setTimeout(() => {
       timedOut = true;
       ctrl.abort();
-    }, ATTEMPT_TIMEOUT_MS);
+    }, timeoutMs);
     const onAbort = () => ctrl.abort(signal!.reason);
     signal?.addEventListener('abort', onAbort, { once: true });
     try {

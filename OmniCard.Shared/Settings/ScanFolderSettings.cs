@@ -17,6 +17,9 @@ public sealed class ScanFolderSettings
     public const int DefaultRetentionDays = 14;
     public const int MinRetentionDays = 1;
     public const int MaxRetentionDays = 365;
+    public const int DefaultMatchWorkers = 2;
+    public const int MinMatchWorkers = 1;
+    public const int MaxMatchWorkers = 16;
 
     /// <summary>Master switch for folder watching (default off). Batches already picked up still finish
     /// matching when this is off.</summary>
@@ -36,6 +39,17 @@ public sealed class ScanFolderSettings
 
     /// <summary>Days a committed/discarded batch's stored images are kept before they're purged.</summary>
     public int RetentionDays { get; set; } = DefaultRetentionDays;
+
+    /// <summary>How many batch images the background matcher works on at once (watched folders, saved
+    /// and zip-uploaded batches alike); never more than the server's logical processors. Matching is
+    /// CPU-bound (OCR), and each worker adds little memory (~10 MB measured): on a 6-core / 12-thread
+    /// Ryzen 5 5600G, 150 scans matched at 43/min with 1 worker, 62 with 2, 115 with 4, 132 with 6.</summary>
+    public int MatchWorkers { get; set; } = DefaultMatchWorkers;
+
+    /// <summary>The worker count suggested for a server with <paramref name="processorCount"/> logical
+    /// processors: a third of them, between 1 and 4. Past that the gain flattens (the cores are busy) and
+    /// SQL Server, web requests and people scanning interactively need the rest.</summary>
+    public static int SuggestedMatchWorkers(int processorCount) => Math.Clamp(processorCount / 3, 1, 4);
 
     public List<ScanFolderConfig> Folders { get; set; } = [];
 }

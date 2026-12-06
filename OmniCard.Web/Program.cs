@@ -347,6 +347,13 @@ builder.Services.AddSingleton(sp => new OmniCard.Web.Services.ScanBatches.ScanBa
     sp.GetRequiredService<OmniCard.Web.Services.ScanBatches.ScanBatchStorage>(),
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<ILogger<OmniCard.Web.Services.ScanBatches.ScanBatchUploadService>>()));
+// Scan ▸ Upload zip: a zip arrives in pieces under {data}/scan-uploads and unpacks into batches.
+builder.Services.AddSingleton(sp => new OmniCard.Web.Services.ScanBatches.ScanZipUploadService(
+    writableFactory,
+    sp.GetRequiredService<OmniCard.Web.Services.ScanBatches.ScanBatchStorage>(),
+    sp.GetRequiredService<IDataPathService>(),
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<ILogger<OmniCard.Web.Services.ScanBatches.ScanZipUploadService>>()));
 builder.Services.AddHostedService<OmniCard.Web.Services.ScanBatches.ScanBatchHostedService>();
 // Automatic catalog updates (Settings ▸ Catalog data, admin-only schedule): refreshes card data +
 // prices through CatalogRefreshService at the configured times. Resolvable directly for "Run now".

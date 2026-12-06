@@ -133,6 +133,19 @@ export function ScanFoldersCard() {
               inputProps={{ min: 1, max: 365 }}
               sx={{ width: 240 }}
             />
+            <TextField
+              size="small"
+              type="number"
+              label={t('settings.scanFolders.matchWorkers')}
+              helperText={t('settings.scanFolders.matchWorkersHelp', {
+                count: settingsQuery.data?.processorCount ?? 1,
+                suggested: settingsQuery.data?.suggestedMatchWorkers ?? 1,
+              })}
+              value={form.matchWorkers}
+              onChange={(e) => setForm({ ...form, matchWorkers: Number(e.target.value) || 0 })}
+              inputProps={{ min: 1, max: Math.min(16, settingsQuery.data?.processorCount ?? 16) }}
+              sx={{ width: 300 }}
+            />
           </Stack>
           <Box>
             <FormControlLabel
