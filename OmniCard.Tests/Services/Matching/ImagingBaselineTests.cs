@@ -16,6 +16,7 @@ namespace OmniCard.Tests.Services.Matching;
 /// reproduce them — exactly in most cases, otherwise within the tolerance documented below. Inputs cover
 /// PNG (lossless), JPEG (Scryfall art plus GDI+-encoded scans) and TIFF.
 /// </summary>
+[Trait("Category", ParallelImages.SlowCategory)]
 public class ImagingBaselineTests(ITestOutputHelper output)
 {
     // Tolerance, in Hamming bits out of 64. Matching accepts a catalog hit at distance <= 14
@@ -45,69 +46,15 @@ public class ImagingBaselineTests(ITestOutputHelper output)
     private static ulong Hex(string s) => Convert.ToUInt64(s, 16);
 
     [Fact]
-    public void PerceptualHashes_MatchGdiPlusBaseline_WithinTolerance()
+    public async Task PerceptualHashes_MatchGdiPlusBaseline_WithinTolerance()
     {
         var svc = new PerceptualHashService(NullLogger<PerceptualHashService>.Instance);
-        var distances = new List<(string Kind, string File, int Bits)>();
-        var nearUniform = new HashSet<string>();
-        int grayMaxDiff = 0;
 
-        foreach (var e in LoadBaseline<Entry>("imaging-baseline.json"))
-        {
-            var bytes = File.ReadAllBytes(TestImages.Fixture(e.file.Split('/')));
-            void Add(string kind, ulong expected, ulong actual) =>
-                distances.Add((kind, e.file, BitOperations.PopCount(expected ^ actual)));
-
-            var expectedGray = Convert.FromBase64String(e.gray32);
-            double meanGray = expectedGray.Average(v => (double)v);
-            if (Math.Sqrt(expectedGray.Average(v => (v - meanGray) * (v - meanGray))) < NearUniformStdDev)
-                nearUniform.Add(e.file);
-
-            byte[]? gray = null;
-            var hash = svc.ComputeHash(new MemoryStream(bytes), s =>
-            {
-                if (s.StageName == "Grayscale 32x32")
-                {
-                    using var stage = ImageOps.Decode(s.ImageData);
-                    gray = ImageOps.GetBgra(stage).Where((_, i) => i % 4 == 0).ToArray();
-                }
-            });
-            Add("pHash", Hex(e.hash), hash);
-            Add("edge", Hex(e.edgeHash), svc.ComputeEdgeHash(new MemoryStream(bytes)));
-            var art = svc.ComputeArtHash(new MemoryStream(bytes), ScryfallService.ArtCropRegions);
-            for (int i = 0; i < art.Length; i++) Add($"art{i}", Hex(e.artHashes[i]), art[i]);
-
-            for (int i = 0; i < expectedGray.Length; i++)
-                grayMaxDiff = Math.Max(grayMaxDiff, Math.Abs(expectedGray[i] - gray![i]));
-
-            using var src = ImageOps.Decode(bytes);
-            Assert.Equal(e.width, src.Width);
-            Assert.Equal(e.height, src.Height);
-            var fracs = new[] { 0.02, 0.04 };
-            for (int i = 0; i < fracs.Length; i++)
-            {
-                int x = (int)(src.Width * fracs[i]), y = (int)(src.Height * fracs[i]);
-                using var crop = ImageOps.Crop(src, new System.Drawing.Rectangle(x, y, src.Width - 2 * x, src.Height - 2 * y));
-                Add("crop", Hex(e.cropHashes[i]), svc.ComputeHash(crop));
-            }
-
-            // Rotation is lossless, so the rotated hashes test Rotate + the resampler, not new rounding.
-            // Skipped for the 1200 dpi scans to keep the suite fast.
-            if ((long)src.Width * src.Height <= 4_000_000)
-                foreach (var (degrees, expected) in e.rotatedHashes)
-                {
-                    using var rotated = ImageOps.Rotate(src, int.Parse(degrees));
-                    Add("rot" + degrees, Hex(expected), svc.ComputeHash(new MemoryStream(ImageOps.EncodePng(rotated))));
-                }
-
-            if (e.symbolHash is not null)
-            {
-                var rect = OcrMatchingService.ToPixelRect(OcrMatchingService.SymbolCropRegion, src.Width, src.Height);
-                using var cropped = ImageOps.Crop(src, rect);
-                using var resized = ImageOps.Resize(cropped, 32, 32);
-                Add("symbol", Hex(e.symbolHash), svc.ComputeHash(new MemoryStream(ImageOps.EncodePng(resized))));
-            }
-        }
+        // The images are hashed several at a time (ParallelImages); each one is compared on its own.
+        var results = await ParallelImages.Map(LoadBaseline<Entry>("imaging-baseline.json"), e => CheckImage(svc, e));
+        var distances = results.SelectMany(r => r.Distances).ToList();
+        var nearUniform = results.Where(r => r.NearUniform).Select(r => r.File).ToHashSet();
+        int grayMaxDiff = results.Max(r => r.GrayMaxDiff);
 
         foreach (var g in distances.Where(d => nearUniform.Contains(d.File)).GroupBy(d => d.File))
             output.WriteLine($"near-uniform (not asserted) {g.Key}: identical {g.Count(d => d.Bits == 0)}/{g.Count()}, max {g.Max(d => d.Bits)} bits");
@@ -125,5 +72,66 @@ public class ImagingBaselineTests(ITestOutputHelper output)
         Assert.True(mean <= MaxMeanBits, $"mean Hamming distance {mean:F2} exceeds {MaxMeanBits}");
         Assert.True(identical >= MinIdenticalFraction, $"only {identical:P1} of hashes are identical to the GDI+ baseline");
         Assert.True(grayMaxDiff <= MaxGrayLevelDiff, $"32x32 grey stage differs from GDI+ by up to {grayMaxDiff} levels");
+    }
+
+    private sealed record ImageResult(string File, List<(string Kind, string File, int Bits)> Distances, bool NearUniform, int GrayMaxDiff);
+
+    private static ImageResult CheckImage(PerceptualHashService svc, Entry e)
+    {
+        var distances = new List<(string Kind, string File, int Bits)>();
+        int grayMaxDiff = 0;
+        var bytes = File.ReadAllBytes(TestImages.Fixture(e.file.Split('/')));
+        void Add(string kind, ulong expected, ulong actual) =>
+            distances.Add((kind, e.file, BitOperations.PopCount(expected ^ actual)));
+
+        var expectedGray = Convert.FromBase64String(e.gray32);
+        double meanGray = expectedGray.Average(v => (double)v);
+        bool nearUniform = Math.Sqrt(expectedGray.Average(v => (v - meanGray) * (v - meanGray))) < NearUniformStdDev;
+
+        byte[]? gray = null;
+        var hash = svc.ComputeHash(new MemoryStream(bytes), s =>
+        {
+            if (s.StageName == "Grayscale 32x32")
+            {
+                using var stage = ImageOps.Decode(s.ImageData);
+                gray = ImageOps.GetBgra(stage).Where((_, i) => i % 4 == 0).ToArray();
+            }
+        });
+        Add("pHash", Hex(e.hash), hash);
+        Add("edge", Hex(e.edgeHash), svc.ComputeEdgeHash(new MemoryStream(bytes)));
+        var art = svc.ComputeArtHash(new MemoryStream(bytes), ScryfallService.ArtCropRegions);
+        for (int i = 0; i < art.Length; i++) Add($"art{i}", Hex(e.artHashes[i]), art[i]);
+
+        for (int i = 0; i < expectedGray.Length; i++)
+            grayMaxDiff = Math.Max(grayMaxDiff, Math.Abs(expectedGray[i] - gray![i]));
+
+        using var src = ImageOps.Decode(bytes);
+        Assert.Equal(e.width, src.Width);
+        Assert.Equal(e.height, src.Height);
+        var fracs = new[] { 0.02, 0.04 };
+        for (int i = 0; i < fracs.Length; i++)
+        {
+            int x = (int)(src.Width * fracs[i]), y = (int)(src.Height * fracs[i]);
+            using var crop = ImageOps.Crop(src, new System.Drawing.Rectangle(x, y, src.Width - 2 * x, src.Height - 2 * y));
+            Add("crop", Hex(e.cropHashes[i]), svc.ComputeHash(crop));
+        }
+
+        // Rotation is lossless, so the rotated hashes test Rotate + the resampler, not new rounding.
+        // Skipped for the 1200 dpi scans to keep the suite fast.
+        if ((long)src.Width * src.Height <= 4_000_000)
+            foreach (var (degrees, expected) in e.rotatedHashes)
+            {
+                using var rotated = ImageOps.Rotate(src, int.Parse(degrees));
+                Add("rot" + degrees, Hex(expected), svc.ComputeHash(new MemoryStream(ImageOps.EncodePng(rotated))));
+            }
+
+        if (e.symbolHash is not null)
+        {
+            var rect = OcrMatchingService.ToPixelRect(OcrMatchingService.SymbolCropRegion, src.Width, src.Height);
+            using var cropped = ImageOps.Crop(src, rect);
+            using var resized = ImageOps.Resize(cropped, 32, 32);
+            Add("symbol", Hex(e.symbolHash), svc.ComputeHash(new MemoryStream(ImageOps.EncodePng(resized))));
+        }
+        return new ImageResult(e.file, distances, nearUniform, grayMaxDiff);
     }
 }
