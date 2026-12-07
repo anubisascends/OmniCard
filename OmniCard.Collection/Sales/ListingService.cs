@@ -5,6 +5,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Sites;
 
 namespace OmniCard.Collection.Sales;
 
@@ -154,24 +155,39 @@ public class ListingService(
         // When the "move picked cards" setting is off, picking is purely a status change — the card
         // stays put — so we neither require nor validate a for-sale location.
         var move = salesSettings.MovePickedToForSaleLocation;
-        int? forSaleLocationId = null;
 
         using var ctx = dbContextFactory.CreateDbContext();
-
-        if (move)
-        {
-            forSaleLocationId = salesSettings.ForSaleLocationId
-                ?? throw new InvalidOperationException("No 'For Sale' location is configured. Set one in Sales settings before picking.");
-
-            if (!ctx.StorageContainers.Any(c => c.Id == forSaleLocationId))
-                throw new InvalidOperationException("The configured For-Sale location no longer exists. Pick a new one in the Sales tab.");
-        }
 
         var ids = lotIds.Distinct().ToList();
 
         var listings = ctx.Listings
             .Where(l => ids.Contains(l.LotId) && l.Status == ListingStatus.Listed)
             .ToList();
+
+        // Each copy goes to the for-sale location of its own site — never to another building. Every site
+        // involved must have one before anything moves.
+        var forSaleBySite = new Dictionary<int, int>();
+        if (move && listings.Count > 0)
+        {
+            var listedLotIds = listings.Select(l => l.LotId).ToList();
+            var sites = (from l in ctx.Lots.AsNoTracking()
+                         where listedLotIds.Contains(l.Id)
+                         join c in ctx.StorageContainers.AsNoTracking() on l.LocationId equals c.Id into j
+                         from c in j.DefaultIfEmpty()
+                         select c == null ? Site.DefaultSiteId : c.SiteId).Distinct().ToList();
+            foreach (var site in sites)
+            {
+                var target = ForSaleLocation(ctx, site);
+                if (target is null)
+                {
+                    var siteName = ctx.Sites.AsNoTracking().Where(s => s.Id == site).Select(s => s.Name).FirstOrDefault();
+                    var where = ctx.Sites.Count() > 1 && siteName is not null ? $" for {siteName}" : "";
+                    throw new InvalidOperationException(
+                        $"No 'For Sale' location is configured{where}. Set one in Sales settings before picking.");
+                }
+                forSaleBySite[site] = target.Value;
+            }
+        }
 
         var picked = 0;
         var lanes = new LanePlacer(ctx);
@@ -183,7 +199,16 @@ public class ListingService(
             listing.Status = ListingStatus.Picked;
             listing.PickedAt = DateTime.UtcNow;
 
-            if (move && lot.LocationId != forSaleLocationId)
+            int? forSaleLocationId = null;
+            if (move)
+            {
+                var site = lot.LocationId is int from
+                    ? ctx.StorageContainers.AsNoTracking().Where(c => c.Id == from).Select(c => (int?)c.SiteId).FirstOrDefault() ?? Site.DefaultSiteId
+                    : Site.DefaultSiteId;
+                forSaleLocationId = forSaleBySite.TryGetValue(site, out var target) ? target : null;
+            }
+
+            if (move && forSaleLocationId is not null && lot.LocationId != forSaleLocationId)
             {
                 // A multi-lane for-sale location files the copy in a lane (its old one when the location has a
                 // lane of that name); elsewhere the section is kept as before.
@@ -207,19 +232,23 @@ public class ListingService(
         return picked;
     }
 
-    public List<PickListEntry> GetPickList(CardGame? game = null)
+    public List<PickListEntry> GetPickList(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
+        var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         var query =
             from listing in ctx.Listings.AsNoTracking()
             where listing.Status == ListingStatus.Listed
-            join lot in ctx.Lots.AsNoTracking() on listing.LotId equals lot.Id
+            join lot in LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds) on listing.LotId equals lot.Id
             join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
             join sc in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals sc.Id into scj
             from sc in scj.DefaultIfEmpty()
             where game == null || p.Game == game
             orderby sc != null ? sc.Name : "(unassigned)", lot.Section, lot.Page, lot.Slot
-            select new PickListEntry(
+            select new
+            {
+                SiteId = sc != null ? sc.SiteId : Site.DefaultSiteId,
+                Entry = new PickListEntry(
                 lot.Id,
                 p.Name,
                 p.SetName ?? "",
@@ -231,9 +260,30 @@ public class ListingService(
                 lot.Page,
                 lot.Slot,
                 listing.ListedPrice,
-                listing.Quantity);
+                listing.Quantity),
+            };
 
-        return query.ToList();
+        var rows = query.ToList();
+        // Several sites on one list: group by site and say which site each location is in.
+        if (rows.Select(r => r.SiteId).Distinct().Count() < 2)
+            return rows.Select(r => r.Entry with { SiteName = siteNames.GetValueOrDefault(r.SiteId) }).ToList();
+        return rows
+            .Select(r => (Site: siteNames.GetValueOrDefault(r.SiteId) ?? "", r.Entry))
+            .OrderBy(r => r.Site, StringComparer.OrdinalIgnoreCase)
+            .Select(r => r.Entry with { SiteName = r.Site, LocationName = $"{r.Site} ▸ {r.Entry.LocationName}" })
+            .ToList();
+    }
+
+    /// <summary>The for-sale location of a site: its own setting, else the one from before sites when that
+    /// location is in this site. Null when the site has none (or it was deleted).</summary>
+    private int? ForSaleLocation(OmniCardDbContext ctx, int siteId)
+    {
+        if ((salesSettings.SiteForSaleLocationIds ?? new Dictionary<int, int>()).TryGetValue(siteId, out var own)
+            && ctx.StorageContainers.Any(c => c.Id == own && c.SiteId == siteId))
+            return own;
+        return salesSettings.ForSaleLocationId is int legacy && ctx.StorageContainers.Any(c => c.Id == legacy && c.SiteId == siteId)
+            ? legacy
+            : null;
     }
 
     public Dictionary<int, ListingStatus> GetActiveListingStatusByLot(IEnumerable<int> lotIds)
@@ -253,7 +303,7 @@ public class ListingService(
             .ToDictionary(g => g.Key, g => g.Max(l => l.Status));
     }
 
-    public List<ActiveListing> GetActiveListings(CardGame? game = null)
+    public List<ActiveListing> GetActiveListings(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
 
@@ -273,7 +323,7 @@ public class ListingService(
         var query =
             from listing in ctx.Listings.AsNoTracking()
             where ActiveStatuses.Contains(listing.Status)
-            join lot in ctx.Lots.AsNoTracking() on listing.LotId equals lot.Id
+            join lot in LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds) on listing.LotId equals lot.Id
             join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
             where game == null || p.Game == game
             orderby p.Name
@@ -289,14 +339,14 @@ public class ListingService(
         return query.ToList().Where(a => !committedLotIds.Contains(a.LotId)).ToList();
     }
 
-    public List<ListingDetail> GetListingDetails(CardGame? game = null)
+    public List<ListingDetail> GetListingDetails(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
 
         var query =
             from listing in ctx.Listings.AsNoTracking()
             where ActiveStatuses.Contains(listing.Status)
-            join lot in ctx.Lots.AsNoTracking() on listing.LotId equals lot.Id
+            join lot in LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds) on listing.LotId equals lot.Id
             join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
             // Left-join the eBay listing (if any) so the row can offer "View on eBay" / "Update on eBay".
             join e in ctx.EbayListings.AsNoTracking() on lot.Id equals e.LotId into ebayGroup

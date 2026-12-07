@@ -41,10 +41,10 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 
 const COLLAPSED_KEY = 'omnicard.locations.collapsed';
 const HIDE_EMPTY_KEY = 'omnicard.locations.hideEmpty';
-const SITE_KEY = 'omnicard.locations.site';
 import { api, ApiError } from '../api/client';
 import type { LocationSummaryDto, SetInfoDto, SiteDto } from '../api/types';
 import { useSites } from '../context/useSites';
+import { useSite } from '../context/SiteContext';
 import { ALL_SITES, SiteSelect, type SiteFilterValue } from '../components/SiteSelect';
 import { useGame } from '../context/GameContext';
 import { useFormatters } from '../i18n/format';
@@ -793,29 +793,11 @@ export function LocationsPage() {
   const fmt = useFormatters();
   const { game } = useGame();
   const qc = useQueryClient();
-  const { sites, multiSite } = useSites();
+  const { multiSite } = useSites();
 
-  // Site filter: "All Sites" (every site the user can read) or one specific site. Persisted per browser.
-  const [siteFilter, setSiteFilterState] = useState<SiteFilterValue>(() => {
-    try {
-      const raw = localStorage.getItem(SITE_KEY);
-      return raw && raw !== ALL_SITES && !Number.isNaN(Number(raw)) ? Number(raw) : ALL_SITES;
-    } catch {
-      return ALL_SITES;
-    }
-  });
-  const setSiteFilter = (v: SiteFilterValue) => {
-    setSiteFilterState(v);
-    try {
-      localStorage.setItem(SITE_KEY, String(v));
-    } catch {
-      /* storage unavailable — keep the in-memory choice */
-    }
-  };
-  // A remembered site the user can no longer see falls back to All Sites.
-  const effectiveSite: SiteFilterValue =
-    siteFilter !== ALL_SITES && sites.length > 0 && !sites.some((s) => s.id === siteFilter) ? ALL_SITES : siteFilter;
-  const siteId = effectiveSite === ALL_SITES ? undefined : effectiveSite;
+  // The top bar's site: "All Sites" (every site the user can read) or one specific site.
+  const { siteId } = useSite();
+  const effectiveSite: SiteFilterValue = siteId ?? ALL_SITES;
 
   const { data, isLoading } = useQuery({
     queryKey: ['locations', game, siteId],
@@ -934,14 +916,6 @@ export function LocationsPage() {
     <Stack spacing={{ xs: 2, sm: 3 }}>
       <Typography variant="h4">{t('locations.title')}</Typography>
       <DeckBoxGameBanner onResolved={refresh} />
-      <SiteSelect
-        sites={sites}
-        value={effectiveSite}
-        onChange={setSiteFilter}
-        includeAll
-        label={t('locations.sites.filterLabel')}
-        sx={{ alignSelf: 'flex-start', width: { xs: '100%', sm: 260 } }}
-      />
       {/* On a phone the add form waits behind a button, so the locations come first. */}
       {isPhone && !addOpen ? (
         <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setAddOpen(true)} sx={{ alignSelf: 'flex-start' }}>

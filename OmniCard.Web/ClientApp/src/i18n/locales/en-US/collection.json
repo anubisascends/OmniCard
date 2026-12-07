@@ -63,6 +63,7 @@
         "language": "Language",
         "isFoil": "Foil",
         "game": "Game",
+        "siteName": "Site",
         "containerName": "Location",
         "section": "Lane",
         "listingStatus": "Listing status",

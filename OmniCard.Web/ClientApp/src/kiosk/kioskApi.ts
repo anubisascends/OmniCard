@@ -58,9 +58,10 @@ export const kioskApi = {
   addHold: (key: string, quantity = 1) => post<KioskSessionDto>('/api/kiosk/session/holds', { key, quantity }),
   removeHold: (key: string, quantity = 1) => post<KioskSessionDto>('/api/kiosk/session/holds/remove', { key, quantity }),
   submit: () => post<KioskSubmitResultDto>('/api/kiosk/session/submit'),
-  games: () => request<KioskGameDto[]>('/api/kiosk/games'),
+  /** With `otherSites` (when the kiosk allows it) other sites' kiosk locations count too. */
+  games: (otherSites = false) => request<KioskGameDto[]>(`/api/kiosk/games${otherSites ? '?otherSites=true' : ''}`),
   buyList: () => request<KioskBuyListEntryDto[]>('/api/kiosk/buy-list'),
-  cards: (opts: { game: string; q?: string; sort?: string; skip?: number; take?: number }) => {
+  cards: (opts: { game: string; q?: string; sort?: string; skip?: number; take?: number; otherSites?: boolean }) => {
     const sp = new URLSearchParams();
     for (const [k, v] of Object.entries(opts)) if (v !== undefined && v !== '') sp.set(k, String(v));
     return request<PagedResult<KioskCardDto>>(`/api/kiosk/cards?${sp}`);

@@ -2,7 +2,16 @@ namespace OmniCard.Shared.Sales;
 
 public class SalesSettings
 {
+    /// <summary>The for-sale location from before sites; it only counts for its own location's site.</summary>
     public int? ForSaleLocationId { get; set; }
+
+    /// <summary>The for-sale location of each site (site id → location id). Picked cards move to the one of
+    /// their own site, never to another building.</summary>
+    public Dictionary<int, int> SiteForSaleLocationIds { get; set; } = [];
+
+    /// <summary>Every for-sale location named anywhere (the per-site ones and the one from before sites).</summary>
+    public IEnumerable<int> AllForSaleLocations() =>
+        SiteForSaleLocationIds.Values.Concat(ForSaleLocationId is int id ? [id] : []).Distinct();
 
     /// <summary>Whether marking a listing as picked physically moves the card to
     /// <see cref="ForSaleLocationId"/>. When false, picking only flips the listing's status and

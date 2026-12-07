@@ -49,6 +49,7 @@
       "lotColumns": {
         "qty": "Qty",
         "cost": "Cost",
+        "location": "Location",
         "source": "Source"
       }
     }

@@ -167,11 +167,15 @@ public static class CollectionQueryBuilder
             var entries = context.BuyListEntries.AsNoTracking().Where(e => e.WantedQuantity > 0).ToList();
             foreach (var card in loaded)
                 card.OnBuyList = entries.Any(e => e.Game == card.Game
+                    && BuyListMatcher.AppliesAt(e, card.Container?.SiteId ?? Shared.Sites.Site.DefaultSiteId)
                     && BuyListMatcher.Matches(e, card.Name, card.GameCardId, card.IsFoil));
         }
 
         if (UsesField(filter, "price"))
             PopulateMarketPrices(loaded, gameServices);
+
+        if (UsesField(filter, "site"))
+            PopulateSiteNames(context, loaded);
 
         var resolve = CollectionCardMatcher.CreateResolver(gameServices, loaded);
         var matching = loaded.Where(c => CollectionCardMatcher.Matches(c, filter, resolve)).Select(c => c.Id).ToList();
@@ -284,7 +288,7 @@ public static class CollectionQueryBuilder
     private static readonly HashSet<string> CollectionFields =
     [
         "name", "set", "cn", "type", "rarity", "color", "foil", "condition", "cond", "lang", "language",
-        "location", "loc", "lane", "tag", "date", "price",
+        "location", "loc", "site", "lane", "tag", "date", "price",
     ];
 
     private static LinqExpression BuildFieldExpression(System.Linq.Expressions.ParameterExpression param, FieldFilter filter, OmniCardDbContext context,
@@ -314,6 +318,7 @@ public static class CollectionQueryBuilder
             "condition" or "cond" => BuildStringExpression(param, nameof(CollectionCard.Condition), filter.Op, filter.Value),
             "lang" or "language" => BuildLanguageExpression(param, filter.Op, filter.Value),
             "location" or "loc" => BuildLocationExpression(param, filter.Op, filter.Value),
+            "site" => BuildSiteExpression(param, context, filter.Op, filter.Value),
             // lane:2 — the copy's lane (its section) by exact name, so lane:1 never matches lane 10.
             "lane" => BuildNullableStringExpression(param, nameof(CollectionCard.Section),
                 filter.Op == ComparisonOp.Contains ? ComparisonOp.Exact : filter.Op, filter.Value),
@@ -606,9 +611,11 @@ public static class CollectionQueryBuilder
     private static LinqExpression BuildBuyListExpression(System.Linq.Expressions.ParameterExpression param, OmniCardDbContext context)
     {
         var entries = context.BuyListEntries.AsNoTracking();
+        // BuyListMatcher.AppliesAt + Matches: a site's entry only marks copies in that site (no location = default).
         System.Linq.Expressions.Expression<Func<CollectionCard, bool>> onList = c => entries.Any(e =>
             e.WantedQuantity > 0
             && e.Game == c.Game
+            && (e.SiteId == null || e.SiteId == (c.Container == null ? Shared.Sites.Site.DefaultSiteId : c.Container.SiteId))
             && (e.Foil == null || e.Foil == c.IsFoil)
             && (e.GameCardId == c.GameCardId
                 || (!e.PinPrinting
@@ -643,6 +650,42 @@ public static class CollectionQueryBuilder
             inside = from is null ? below : LinqExpression.AndAlso(inside, below);
         }
         return op == ComparisonOp.NotEqual ? LinqExpression.Not(inside) : inside;
+    }
+
+    /// <summary><c>site:shop</c> — the copy's site (its location's; a copy with no location is in the
+    /// default site) by name: contains, or exact with <c>site="…"</c> / <c>-site:</c>. The handful of site
+    /// names are matched here and the ids travel as one parameter list, like
+    /// <see cref="BuildTagExpression"/>. Mirrored by <c>CollectionCardMatcher</c> over
+    /// <see cref="CollectionCard.SiteName"/>.</summary>
+    private static LinqExpression BuildSiteExpression(System.Linq.Expressions.ParameterExpression param,
+        OmniCardDbContext context, ComparisonOp op, string value)
+    {
+        var exact = op is ComparisonOp.Exact or ComparisonOp.NotEqual;
+        var ids = context.Sites.AsNoTracking().Select(s => new { s.Id, s.Name }).AsEnumerable()
+            .Where(s => exact
+                ? string.Equals(s.Name, value, StringComparison.OrdinalIgnoreCase)
+                : s.Name.Contains(value, StringComparison.OrdinalIgnoreCase))
+            .Select(s => s.Id)
+            .ToList();
+
+        var containerProp = LinqExpression.Property(param, nameof(CollectionCard.Container));
+        var nullContainer = LinqExpression.Constant(null, typeof(StorageContainer));
+        var siteIdProp = LinqExpression.Property(containerProp, nameof(StorageContainer.SiteId));
+        LinqExpression located = LinqExpression.AndAlso(
+            LinqExpression.NotEqual(containerProp, nullContainer), ParameterContains(ids, siteIdProp));
+        var match = ids.Contains(Shared.Sites.Site.DefaultSiteId)
+            ? LinqExpression.OrElse(LinqExpression.Equal(containerProp, nullContainer), located)
+            : located;
+        return op == ComparisonOp.NotEqual ? LinqExpression.Not(match) : match;
+    }
+
+    /// <summary>Fills <see cref="CollectionCard.SiteName"/> (a copy with no location is in the default
+    /// site) — for the Site column / grouping and the in-memory <c>site:</c> match.</summary>
+    public static void PopulateSiteNames(OmniCardDbContext context, IEnumerable<CollectionCard> cards)
+    {
+        var names = context.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+        foreach (var card in cards)
+            card.SiteName = names.GetValueOrDefault(card.Container?.SiteId ?? Shared.Sites.Site.DefaultSiteId);
     }
 
     private static LinqExpression BuildLocationExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)

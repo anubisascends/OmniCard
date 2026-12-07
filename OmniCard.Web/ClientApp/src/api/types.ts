@@ -53,7 +53,8 @@ export type SearchValueKind =
   | 'condition'
   | 'language'
   | 'location'
-  | 'tag';
+  | 'tag'
+  | 'site';
 
 /** Which search bar a query is for — each understands a different set of fields. */
 export type SearchContext = 'collection' | 'listings' | 'tagRule' | 'laneRule' | 'scanValidation' | 'catalog';
@@ -132,6 +133,8 @@ export interface CardDto {
   marketPrice: number;
   containerId?: number | null;
   containerName?: string | null;
+  /** The copy's site — only sent where the Site column shows (the Collection page). */
+  siteName?: string | null;
   page?: number | null;
   slot?: number | null;
   section?: string | null;
@@ -772,6 +775,9 @@ export interface OrderDto {
   carrier?: string | null;
   shippedAt?: string | null;
   notes?: string | null;
+  /** The site the order is sold and fulfilled at. */
+  siteId: number;
+  siteName?: string | null;
 }
 
 /** Result of scanning a shipping label on the Ship page (see `ShipScanResultDto` on the server). */
@@ -832,6 +838,9 @@ export interface SellableListingDto {
   listedPrice: number;
   status: string;
   available: number;
+  siteId: number;
+  /** Set only when the copy is kept at a site other than the order's. */
+  siteName?: string | null;
 }
 
 export interface ActiveListingDto {
@@ -882,6 +891,8 @@ export interface ListingRowDto {
   foilType?: string | null;
   imageUri?: string | null;
   containerName?: string | null;
+  /** The site the listed copy is in. */
+  siteName?: string | null;
   channel: string;
   status: string;
   listedPrice: number;
@@ -911,6 +922,8 @@ export interface ListingSearchBody {
   groupBy: string[];
   collapsedByDefault: boolean;
   toggled: string[];
+  /** Only listings of copies in this site (omit = every readable site). */
+  siteId?: number;
 }
 
 /** A Listings grid page plus totals over every listing the search matched. */
@@ -1015,6 +1028,10 @@ export interface InventoryLotDto {
   quantity: number;
   unitCost?: number | null;
   locationId?: number | null;
+  /** The lot's location name (null when it has none). */
+  locationName?: string | null;
+  /** The lot's site name (no location = the default site). */
+  siteName?: string | null;
   source?: string | null;
   acquisitionDate?: string | null;
 }
@@ -2212,6 +2229,8 @@ export interface KioskSessionItemDto {
   quantity: number;
   /** Null when prices are hidden. */
   unitPrice?: number | null;
+  /** The other site these copies are at; null when they're at this kiosk's own site. */
+  siteName?: string | null;
 }
 
 export interface KioskSessionDto {
@@ -2232,6 +2251,10 @@ export interface KioskStatusDto {
   showBuyList: boolean;
   idleTimeoutMinutes: number;
   welcomeMessage?: string | null;
+  /** The site this kiosk stands in (only set when there are several sites). */
+  siteName?: string | null;
+  /** Customers here may also search other sites' kiosk locations. */
+  canSearchOtherSites: boolean;
   session?: KioskSessionDto | null;
 }
 
@@ -2241,6 +2264,9 @@ export type BuyListPriority = 'Normal' | 'High' | 'Grail';
 export interface BuyListEntryDto {
   id: number;
   game: string;
+  /** The site whose want list it's on; null = the global list. */
+  siteId?: number | null;
+  siteName?: string | null;
   name: string;
   gameCardId: string;
   setCode?: string | null;
@@ -2263,6 +2289,8 @@ export interface BuyListEntryDto {
 
 export interface BuyListEntryCreateRequest {
   game: string;
+  /** The site whose want list it goes on; null = the global list. */
+  siteId?: number | null;
   name: string;
   gameCardId: string;
   setCode?: string | null;
@@ -2277,6 +2305,8 @@ export interface BuyListEntryCreateRequest {
 }
 
 export interface BuyListEntryUpdateRequest {
+  /** The site whose want list it's on; null = the global list. */
+  siteId?: number | null;
   pinPrinting: boolean;
   foil?: boolean | null;
   wantedQuantity: number;
@@ -2300,6 +2330,8 @@ export interface BuyListHitDto {
   /** Staff only: never sent to customers. */
   note?: string | null;
   setAsideLocationName?: string | null;
+  /** The best matching entry's site; null = the global list. */
+  siteName?: string | null;
 }
 
 export interface ScanBuyListResultDto {
@@ -2337,6 +2369,8 @@ export interface KioskGameDto {
 
 export interface KioskCardDto {
   key: string;
+  /** The other site these copies are at; null when they're at this kiosk's own site. */
+  siteName?: string | null;
   game: string;
   name: string;
   setName: string;
@@ -2377,6 +2411,9 @@ export interface KioskQueueLineDto {
   page?: number | null;
   slot?: number | null;
   section?: string | null;
+  /** The site the copy is in. */
+  siteId: number;
+  siteName?: string | null;
 }
 
 export interface KioskQueueEntryDto {
@@ -2384,6 +2421,11 @@ export interface KioskQueueEntryDto {
   customerName: string;
   status: 'Browsing' | 'Queued' | 'Picking' | string;
   deviceName?: string | null;
+  /** The site of the kiosk the list came from (where its order is made). */
+  siteId: number;
+  siteName?: string | null;
+  /** Whether you can work this list (write access to its kiosk's site). */
+  canWrite: boolean;
   createdAt: string;
   submittedAt?: string | null;
   lastActivityAt: string;
@@ -2419,6 +2461,10 @@ export interface KioskDeviceDto {
   createdBy?: string | null;
   lastSeenAt?: string | null;
   revoked: boolean;
+  siteId: number;
+  siteName?: string | null;
+  /** Its customers may also search other sites' kiosk locations. */
+  searchOtherSites: boolean;
 }
 
 // --- Intake (buying singles over the counter) ---
@@ -2451,9 +2497,12 @@ export interface IntakeSettingsDto {
   /** Offers round down to a multiple of this (0 = whole cents). */
   roundingStep: number;
   roundingScope: IntakeRoundingScope;
+  /** The intake location of `siteId` (each site has its own). */
   locationId?: number | null;
   /** Read-only: the intake location's name. */
   locationName?: string | null;
+  /** The site `locationId` belongs to; on save, the site whose intake location is set. */
+  siteId?: number | null;
   customerView: IntakeCustomerViewDto;
 }
 
@@ -2509,6 +2558,8 @@ export interface IntakeAcceptRequest {
   note?: string | null;
   expectedCashPaid: number;
   expectedTradePaid: number;
+  /** The site buying: the cards go to its intake location. */
+  siteId?: number;
 }
 
 export interface IntakeAcceptResultDto {
@@ -2528,6 +2579,8 @@ export interface IntakeSummaryDto {
   customerName?: string | null;
   priceBasis: IntakePriceBasis;
   locationName: string;
+  siteId: number;
+  siteName?: string | null;
   cardCount: number;
   marketTotal: number;
   cashPaid: number;

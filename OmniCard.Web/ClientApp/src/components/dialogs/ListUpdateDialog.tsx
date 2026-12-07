@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import SyncIcon from '@mui/icons-material/Sync';
 import { api } from '../../api/client';
+import { useSite } from '../../context/SiteContext';
 import { useFormatters } from '../../i18n/format';
 import type { CardListDto, ListUpdateRowDto } from '../../api/types';
 
@@ -47,12 +48,13 @@ export function ListUpdateDialog({
   onApplied: () => void;
 }) {
   const { t } = useTranslation();
+  const { siteId } = useSite();
   const fmt = useFormatters();
   const [url, setUrl] = useState(list.sourceUrl ?? '');
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
   const preview = useMutation({
-    mutationFn: (fromUrl: string) => api.listUpdatePreview(list.id, fromUrl),
+    mutationFn: (fromUrl: string) => api.listUpdatePreview(list.id, fromUrl, siteId),
     onSuccess: (p) => setSelected(new Set(p.rows.filter((r) => !r.handAdded).map(rowKey))),
   });
   const apply = useMutation({

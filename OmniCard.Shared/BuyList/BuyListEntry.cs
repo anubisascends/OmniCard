@@ -27,6 +27,11 @@ public class BuyListEntry
 
     public CardGame Game { get; set; }
 
+    /// <summary>The <see cref="Sites.Site"/> whose want list this is, or null for the global list. A site's
+    /// entry only flags and claims copies coming into that site (a global one, copies coming in anywhere) and
+    /// counts the copies already owned there (<see cref="BuyListMatcher.AppliesAt"/>).</summary>
+    public int? SiteId { get; set; }
+
     /// <summary>The name of the printing it was added from.</summary>
     public string Name { get; set; } = "";
 

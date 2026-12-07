@@ -120,6 +120,9 @@ namespace OmniCard.Web.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int?>("SiteId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -127,6 +130,8 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
 
                     b.HasIndex("Game", "WantedQuantity");
 
@@ -388,6 +393,11 @@ namespace OmniCard.Web.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("SiteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<decimal>("TradePaid")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -403,6 +413,8 @@ namespace OmniCard.Web.Migrations
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("Intakes", (string)null);
                 });
@@ -650,7 +662,17 @@ namespace OmniCard.Web.Migrations
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("SearchOtherSites")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SiteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("KioskDevices");
                 });
@@ -1126,6 +1148,11 @@ namespace OmniCard.Web.Migrations
                     b.Property<decimal>("ShippingCost")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("SiteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("StageKey")
                         .HasColumnType("nvarchar(max)");
 
@@ -1139,6 +1166,8 @@ namespace OmniCard.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("SiteId");
 
                     b.HasIndex("Status");
 
@@ -2369,6 +2398,14 @@ namespace OmniCard.Web.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.BuyList.BuyListEntry", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Dashboard.DashboardLayout", b =>
                 {
                     b.HasOne("OmniCard.Shared.Settings.User", null)
@@ -2397,6 +2434,15 @@ namespace OmniCard.Web.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Intake.IntakeRecord", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Inventory.InventoryLot", b =>
                 {
                     b.HasOne("OmniCard.Shared.Storage.StorageContainer", null)
@@ -2413,6 +2459,15 @@ namespace OmniCard.Web.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Kiosk.KioskDevice", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Kiosk.KioskHold", b =>
                 {
                     b.HasOne("OmniCard.Shared.Inventory.InventoryLot", null)
@@ -2425,6 +2480,15 @@ namespace OmniCard.Web.Migrations
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.Order", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

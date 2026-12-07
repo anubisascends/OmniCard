@@ -17,6 +17,7 @@ import {
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import DownloadIcon from '@mui/icons-material/Download';
 import { api } from '../../api/client';
+import { useSite } from '../../context/SiteContext';
 import { copyToClipboard } from '../../lib/exportFormats';
 import type { CardListDto, ListExportFormat, ListExportScope } from '../../api/types';
 
@@ -41,6 +42,7 @@ export function ListExportDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const { siteId } = useSite();
   const [scope, setScope] = useState<ListExportScope>(initialScope);
   const [format, setFormat] = useState<ListExportFormat>('text');
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -55,12 +57,12 @@ export function ListExportDialog({
   if (!open && wasOpen) setWasOpen(false);
 
   const preview = useQuery({
-    queryKey: ['list-export', list.id, scope, format],
-    queryFn: () => api.listExportText(list.id, scope, format),
+    queryKey: ['list-export', list.id, scope, format, siteId ?? null],
+    queryFn: () => api.listExportText(list.id, scope, format, siteId),
     enabled: open,
     staleTime: 0,
   });
-  const download = useMutation({ mutationFn: () => api.listExportDownload(list.id, scope, format) });
+  const download = useMutation({ mutationFn: () => api.listExportDownload(list.id, scope, format, siteId) });
 
   const text = preview.data ?? '';
   const empty = preview.isSuccess && (format === 'csv' ? text.trim().split('\n').length <= 1 : !text.trim());

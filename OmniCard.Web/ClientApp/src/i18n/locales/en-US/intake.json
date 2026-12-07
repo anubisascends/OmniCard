@@ -4,6 +4,8 @@
     "intro": "Buy singles from a seller: scan their cards, check the matches, then tap Complete to see the cash and trade offers.",
     "history": "History",
     "noLocation": "No intake location is set, so you can quote but not buy. An administrator can choose one in Administration ▸ Intake.",
+    "noLocationAtSite": "{{site}} has no intake location, so you can quote but not buy there. An administrator can choose one in Administration ▸ Intake.",
+    "pickSite": "Pick the site you're buying at in the site selector at the top. You can quote now, but buying needs a site.",
     "scan": {
       "complete": "Complete ({{count}})",
       "completeHint": "Confirm each match (or correct it), then tap Complete for the quote. Nothing is added until you buy."
@@ -71,6 +73,7 @@
       "creditBalance": "Store credit: {{amount}}",
       "note": "Note (optional)",
       "location": "Cards go to {{location}}.",
+      "locationAtSite": "Cards go to {{location}} at {{site}}.",
       "confirm": "Buy",
       "buying": "Buying…",
       "pricesChanged": "Prices changed since the quote was shown. Check the new totals, then buy again.",
@@ -95,6 +98,7 @@
       "basis": "Price basis",
       "percents": "Cash {{cash}} · Trade {{trade}}",
       "location": "Location",
+      "site": "Site",
       "note": "Note",
       "colCard": "Card",
       "colCondition": "Cond.",
@@ -130,6 +134,8 @@
       "roundingPerCard": "Each card",
       "roundingTotal": "Only the totals",
       "location": "Intake location",
+      "locationAtSite": "Intake location at {{site}}",
+      "pickSite": "Pick a site in the site selector at the top to set its intake location. Each site has its own.",
       "locationHelp": "Bought cards are added here. Staff who buy need write access to its site.",
       "locationNone": "— none (quotes only) —",
       "customerView": "Customer view",

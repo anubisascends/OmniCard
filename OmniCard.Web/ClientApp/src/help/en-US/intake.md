@@ -13,6 +13,12 @@ Buy cards from a seller at the counter. Scan their cards with your phone, check 
 
 Nothing is added to your collection until you tap **Buy**. Tap **Back to scanning** at any time to scan more cards or fix one; your scans stay where you left them.
 
+### Buying at more than one site
+
+If you have more than one site, choose the site you're buying at in the site selector at the top of the app. Each site has its own intake location, so the cards stay in the building where you bought them. The site's own [Buy List](help:buy-list) applies, as well as the list for every site.
+
+With **All Sites** chosen you can scan and quote, but **Buy** stays off until you pick a site. You also need permission to change cards at that site.
+
 ## Read the quote
 
 ![A quote with one card paid in cash and one in trade](intake-quote.png)
@@ -81,6 +87,8 @@ Wanted copies count off the [Buy List](help:buy-list). If the game has a set-asi
 
 Click **History** on the Intake page to see every buy: when, who took it in, the customer, and the market value, cash and store credit paid. Click a row to see each card's condition, prices and what was paid for it. The card names link to the bought copies.
 
+With more than one site, the history has a **Site** column and follows the site selector at the top. You only see buys made at sites you can see.
+
 You need the **Intake ▸ View history** permission.
 
 ## Store credit
@@ -101,7 +109,7 @@ Administrators set up intake in [Administration](/settings) on the **Intake** ta
 - **Bulk below**: cards worth less than this, after the condition adjustment, are bulk. Set it to 0 to turn bulk off.
 - **Bulk cards**: **Pay a flat rate** (the **Flat rate per card**), or **Leave out of the offer**.
 - **Round offers down to**: offers always round down, to whole cents or to 5¢, 10¢, 25¢, 50¢ or $1. **Round** chooses whether **Each card** or **Only the totals** are rounded.
-- **Intake location**: where bought cards go. Until you choose one, staff can quote but not buy. Staff who buy need write access to the location's site.
+- **Intake location**: where bought cards go. Until you choose one, staff can quote but not buy. Staff who buy need write access to the location's site. With more than one site, each site has its own intake location: pick the site in the site selector at the top, then choose its location. The other settings apply to every site.
 - **Customer view**: what the seller sees on the customer view.
 
 Click **Save** when you're done.

@@ -63,6 +63,7 @@ public class SearchQueryParameterizationTests : IDisposable
     [InlineData("cn:zzq146", "zzq146")]
     [InlineData("type:zzqinstant", "zzqinstant")]
     [InlineData("loc:zzqbinder", "zzqbinder")]
+    [InlineData("site:zzqshop", "zzqshop")]
     [InlineData("cond:zzqnm", "zzqnm")]
     [InlineData("lang:zzqxx", "zzqxx")]
     [InlineData("date>=2031-07", "2031")]
@@ -76,6 +77,7 @@ public class SearchQueryParameterizationTests : IDisposable
     [InlineData("set:m10 cn:146", "set:dom cn:1")]
     [InlineData("date>=2024-03", "date>=2019-11")]
     [InlineData("lang:ja", "lang:fr")]
+    [InlineData("site:zzqshop", "site:zzqshed")]
     public void Same_shaped_searches_share_one_statement(string a, string b)
     {
         Assert.Equal(StatementFor(a), StatementFor(b));

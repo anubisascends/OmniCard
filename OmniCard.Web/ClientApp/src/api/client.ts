@@ -450,7 +450,7 @@ export const api = {
   catalogSearchLanguages: () => request<Record<string, string[]>>('/api/meta/catalog-languages'),
 
   // Dashboard
-  dashboard: () => request<DashboardDto>('/api/dashboard'),
+  dashboard: (siteId?: number) => request<DashboardDto>(`/api/dashboard${qs({ siteId })}`),
   dashboardState: () => request<DashboardStateDto>('/api/dashboard/layout'),
   saveDashboardLayout: (layout: DashboardLayoutDto) =>
     request<DashboardLayoutDto>('/api/dashboard/layout', { method: 'PUT', body: JSON.stringify(layout) }),
@@ -458,8 +458,13 @@ export const api = {
   saveDefaultDashboardLayout: (layout: DashboardLayoutDto) =>
     request<DashboardLayoutDto>('/api/dashboard/layout/default', { method: 'PUT', body: JSON.stringify(layout) }),
   resetDefaultDashboardLayout: () => request<void>('/api/dashboard/layout/default', { method: 'DELETE' }),
-  dashboardWidgetData: (widget: DashboardWidgetDto, signal?: AbortSignal) =>
-    request<DashboardDataDto>('/api/dashboard/data', { method: 'POST', body: JSON.stringify(widget), signal }),
+  /** A widget's data at `siteId` (default: every readable site); SQL widgets ignore the site. */
+  dashboardWidgetData: (widget: DashboardWidgetDto, siteId?: number, signal?: AbortSignal) =>
+    request<DashboardDataDto>(`/api/dashboard/data${qs({ siteId })}`, {
+      method: 'POST',
+      body: JSON.stringify(widget),
+      signal,
+    }),
   dashboardSqlSchema: (database: string) =>
     request<DashboardSqlSchemaDto>(`/api/dashboard/sql/schema?database=${encodeURIComponent(database)}`),
 
@@ -536,10 +541,11 @@ export const api = {
 
   // Sets
   sets: (game: string) => request<SetInfoDto[]>(`/api/sets${qs({ game })}`),
-  /** Lower-cased codes of the sets the user owns at least one card in. */
-  ownedSetCodes: (game: string) => request<string[]>(`/api/sets/owned${qs({ game })}`),
-  setChecklist: (game: string, setCode: string) =>
-    request<SetChecklistDto>(`/api/sets/${encodeURIComponent(game)}/${encodeURIComponent(setCode)}`),
+  /** Lower-cased codes of the sets the user owns at least one card in (readable sites; `siteId` narrows). */
+  ownedSetCodes: (game: string, siteId?: number) => request<string[]>(`/api/sets/owned${qs({ game, siteId })}`),
+  /** A set's checklist; owned counts come from readable sites (`siteId` narrows to one). */
+  setChecklist: (game: string, setCode: string, siteId?: number) =>
+    request<SetChecklistDto>(`/api/sets/${encodeURIComponent(game)}/${encodeURIComponent(setCode)}${qs({ siteId })}`),
 
   // Binder
   binder: (id: number, spread: number) =>
@@ -821,7 +827,8 @@ export const api = {
   tags: () => request<{ id: number; name: string; usageCount: number }[]>('/api/tags'),
 
   // Sales
-  orders: () => request<OrderDto[]>('/api/orders'),
+  /** Orders of the readable sites, or just `siteId`'s. */
+  orders: (siteId?: number) => request<OrderDto[]>(`/api/orders${qs({ siteId })}`),
   orderLanes: () => request<WorkflowLaneDto[]>('/api/orders/lanes'),
   orderSetStatus: (id: number, status: string, stageKey?: string) =>
     request<void>(`/api/orders/${id}/status`, {
@@ -829,7 +836,7 @@ export const api = {
       body: JSON.stringify({ status, stageKey }),
     }),
   order: (id: number) => request<OrderDetailDto>(`/api/orders/${id}`),
-  orderCreate: (body: { customerId: number; channel: string; orderNumber?: string }) =>
+  orderCreate: (body: { customerId: number; channel: string; orderNumber?: string; siteId?: number }) =>
     request<OrderDto>('/api/orders', { method: 'POST', body: JSON.stringify(body) }),
   orderUpdate: (
     id: number,
@@ -842,6 +849,8 @@ export const api = {
       shippingCost: number;
       marketplaceFees: number;
       notes?: string | null;
+      /** Moves the order to another site (omit to leave it). */
+      siteId?: number;
     },
   ) => request<void>(`/api/orders/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   orderDelete: (id: number) => request<void>(`/api/orders/${id}`, { method: 'DELETE' }),
@@ -850,7 +859,7 @@ export const api = {
     request<ShipScanResultDto>('/api/orders/ship-scan', { method: 'POST', body: JSON.stringify({ code, ship }) }),
   orderShip: (id: number) => request<OrderDto>(`/api/orders/${id}/ship`, { method: 'POST' }),
   /** Listed-for-sale cards (with copies free) matching `q` — the order editor's add-card search. */
-  orderSellable: (opts: { q: string; game?: string; take?: number }) =>
+  orderSellable: (opts: { q: string; game?: string; take?: number; siteId?: number; onlySite?: boolean }) =>
     request<SellableListingDto[]>(`/api/orders/sellable${qs(opts)}`),
   orderAddLine: (id: number, lotId: number, unitSalePrice: number) =>
     request<OrderLineDto>(`/api/orders/${id}/lines`, {
@@ -887,14 +896,14 @@ export const api = {
     form.append('channel', channel);
     return postForm<OrderImportPreviewDto>('/api/orders/import/preview', form);
   },
-  orderImportCommit: (channel: string, rows: OrderImportRowDto[]) =>
+  orderImportCommit: (channel: string, rows: OrderImportRowDto[], siteId?: number) =>
     request<{ created: number }>('/api/orders/import/commit', {
       method: 'POST',
-      body: JSON.stringify({ channel, rows }),
+      body: JSON.stringify({ channel, rows, siteId }),
     }),
-  listings: (game?: string) => request<ActiveListingDto[]>(`/api/listings${qs({ game })}`),
-  listingDetails: (game?: string) =>
-    request<ListingDetailDto[]>(`/api/listings/details${qs({ game })}`),
+  listings: (game?: string, siteId?: number) => request<ActiveListingDto[]>(`/api/listings${qs({ game, siteId })}`),
+  listingDetails: (game?: string, siteId?: number) =>
+    request<ListingDetailDto[]>(`/api/listings/details${qs({ game, siteId })}`),
   /** The Listings grid: search (collection syntax + channel:/status:), sort, group and page. */
   listingSearch: (body: ListingSearchBody) =>
     request<ListingSearchResultDto>('/api/listings/search', { method: 'POST', body: JSON.stringify(body) }),
@@ -917,10 +926,13 @@ export const api = {
   /** Update (revise) an already-published eBay listing with edited price/details. */
   ebayListingRevise: (body: ReviseEbayListingBody) =>
     request<EbayListingResultDto>('/api/listings/ebay/revise', { method: 'POST', body: JSON.stringify(body) }),
-  pickListPdfUrl: (game?: string) => `/api/listings/picklist.pdf${qs({ game })}`,
-  settings: () => request<SalesSettingsDto>('/api/settings'),
+  pickListPdfUrl: (game?: string, siteId?: number) => `/api/listings/picklist.pdf${qs({ game, siteId })}`,
+  /** Sales settings; `forSaleLocationId` is `siteId`'s for-sale location (default: the default site's). */
+  settings: (siteId?: number) => request<SalesSettingsDto>(`/api/settings${qs({ siteId })}`),
   settingsUpdate: (body: {
+    /** The for-sale location of its own site; null clears `siteId`'s. */
     forSaleLocationId: number | null;
+    siteId?: number;
     movePickedToForSaleLocation: boolean;
     orderSearchAllGames?: boolean;
   }) =>
@@ -956,23 +968,26 @@ export const api = {
     request<StoreCreditDto>(`/api/customers/${id}/credit`, { method: 'POST', body: JSON.stringify({ amount, reason }) }),
 
   // Intake (buying singles over the counter)
-  intakeSettings: () => request<IntakeSettingsDto>('/api/intake/settings'),
+  /** The settings with `siteId`'s intake location (default: the default site). */
+  intakeSettings: (siteId?: number) => request<IntakeSettingsDto>(`/api/intake/settings${qs({ siteId })}`),
   intakeSettingsUpdate: (body: IntakeSettingsDto) =>
     request<IntakeSettingsDto>('/api/intake/settings', { method: 'PUT', body: JSON.stringify(body) }),
-  intakeQuote: (priceBasis: IntakePriceBasis, lines: IntakeQuoteLineRequest[]) =>
-    request<IntakeQuoteDto>('/api/intake/quote', { method: 'POST', body: JSON.stringify({ priceBasis, lines }) }),
+  intakeQuote: (priceBasis: IntakePriceBasis, lines: IntakeQuoteLineRequest[], siteId?: number) =>
+    request<IntakeQuoteDto>('/api/intake/quote', { method: 'POST', body: JSON.stringify({ priceBasis, lines, siteId }) }),
   intakeAccept: (body: IntakeAcceptRequest) =>
     request<IntakeAcceptResultDto>('/api/intake/accept', { method: 'POST', body: JSON.stringify(body) }),
-  intakeHistory: (params: { page?: number; pageSize?: number; customerId?: number }) =>
+  intakeHistory: (params: { page?: number; pageSize?: number; customerId?: number; siteId?: number }) =>
     request<IntakePageDto>(`/api/intake${qs(params)}`),
   intakeDetail: (id: number) => request<IntakeDetailDto>(`/api/intake/${id}`),
 
   // Inventory (sealed)
-  inventoryProducts: (game?: string, category?: string) =>
-    request<ProductDto[]>(`/api/inventory/products${qs({ game, category })}`),
-  inventoryValuation: () => request<InventoryValuationDto>('/api/inventory/valuation'),
-  inventoryLots: (productId: number) =>
-    request<InventoryLotDto[]>(`/api/inventory/products/${productId}/lots`),
+  // Reads count only sites the user can read; `siteId` narrows to one (a product held only elsewhere is left out).
+  inventoryProducts: (game?: string, category?: string, siteId?: number) =>
+    request<ProductDto[]>(`/api/inventory/products${qs({ game, category, siteId })}`),
+  inventoryValuation: (siteId?: number) =>
+    request<InventoryValuationDto>(`/api/inventory/valuation${qs({ siteId })}`),
+  inventoryLots: (productId: number, siteId?: number) =>
+    request<InventoryLotDto[]>(`/api/inventory/products/${productId}/lots${qs({ siteId })}`),
   inventoryProductCreate: (body: ProductFields) =>
     request<ProductDto>('/api/inventory/products', { method: 'POST', body: JSON.stringify(body) }),
   inventoryProductUpdate: (id: number, body: ProductFields) =>
@@ -1117,7 +1132,7 @@ export const api = {
   listRename: (id: number, name: string) =>
     request<void>(`/api/lists/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   listDelete: (id: number) => request<void>(`/api/lists/${id}`, { method: 'DELETE' }),
-  listItems: (id: number) => request<CardListItemDto[]>(`/api/lists/${id}/items`),
+  listItems: (id: number, siteId?: number) => request<CardListItemDto[]>(`/api/lists/${id}/items${qs({ siteId })}`),
   /** Add a single "wholly new" card (chosen from the catalog) to a list. Records a printing reference
    * only — no lot is created and the collection is untouched. */
   listAddItem: (id: number, body: AddListItemRequest) =>
@@ -1138,20 +1153,22 @@ export const api = {
   /** Fulfil a list: owned copies (exact printing) move to `moveToContainerId`, copies not in the collection
    * are created as new lots at `addToContainerId`. Omit either to do only the other half. Done copies come
    * off the list; an emptied list is deleted. */
-  listFulfill: (id: number, body: FulfillListRequest) =>
-    request<FulfillListResultDto>(`/api/lists/${id}/fulfill`, { method: 'POST', body: JSON.stringify(body) }),
+  listFulfill: (id: number, body: FulfillListRequest, siteId?: number) =>
+    request<FulfillListResultDto>(`/api/lists/${id}/fulfill${qs({ siteId })}`, { method: 'POST', body: JSON.stringify(body) }),
   /** Download the whole list as a printable PDF (quantities, owned counts, prices). */
-  listPrintPdf: (id: number) => download(`/api/lists/${id}/print.pdf`, 'list.pdf'),
+  listPrintPdf: (id: number, siteId?: number) => download(`/api/lists/${id}/print.pdf${qs({ siteId })}`, 'list.pdf'),
   /** Download the pick list: owned copies to pull, grouped by location, with tick-boxes. */
-  listPickListPdf: (id: number) => download(`/api/lists/${id}/pick-list.pdf`, 'pick-list.pdf'),
+  listPickListPdf: (id: number, siteId?: number) =>
+    download(`/api/lists/${id}/pick-list.pdf${qs({ siteId })}`, 'pick-list.pdf'),
   /** Download the buy list: copies not in the collection, with prices and tick-boxes. */
-  listBuyListPdf: (id: number) => download(`/api/lists/${id}/buy-list.pdf`, 'buy-list.pdf'),
+  listBuyListPdf: (id: number, siteId?: number) =>
+    download(`/api/lists/${id}/buy-list.pdf${qs({ siteId })}`, 'buy-list.pdf'),
   /** The list (or its to-buy / owned part) as decklist text ("1x Aragorn, the Uniter (LTR) 192") or CSV. */
-  listExportText: (id: number, scope: ListExportScope, format: ListExportFormat) =>
-    requestText(`/api/lists/${id}/export${qs({ scope, format })}`),
+  listExportText: (id: number, scope: ListExportScope, format: ListExportFormat, siteId?: number) =>
+    requestText(`/api/lists/${id}/export${qs({ scope, format, siteId })}`),
   /** Download the same export as a .txt / .csv file. */
-  listExportDownload: (id: number, scope: ListExportScope, format: ListExportFormat) =>
-    download(`/api/lists/${id}/export${qs({ scope, format })}`, format === 'csv' ? 'list.csv' : 'list.txt'),
+  listExportDownload: (id: number, scope: ListExportScope, format: ListExportFormat, siteId?: number) =>
+    download(`/api/lists/${id}/export${qs({ scope, format, siteId })}`, format === 'csv' ? 'list.csv' : 'list.txt'),
   /** Import a Moxfield/Archidekt decklist URL. Omit `listId` to create a new list named after the deck. */
   listImportUrl: (url: string, game: string, listId?: number, language?: string | null) =>
     request<ImportListResultDto>('/api/lists/import-url', {
@@ -1162,8 +1179,8 @@ export const api = {
   listSetLanguage: (id: number, language: string | null) =>
     request<void>(`/api/lists/${id}/language`, { method: 'PUT', body: JSON.stringify({ language }) }),
   /** Re-fetch the list's deck (its stored URL, or `url`) and return the changes, without applying them. */
-  listUpdatePreview: (id: number, url?: string) =>
-    request<ListUpdatePreviewDto>(`/api/lists/${id}/update-preview`, {
+  listUpdatePreview: (id: number, url?: string, siteId?: number) =>
+    request<ListUpdatePreviewDto>(`/api/lists/${id}/update-preview${qs({ siteId })}`, {
       method: 'POST',
       body: JSON.stringify({ url: url || null }),
     }),
@@ -1171,11 +1188,11 @@ export const api = {
   listUpdateApply: (id: number, url: string, rows: ListUpdateRowDto[]) =>
     request<void>(`/api/lists/${id}/update-apply`, { method: 'POST', body: JSON.stringify({ url, rows }) }),
   /** Owned copies of other printings that could stand in for cards the collection is missing. */
-  listSubstitutes: (id: number) =>
-    request<ListItemSubstitutesDto[]>(`/api/lists/${id}/substitutes`, { method: 'POST' }),
+  listSubstitutes: (id: number, siteId?: number) =>
+    request<ListItemSubstitutesDto[]>(`/api/lists/${id}/substitutes${qs({ siteId })}`, { method: 'POST' }),
   /** Apply approved stand-ins. */
-  listApplySubstitutes: (id: number, substitutions: ListSubstitutionDto[]) =>
-    request<void>(`/api/lists/${id}/substitutes/apply`, {
+  listApplySubstitutes: (id: number, substitutions: ListSubstitutionDto[], siteId?: number) =>
+    request<void>(`/api/lists/${id}/substitutes/apply${qs({ siteId })}`, {
       method: 'POST',
       body: JSON.stringify({ substitutions }),
     }),
@@ -1318,10 +1335,12 @@ export const api = {
       body: JSON.stringify({ containerId, game, items }),
     }),
   /** Which scanned, not-yet-saved cards of one game are on its Buy List. */
-  scanBuyList: (game: string, items: ScanTagRuleItem[]) =>
+  /** `locationId` is where they'll go, so its site's own list applies (with the global one); without it
+   * every site's list flags. */
+  scanBuyList: (game: string, items: ScanTagRuleItem[], locationId?: number) =>
     request<ScanBuyListResultDto[]>('/api/scan/buy-list', {
       method: 'POST',
-      body: JSON.stringify({ game, items }),
+      body: JSON.stringify({ game, items, locationId }),
     }),
   /** The enabled tag rules' tags for scanned, not-yet-saved cards of one game. */
   scanTagRules: (game: string, items: ScanTagRuleItem[]) =>
@@ -1446,15 +1465,17 @@ export const api = {
   scanZipCancel: (id: string) =>
     request<void>(`/api/scan/batches/zip/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   // Tag rules (admin only).
-  buyList: (game: string | undefined, fulfilled: boolean) =>
-    request<BuyListPageDto>(`/api/buy-list${qs({ game, fulfilled })}`),
+  /** The global list plus readable sites' lists; `siteId` shows only that site's beside the global one. */
+  buyList: (game: string | undefined, fulfilled: boolean, siteId?: number) =>
+    request<BuyListPageDto>(`/api/buy-list${qs({ game, fulfilled, siteId })}`),
   buyListCreate: (body: BuyListEntryCreateRequest) =>
     request<BuyListEntryDto>('/api/buy-list', { method: 'POST', body: JSON.stringify(body) }),
   buyListUpdate: (id: number, body: BuyListEntryUpdateRequest) =>
     request<BuyListEntryDto>(`/api/buy-list/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   buyListDelete: (id: number) => request<void>(`/api/buy-list/${id}`, { method: 'DELETE' }),
-  buyListSetAside: (game: string, locationId: number | null) =>
-    request<void>('/api/buy-list/set-aside', { method: 'PUT', body: JSON.stringify({ game, locationId }) }),
+  /** A site's set-aside location for a game (the location's own site), or clears `siteId`'s. */
+  buyListSetAside: (game: string, locationId: number | null, siteId?: number) =>
+    request<void>('/api/buy-list/set-aside', { method: 'PUT', body: JSON.stringify({ game, locationId, siteId }) }),
 
   tagRules: (game?: string) => request<TagRuleDto[]>(`/api/tag-rules${qs({ game })}`),
   tagRuleCreate: (body: TagRuleInput) =>
@@ -1498,8 +1519,8 @@ export const api = {
     request<void>('/api/settings/scan-folders', { method: 'PUT', body: JSON.stringify(body) }),
 
   // Customer kiosk — staff queue (Sales ▸ Kiosk) and admin settings (Settings ▸ Kiosk)
-  kioskQueue: () => request<KioskQueueEntryDto[]>('/api/kiosk-queue'),
-  kioskQueueCount: () => request<KioskQueueCountDto>('/api/kiosk-queue/count'),
+  kioskQueue: (siteId?: number) => request<KioskQueueEntryDto[]>(`/api/kiosk-queue${qs({ siteId })}`),
+  kioskQueueCount: (siteId?: number) => request<KioskQueueCountDto>(`/api/kiosk-queue/count${qs({ siteId })}`),
   kioskClaim: (id: number) => request<void>(`/api/kiosk-queue/${id}/claim`, { method: 'POST' }),
   kioskUnclaim: (id: number) => request<void>(`/api/kiosk-queue/${id}/unclaim`, { method: 'POST' }),
   kioskRemoveHold: (id: number, holdId: number, quantity?: number) =>
@@ -1511,6 +1532,8 @@ export const api = {
   kioskSettingsUpdate: (body: KioskSettingsDto) =>
     request<KioskSettingsDto>('/api/kiosk-settings', { method: 'PUT', body: JSON.stringify(body) }),
   kioskDevices: () => request<KioskDeviceDto[]>('/api/kiosk-settings/devices'),
+  kioskDeviceUpdate: (id: number, body: { siteId: number; searchOtherSites: boolean }) =>
+    request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   kioskDeviceRevoke: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}/revoke`, { method: 'POST' }),
   kioskDeviceDelete: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'DELETE' }),
 };

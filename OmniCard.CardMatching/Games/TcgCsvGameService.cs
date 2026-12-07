@@ -1099,7 +1099,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
 
     /// <summary>Fields that describe an owned copy, not a printing: no meaning in the catalog, so they match
     /// every card (as <see cref="MatchesInMemory"/> treats them).</summary>
-    private static readonly string[] OwnershipFields = ["is", "foil", "tag", "condition", "location", "lane", "price", "date"];
+    private static readonly string[] OwnershipFields = ["is", "foil", "tag", "condition", "location", "site", "lane", "price", "date"];
 
     private static CatalogFieldMap<TcgCsvCard> BuildCoreFieldMap(CardGame game)
     {

@@ -36,6 +36,7 @@ import { usePermissions } from '../../context/usePermissions';
 import { CardImage } from '../CardImage';
 import { OrderDetailDrawer } from '../dialogs/OrderDetailDrawer';
 import { languageName } from '../../lib/languageName';
+import { useSite } from '../../context/SiteContext';
 
 const QUEUE_KEY = ['kiosk-queue'];
 
@@ -43,14 +44,20 @@ const QUEUE_KEY = ['kiosk-queue'];
  * Sales ▸ Kiosk: pick lists customers sent from a kiosk, oldest first, each line showing where the card
  * is stored. Staff claim a list, pull the cards (dropping any that can't be found or the customer
  * declines), then create the order — or cancel the list, which frees its cards. Customers still
- * browsing are shown below, read-only.
+ * browsing are shown below, read-only. Follows the top-bar site: a list shows when its kiosk is in the
+ * site or it holds a copy there; a copy at another site than the kiosk's says which site it's in.
  */
 export function KioskQueue() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { can } = usePermissions();
   const canFulfill = can('sales.kiosk.fulfill');
-  const queue = useQuery({ queryKey: QUEUE_KEY, queryFn: api.kioskQueue, refetchInterval: 10_000 });
+  const { siteId, multiSite } = useSite();
+  const queue = useQuery({
+    queryKey: [...QUEUE_KEY, siteId ?? null],
+    queryFn: () => api.kioskQueue(siteId),
+    refetchInterval: 10_000,
+  });
   const [orderFor, setOrderFor] = useState<KioskQueueEntryDto | null>(null);
   const [cancelFor, setCancelFor] = useState<KioskQueueEntryDto | null>(null);
   const [openOrderId, setOpenOrderId] = useState<number | null>(null);
@@ -100,7 +107,8 @@ export function KioskQueue() {
         <QueueEntry
           key={entry.id}
           entry={entry}
-          canFulfill={canFulfill}
+          multiSite={multiSite}
+          canFulfill={canFulfill && entry.canWrite}
           onClaim={() => claim.mutate(entry.id)}
           onUnclaim={() => unclaim.mutate(entry.id)}
           onRemove={(line, quantity) => removeHold.mutate({ id: entry.id, holdId: line.holdId, quantity })}
@@ -109,7 +117,7 @@ export function KioskQueue() {
         />
       ))}
       {browsing.map((entry) => (
-        <QueueEntry key={entry.id} entry={entry} canFulfill={false} />
+        <QueueEntry key={entry.id} entry={entry} multiSite={multiSite} canFulfill={false} />
       ))}
 
       <CreateOrderDialog
@@ -142,6 +150,7 @@ export function KioskQueue() {
 
 function QueueEntry({
   entry,
+  multiSite,
   canFulfill,
   onClaim,
   onUnclaim,
@@ -150,6 +159,7 @@ function QueueEntry({
   onCancel,
 }: {
   entry: KioskQueueEntryDto;
+  multiSite: boolean;
   canFulfill: boolean;
   onClaim?: () => void;
   onUnclaim?: () => void;
@@ -174,6 +184,7 @@ function QueueEntry({
           <Typography variant="body2" color="text.secondary">
             {[
               entry.deviceName ? t('kiosk.queue.kiosk', { name: entry.deviceName }) : null,
+              multiSite && entry.siteName ? t('kiosk.queue.site', { name: entry.siteName }) : null,
               entry.submittedAt
                 ? t('kiosk.queue.submittedAt', { time: fmt.dateTime(entry.submittedAt) })
                 : t('kiosk.queue.lastActive', { time: fmt.dateTime(entry.lastActivityAt) }),
@@ -245,7 +256,7 @@ function QueueEntry({
                     {line.language !== 'en' && ` · ${languageName(t, line.language)}`}
                   </TableCell>
                   <TableCell>
-                    <WhereText line={line} />
+                    <WhereText line={line} otherSite={line.siteId !== entry.siteId} />
                   </TableCell>
                   <TableCell align="right">{fmt.number(line.quantity)}</TableCell>
                   <TableCell align="right">{fmt.money(line.unitPrice)}</TableCell>
@@ -275,9 +286,12 @@ function QueueEntry({
   );
 }
 
-function WhereText({ line }: { line: KioskQueueLineDto }) {
+/** Where to pull a held copy; a copy at another site than the kiosk's starts with that site (in bold). */
+function WhereText({ line, otherSite }: { line: KioskQueueLineDto; otherSite: boolean }) {
   const { t } = useTranslation();
-  if (!line.locationName) return <>{t('kiosk.queue.noLocation')}</>;
+  const site = otherSite && line.siteName ? <strong>{t('kiosk.queue.atSite', { name: line.siteName })}</strong> : null;
+  if (!line.locationName)
+    return site ?? <>{t('kiosk.queue.noLocation')}</>;
   const parts = [line.locationName];
   if (line.section) parts.push(line.section);
   if (line.page != null) {
@@ -287,7 +301,13 @@ function WhereText({ line }: { line: KioskQueueLineDto }) {
         : t('kiosk.queue.page', { page: line.page }),
     );
   }
-  return <>{parts.join(' · ')}</>;
+  return (
+    <>
+      {site}
+      {site && ' · '}
+      {parts.join(' · ')}
+    </>
+  );
 }
 
 function CreateOrderDialog({

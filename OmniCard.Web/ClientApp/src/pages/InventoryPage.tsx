@@ -32,6 +32,7 @@ import { api, type LotFields, type ProductFields } from '../api/client';
 import type { InventoryLotDto, ProductDto } from '../api/types';
 import { LocationPickerField } from '../components/LocationPickerField';
 import { useGame } from '../context/GameContext';
+import { useSite } from '../context/SiteContext';
 import { useFormatters } from '../i18n/format';
 import { useIsPhone } from '../lib/responsive';
 import type { TFunction } from 'i18next';
@@ -331,9 +332,10 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
   const fmt = useFormatters();
   const qc = useQueryClient();
   const { game } = useGame();
+  const { siteId, multiSite } = useSite();
   const lots = useQuery({
-    queryKey: ['inventory-lots', product.id],
-    queryFn: () => api.inventoryLots(product.id),
+    queryKey: ['inventory-lots', product.id, siteId ?? null],
+    queryFn: () => api.inventoryLots(product.id, siteId),
   });
   const [editingProduct, setEditingProduct] = useState(false);
   const [lotDialog, setLotDialog] = useState<{ open: boolean; lot: InventoryLotDto | null }>({
@@ -406,6 +408,7 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
               <TableRow>
                 <TableCell align="right">{t('inventory.drawer.lotColumns.qty')}</TableCell>
                 <TableCell align="right">{t('inventory.drawer.lotColumns.cost')}</TableCell>
+                <TableCell>{t('inventory.drawer.lotColumns.location')}</TableCell>
                 <TableCell>{t('inventory.drawer.lotColumns.source')}</TableCell>
                 <TableCell align="right"></TableCell>
               </TableRow>
@@ -415,6 +418,14 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
                 <TableRow key={lot.id} hover>
                   <TableCell align="right">{lot.quantity}</TableCell>
                   <TableCell align="right">{fmt.money(lot.unitCost)}</TableCell>
+                  <TableCell>
+                    {lot.locationName ?? t('inventory.lotDialog.none')}
+                    {multiSite && lot.siteName && (
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {lot.siteName}
+                      </Typography>
+                    )}
+                  </TableCell>
                   <TableCell>{lot.source}</TableCell>
                   <TableCell align="right">
                     <IconButton size="small" onClick={() => setLotDialog({ open: true, lot })}>
@@ -456,11 +467,15 @@ export function InventoryPage() {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const { game } = useGame();
+  const { siteId } = useSite();
   const products = useQuery({
-    queryKey: ['inventory-products', game],
-    queryFn: () => api.inventoryProducts(game),
+    queryKey: ['inventory-products', game, siteId ?? null],
+    queryFn: () => api.inventoryProducts(game, undefined, siteId),
   });
-  const valuation = useQuery({ queryKey: ['inventory-valuation'], queryFn: api.inventoryValuation });
+  const valuation = useQuery({
+    queryKey: ['inventory-valuation', siteId ?? null],
+    queryFn: () => api.inventoryValuation(siteId),
+  });
   const [selected, setSelected] = useState<ProductDto | null>(null);
   const [creating, setCreating] = useState(false);
   const isPhone = useIsPhone();

@@ -14,14 +14,16 @@ public interface IListingService
     int ListForSaleSplitting(int lotId, SalesChannel channel, decimal price, int quantity, string? note = null);
     void Unlist(IEnumerable<int> lotIds);
     int MarkPicked(IEnumerable<int> lotIds);
-    List<PickListEntry> GetPickList(CardGame? game = null);
+    /// <summary>The Listed copies to pull, by location. <paramref name="siteIds"/> limits it to copies in those
+    /// sites (null = every site); when the result spans several sites each location name starts with its site.</summary>
+    List<PickListEntry> GetPickList(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null);
     Dictionary<int, ListingStatus> GetActiveListingStatusByLot(IEnumerable<int> lotIds);
-    List<ActiveListing> GetActiveListings(CardGame? game = null);
+    List<ActiveListing> GetActiveListings(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null);
     void MarkSold(int lotId, int orderLineId);
 
     /// <summary>Full detail (including Id and every editable sale property) for every Listed/Picked
     /// listing, for the Manage Listings screen.</summary>
-    List<ListingDetail> GetListingDetails(CardGame? game = null);
+    List<ListingDetail> GetListingDetails(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null);
 
     /// <summary>Updates the sale properties of an existing Listed/Picked listing in place — does not
     /// touch inventory location or status. Use <see cref="Unlist"/> to cancel a listing instead.</summary>

@@ -57,7 +57,7 @@ const LIST_KINDS: ReadonlySet<SearchValueKind> = new Set([
 ]);
 
 /** Kinds where a rule may hold several values ("is any of"). */
-const MULTI_KINDS: ReadonlySet<SearchValueKind> = new Set([...LIST_KINDS, 'text', 'location']);
+const MULTI_KINDS: ReadonlySet<SearchValueKind> = new Set([...LIST_KINDS, 'text', 'location', 'site']);
 
 export const isListKind = (kind: SearchValueKind) => LIST_KINDS.has(kind);
 

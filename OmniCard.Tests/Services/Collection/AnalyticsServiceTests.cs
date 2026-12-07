@@ -263,6 +263,50 @@ public class AnalyticsServiceTests : IDisposable
     }
 
     [Fact]
+    public void HoldingsAndSales_CanBeLimitedToSites_AndBrokenDownBySite()
+    {
+        using var ctx = new OmniCardDbContext(_options);
+        var shop = new OmniCard.Shared.Sites.Site { Name = "Shop" };
+        ctx.Sites.Add(shop);
+        ctx.SaveChanges();
+        var shopBox = new StorageContainer { Name = "Shop box", ContainerType = ContainerType.Box, SiteId = shop.Id };
+        ctx.StorageContainers.Add(shopBox);
+        ctx.SaveChanges();
+
+        var bolt = SeedProduct(ctx, CardGame.Mtg, ProductCategory.Single, "Lightning Bolt", "bolt-1");
+        SeedLot(ctx, bolt.Id, 2, 1m, null);                       // unlocated = the default site
+        var shopLot = SeedLot(ctx, bolt.Id, 3, 1m, shopBox.Id);
+        SeedMovement(ctx, bolt.Id, shopLot.Id, MovementType.Acquire, 4, 1m);
+        SeedMovement(ctx, bolt.Id, shopLot.Id, MovementType.Sell, 1, 5m);
+        var customer = new Customer { Name = "Ada" };
+        ctx.Customers.Add(customer);
+        ctx.SaveChanges();
+        var homeOrder = SeedOrder(ctx, customer.Id, OrderStatus.Shipped, DateTime.UtcNow, 1m, 0m, 0m);
+        var shopOrder = SeedOrder(ctx, customer.Id, OrderStatus.Shipped, DateTime.UtcNow, 2m, 0m, 0m);
+        shopOrder.SiteId = shop.Id;
+        ctx.SaveChanges();
+
+        var service = CreateService(new FakeCardGameService(CardGame.Mtg, new Dictionary<(string, bool), decimal>
+        {
+            [("bolt-1", false)] = 2m,
+        }));
+
+        var all = service.GetHoldings();
+        Assert.Equal(5, all.TotalUnits);
+        Assert.Equal(
+            [(OmniCard.Shared.Sites.Site.DefaultSiteName, 2), ("Shop", 3)],
+            all.BySite!.OrderBy(l => l.Key).Select(l => (l.Key, l.Units)));
+        Assert.Equal(3, service.GetHoldings([shop.Id]).TotalUnits);
+
+        var shopSales = service.GetRealized(siteIds: [shop.Id]);
+        Assert.Equal((1, 5m, 2m), (shopSales.TotalSold, shopSales.TotalProceeds, shopSales.TotalFees));
+        Assert.Equal("Shop", Assert.Single(shopSales.BySite!).Key);
+        var homeSales = service.GetRealized(siteIds: [OmniCard.Shared.Sites.Site.DefaultSiteId]);
+        Assert.Equal((0, 1m), (homeSales.TotalSold, homeSales.TotalFees));
+        Assert.Equal(3m, service.GetRealized().TotalFees);
+    }
+
+    [Fact]
     public void GetRealized_NoSales_ReturnsEmptySummary()
     {
         using var ctx = new OmniCardDbContext(_options);
@@ -596,6 +640,10 @@ public class AnalyticsServiceTests : IDisposable
     {
         public int? ForSaleLocationId => 99;
         public void SetForSaleLocationId(int? id) { }
+        public IReadOnlyDictionary<int, int> SiteForSaleLocationIds { get; } = new Dictionary<int, int>();
+        public void SetSiteForSaleLocation(int siteId, int? locationId) { }
+        public bool RepointForSaleLocation(int fromId, int toId) => false;
+        public void MoveSiteForSaleLocation(int fromSiteId, int toSiteId) { }
         public bool MovePickedToForSaleLocation => true;
         public void SetMovePickedToForSaleLocation(bool move) { }
         public bool OrderSearchAllGames => false;

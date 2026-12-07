@@ -36,7 +36,9 @@ public class InventoryCustomerWriteTests : IDisposable
         _factory = new MockFactory(_opts);
         _customersController = new CustomersController(new CustomerService(_factory), _factory,
             new OmniCard.Web.Services.Intake.StoreCreditService(_factory));
-        _inventoryController = new InventoryController(new InventoryService(_factory), _factory);
+        _inventoryController = new InventoryController(new InventoryService(_factory), _factory,
+            new OmniCard.Web.Services.RequestSiteAccess(new Microsoft.AspNetCore.Http.HttpContextAccessor(),
+                new OmniCard.Web.Services.SiteAccessService(_factory), _factory));
     }
 
     public void Dispose() => _conn.Dispose();

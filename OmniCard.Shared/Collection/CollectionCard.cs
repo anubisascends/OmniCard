@@ -36,6 +36,10 @@ public class CollectionCard : INotifyPropertyChanged
 
     public int? ContainerId { get; set; }
     public StorageContainer? Container { get; set; }
+
+    /// <summary>Name of the copy's site (its location's; no location = the default site). Not projected
+    /// by the collection query: filled on demand by <c>CollectionQueryBuilder.PopulateSiteNames</c>.</summary>
+    public string? SiteName { get; set; }
     public int? Page { get; set; }
     public int? Slot { get; set; }
     public string? Section { get; set; }

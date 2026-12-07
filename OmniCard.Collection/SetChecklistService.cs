@@ -25,7 +25,7 @@ public class SetChecklistService : ISetChecklistService
         _dbFactory = dbFactory;
     }
 
-    public Task<SetChecklist> BuildAsync(CardGame game, string setCode)
+    public Task<SetChecklist> BuildAsync(CardGame game, string setCode, IReadOnlyCollection<int>? siteIds = null)
     {
         if (!_gameServices.TryGetValue(game, out var svc))
             throw new ArgumentException($"No card-game service registered for {game}", nameof(game));
@@ -37,7 +37,7 @@ public class SetChecklistService : ISetChecklistService
         // catalog (e.g. "set1" vs "SET1") still count toward ownership.
         var lowered = setCode.ToLowerInvariant();
         using var db = _dbFactory.CreateDbContext();
-        var ownedLots = db.Lots.AsNoTracking()
+        var ownedLots = LotSiteScope.Apply(db.Lots.AsNoTracking(), db, siteIds)
             .Where(l => l.Product.Category == ProductCategory.Single
                         && l.Product.Game == game
                         && l.Product.SetCode != null
@@ -120,11 +120,11 @@ public class SetChecklistService : ISetChecklistService
         });
     }
 
-    public IReadOnlySet<string> GetOwnedSetCodes(CardGame game)
+    public IReadOnlySet<string> GetOwnedSetCodes(CardGame game, IReadOnlyCollection<int>? siteIds = null)
     {
         // Same ownership rules as BuildAsync: singles of this game, not traded away.
         using var db = _dbFactory.CreateDbContext();
-        var codes = db.Lots.AsNoTracking()
+        var codes = LotSiteScope.Apply(db.Lots.AsNoTracking(), db, siteIds)
             .Where(l => l.Product.Category == ProductCategory.Single
                         && l.Product.Game == game
                         && l.Product.SetCode != null

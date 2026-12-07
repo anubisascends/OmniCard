@@ -71,6 +71,8 @@
       "title": "New order",
       "customer": "Customer",
       "orderNumberOptional": "Order # (optional)",
+      "site": "Site",
+      "siteHelp": "Where the order is sold. An empty order moves to the site of the first card you add.",
       "creating": "Creating…"
     },
     "listingDialog": {
@@ -141,11 +143,15 @@
       "country": "Country"
     },
     "orderDetail": {
+      "site": "Site",
+      "siteHelp": "Where the order is sold and fulfilled.",
       "printReceipt": "Print receipt",
       "receiptPdf": "PDF",
       "addCard": "Add a card (search cards listed for sale)",
       "noListedMatches": "No cards listed for sale match \"{{q}}\".",
       "availableCopies": "{{n}} available",
+      "atSite": "at {{site}}",
+      "onlyThisSite": "Only cards at this order's site",
       "orderTitle": "Order #{{id}}",
       "locked": "This order is {{status}} — header and line edits are locked (change the lane back to Created/Packed to edit).",
       "orderNumberShort": "Order #",

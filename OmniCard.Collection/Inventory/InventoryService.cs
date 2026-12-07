@@ -16,6 +16,32 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
         return query.OrderBy(p => p.Name).ToList();
     }
 
+    public List<(Product Product, int Quantity)> GetProductsWithQuantity(CardGame? game, ProductCategory? category,
+        IReadOnlyCollection<int>? siteIds, bool excludeSingles = true)
+    {
+        var products = GetProducts(game, category);
+        if (category is null && excludeSingles)
+            products = products.Where(p => p.Category != ProductCategory.Single).ToList();
+
+        var ids = products.Select(p => p.Id).ToList();
+        using var ctx = dbContextFactory.CreateDbContext();
+        var withLots = ctx.Lots.AsNoTracking()
+            .Where(l => ids.Contains(l.ProductId))
+            .Select(l => l.ProductId)
+            .Distinct()
+            .ToHashSet();
+        var qtyInScope = LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds)
+            .Where(l => ids.Contains(l.ProductId))
+            .GroupBy(l => l.ProductId)
+            .Select(gr => new { ProductId = gr.Key, Qty = gr.Sum(l => l.Quantity) })
+            .ToDictionary(x => x.ProductId, x => x.Qty);
+
+        return products
+            .Where(p => !withLots.Contains(p.Id) || qtyInScope.ContainsKey(p.Id))
+            .Select(p => (p, qtyInScope.GetValueOrDefault(p.Id)))
+            .ToList();
+    }
+
     public Product? FindProductByUpc(string upc)
     {
         using var ctx = dbContextFactory.CreateDbContext();
@@ -52,10 +78,10 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
         ctx.SaveChanges();
     }
 
-    public List<InventoryLot> GetLots(int productId)
+    public List<InventoryLot> GetLots(int productId, IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
-        return ctx.Lots.AsNoTracking()
+        return LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds)
             .Where(l => l.ProductId == productId)
             .OrderBy(l => l.AcquisitionDate)
             .ToList();
@@ -152,10 +178,12 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
             .ToList();
     }
 
-    public InventoryValuation GetValuation(CardGame? game = null, ProductCategory? category = null)
+    public InventoryValuation GetValuation(CardGame? game = null, ProductCategory? category = null,
+        IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
-        var query = ctx.Lots.AsNoTracking().Include(l => l.Product).Where(l => !l.IsTraded).AsQueryable();
+        var query = LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds)
+            .Include(l => l.Product).Where(l => !l.IsTraded).AsQueryable();
         if (game.HasValue) query = query.Where(l => l.Product.Game == game.Value);
         if (category.HasValue) query = query.Where(l => l.Product.Category == category.Value);
 

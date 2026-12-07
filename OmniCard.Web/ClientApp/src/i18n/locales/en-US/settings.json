@@ -231,6 +231,8 @@
       "title": "Sales",
       "description": "When you mark a listing as picked, its card is automatically moved to this location. Leave it unset to disable picking.",
       "forSaleLocation": "For-sale location",
+      "forSaleLocationSite": "For-sale location at {{site}}",
+      "pickSite": "Each site has its own for-sale location: picked cards move to the one at their own site. Pick a site in the top bar to see or change its for-sale location.",
       "none": "— none —",
       "moveSwitch": "Move picked cards to the for-sale location",
       "moveOn": "Marking a listing as picked physically relocates the card to the for-sale location above.",

@@ -26,6 +26,7 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import TuneIcon from '@mui/icons-material/Tune';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { api } from '../api/client';
+import { useSite } from '../context/SiteContext';
 import type { DashboardLayoutDto, DashboardWidgetDto } from '../api/types';
 import { WidgetCard, DRAG_HANDLE_CLASS } from '../components/dashboard/WidgetCard';
 import { WidgetEditorDialog } from '../components/dashboard/WidgetEditorDialog';
@@ -52,6 +53,9 @@ type EditTarget = 'mine' | 'everyone';
  */
 export function DashboardPage() {
   const { t } = useTranslation();
+  // Widgets follow the site picked in the top bar (not the game).
+  const { siteId, sites, multiSite } = useSite();
+  const siteName = multiSite && siteId != null ? sites.find((x) => x.id === siteId)?.name : undefined;
   const theme = useTheme();
   const phone = useMediaQuery(theme.breakpoints.down('sm'));
   const queryClient = useQueryClient();
@@ -195,6 +199,11 @@ export function DashboardPage() {
         <Typography variant="h4">{t('dashboard.title')}</Typography>
         {!editing && (state.source === 'personal' || state.canEditDefault) && (
           <Chip size="small" variant="outlined" label={sourceLabel} />
+        )}
+        {siteName && (
+          <Tooltip title={t('dashboard.siteHelp')}>
+            <Chip size="small" color="primary" variant="outlined" label={t('dashboard.siteChip', { site: siteName })} />
+          </Tooltip>
         )}
         <Box sx={{ flex: 1 }} />
         {!editing ? (

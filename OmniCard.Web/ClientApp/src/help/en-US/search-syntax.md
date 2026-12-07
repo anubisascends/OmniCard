@@ -136,6 +136,7 @@ These fields work in collection search for every game.
 | condition | `cond` | `cond:nm` | Your copy's condition. |
 | lang | `language` | `lang:ja` | Your copy's language. |
 | location | `loc` | `loc:binder` | The name of the location the card is in. |
+| site | | `site:shop` | The name of the site the card's location belongs to. |
 | lane | | `lane:2` | The lane of a box split into lanes. The name must match exactly, so `lane:1` doesn't find lane 10. Use quotes for a name with spaces: `lane:"Top row"`. See [Lanes](help:locations#lanes). |
 | tag | `tags` | `tag:trade` | One of your tags on the card. |
 | is | `not` | `is:foil` | Flags on your copy (see below). |
@@ -149,6 +150,7 @@ These fields work in collection search for every game.
 - **Language.** Use a code such as `en`, `ja`, `de`, `fr`, `it`, `es`, `pt`, `ko`, `ru`, `zhs` or `zht`. Magic's one-off languages work too, such as `lang:tlh` (Klingon), `lang:dw` (Dwarven) and `lang:qya` (Quenya). Many spellings also work, such as `lang:jp`, `lang:japanese` or `lang:klingon`. Cards with no language set count as English.
 - **Tags.** `tag:foo` matches any tag containing "foo". `tag=foo` matches the tag "foo" exactly. `-tag:foo` finds cards without it.
 - **Location.** `loc:binder` matches every location with "binder" in its name. Use `loc="Red Binder"` for one exact location.
+- **Site.** `site:shop` matches every site with "shop" in its name. Use `site="Card Shop"` for one exact site, and `-site:shop` for cards everywhere else. Cards with no location count as being in the **Default** site. You only ever find cards in sites you have access to.
 - **Price.** `price>=5` finds copies whose current market price is $5 or more, and `price<1` finds those under $1. Traded copies have no price. A search with `price` takes a little longer, because prices are looked up for every card it checks.
 - **Date added.** Give a day (`2024-03-15`), a month (`2024-03`) or a year (`2024`). `date:2024` finds copies added during 2024, `date>=2024-03` those added in March 2024 or later, and `date<2024` those added before 2024.
 

@@ -39,6 +39,8 @@ public enum SearchValueKind
     Language,
     Location,
     Tag,
+    /// <summary>A site name (a home, a shop).</summary>
+    Site,
 }
 
 /// <summary>

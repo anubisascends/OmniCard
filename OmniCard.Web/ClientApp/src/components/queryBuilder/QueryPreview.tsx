@@ -5,6 +5,7 @@ import { Box, CircularProgress, List, ListItem, ListItemText, Stack, Typography 
 import { api } from '../../api/client';
 import type { SearchContext } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
+import { useSite } from '../../context/SiteContext';
 
 /** How many matches the preview lists. */
 const SHOWN = 8;
@@ -51,6 +52,9 @@ export function QueryPreview({
   blocked: boolean;
 }) {
   const { t } = useTranslation();
+  // Without a location, a collection preview looks where the Collection page would: the top bar's site.
+  const { siteId: topBarSite } = useSite();
+  const siteId = scope?.containerId ? undefined : topBarSite;
   const fmt = useFormatters();
   // Wait for a pause in editing before searching.
   const [settled, setSettled] = useState(query.trim());
@@ -64,7 +68,7 @@ export function QueryPreview({
   const enabled = !blocked && (!needsGame || !!game) && (!catalog || settled.length > 0);
 
   const preview = useQuery({
-    queryKey: ['qbPreview', context, game ?? 'all', scope?.containerId ?? null, settled],
+    queryKey: ['qbPreview', context, game ?? 'all', scope?.containerId ?? null, siteId ?? null, settled],
     enabled,
     staleTime: 30 * 1000,
     retry: false,
@@ -105,7 +109,7 @@ export function QueryPreview({
             })),
         };
       }
-      const page = await api.collection({ game, q: settled, containerId: scope?.containerId, take: SHOWN });
+      const page = await api.collection({ game, q: settled, containerId: scope?.containerId, siteId, take: SHOWN });
       return {
         total: page.total,
         capped: false,

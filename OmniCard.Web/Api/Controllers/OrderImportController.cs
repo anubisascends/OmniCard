@@ -5,6 +5,7 @@ using OmniCard.Shared.ImportExport;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Web.Api.Infrastructure;
+using OmniCard.Web.Services;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -19,7 +20,8 @@ namespace OmniCard.Web.Api.Controllers;
 [Route("api/orders/import")]
 public sealed class OrderImportController(
     IOrderCsvImportService importer,
-    IOrderImportTemplateService templates) : ControllerBase
+    IOrderImportTemplateService templates,
+    RequestSiteAccess siteAccess) : ControllerBase
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
@@ -99,8 +101,11 @@ public sealed class OrderImportController(
     [HttpPost("commit")]
     public ActionResult<object> Commit([FromBody] CommitOrderImportRequest req)
     {
+        // The orders start at the site picked in the top bar (a site the user can change); else the default.
+        if (req.SiteId is int siteId && !siteAccess.Current.CanWrite(siteId))
+            return siteAccess.Current.CanRead(siteId) ? RequireSiteAccessAttribute.Forbidden() : NotFound();
         var preview = new OrderImportPreview { Rows = [.. req.Rows.Select(FromDto)] };
-        var created = importer.Commit(preview, ParseChannel(req.Channel));
+        var created = importer.Commit(preview, ParseChannel(req.Channel), req.SiteId);
         return Ok(new { created });
     }
 

@@ -28,8 +28,16 @@ public static partial class BuyListMatcher
         return !entry.PinPrinting && string.Equals(entry.MatchName, BaseName(name), StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>Orders competing entries: highest priority, then pinned before any-printing, then oldest.
-    /// Copies are taken from entries in this order, and the first one labels the card.</summary>
+    /// <summary>Whether <paramref name="entry"/> applies to a copy in (or coming into) <paramref name="siteId"/>:
+    /// a global entry applies everywhere, a site's entry only there. A null <paramref name="siteId"/> (where the
+    /// copy goes isn't known yet) lets every entry apply. <c>CollectionQueryBuilder</c> repeats this in SQL.</summary>
+    public static bool AppliesAt(BuyListEntry entry, int? siteId) =>
+        entry.SiteId is null || siteId is null || entry.SiteId == siteId;
+
+    /// <summary>Orders competing entries: highest priority, then a site's own want list before the global one,
+    /// then pinned before any-printing, then oldest. Copies are taken from entries in this order, and the first
+    /// one labels the card.</summary>
     public static IEnumerable<BuyListEntry> InMatchOrder(IEnumerable<BuyListEntry> entries) =>
-        entries.OrderByDescending(e => e.Priority).ThenByDescending(e => e.PinPrinting).ThenBy(e => e.Id);
+        entries.OrderByDescending(e => e.Priority).ThenByDescending(e => e.SiteId != null)
+            .ThenByDescending(e => e.PinPrinting).ThenBy(e => e.Id);
 }

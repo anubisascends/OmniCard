@@ -34,6 +34,18 @@ public sealed class RequireSiteAccessAttribute(SiteAccessLevel level) : Attribut
     /// <summary>Argument/property name(s) holding a lot (card) id or a list of them.</summary>
     public string? Lots { get; init; }
 
+    /// <summary>Argument/property name(s) holding an order id (the order's own site).</summary>
+    public string? Order { get; init; }
+
+    /// <summary>Argument/property name(s) holding an order line id (its order's site).</summary>
+    public string? OrderLine { get; init; }
+
+    /// <summary>Argument/property name(s) holding a listing id (the listed copy's site).</summary>
+    public string? Listing { get; init; }
+
+    /// <summary>Argument/property name(s) holding a site id itself.</summary>
+    public string? Site { get; init; }
+
     public void OnActionExecuting(ActionExecutingContext context)
     {
         var access = context.HttpContext.RequestServices.GetRequiredService<RequestSiteAccess>();
@@ -47,6 +59,16 @@ public sealed class RequireSiteAccessAttribute(SiteAccessLevel level) : Attribut
         var lotIds = ResolveIds(context.ActionArguments, Lots).ToList();
         if (lotIds.Count > 0)
             sites.AddRange(access.SitesOfLots(lotIds));
+        foreach (var id in ResolveIds(context.ActionArguments, Order))
+            if (access.SiteOfOrder(id) is int site)
+                sites.Add(site);
+        foreach (var id in ResolveIds(context.ActionArguments, OrderLine))
+            if (access.SiteOfOrderLine(id) is int site)
+                sites.Add(site);
+        var listingIds = ResolveIds(context.ActionArguments, Listing).ToList();
+        if (listingIds.Count > 0)
+            sites.AddRange(access.SitesOfListings(listingIds));
+        sites.AddRange(ResolveIds(context.ActionArguments, Site));
 
         context.Result = Check(access.Current, sites, Level);
     }

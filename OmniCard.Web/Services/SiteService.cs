@@ -12,7 +12,10 @@ namespace OmniCard.Web.Services;
 /// unique names, the default site can't be deleted or re-permissioned (everyone always sees it), and
 /// a deleted site's locations are moved to another site rather than orphaned.
 /// </summary>
-public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, SiteAccessService access)
+public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, SiteAccessService access,
+    OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null,
+    OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null,
+    OmniCard.Shared.Intake.IIntakeSettingsService? intakeSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -69,7 +72,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
     }
 
     /// <summary>Deletes a non-default site, first moving its locations (with their cards) to
-    /// <paramref name="moveToSiteId"/> (default: the default site). Its grants go with it.
+    /// <paramref name="moveToSiteId"/> (default: the default site), with its orders, kiosks and want list.
+    /// Its grants go with it.
     /// Returns false when not found; throws for the default site or an invalid target.</summary>
     public bool Delete(int id, int? moveToSiteId)
     {
@@ -93,9 +97,45 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
                 $"This site's locations can't move: {string.Join(" ", clashes.Select(c => c.Error))} " +
                 "Rename them first, or move them to another site.");
         db.SiteAccessGrants.RemoveRange(db.SiteAccessGrants.Where(g => g.SiteId == id));
+        // The site's own want list joins the target site's.
+        foreach (var entry in db.BuyListEntries.Where(e => e.SiteId == id))
+            entry.SiteId = targetId;
+        // Its orders and kiosks now belong to the target site.
+        foreach (var order in db.Orders.Where(o => o.SiteId == id))
+            order.SiteId = targetId;
+        foreach (var device in db.KioskDevices.Where(d => d.SiteId == id))
+            device.SiteId = targetId;
+        foreach (var intake in db.Intakes.Where(i => i.SiteId == id))
+            intake.SiteId = targetId;
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();
+
+        // Its set-aside locations moved with the locations: the target keeps its own where it has one.
+        if (buyListSettings is not null)
+        {
+            var settings = buyListSettings.Get();
+            if (settings.SiteSetAsideLocationIds.Remove(id, out var moved))
+            {
+                if (!settings.SiteSetAsideLocationIds.TryGetValue(targetId, out var target))
+                    settings.SiteSetAsideLocationIds[targetId] = target = [];
+                foreach (var (game, locationId) in moved)
+                    target.TryAdd(game, locationId);
+                buyListSettings.Save(settings);
+            }
+        }
+        // Its for-sale location moved with the locations; the target keeps its own where it has one.
+        salesSettings?.MoveSiteForSaleLocation(id, targetId);
+        // Likewise its intake location.
+        if (intakeSettings is not null)
+        {
+            var intakeSettingsValue = intakeSettings.Get();
+            if (intakeSettingsValue.SiteLocationIds.Remove(id, out var intakeLocation))
+            {
+                intakeSettingsValue.SiteLocationIds.TryAdd(targetId, intakeLocation);
+                intakeSettings.Save(intakeSettingsValue);
+            }
+        }
         return true;
     }
 

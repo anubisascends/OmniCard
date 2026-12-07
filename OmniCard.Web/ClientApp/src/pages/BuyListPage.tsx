@@ -37,6 +37,8 @@ import { TcgPlayerButton } from '../components/TcgPlayerLink';
 import { LocationPickerField } from '../components/LocationPickerField';
 import { AddCardDialog } from '../components/dialogs/AddCardDialog';
 import { useGame } from '../context/GameContext';
+import { useSite } from '../context/SiteContext';
+import { useSites } from '../context/useSites';
 import { usePermissions } from '../context/usePermissions';
 import { useIsPhone } from '../lib/responsive';
 
@@ -55,6 +57,11 @@ const foilFromChoice = (choice: string) => (choice === 'any' ? null : choice ===
 export function BuyListPage() {
   const { t } = useTranslation();
   const { game } = useGame();
+  const { siteId, sites, multiSite } = useSite();
+  const { defaultSite } = useSites();
+  const siteName = sites.find((s) => s.id === siteId)?.name;
+  // The site whose set-aside location is shown: the picked one, or the only one there is.
+  const setAsideSite = siteId ?? (multiSite ? undefined : defaultSite?.id);
   const { isAdmin } = usePermissions();
   const qc = useQueryClient();
   const [fulfilled, setFulfilled] = useState(false);
@@ -64,8 +71,8 @@ export function BuyListPage() {
   const [removing, setRemoving] = useState<BuyListEntryDto | null>(null);
 
   const list = useQuery({
-    queryKey: ['buy-list', game ?? null, fulfilled],
-    queryFn: () => api.buyList(game, fulfilled),
+    queryKey: ['buy-list', game ?? null, fulfilled, siteId ?? null],
+    queryFn: () => api.buyList(game, fulfilled, siteId),
     placeholderData: keepPreviousData,
   });
   const games = useQuery({ queryKey: ['games'], queryFn: api.games });
@@ -79,7 +86,7 @@ export function BuyListPage() {
     },
   });
   const setAside = useMutation({
-    mutationFn: (locationId: number | null) => api.buyListSetAside(game!, locationId),
+    mutationFn: (locationId: number | null) => api.buyListSetAside(game!, locationId, setAsideSite),
     onSuccess: refresh,
   });
 
@@ -100,7 +107,7 @@ export function BuyListPage() {
         </Button>
         {isAdmin && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
-            {t('buyList.addCard')}
+            {siteName ? t('buyList.addCardToSite', { site: siteName }) : t('buyList.addCard')}
           </Button>
         )}
       </Stack>
@@ -110,15 +117,16 @@ export function BuyListPage() {
 
       {isAdmin && (
         <Paper variant="outlined" sx={{ p: 2 }}>
-          {game ? (
+          {game && setAsideSite != null ? (
             <>
               <LocationPickerField
-                label={t('buyList.setAside.label')}
+                label={siteName ? t('buyList.setAside.labelSite', { site: siteName }) : t('buyList.setAside.label')}
                 value={page?.setAsideLocationId ?? null}
                 onChange={(id) => setAside.mutate(id)}
                 clearable
                 emptyText={t('buyList.setAside.none')}
                 cardGames={[game]}
+                siteIds={[setAsideSite]}
                 disabled={setAside.isPending || !page}
                 sx={{ maxWidth: 400 }}
               />
@@ -133,7 +141,7 @@ export function BuyListPage() {
             </>
           ) : (
             <Typography variant="body2" color="text.secondary">
-              {t('buyList.setAside.pickGame')}
+              {t(game ? 'buyList.setAside.pickSite' : 'buyList.setAside.pickGame')}
             </Typography>
           )}
         </Paper>
@@ -183,6 +191,7 @@ export function BuyListPage() {
             key={entry.id}
             entry={entry}
             gameName={game ? undefined : (games.data?.find((g) => g.id === entry.game)?.displayName ?? entry.game)}
+            showSite={multiSite}
             canEdit={isAdmin}
             onEdit={() => setEditing(entry)}
             onRemove={() => setRemoving(entry)}
@@ -193,7 +202,7 @@ export function BuyListPage() {
       {isAdmin && (
         <AddCardDialog
           open={addOpen}
-          target={{ kind: 'buyList' }}
+          target={{ kind: 'buyList', siteId, siteName }}
           defaultGame={game}
           onClose={() => setAddOpen(false)}
           onDone={refresh}
@@ -224,6 +233,7 @@ export function BuyListPage() {
 function EntryRow({
   entry,
   gameName,
+  showSite,
   canEdit,
   onEdit,
   onRemove,
@@ -231,6 +241,8 @@ function EntryRow({
   entry: BuyListEntryDto;
   /** Set when several games are listed. */
   gameName?: string;
+  /** Show which list (a site's or the global one) the entry is on. */
+  showSite?: boolean;
   canEdit: boolean;
   onEdit: () => void;
   onRemove: () => void;
@@ -269,6 +281,14 @@ function EntryRow({
               <Chip size="small" variant="outlined" color="info" label={t('buyList.row.owned', { count: entry.ownedCopies })} />
             )}
             {gameName && <Chip size="small" variant="outlined" label={gameName} />}
+            {showSite &&
+              (entry.siteName ? (
+                <Tooltip title={t('buyList.row.siteTooltip')}>
+                  <Chip size="small" variant="outlined" color="secondary" label={entry.siteName} />
+                </Tooltip>
+              ) : (
+                <Chip size="small" variant="outlined" label={t('buyList.row.global')} />
+              ))}
           </Stack>
           {entry.note && (
             <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5, whiteSpace: 'pre-line' }}>
@@ -315,9 +335,12 @@ function EntryDialog({ entry, onClose, onSaved }: { entry: BuyListEntryDto; onCl
   const [finish, setFinish] = useState(foilChoice(entry.foil));
   const [priority, setPriority] = useState(entry.priority);
   const [note, setNote] = useState(entry.note ?? '');
+  const { sites, multiSite } = useSite();
+  const [listSite, setListSite] = useState<number | null>(entry.siteId ?? null);
   const save = useMutation({
     mutationFn: () =>
       api.buyListUpdate(entry.id, {
+        siteId: listSite,
         wantedQuantity: wanted,
         pinPrinting: pin,
         foil: foilFromChoice(finish),
@@ -334,6 +357,21 @@ function EntryDialog({ entry, onClose, onSaved }: { entry: BuyListEntryDto; onCl
       <DialogTitle>{t('buyList.edit.title', { name: entry.name })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ pt: 1 }}>
+          {multiSite && (
+            <SelectField
+              label={t('buyList.edit.list')}
+              helperText={t('buyList.edit.listHelp')}
+              value={listSite ?? 'global'}
+              onChange={(e) => setListSite(e.target.value === 'global' ? null : Number(e.target.value))}
+            >
+              <MenuItem value="global">{t('buyList.edit.listGlobal')}</MenuItem>
+              {sites.map((s) => (
+                <MenuItem key={s.id} value={s.id}>
+                  {s.name}
+                </MenuItem>
+              ))}
+            </SelectField>
+          )}
           <TextField
             type="number"
             label={t('buyList.edit.wanted')}

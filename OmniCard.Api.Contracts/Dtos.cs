@@ -117,6 +117,8 @@ public sealed record CardDto
     public decimal MarketPrice { get; init; }
     public int? ContainerId { get; init; }
     public string? ContainerName { get; init; }
+    /// <summary>The copy's site name — only filled where the Site column can show (the Collection page).</summary>
+    public string? SiteName { get; init; }
     public int? Page { get; init; }
     public int? Slot { get; init; }
     public string? Section { get; init; }
@@ -817,6 +819,9 @@ public sealed record OrderDto
     public string? Carrier { get; init; }
     public string? ShippedAt { get; init; }
     public string? Notes { get; init; }
+    /// <summary>The site the order is sold and fulfilled at, and its name.</summary>
+    public int SiteId { get; init; }
+    public string? SiteName { get; init; }
 }
 
 public sealed record SetOrderStatusRequest
@@ -837,6 +842,8 @@ public sealed record CreateOrderRequest
     public int CustomerId { get; init; }
     public string Channel { get; init; } = "Manual";
     public string? OrderNumber { get; init; }
+    /// <summary>The site to make it at (null = the default site). It moves to the site of the first copy added.</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>Editable header fields for a pre-ship order.</summary>
@@ -850,6 +857,8 @@ public sealed record UpdateOrderRequest
     public decimal ShippingCost { get; init; }
     public decimal MarketplaceFees { get; init; }
     public string? Notes { get; init; }
+    /// <summary>Moves the order to another site (null = leave it).</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>A scanned shipping-label barcode. With <see cref="Ship"/> set, a single open (Created/Packed)
@@ -873,10 +882,15 @@ public sealed record AddOrderLineRequest
 }
 
 /// <summary>A listed-for-sale card the order editor can add as a line: <see cref="Available"/> is the
-/// lot's copies not already on an open (Created/Packed) order.</summary>
+/// lot's copies not already on an open (Created/Packed) order. <see cref="SiteName"/> is set only when the
+/// copy is kept at a site other than the order's.</summary>
 public sealed record SellableListingDto(
     int LotId, string Name, string SetName, string SetCode, string? CollectorNumber,
-    string? Condition, bool IsFoil, decimal ListedPrice, string Status, int Available);
+    string? Condition, bool IsFoil, decimal ListedPrice, string Status, int Available)
+{
+    public int SiteId { get; init; } = 1;
+    public string? SiteName { get; init; }
+}
 
 // --- Order CSV import ---
 
@@ -933,6 +947,8 @@ public sealed record OrderImportPreviewDto(
 public sealed record CommitOrderImportRequest
 {
     public string Channel { get; init; } = "Manual";
+    /// <summary>The site the new orders are made at (null = the default site).</summary>
+    public int? SiteId { get; init; }
     public List<OrderImportRowDto> Rows { get; init; } = [];
 }
 
@@ -969,6 +985,8 @@ public sealed record ListingRowDto
     public string? FoilType { get; init; }
     public string? ImageUri { get; init; }
     public string? ContainerName { get; init; }
+    /// <summary>The site the listed copy is in.</summary>
+    public string? SiteName { get; init; }
     public string Channel { get; init; } = "";
     public string Status { get; init; } = "";
     public decimal ListedPrice { get; init; }
@@ -1000,6 +1018,8 @@ public sealed record ListingSearchRequest
     public List<string> GroupBy { get; init; } = [];
     public bool CollapsedByDefault { get; init; }
     public List<string> Toggled { get; init; } = [];
+    /// <summary>Only listings of copies in this site (null = every site the user can read).</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>A page of the Listings grid plus totals over every listing the search matched:
@@ -1102,7 +1122,10 @@ public sealed record SalesSettingsDto(int? ForSaleLocationId, bool MovePickedToF
 
 public sealed record UpdateSalesSettingsRequest
 {
+    /// <summary>The for-sale location of its own site; null clears the one of <see cref="SiteId"/>.</summary>
     public int? ForSaleLocationId { get; init; }
+    /// <summary>Whose for-sale location a null <see cref="ForSaleLocationId"/> clears (null = the default site).</summary>
+    public int? SiteId { get; init; }
     public bool MovePickedToForSaleLocation { get; init; } = true;
     /// <summary>Null leaves the stored value unchanged.</summary>
     public bool? OrderSearchAllGames { get; init; }
@@ -1198,6 +1221,10 @@ public sealed record InventoryLotDto
     public int Quantity { get; init; }
     public decimal? UnitCost { get; init; }
     public int? LocationId { get; init; }
+    /// <summary>Name of the lot's location (null when it has none). Filled by the Inventory lots read.</summary>
+    public string? LocationName { get; init; }
+    /// <summary>Name of the lot's site (no location = the default site). Filled by the Inventory lots read.</summary>
+    public string? SiteName { get; init; }
     public string? Source { get; init; }
     public string? AcquisitionDate { get; init; }
 }
@@ -2417,6 +2444,9 @@ public sealed record ScanTagRulesRequest
 {
     public string Game { get; init; } = "";
     public IReadOnlyList<ScanTagRuleItem> Items { get; init; } = [];
+    /// <summary>Buy List flag only: the location the cards will go to, so its site's want list applies
+    /// (null = not chosen yet: every site's list flags).</summary>
+    public int? LocationId { get; init; }
 }
 
 /// <summary>The rule tags for one scanned card (empty when no rule matches).</summary>
@@ -2442,6 +2472,9 @@ public sealed record BuyListEntryDto
 {
     public int Id { get; init; }
     public string Game { get; init; } = "";
+    /// <summary>The site whose want list this is; null = the global list.</summary>
+    public int? SiteId { get; init; }
+    public string? SiteName { get; init; }
     public string Name { get; init; } = "";
     public string GameCardId { get; init; } = "";
     public string? SetCode { get; init; }
@@ -2466,6 +2499,8 @@ public sealed record BuyListEntryDto
 public sealed record BuyListEntryCreateRequest
 {
     public string Game { get; init; } = "";
+    /// <summary>The site whose want list it goes on; null = the global list.</summary>
+    public int? SiteId { get; init; }
     public string Name { get; init; } = "";
     public string GameCardId { get; init; } = "";
     public string? SetCode { get; init; }
@@ -2483,6 +2518,8 @@ public sealed record BuyListEntryCreateRequest
 /// on the active list.</summary>
 public sealed record BuyListEntryUpdateRequest
 {
+    /// <summary>The site whose want list it's on; null = the global list.</summary>
+    public int? SiteId { get; init; }
     public bool PinPrinting { get; init; }
     public bool? Foil { get; init; }
     public int WantedQuantity { get; init; } = 1;
@@ -2491,7 +2528,7 @@ public sealed record BuyListEntryUpdateRequest
 }
 
 /// <summary>The Buy List page: entries (all games when none was asked for) plus the asked-for game's
-/// set-aside location.</summary>
+/// set-aside location in the asked-for site (the default site when none was).</summary>
 public sealed record BuyListPageDto
 {
     public IReadOnlyList<BuyListEntryDto> Items { get; init; } = [];
@@ -2501,8 +2538,10 @@ public sealed record BuyListPageDto
     public string? SetAsideLocationName { get; init; }
 }
 
-/// <summary>Choose where a game's wanted copies are set aside; null = they stay with the rest.</summary>
-public sealed record BuyListSetAsideRequest(string Game, int? LocationId);
+/// <summary>Choose where a game's wanted copies coming into a site are set aside; a null location = they stay
+/// with the rest. The site is the location's own; <see cref="SiteId"/> says which site to clear (default site
+/// when null).</summary>
+public sealed record BuyListSetAsideRequest(string Game, int? LocationId, int? SiteId = null);
 
 /// <summary>Why a card is flagged: the best matching entry, and the copies wanted across every match.</summary>
 public sealed record BuyListHitDto
@@ -2514,6 +2553,8 @@ public sealed record BuyListHitDto
     public string? Note { get; init; }
     /// <summary>Where wanted copies go when committed; null = no set-aside location.</summary>
     public string? SetAsideLocationName { get; init; }
+    /// <summary>The best matching entry's site; null = it's on the global list.</summary>
+    public string? SiteName { get; init; }
 }
 
 /// <summary>A scanned card that's on the Buy List. <see cref="Key"/> echoes the client's item id.</summary>
@@ -2669,6 +2710,10 @@ public sealed record KioskStatusDto
     public bool ShowBuyList { get; init; }
     public int IdleTimeoutMinutes { get; init; }
     public string? WelcomeMessage { get; init; }
+    /// <summary>The site this kiosk stands in (shown only when there are several sites).</summary>
+    public string? SiteName { get; init; }
+    /// <summary>Whether customers here may also search other sites' kiosk locations and hold cards there.</summary>
+    public bool CanSearchOtherSites { get; init; }
     /// <summary>The customer currently browsing on this device, if any.</summary>
     public KioskSessionDto? Session { get; init; }
 }
@@ -2687,8 +2732,10 @@ public sealed record KioskGameDto(string Id, string DisplayName, int CardCount);
 /// across the kiosk's locations.</summary>
 public sealed record KioskCardDto
 {
-    /// <summary>Opaque group key (product + condition + language) used to hold copies.</summary>
+    /// <summary>Opaque group key (product + condition + language + site) used to hold copies.</summary>
     public string Key { get; init; } = "";
+    /// <summary>The other site these copies are at; null when they're at this kiosk's own site.</summary>
+    public string? SiteName { get; init; }
     public string Game { get; init; } = "";
     public string Name { get; init; } = "";
     public string SetName { get; init; } = "";
@@ -2722,6 +2769,8 @@ public sealed record KioskSessionItemDto
     public int Quantity { get; init; }
     /// <summary>Null when prices are hidden.</summary>
     public decimal? UnitPrice { get; init; }
+    /// <summary>The other site these copies are at; null when they're at this kiosk's own site.</summary>
+    public string? SiteName { get; init; }
 }
 
 public sealed record KioskSessionDto
@@ -2744,6 +2793,11 @@ public sealed record KioskQueueEntryDto
     public string CustomerName { get; init; } = "";
     public string Status { get; init; } = "";
     public string? DeviceName { get; init; }
+    /// <summary>The site of the kiosk the list came from (where the order is made).</summary>
+    public int SiteId { get; init; }
+    public string? SiteName { get; init; }
+    /// <summary>Whether the signed-in user can work this list (write access to its kiosk's site).</summary>
+    public bool CanWrite { get; init; } = true;
     public DateTime CreatedAt { get; init; }
     public DateTime? SubmittedAt { get; init; }
     public DateTime LastActivityAt { get; init; }
@@ -2773,6 +2827,9 @@ public sealed record KioskQueueLineDto
     public int? Page { get; init; }
     public int? Slot { get; init; }
     public string? Section { get; init; }
+    /// <summary>The site the copy is in.</summary>
+    public int SiteId { get; init; }
+    public string? SiteName { get; init; }
 }
 
 public sealed record KioskQueueCountDto(int Queued, int Browsing);
@@ -2793,7 +2850,11 @@ public sealed record KioskSettingsDto
     public string? WelcomeMessage { get; init; }
 }
 
-public sealed record KioskDeviceDto(int Id, string Name, DateTime CreatedAt, string? CreatedBy, DateTime? LastSeenAt, bool Revoked);
+public sealed record KioskDeviceDto(int Id, string Name, DateTime CreatedAt, string? CreatedBy, DateTime? LastSeenAt, bool Revoked,
+    int SiteId = 1, string? SiteName = null, bool SearchOtherSites = false);
+
+/// <summary>Settings ▸ Kiosk: which site a kiosk stands in, and whether its customers may search other sites.</summary>
+public sealed record UpdateKioskDeviceRequest(int SiteId, bool SearchOtherSites);
 
 // ---------------------------------------------------------------------------------------------------
 // Intake (buying singles over the counter)
@@ -2825,9 +2886,13 @@ public sealed record IntakeSettingsDto
     public decimal BulkRate { get; init; }
     public decimal RoundingStep { get; init; }
     public string RoundingScope { get; init; } = "Total";
+    /// <summary>The intake location of <see cref="SiteId"/> (each site has its own).</summary>
     public int? LocationId { get; init; }
     /// <summary>Read-only: the intake location's name (null when unset or deleted).</summary>
     public string? LocationName { get; init; }
+    /// <summary>The site <see cref="LocationId"/> belongs to: the one asked for (default: the default site).
+    /// On save, null = the chosen location's own site.</summary>
+    public int? SiteId { get; init; }
     public IntakeCustomerViewDto CustomerView { get; init; } = new();
 }
 
@@ -2848,6 +2913,8 @@ public sealed record IntakeQuoteRequest
 {
     public string PriceBasis { get; init; } = "Market";
     public IReadOnlyList<IntakeQuoteLineRequest> Lines { get; init; } = [];
+    /// <summary>The site buying (its want list applies with the global one); null = the default site.</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>A priced quote line (amounts per copy, averaged when only some copies get the Buy List rate),
@@ -2903,6 +2970,8 @@ public sealed record IntakeAcceptRequest
     /// refused with 409 so they can re-quote.</summary>
     public decimal ExpectedCashPaid { get; init; }
     public decimal ExpectedTradePaid { get; init; }
+    /// <summary>The site buying: the cards go to its intake location. Null = the default site.</summary>
+    public int? SiteId { get; init; }
 }
 
 public sealed record IntakeAcceptResultDto(
@@ -2918,6 +2987,8 @@ public sealed record IntakeSummaryDto
     public string? CustomerName { get; init; }
     public string PriceBasis { get; init; } = "Market";
     public string LocationName { get; init; } = "";
+    public int SiteId { get; init; } = 1;
+    public string? SiteName { get; init; }
     public int CardCount { get; init; }
     public decimal MarketTotal { get; init; }
     public decimal CashPaid { get; init; }

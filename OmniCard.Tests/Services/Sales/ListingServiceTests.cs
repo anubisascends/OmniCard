@@ -118,6 +118,11 @@ public class ListingServiceTests : IDisposable
     {
         public int? ForSaleLocationId { get; private set; } = 99;
         public void SetForSaleLocationId(int? id) => ForSaleLocationId = id;
+        public Dictionary<int, int> SiteForSale { get; } = new();
+        public IReadOnlyDictionary<int, int> SiteForSaleLocationIds => SiteForSale;
+        public void SetSiteForSaleLocation(int siteId, int? locationId) { if (locationId is int id) SiteForSale[siteId] = id; else SiteForSale.Remove(siteId); }
+        public bool RepointForSaleLocation(int fromId, int toId) => false;
+        public void MoveSiteForSaleLocation(int fromSiteId, int toSiteId) { }
         public bool MovePickedToForSaleLocation { get; private set; } = true;
         public void SetMovePickedToForSaleLocation(bool move) => MovePickedToForSaleLocation = move;
         public bool OrderSearchAllGames => false;

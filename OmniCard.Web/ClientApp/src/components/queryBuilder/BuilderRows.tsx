@@ -41,7 +41,7 @@ import {
 import { ValueEditor } from './ValueEditor';
 
 /** Fields about this copy rather than the printing. */
-const COPY_FIELDS = new Set(['condition', 'lang', 'location', 'lane', 'is', 'foil', 'tag', 'price', 'date']);
+const COPY_FIELDS = new Set(['condition', 'lang', 'location', 'site', 'lane', 'is', 'foil', 'tag', 'price', 'date']);
 
 type FieldGroup = 'card' | 'copy' | 'game' | 'listing';
 

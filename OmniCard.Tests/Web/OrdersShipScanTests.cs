@@ -1,3 +1,5 @@
+using OmniCard.Web.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -37,7 +39,8 @@ public class OrdersShipScanTests : IDisposable
         var settings = new LaneSettings();
         _orders = new OrderService(factory, new ListingService(factory, settings), new FakeEbayListingService(),
             NullLogger<OrderService>.Instance);
-        _controller = new OrdersController(_orders, new CustomerService(factory), settings, null!, null!, factory);
+        _controller = new OrdersController(_orders, new CustomerService(factory), settings, null!, null!, factory,
+            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(factory), factory));
     }
 
     public void Dispose() => _conn.Dispose();
@@ -164,6 +167,10 @@ public class OrdersShipScanTests : IDisposable
     {
         public int? ForSaleLocationId => null;
         public void SetForSaleLocationId(int? id) { }
+        public IReadOnlyDictionary<int, int> SiteForSaleLocationIds { get; } = new Dictionary<int, int>();
+        public void SetSiteForSaleLocation(int siteId, int? locationId) { }
+        public bool RepointForSaleLocation(int fromId, int toId) => false;
+        public void MoveSiteForSaleLocation(int fromSiteId, int toSiteId) { }
         public bool MovePickedToForSaleLocation => false;
         public void SetMovePickedToForSaleLocation(bool move) { }
         public bool OrderSearchAllGames => false;

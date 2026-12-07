@@ -27,8 +27,13 @@ jobs:
       - name: Build
         run: dotnet build OmniCard.slnx --no-restore -c Release
 
+      # Coverage instruments every pixel loop, which makes the whole-fixture-set imaging/OCR baselines
+      # (trait Category=Slow) 5-15x slower; they run in the next step without it.
       - name: Test with coverage
-        run: dotnet test OmniCard.Tests/OmniCard.Tests.csproj --no-build -c Release --collect:"XPlat Code Coverage" --results-directory ./coverage
+        run: dotnet test OmniCard.Tests/OmniCard.Tests.csproj --no-build -c Release --filter "Category!=Slow" --collect:"XPlat Code Coverage" --results-directory ./coverage
+
+      - name: Test imaging baselines (no coverage)
+        run: dotnet test OmniCard.Tests/OmniCard.Tests.csproj --no-build -c Release --filter "Category=Slow"
 
       - name: Upload coverage report
         uses: actions/upload-artifact@v6

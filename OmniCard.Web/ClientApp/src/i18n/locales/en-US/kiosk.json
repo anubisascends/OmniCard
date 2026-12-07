@@ -44,6 +44,8 @@
         }
       },
       "browse": {
+        "otherSites": "Include other stores",
+        "atSite": "At {{name}}",
         "greeting": "Hi, {{name}}",
         "myList": "My list",
         "startOver": "Start over",
@@ -67,6 +69,7 @@
         "sessionEnded": "Your session ended. Please enter your name to start again."
       },
       "card": {
+        "site": "Kept at",
         "set": "Set",
         "number": "Number",
         "rarity": "Rarity",
@@ -113,6 +116,8 @@
       },
       "pickedBy": "Picking: {{name}}",
       "kiosk": "Kiosk: {{name}}",
+      "site": "Site: {{name}}",
+      "atSite": "At {{name}}",
       "submittedAt": "Sent {{time}}",
       "lastActive": "Active {{time}}",
       "cards_one": "{{count}} card",
@@ -159,6 +164,9 @@
       "welcomeMessageHelp": "Optional text on the kiosk's welcome screen.",
       "saved": "Kiosk settings saved.",
       "devices": "Kiosk devices",
+      "devicesSitesHelp": "Each kiosk stands in one site: its customers browse that site's kiosk locations, and their pick lists become orders there. Allow a kiosk to search other sites to let its customers hold cards kept at another site too.",
+      "deviceSite": "Site",
+      "searchOtherSites": "Customers can search other sites",
       "noDevices": "No kiosks set up yet.",
       "deviceCreated": "Set up {{date}} by {{by}}",
       "deviceLastSeen": "Last seen {{date}}",

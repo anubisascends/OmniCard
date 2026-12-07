@@ -42,6 +42,7 @@ import StarIcon from '@mui/icons-material/Star';
 import { api, ApiError } from '../api/client';
 import type { ComponentDto, EbaySellingSettingsDto, RoleDto, UserDto } from '../api/types';
 import { LocationPickerDialog } from '../components/dialogs/LocationPickerDialog';
+import { useSite } from '../context/SiteContext';
 import { DeckTypesCard } from '../components/settings/DeckTypesCard';
 import { TagRulesCard } from '../components/settings/TagRulesCard';
 import { LabelTemplatesCard } from '../components/settings/LabelTemplatesCard';
@@ -617,7 +618,13 @@ function EbaySellingCard() {
 function SalesCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const settings = useQuery({ queryKey: ['settings'], queryFn: api.settings });
+  // Each site has its own for-sale location (picked cards never move to another building). This card
+  // edits the one of the top-bar site; with several sites and All Sites picked it asks for a site.
+  const { siteId, sites, multiSite } = useSite();
+  const defaultSite = sites.find((s) => s.isDefault);
+  const forSaleSite = siteId ?? (multiSite ? undefined : defaultSite?.id);
+  const forSaleSiteName = sites.find((s) => s.id === forSaleSite)?.name;
+  const settings = useQuery({ queryKey: ['settings', forSaleSite ?? null], queryFn: () => api.settings(forSaleSite) });
   const locations = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations() });
   const [pickOpen, setPickOpen] = useState(false);
 
@@ -626,7 +633,7 @@ function SalesCard() {
       forSaleLocationId: number | null;
       movePickedToForSaleLocation: boolean;
       orderSearchAllGames?: boolean;
-    }) => api.settingsUpdate(body),
+    }) => api.settingsUpdate({ ...body, siteId: forSaleSite }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['settings'] }),
   });
 
@@ -648,10 +655,17 @@ function SalesCard() {
         <CircularProgress size={24} sx={{ mt: 1 }} />
       ) : (
         <Stack spacing={1} sx={{ mt: 1 }}>
+          {forSaleSite === undefined ? (
+            <Typography variant="body2" color="text.secondary">
+              {t('settings.sales.pickSite')}
+            </Typography>
+          ) : (
           <Stack direction="row" spacing={1} alignItems="center">
             <Box sx={{ flexGrow: 1 }}>
               <Typography variant="caption" color="text.secondary">
-                {t('settings.sales.forSaleLocation')}
+                {multiSite && forSaleSiteName
+                  ? t('settings.sales.forSaleLocationSite', { site: forSaleSiteName })
+                  : t('settings.sales.forSaleLocation')}
               </Typography>
               <Typography variant="body2">
                 {currentName ?? (currentId != null ? `#${currentId}` : t('settings.sales.none'))}
@@ -671,6 +685,7 @@ function SalesCard() {
               </Button>
             )}
           </Stack>
+          )}
           <FormControlLabel
             control={
               <Switch
@@ -712,6 +727,7 @@ function SalesCard() {
       <LocationPickerDialog
         open={pickOpen}
         title={t('settings.sales.forSaleLocation')}
+        siteIds={forSaleSite !== undefined ? [forSaleSite] : undefined}
         onPick={(id) => {
           setPickOpen(false);
           save.mutate({ forSaleLocationId: id, movePickedToForSaleLocation: moveEnabled });

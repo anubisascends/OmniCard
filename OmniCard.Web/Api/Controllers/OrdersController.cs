@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
+using OmniCard.Collection;
 using OmniCard.Data;
 using OmniCard.Shared.Audit;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
+using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
@@ -16,7 +18,9 @@ namespace OmniCard.Web.Api.Controllers;
 /// <summary>Orders board: the customizable kanban lanes, the orders, status/lane changes, and full
 /// order CRUD (create, edit header, add/remove line items, delete). Backed by
 /// <see cref="IOrderService"/>; header edits load-patch through the DB factory so the SQL Server
-/// <c>RowVersion</c> concurrency token is honored.</summary>
+/// <c>RowVersion</c> concurrency token is honored. Orders belong to a site (<see cref="Order.SiteId"/>):
+/// the list follows the site picker and only shows readable sites, and every per-order endpoint checks
+/// the order's site like a location (unreadable → 404, read-only → 403).</summary>
 public sealed class OrdersController(
     IOrderService orders,
     ICustomerService customers,
@@ -24,11 +28,13 @@ public sealed class OrdersController(
     IReceiptService receipts,
     IReceiptPdfExporter receiptPdf,
     IDbContextFactory<OmniCardDbContext> dbFactory,
+    RequestSiteAccess siteAccess,
     KioskService? kiosk = null) : ApiControllerBase
 {
     /// <summary>Downloadable PDF receipt for an order.</summary>
     [HttpGet("{id:int}/receipt.pdf")]
     [RequirePermission(Permissions.SalesOrdersView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
     public IActionResult Receipt(int id)
     {
         var doc = receipts.BuildReceipt(id);
@@ -41,6 +47,7 @@ public sealed class OrdersController(
     /// PDF path's tendency to pad the job out to a full Letter/A4 sheet.</summary>
     [HttpGet("{id:int}/receipt.html")]
     [RequirePermission(Permissions.SalesOrdersView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
     public ContentResult ReceiptHtml(int id)
     {
         var doc = receipts.BuildReceipt(id);
@@ -53,13 +60,13 @@ public sealed class OrdersController(
     public ActionResult<IReadOnlyList<WorkflowLaneDto>> Lanes() =>
         settings.GetWorkflowLanes().Select(DtoMapping.ToDto).ToList();
 
-    /// <summary>All orders, newest first, each with its customer name + line count/total for the
-    /// kanban cards.</summary>
+    /// <summary>The orders of the readable sites (or just <paramref name="siteId"/>), newest first, each
+    /// with its customer name, site name and line count/total for the kanban cards.</summary>
     [HttpGet]
     [RequirePermission(Permissions.SalesOrdersView)]
-    public ActionResult<IReadOnlyList<OrderDto>> Get()
+    public ActionResult<IReadOnlyList<OrderDto>> Get([FromQuery] int? siteId = null)
     {
-        var list = orders.GetOrders();
+        var list = orders.GetOrders(siteAccess.Current.ScopeTo(siteId));
         return Decorate(list).Select(DtoMapping.ToDto).ToList();
     }
 
@@ -68,9 +75,11 @@ public sealed class OrdersController(
     {
         var summaries = orders.GetOrderLineSummaries().ToDictionary(s => s.OrderId);
         var customerNames = customers.GetAll().ToDictionary(c => c.Id, c => c.Name);
+        var siteNames = SiteNames();
         foreach (var o in list)
         {
             o.CustomerNameDisplay = customerNames.GetValueOrDefault(o.CustomerId);
+            o.SiteNameDisplay = siteNames.GetValueOrDefault(o.SiteId);
             if (summaries.TryGetValue(o.Id, out var s))
             {
                 o.LineItemCount = s.ItemCount;
@@ -84,6 +93,7 @@ public sealed class OrdersController(
     /// records the sale + marks listings sold (eBay auto-end is stubbed until Phase 5).</summary>
     [HttpPut("{id:int}/status")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public async Task<IActionResult> SetStatus(int id, [FromBody] SetOrderStatusRequest req)
     {
         if (!Enum.TryParse<OrderStatus>(req.Status, ignoreCase: true, out var status))
@@ -106,13 +116,17 @@ public sealed class OrdersController(
         if (tracking.Length == 0)
             return BadRequest(new { error = "Scan or enter a tracking number." });
 
-        var matches = orders.FindByTracking(req.Code);
+        // Orders of sites the user can't read don't exist for them.
+        var access = siteAccess.Current;
+        var matches = orders.FindByTracking(req.Code).Where(o => access.CanRead(o.SiteId)).ToList();
         var open = matches.Where(IsOpen).ToList();
 
         if (open.Count == 1)
         {
             if (!req.Ship)
                 return new ShipScanResultDto("ready", tracking, Decorate(open).Select(DtoMapping.ToDto).ToList());
+            if (!access.CanWrite(open[0].SiteId))
+                return RequireSiteAccessAttribute.Forbidden();
             await ShipAsync(open[0].Id);
             var shipped = orders.GetOrder(open[0].Id)!;
             return new ShipScanResultDto("shipped", tracking, Decorate([shipped]).Select(DtoMapping.ToDto).ToList());
@@ -128,6 +142,7 @@ public sealed class OrdersController(
     /// pick-from-several path). 409 when the order isn't Created/Packed.</summary>
     [HttpPost("{id:int}/ship")]
     [RequirePermission(Permissions.SalesOrdersShip, Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public async Task<ActionResult<OrderDto>> Ship(int id)
     {
         var order = orders.GetOrder(id);
@@ -153,6 +168,7 @@ public sealed class OrdersController(
     /// <summary>An order's header + line items for the detail/edit view.</summary>
     [HttpGet("{id:int}")]
     [RequirePermission(Permissions.SalesOrdersView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
     public ActionResult<OrderDetailDto> GetOne(int id)
     {
         var order = orders.GetOrder(id);
@@ -160,6 +176,7 @@ public sealed class OrdersController(
             return NotFound();
 
         order.CustomerNameDisplay = customers.Get(order.CustomerId)?.Name;
+        order.SiteNameDisplay = SiteNames().GetValueOrDefault(order.SiteId);
         var lines = orders.GetLines(id);
         order.LineItemCount = lines.Sum(l => l.Quantity);
         order.LineTotal = lines.Sum(l => l.UnitSalePrice * l.Quantity);
@@ -175,19 +192,26 @@ public sealed class OrdersController(
             return BadRequest(new { error = "A valid customer is required" });
         if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
+        if (req.SiteId is int siteId && SiteProblem(siteId) is { } problem)
+            return problem;
 
-        var created = orders.CreateOrder(req.CustomerId, channel, string.IsNullOrWhiteSpace(req.OrderNumber) ? null : req.OrderNumber);
+        var created = orders.CreateOrder(req.CustomerId, channel,
+            string.IsNullOrWhiteSpace(req.OrderNumber) ? null : req.OrderNumber, req.SiteId);
         created.CustomerNameDisplay = customers.Get(created.CustomerId)?.Name;
+        created.SiteNameDisplay = SiteNames().GetValueOrDefault(created.SiteId);
         return CreatedAtAction(nameof(GetOne), new { id = created.Id }, DtoMapping.ToDto(created));
     }
 
     /// <summary>Edit a pre-ship order's header. Load-then-patch for the rowversion token.</summary>
     [HttpPut("{id:int}")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public IActionResult Update(int id, [FromBody] UpdateOrderRequest req)
     {
         if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
+        if (req.SiteId is int siteId && SiteProblem(siteId) is { } problem)
+            return problem;
 
         using var ctx = dbFactory.CreateDbContext();
         var order = ctx.Orders.FirstOrDefault(o => o.Id == id);
@@ -202,12 +226,30 @@ public sealed class OrdersController(
         order.ShippingCost = req.ShippingCost;
         order.MarketplaceFees = req.MarketplaceFees;
         order.Notes = req.Notes;
+        if (req.SiteId is int newSite)
+            order.SiteId = newSite;
         ctx.SaveChanges();
         return NoContent();
     }
 
+    /// <summary>A 400/403/404 for a site an order can't be put in (unknown, or not writable), else null.</summary>
+    private ActionResult? SiteProblem(int siteId)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        if (!siteAccess.Current.CanRead(siteId) || !ctx.Sites.Any(s => s.Id == siteId))
+            return BadRequest(new { error = "Choose a site you can see." });
+        return siteAccess.Current.CanWrite(siteId) ? null : RequireSiteAccessAttribute.Forbidden();
+    }
+
+    private Dictionary<int, string> SiteNames()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+    }
+
     [HttpDelete("{id:int}")]
     [RequirePermission(Permissions.SalesOrdersDelete)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public IActionResult Delete(int id)
     {
         try
@@ -224,6 +266,7 @@ public sealed class OrdersController(
 
     [HttpPost("{id:int}/lines")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Order = "id", Lots = "LotId")]
     public ActionResult<OrderLineDto> AddLine(int id, [FromBody] AddOrderLineRequest req)
     {
         if (orders.GetOrder(id) is null)
@@ -234,7 +277,7 @@ public sealed class OrdersController(
         // Orders sell listed cards only — and never more copies than the listing has free.
         using (var ctx = dbFactory.CreateDbContext())
         {
-            var listed = ActiveListings(ctx)
+            var listed = ActiveListings(ctx, siteIds: null)
                 .Where(x => x.Lot.Id == req.LotId)
                 .Select(x => new { x.Lot.Quantity, ListedQuantity = x.Listing.Quantity })
                 .FirstOrDefault();
@@ -252,15 +295,24 @@ public sealed class OrdersController(
     /// <summary>The order editor's add-card search: listed-for-sale cards whose name, set code or set
     /// name contains every word of <paramref name="q"/> (or whose collector number is one of them),
     /// with copies not already on an open order. The rest of the collection never shows up here.
-    /// <paramref name="game"/> is ignored when the store-wide "search all games" sales setting is on.</summary>
+    /// <paramref name="game"/> is ignored when the store-wide "search all games" sales setting is on. Only copies
+    /// in sites the user can change are offered (adding one needs write access to its site). With
+    /// <paramref name="siteId"/> (the order's site) that site's copies come first and copies elsewhere
+    /// carry their site's name; with <paramref name="onlySite"/> only that site's copies are offered.</summary>
     [HttpGet("sellable")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
     public ActionResult<IReadOnlyList<SellableListingDto>> Sellable(
-        [FromQuery] string? q, [FromQuery] string? game, [FromQuery] int take = 20)
+        [FromQuery] string? q, [FromQuery] string? game, [FromQuery] int take = 20,
+        [FromQuery] int? siteId = null, [FromQuery] bool onlySite = false)
     {
         var gameFilter = settings.OrderSearchAllGames ? null : LocationsController.ParseGame(game);
         using var ctx = dbFactory.CreateDbContext();
-        var query = ActiveListings(ctx).Where(x => gameFilter == null || x.Product.Game == gameFilter);
+        var writable = siteAccess.Current.WritableSiteIds;
+        IReadOnlyCollection<int>? scope = writable;
+        if (siteId is int only && onlySite)
+            scope = writable is null || writable.Contains(only) ? [only] : [];
+        var query = ActiveListings(ctx, scope)
+            .Where(x => gameFilter == null || x.Product.Game == gameFilter);
         foreach (var term in (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var pattern = $"%{EscapeLike(term)}%";
@@ -271,13 +323,30 @@ public sealed class OrdersController(
         }
 
         var committed = ReservedCopies(ctx);
-        return query
-            .OrderBy(x => x.Product.Name).ThenBy(x => x.Product.SetCode)
-            .ToList()
+        var rows = query.OrderBy(x => x.Product.Name).ThenBy(x => x.Product.SetCode).ToList();
+
+        // The site each copy is kept at (an unlocated copy counts as the Default site).
+        var locationIds = rows.Where(x => x.Lot.LocationId != null).Select(x => x.Lot.LocationId!.Value).Distinct().ToList();
+        var siteOfLocation = ctx.StorageContainers.AsNoTracking()
+            .Where(c => locationIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.SiteId })
+            .ToDictionary(c => c.Id, c => c.SiteId);
+        int SiteOf(InventoryLot lot) =>
+            lot.LocationId is int id && siteOfLocation.TryGetValue(id, out var site) ? site : Site.DefaultSiteId;
+        var siteNames = SiteNames();
+
+        return rows
+            .Select(x => (Row: x, Site: SiteOf(x.Lot)))
+            .OrderBy(x => siteId is int preferred && x.Site != preferred ? 1 : 0)   // stable: name/set order kept
             .Select(x => new SellableListingDto(
-                x.Lot.Id, x.Product.Name, x.Product.SetName ?? "", x.Product.SetCode ?? "", x.Product.CollectorNumber,
-                x.Lot.Condition, x.Product.Foil, x.Listing.ListedPrice, x.Listing.Status.ToString(),
-                Math.Min(x.Lot.Quantity, x.Listing.Quantity) - committed.GetValueOrDefault(x.Lot.Id)))
+                x.Row.Lot.Id, x.Row.Product.Name, x.Row.Product.SetName ?? "", x.Row.Product.SetCode ?? "", x.Row.Product.CollectorNumber,
+                x.Row.Lot.Condition, x.Row.Product.Foil, x.Row.Listing.ListedPrice, x.Row.Listing.Status.ToString(),
+                Math.Min(x.Row.Lot.Quantity, x.Row.Listing.Quantity) - committed.GetValueOrDefault(x.Row.Lot.Id))
+            {
+                SiteId = x.Site,
+                // Named only when it differs from the order's site, so a one-site store never sees it.
+                SiteName = siteId is int preferred && x.Site != preferred ? siteNames.GetValueOrDefault(x.Site) : null,
+            })
             .Where(s => s.Available > 0)
             .Take(Math.Clamp(take, 1, 100))
             .ToList();
@@ -290,11 +359,12 @@ public sealed class OrdersController(
         public required Product Product { get; init; }
     }
 
-    /// <summary>Listed/Picked listings joined to their lot and product.</summary>
-    private static IQueryable<ListedLot> ActiveListings(OmniCardDbContext ctx) =>
+    /// <summary>Listed/Picked listings joined to their lot and product, limited to copies in
+    /// <paramref name="siteIds"/> (null = every site).</summary>
+    private static IQueryable<ListedLot> ActiveListings(OmniCardDbContext ctx, IReadOnlyCollection<int>? siteIds) =>
         from listing in ctx.Listings.AsNoTracking()
         where listing.Status == ListingStatus.Listed || listing.Status == ListingStatus.Picked
-        join lot in ctx.Lots.AsNoTracking() on listing.LotId equals lot.Id
+        join lot in LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds) on listing.LotId equals lot.Id
         join product in ctx.Products.AsNoTracking() on lot.ProductId equals product.Id
         select new ListedLot { Listing = listing, Lot = lot, Product = product };
 
@@ -324,6 +394,7 @@ public sealed class OrdersController(
 
     [HttpDelete("lines/{lineId:int}")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, OrderLine = "lineId")]
     public IActionResult RemoveLine(int lineId)
     {
         orders.RemoveLine(lineId);

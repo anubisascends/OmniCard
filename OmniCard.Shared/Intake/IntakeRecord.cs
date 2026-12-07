@@ -28,6 +28,9 @@ public class IntakeRecord
     public decimal CashPercent { get; set; }
     public decimal TradePercent { get; set; }
 
+    /// <summary>The site the cards were bought at (the intake location's site).</summary>
+    public int SiteId { get; set; } = OmniCard.Shared.Sites.Site.DefaultSiteId;
+
     /// <summary>Where the cards were put, with its name at the time.</summary>
     public int LocationId { get; set; }
     public string LocationName { get; set; } = "";

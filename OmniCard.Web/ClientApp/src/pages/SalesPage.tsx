@@ -46,6 +46,7 @@ import { StoreCreditDialog } from '../components/intake/StoreCreditDialog';
 import { ListingsTab } from '../components/sales/ListingsTab';
 
 import { SelectField } from '../components/SelectField';
+import { useSite } from '../context/SiteContext';
 function laneOf(order: OrderDto, lanes: WorkflowLaneDto[]): string {
   const byKey = lanes.find((l) => l.key === order.stageKey);
   if (byKey) return byKey.key;
@@ -59,10 +60,22 @@ function CreateOrderDialog({ open, onClose, onCreated }: { open: boolean; onClos
   const [customerId, setCustomerId] = useState<number | ''>('');
   const [channel, setChannel] = useState('Manual');
   const [orderNumber, setOrderNumber] = useState('');
+  // The site the order is made at: the top-bar site, else the default one (it moves to the site of its
+  // first card anyway). Only sites the user can change are offered.
+  const { siteId: pickedSite, sites, multiSite } = useSite();
+  const writableSites = sites.filter((s) => s.access === 'Write');
+  const fallbackSite = writableSites.find((s) => s.id === pickedSite)?.id ?? writableSites.find((s) => s.isDefault)?.id ?? '';
+  const [siteChoice, setSiteChoice] = useState<number | ''>('');
+  const siteId = siteChoice === '' ? fallbackSite : siteChoice;
 
   const create = useMutation({
     mutationFn: () =>
-      api.orderCreate({ customerId: customerId as number, channel, orderNumber: orderNumber || undefined }),
+      api.orderCreate({
+        customerId: customerId as number,
+        channel,
+        orderNumber: orderNumber || undefined,
+        siteId: multiSite && siteId !== '' ? siteId : undefined,
+      }),
     onSuccess: (o) => {
       setCustomerId('');
       setOrderNumber('');
@@ -91,6 +104,18 @@ function CreateOrderDialog({ open, onClose, onCreated }: { open: boolean; onClos
             ))}
           </SelectField>
           <TextField label={t('sales.createOrder.orderNumberOptional')} value={orderNumber} onChange={(e) => setOrderNumber(e.target.value)} />
+          {multiSite && (
+            <SelectField
+              label={t('sales.createOrder.site')}
+              value={siteId}
+              onChange={(e) => setSiteChoice(e.target.value === '' ? '' : Number(e.target.value))}
+              helperText={t('sales.createOrder.siteHelp')}
+            >
+              {writableSites.map((s) => (
+                <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
+              ))}
+            </SelectField>
+          )}
           {create.error && <Typography color="error" variant="body2">{(create.error as Error).message}</Typography>}
         </Stack>
       </DialogContent>
@@ -108,8 +133,9 @@ function OrdersBoard() {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
+  const { siteId, multiSite } = useSite();
   const lanesQuery = useQuery({ queryKey: ['order-lanes'], queryFn: api.orderLanes });
-  const ordersQuery = useQuery({ queryKey: ['orders'], queryFn: api.orders });
+  const ordersQuery = useQuery({ queryKey: ['orders', siteId ?? null], queryFn: () => api.orders(siteId) });
 
   const setStatus = useMutation({
     mutationFn: ({ id, status, stageKey }: { id: number; status: string; stageKey: string }) =>
@@ -195,6 +221,11 @@ function OrdersBoard() {
                       {t(`common.channels.${o.channel}`, o.channel)}
                       {o.orderNumber ? ` · ${o.orderNumber}` : ''}
                     </Typography>
+                    {multiSite && siteId === undefined && o.siteName && (
+                      <Typography variant="caption" color="text.secondary" display="block" noWrap>
+                        {o.siteName}
+                      </Typography>
+                    )}
                     <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.5 }}>
                       <Typography variant="caption">{t('sales.orders.itemCount', { count: o.lineItemCount })}</Typography>
                       <Typography variant="caption" fontWeight={600}>
@@ -416,9 +447,10 @@ export function SalesPage() {
   const { can } = usePermissions();
   const [params, setParams] = useSearchParams();
   const showKiosk = can('sales.kiosk.view');
+  const { siteId } = useSite();
   const kioskCount = useQuery({
-    queryKey: ['kiosk-queue-count'],
-    queryFn: api.kioskQueueCount,
+    queryKey: ['kiosk-queue-count', siteId ?? null],
+    queryFn: () => api.kioskQueueCount(siteId),
     enabled: showKiosk,
     refetchInterval: 20_000,
   });

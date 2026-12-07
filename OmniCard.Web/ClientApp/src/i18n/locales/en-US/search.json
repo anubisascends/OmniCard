@@ -118,6 +118,7 @@
         "condition": "Condition",
         "lang": "Language",
         "location": "Location",
+        "site": "Site",
         "lane": "Lane",
         "is": "Is",
         "foil": "Foil (old)",

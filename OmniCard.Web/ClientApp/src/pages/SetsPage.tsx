@@ -18,6 +18,7 @@ import { DataGrid, type GridColDef } from '@mui/x-data-grid';
 import { api } from '../api/client';
 import type { SetChecklistCardDto, SetInfoDto } from '../api/types';
 import { useGame } from '../context/GameContext';
+import { useSite } from '../context/SiteContext';
 import { CardHoverPreview, type CardHover } from '../components/CardHoverPreview';
 import { useFormatters } from '../i18n/format';
 import { CardContextMenu, useCardMenu } from '../components/TcgPlayerLink';
@@ -110,6 +111,7 @@ export function SetsPage() {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const { game } = useGame();
+  const { siteId } = useSite();
   const [set, setSet] = useState<SetInfoDto | null>(null);
   const [hover, setHover] = useState<CardHover | null>(null);
   const [ownedOnly, setOwnedOnly] = useState(() => loadFlag(OWNED_SETS_KEY));
@@ -129,8 +131,8 @@ export function SetsPage() {
   });
 
   const ownedQuery = useQuery({
-    queryKey: ['sets-owned', game],
-    queryFn: () => api.ownedSetCodes(game!),
+    queryKey: ['sets-owned', game, siteId ?? null],
+    queryFn: () => api.ownedSetCodes(game!, siteId),
     enabled: !!game && ownedOnly,
   });
 
@@ -153,8 +155,8 @@ export function SetsPage() {
   };
 
   const checklistQuery = useQuery({
-    queryKey: ['set-checklist', game, set?.setCode],
-    queryFn: () => api.setChecklist(game!, set!.setCode),
+    queryKey: ['set-checklist', game, set?.setCode, siteId ?? null],
+    queryFn: () => api.setChecklist(game!, set!.setCode, siteId),
     enabled: !!game && !!set,
   });
 

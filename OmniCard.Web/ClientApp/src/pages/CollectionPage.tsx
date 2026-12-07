@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Box, Button, Stack, Typography } from '@mui/material';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import { useGame } from '../context/GameContext';
+import { useSite } from '../context/SiteContext';
 import { CardTable } from '../components/CardTable';
 import { SearchBox } from '../components/SearchBox';
 import { DecklistCheckDialog } from '../components/dialogs/DecklistCheckDialog';
@@ -12,6 +13,7 @@ import { useSavedViews } from '../components/views/useSavedViews';
 export function CollectionPage() {
   const { t } = useTranslation();
   const { game } = useGame();
+  const { siteId } = useSite();
   const sv = useSavedViews({ page: 'Collection' });
   const [search, setSearch] = useState(sv.state.q);
   // Switching views loads its search into the box.
@@ -32,7 +34,7 @@ export function CollectionPage() {
         </Box>
         <SavedViewPicker sv={sv} />
       </Stack>
-      <CardTable game={game} showLocation view={sv.state} onViewChange={sv.setState} />
+      <CardTable game={game} siteId={siteId} showLocation view={sv.state} onViewChange={sv.setState} />
       {/* Stays mounted so closing it to look at the collection keeps the last check's results. */}
       <DecklistCheckDialog open={deckCheckOpen} onClose={() => setDeckCheckOpen(false)} />
     </Stack>

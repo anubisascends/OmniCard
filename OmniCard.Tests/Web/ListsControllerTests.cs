@@ -114,6 +114,42 @@ public class ListsControllerTests : IDisposable
         ], skipDuplicates: false);
 
     [Fact]
+    public void Items_CountOwnedCopiesAtThePickedSiteOnly()
+    {
+        var factory = new MockFactory(_opts);
+        int shop, admin;
+        using (var db = new OmniCardDbContext(_opts))
+        {
+            var site = new OmniCard.Shared.Sites.Site { Name = "Shop" };
+            var user = new User { Username = "boss", PasswordHash = "x", IsAdmin = true };
+            db.Sites.Add(site);
+            db.Users.Add(user);
+            db.SaveChanges();
+            (shop, admin) = (site.Id, user.Id);
+        }
+        SeedOwned("Bolt", 1, _containers.Create("Home", ContainerType.Box).Id);
+        SeedOwned("Bolt", 2, _containers.Create("Shop", ContainerType.Box, siteId: shop).Id);
+        var list = Value(_controller.Create(new CreateListRequest { Name = "L", Game = "Mtg" }));
+        SeedItem(list.Id, "Bolt", qty: 4);
+
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, admin.ToString())], "test")),
+        };
+        var access = new RequestSiteAccess(new Microsoft.AspNetCore.Http.HttpContextAccessor { HttpContext = http },
+            new SiteAccessService(factory), factory);
+        var cardService = new WebCardService([new ConfigurableGameService()]);
+        var controller = new ListsController(new ListService(factory, cardService), _decklists, _binderCards, cardService,
+            new CardImageCacheService(new StubDataPath(), new StubHttpClientFactory(), NullLogger<CardImageCacheService>.Instance),
+            new ListFulfillmentPlanner(factory), new DecklistPrintExporter(), access);
+
+        Assert.Equal(3, Value(controller.Items(list.Id))[0].OwnedQuantity);              // All Sites
+        Assert.Equal(2, Value(controller.Items(list.Id, shop))[0].OwnedQuantity);        // the shop only
+        Assert.Equal(1, Value(controller.Items(list.Id, OmniCard.Shared.Sites.Site.DefaultSiteId))[0].OwnedQuantity);
+    }
+
+    [Fact]
     public void Items_AnyLanguage_CountsOtherLanguageRowOfSamePrinting_ForcedLanguageFilters()
     {
         var src = _containers.Create("Src", ContainerType.Box).Id;

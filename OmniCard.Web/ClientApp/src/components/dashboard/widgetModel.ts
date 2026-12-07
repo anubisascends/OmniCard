@@ -26,7 +26,13 @@ export const SALES_METRICS = [
   'shippingCost',
   'shippingCharged',
 ] as const;
-export const BREAKDOWNS = ['game', 'category', 'salesGame'] as const;
+/** The site a widget's data is fetched for: the top bar's site, except for SQL widgets (their query is
+ *  their own, so the site doesn't change them). */
+export const widgetSite = (w: DashboardWidgetDto, siteId: number | undefined) =>
+  w.type === 'sql' ? undefined : siteId;
+export const BREAKDOWNS = ['game', 'category', 'site', 'salesGame', 'salesSite'] as const;
+/** Breakdowns that only make sense with more than one site. */
+export const SITE_BREAKDOWNS: readonly string[] = ['site', 'salesSite'];
 export const SEARCH_OUTPUTS = ['summary', 'cards', 'groups'] as const;
 export const CARD_SORTS = ['value', 'price', 'quantity', 'name', 'added'] as const;
 export const GROUP_SORTS = ['value', 'units', 'cards', 'group'] as const;
@@ -56,6 +62,8 @@ const BREAKDOWN_TITLE_KEYS: Record<string, string> = {
   game: 'dashboard.tables.byGame',
   category: 'dashboard.tables.byCategory',
   salesGame: 'dashboard.breakdowns.salesGame',
+  site: 'dashboard.breakdowns.site',
+  salesSite: 'dashboard.breakdowns.salesSite',
 };
 
 /** The widget's own title, or one worked out from its settings in the reader's language. */

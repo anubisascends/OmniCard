@@ -26,6 +26,8 @@ import {
   ToggleButtonGroup,
   Toolbar,
   Typography,
+  FormControlLabel,
+  Switch,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -75,20 +77,30 @@ export function BrowseScreen({
   const [search, setSearch] = useState('');
   const query = useDebounced(search.trim(), 300);
   const [sort, setSort] = useState<Sort>('name');
+  // Customers of a kiosk allowed to search other sites can include the cards kept there.
+  const [otherSites, setOtherSites] = useState(false);
+  const searchOthers = status.canSearchOtherSites && otherSites;
   const [detail, setDetail] = useState<KioskCardDto | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
   const [toast, setToast] = useState<{ message: string; error?: boolean } | null>(null);
 
-  const games = useQuery({ queryKey: ['kiosk-games'], queryFn: kioskApi.games });
+  const games = useQuery({ queryKey: ['kiosk-games', searchOthers], queryFn: () => kioskApi.games(searchOthers) });
   const activeGame = game ?? games.data?.[0]?.id ?? null;
 
   const cards = useInfiniteQuery({
-    queryKey: ['kiosk-cards', activeGame, query, sort],
+    queryKey: ['kiosk-cards', activeGame, query, sort, searchOthers],
     enabled: activeGame !== null,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      kioskApi.cards({ game: activeGame!, q: query, sort, skip: pageParam, take: PAGE_SIZE }),
+      kioskApi.cards({
+        game: activeGame!,
+        q: query,
+        sort,
+        skip: pageParam,
+        take: PAGE_SIZE,
+        otherSites: searchOthers || undefined,
+      }),
     getNextPageParam: (last) => (last.skip + last.items.length < last.total ? last.skip + last.items.length : undefined),
   });
   const rows = useMemo(() => cards.data?.pages.flatMap((p) => p.items) ?? [], [cards.data]);
@@ -203,6 +215,13 @@ export function BrowseScreen({
             {status.showPrices && <MenuItem value="price-desc">{t('kiosk.app.browse.sortPriceDesc')}</MenuItem>}
             {status.showPrices && <MenuItem value="price-asc">{t('kiosk.app.browse.sortPriceAsc')}</MenuItem>}
           </SelectField>
+          {status.canSearchOtherSites && (
+            <FormControlLabel
+              control={<Switch checked={otherSites} onChange={(e) => setOtherSites(e.target.checked)} />}
+              label={t('kiosk.app.browse.otherSites')}
+              sx={{ whiteSpace: 'nowrap' }}
+            />
+          )}
         </Stack>
 
         {cards.isSuccess && (
@@ -344,7 +363,8 @@ function CardTile({
   );
 }
 
-function CardChips({ card }: { card: { condition: string; language: string; isFoil: boolean } }) {
+/** Condition, foil and language — plus, for copies kept at another site, which site. */
+function CardChips({ card }: { card: { condition: string; language: string; isFoil: boolean; siteName?: string | null } }) {
   const { t } = useTranslation();
   return (
     <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, flexWrap: 'wrap', gap: 0.5 }}>
@@ -353,6 +373,7 @@ function CardChips({ card }: { card: { condition: string; language: string; isFo
       {card.language !== 'en' && (
         <Chip size="small" variant="outlined" label={languageName(t, card.language)} />
       )}
+      {card.siteName && <Chip size="small" color="info" label={t('kiosk.app.browse.atSite', { name: card.siteName })} />}
     </Stack>
   );
 }
@@ -383,6 +404,7 @@ function CardDialog({
     [t('kiosk.app.card.rarity'), card.rarity],
     [t('kiosk.app.card.condition'), t(`common.conditions.${card.condition}`, { defaultValue: card.condition })],
     [t('kiosk.app.card.language'), languageName(t, card.language)],
+    ...(card.siteName ? [[t('kiosk.app.card.site'), card.siteName] as [string, string]] : []),
   ];
   if (showPrice) rows.push([t('kiosk.app.card.price'), card.price != null ? fmt.money(card.price) : t('kiosk.app.browse.noPrice')]);
 

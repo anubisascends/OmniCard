@@ -265,18 +265,18 @@ public class BuyListServiceTests : IDisposable
     {
         _f.Settings.Value.SetAsideLocationIds[CardGame.Mtg] = 404;
 
-        Assert.Null(_f.Service.SetAsideLocation(CardGame.Mtg));
+        Assert.Null(_f.Service.SetAsideLocation(CardGame.Mtg, OmniCard.Shared.Sites.Site.DefaultSiteId));
     }
 
     [Fact]
     public void SetAside_Can_Be_Cleared()
     {
         _f.Service.SetSetAside(CardGame.Mtg, _f.Box("For the owner"));
-        Assert.NotNull(_f.Service.SetAsideLocation(CardGame.Mtg));
+        Assert.NotNull(_f.Service.SetAsideLocation(CardGame.Mtg, OmniCard.Shared.Sites.Site.DefaultSiteId));
 
         _f.Service.SetSetAside(CardGame.Mtg, null);
 
-        Assert.Null(_f.Service.SetAsideLocation(CardGame.Mtg));
+        Assert.Null(_f.Service.SetAsideLocation(CardGame.Mtg, OmniCard.Shared.Sites.Site.DefaultSiteId));
     }
 
     [Fact]

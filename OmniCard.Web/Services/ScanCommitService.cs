@@ -1,4 +1,5 @@
 using OmniCard.Api.Contracts;
+using OmniCard.Shared.Sites;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.CardMatching;
@@ -33,12 +34,14 @@ public sealed class ScanCommitService(
     public ScanCommitOutcome CommitWithBuyList(int containerId, IReadOnlyList<ScanCommitItem> items, Func<int, bool>? canWriteLocation = null,
         string? lane = null)
     {
+        // The location's site: its want list applies (with the global one), and only its set-aside location.
+        var site = buyList.SiteOfLocation(containerId) ?? Site.DefaultSiteId;
         var candidates = items
             .Select(i => new BuyListCandidate(LocationsController.ParseGame(i.Game) ?? throw new UnknownScanGameException(i.Game),
-                i.Name, i.GameCardId, i.IsFoil, Math.Max(1, i.Quantity)))
+                i.Name, i.GameCardId, i.IsFoil, Math.Max(1, i.Quantity), site))
             .ToList();
         var allocations = buyList.Allocate(candidates);
-        var setAside = candidates.Select(c => c.Game).Distinct().ToDictionary(g => g, buyList.SetAsideLocation);
+        var setAside = candidates.Select(c => c.Game).Distinct().ToDictionary(g => g, g => buyList.SetAsideLocation(g, site));
 
         var stay = new List<ScanCommitItem>(items.Count);
         var moved = new Dictionary<int, List<ScanCommitItem>>();

@@ -272,6 +272,7 @@ export function LocationPickerDialog({
   includeReadOnly = false,
   cardGames,
   types,
+  siteIds,
   withLane = false,
   onPick,
   onClose,
@@ -288,6 +289,8 @@ export function LocationPickerDialog({
   cardGames?: string[];
   /** Only offer locations of these types (enum names, e.g. `['DeckBox']`); inline create is limited to them too. */
   types?: string[];
+  /** Only offer locations in these sites (e.g. a site's own Buy List set-aside location). */
+  siteIds?: number[];
   /** Ask for the lane when the picked location has lanes. */
   withLane?: boolean;
   onPick: (id: number, lane?: string | null) => void;
@@ -376,9 +379,10 @@ export function LocationPickerDialog({
         .filter((l) => l.id !== excludeId)
         // Only locations the user may change can receive cards (read-only sites are excluded unless asked).
         .filter((l) => includeReadOnly || l.canWrite !== false)
-        .filter((l) => !types || types.includes(typeValue(l.type))),
+        .filter((l) => !types || types.includes(typeValue(l.type)))
+        .filter((l) => !siteIds || siteIds.includes(l.siteId)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [data, excludeId, types, includeReadOnly],
+    [data, excludeId, types, includeReadOnly, siteIds?.join(',')],
   );
 
   // Filter choices: only values that occur among the candidates.

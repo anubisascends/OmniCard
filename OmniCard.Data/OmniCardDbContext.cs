@@ -378,6 +378,9 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.Status).HasConversion<string>();
             e.HasIndex(o => o.CustomerId);
             e.HasIndex(o => o.Status);
+            e.Property(o => o.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(o => o.SiteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(o => o.SiteId);
         });
 
         modelBuilder.Entity<OrderLine>(e =>
@@ -564,6 +567,8 @@ public class OmniCardDbContext : DbContext
             e.Property(d => d.Id).ValueGeneratedOnAdd();
             e.Property(d => d.Name).IsRequired().HasMaxLength(KioskDevice.MaxNameLength);
             e.Property(d => d.CreatedBy).HasMaxLength(256);
+            e.Property(d => d.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<KioskSession>(e =>
@@ -615,6 +620,9 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(i => i.CreatedAt);
             e.HasIndex(i => i.CustomerId);
             e.HasIndex(i => i.CreatedByUserId);
+            e.Property(i => i.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasIndex(i => i.SiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<IntakeLine>(e =>
@@ -651,6 +659,8 @@ public class OmniCardDbContext : DbContext
             e.Property(b => b.Note).HasMaxLength(BuyListEntry.MaxNoteLength);
             e.Property(b => b.CreatedByName).HasMaxLength(256);
             e.HasIndex(b => new { b.Game, b.WantedQuantity });
+            // A site's own want list; deleting the site moves its entries first (SiteService.Delete).
+            e.HasOne<Site>().WithMany().HasForeignKey(b => b.SiteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Dashboard widget layouts: one per user, plus everyone's default (null user). The unfiltered

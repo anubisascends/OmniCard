@@ -1,6 +1,8 @@
 {
   "dashboard": {
     "title": "Dashboard",
+    "siteChip": "{{site}} only",
+    "siteHelp": "Totals, breakdowns and card searches count this site only. Choose All Sites at the top to count every site. SQL widgets aren't changed.",
     "stats": {
       "totalUnits": "Total Units",
       "cost": "Cost",
@@ -79,7 +81,9 @@
     "breakdowns": {
       "game": "Holdings by game",
       "category": "Holdings by category",
-      "salesGame": "Sales by game"
+      "salesGame": "Sales by game",
+      "site": "Holdings by site",
+      "salesSite": "Sales by site"
     },
     "outputs": {
       "summary": "Totals",

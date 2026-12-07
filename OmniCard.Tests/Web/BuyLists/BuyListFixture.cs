@@ -7,6 +7,7 @@ using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Settings;
+using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
 using OmniCard.Shared.Tags;
 using OmniCard.Tests.Fakes;
@@ -47,21 +48,30 @@ public sealed class BuyListFixture : IDisposable
     public void Dispose() => _conn.Dispose();
 
     public BuyListEntryDto Want(string name, string cardId = "printing-1", int quantity = 1, bool pin = false, bool? foil = null,
-        string priority = "Normal", string? note = null, string game = "Mtg") =>
+        string priority = "Normal", string? note = null, string game = "Mtg", int? siteId = null) =>
         Service.Add(new BuyListEntryCreateRequest
         {
-            Game = game, Name = name, GameCardId = cardId, SetCode = "tst", SetName = "Test Set", CollectorNumber = "1",
+            Game = game, SiteId = siteId, Name = name, GameCardId = cardId, SetCode = "tst", SetName = "Test Set", CollectorNumber = "1",
             ImageUri = "http://img/" + cardId, PinPrinting = pin, Foil = foil, WantedQuantity = quantity,
             Priority = priority, Note = note,
         }, "admin");
 
-    public int Box(string name, ContainerType type = ContainerType.Box, CardGame? game = null)
+    public int Box(string name, ContainerType type = ContainerType.Box, CardGame? game = null, int siteId = OmniCard.Shared.Sites.Site.DefaultSiteId)
     {
         using var ctx = Factory.CreateDbContext();
-        var box = new StorageContainer { Name = name, ContainerType = type, Game = game };
+        var box = new StorageContainer { Name = name, ContainerType = type, Game = game, SiteId = siteId };
         ctx.StorageContainers.Add(box);
         ctx.SaveChanges();
         return box.Id;
+    }
+
+    public int Site(string name)
+    {
+        using var ctx = Factory.CreateDbContext();
+        var site = new OmniCard.Shared.Sites.Site { Name = name };
+        ctx.Sites.Add(site);
+        ctx.SaveChanges();
+        return site.Id;
     }
 
     public static ScanCommitItem Scan(string name, string cardId = "printing-1", int quantity = 1, bool foil = false) => new()

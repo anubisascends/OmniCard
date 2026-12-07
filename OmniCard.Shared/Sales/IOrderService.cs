@@ -4,7 +4,8 @@ namespace OmniCard.Shared.Sales;
 
 public interface IOrderService
 {
-    List<Order> GetOrders();
+    /// <summary>Orders newest first; <paramref name="siteIds"/> limits them to those sites (null = every site).</summary>
+    List<Order> GetOrders(IReadOnlyCollection<int>? siteIds = null);
     Order? GetOrder(int id);
     List<OrderLine> GetLines(int orderId);
 
@@ -15,8 +16,11 @@ public interface IOrderService
     /// <summary>Per-order line aggregates (item count + total) for kanban card display,
     /// keyed implicitly by <see cref="OrderLineSummary.OrderId"/>. Orders with no lines are absent.</summary>
     List<OrderLineSummary> GetOrderLineSummaries();
-    Order CreateOrder(int customerId, SalesChannel channel, string? orderNumber);
+    /// <summary>Creates an order at <paramref name="siteId"/> (default: the default site).</summary>
+    Order CreateOrder(int customerId, SalesChannel channel, string? orderNumber, int? siteId = null);
     void UpdateOrder(Order order);
+    /// <summary>Adds one copy of a lot. An order with no lines yet moves to the lot's site (where the
+    /// copies are pulled from).</summary>
     OrderLine AddLine(int orderId, int lotId, decimal unitSalePrice);
 
     /// <summary>Adds one <see cref="OrderLine"/> per lot in a single save — the batch form of

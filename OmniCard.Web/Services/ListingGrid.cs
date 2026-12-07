@@ -22,7 +22,7 @@ public static partial class ListingGrid
     /// <summary>Columns the Listings grid can group by, in menu order (the client's
     /// <c>LISTING_GROUPABLE_FIELDS</c>).</summary>
     public static readonly IReadOnlyList<string> GroupFields =
-        ["channel", "listingStatus", "setCode", "rarity", "condition", "language", "isFoil", "game", "containerName"];
+        ["channel", "listingStatus", "setCode", "rarity", "condition", "language", "isFoil", "game", "containerName", "siteName"];
 
     /// <summary>Listing-only tokens of a search: each field matches any of its included values and none
     /// of its excluded ones. An unrecognized value matches nothing (so a typo shows no rows, not all).</summary>

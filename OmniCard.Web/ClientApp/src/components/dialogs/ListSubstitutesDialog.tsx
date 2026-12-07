@@ -23,6 +23,7 @@ import {
 } from '@mui/material';
 import DoNotDisturbOnOutlinedIcon from '@mui/icons-material/DoNotDisturbOnOutlined';
 import { api } from '../../api/client';
+import { useSite } from '../../context/SiteContext';
 import { IgnoredLocationsDialog } from './IgnoredLocationsDialog';
 import { useFormatters } from '../../i18n/format';
 import { LanguageChip, languageName } from '../../lib/cardLanguages';
@@ -51,9 +52,10 @@ export function ListSubstitutesDialog({
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
+  const { siteId } = useSite();
   const found = useQuery({
-    queryKey: ['list-substitutes', list.id],
-    queryFn: () => api.listSubstitutes(list.id),
+    queryKey: ['list-substitutes', list.id, siteId ?? null],
+    queryFn: () => api.listSubstitutes(list.id, siteId),
     enabled: open,
     refetchOnMount: 'always',
     gcTime: 0,
@@ -79,6 +81,7 @@ export function ListSubstitutesDialog({
             const [itemId, lotId] = key.split(':').map(Number);
             return { itemId, lotId, quantity };
           }),
+        siteId,
       ),
     onSuccess: () => {
       onApplied();

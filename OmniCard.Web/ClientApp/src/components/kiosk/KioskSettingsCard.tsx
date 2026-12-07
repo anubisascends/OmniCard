@@ -14,6 +14,7 @@ import {
   List,
   ListItem,
   ListItemText,
+  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -26,9 +27,13 @@ import { api } from '../../api/client';
 import type { KioskDeviceDto, KioskSettingsDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { LocationPickerDialog } from '../dialogs/LocationPickerDialog';
+import { SelectField } from '../SelectField';
+import { useSite } from '../../context/SiteContext';
 
 /** Settings ▸ Kiosk (admin only): whether kiosks are open, which locations customers browse, the idle
- *  timeout, prices, the welcome text — and the enrolled kiosk devices, which can be revoked. */
+ *  timeout, prices, the welcome text — and the enrolled kiosk devices, which can be revoked. With several
+ *  sites each device stands in one site (its customers browse that site's kiosk locations) and may be
+ *  allowed to search the other sites too. */
 export function KioskSettingsCard() {
   const { t } = useTranslation();
   const fmt = useFormatters();
@@ -36,6 +41,7 @@ export function KioskSettingsCard() {
   const settings = useQuery({ queryKey: ['kiosk-settings'], queryFn: api.kioskSettings });
   const locations = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations() });
   const devices = useQuery({ queryKey: ['kiosk-devices'], queryFn: api.kioskDevices });
+  const { sites, multiSite } = useSite();
   const [draft, setDraft] = useState<KioskSettingsDto | null>(null);
   const [pickOpen, setPickOpen] = useState(false);
   const [revoking, setRevoking] = useState<KioskDeviceDto | null>(null);
@@ -62,14 +68,22 @@ export function KioskSettingsCard() {
     mutationFn: api.kioskDeviceDelete,
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['kiosk-devices'] }),
   });
+  const updateDevice = useMutation({
+    mutationFn: (v: { id: number; siteId: number; searchOtherSites: boolean }) =>
+      api.kioskDeviceUpdate(v.id, { siteId: v.siteId, searchOtherSites: v.searchOtherSites }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['kiosk-devices'] }),
+  });
 
   if (settings.isLoading || !draft) return <CircularProgress />;
   if (settings.isError) return <Alert severity="error">{(settings.error as Error).message}</Alert>;
 
   const kioskUrl = `${window.location.origin}/kiosk`;
   const dirty = JSON.stringify(draft) !== JSON.stringify(settings.data);
-  const locationName = (id: number) =>
-    locations.data?.find((l) => l.id === id)?.name ?? t('kiosk.settings.unknownLocation', { id });
+  const locationName = (id: number) => {
+    const location = locations.data?.find((l) => l.id === id);
+    if (!location) return t('kiosk.settings.unknownLocation', { id });
+    return multiSite && location.siteName ? `${location.name} · ${location.siteName}` : location.name;
+  };
   const update = (patch: Partial<KioskSettingsDto>) => {
     save.reset();
     setDraft({ ...draft, ...patch });
@@ -172,6 +186,12 @@ export function KioskSettingsCard() {
         <Typography variant="h6" gutterBottom>
           {t('kiosk.settings.devices')}
         </Typography>
+        {multiSite && (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            {t('kiosk.settings.devicesSitesHelp')}
+          </Typography>
+        )}
+        {updateDevice.isError && <Alert severity="error">{(updateDevice.error as Error).message}</Alert>}
         {(devices.data ?? []).length === 0 ? (
           <Typography variant="body2" color="text.secondary">
             {t('kiosk.settings.noDevices')}
@@ -210,6 +230,36 @@ export function KioskSettingsCard() {
                       .join(' · ')}
                   />
                 </ListItem>
+                {multiSite && !d.revoked && (
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems={{ sm: 'center' }} sx={{ pb: 1.5 }}>
+                    <SelectField
+                      size="small"
+                      label={t('kiosk.settings.deviceSite')}
+                      value={d.siteId}
+                      disabled={updateDevice.isPending}
+                      onChange={(e) =>
+                        updateDevice.mutate({ id: d.id, siteId: Number(e.target.value), searchOtherSites: d.searchOtherSites })
+                      }
+                      sx={{ minWidth: 200 }}
+                    >
+                      {sites.map((s) => (
+                        <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
+                      ))}
+                    </SelectField>
+                    <FormControlLabel
+                      control={
+                        <Switch
+                          checked={d.searchOtherSites}
+                          disabled={updateDevice.isPending}
+                          onChange={(e) =>
+                            updateDevice.mutate({ id: d.id, siteId: d.siteId, searchOtherSites: e.target.checked })
+                          }
+                        />
+                      }
+                      label={t('kiosk.settings.searchOtherSites')}
+                    />
+                  </Stack>
+                )}
               </Box>
             ))}
           </List>

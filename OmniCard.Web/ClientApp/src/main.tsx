@@ -6,6 +6,7 @@ import { CssBaseline, ThemeProvider, useMediaQuery } from '@mui/material';
 import { App } from './App';
 import { AuthGate } from './context/AuthGate';
 import { GameProvider } from './context/GameContext';
+import { SiteProvider } from './context/SiteContext';
 import { buildTheme } from './theme';
 import './i18n';
 
@@ -23,9 +24,11 @@ function Root() {
       <QueryClientProvider client={queryClient}>
         <AuthGate>
           <GameProvider>
-            <BrowserRouter basename="/app">
-              <App />
-            </BrowserRouter>
+            <SiteProvider>
+              <BrowserRouter basename="/app">
+                <App />
+              </BrowserRouter>
+            </SiteProvider>
           </GameProvider>
         </AuthGate>
       </QueryClientProvider>

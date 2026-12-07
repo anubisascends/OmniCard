@@ -14,7 +14,7 @@ export interface ValueOption {
 const STALE = 5 * 60 * 1000;
 
 /**
- * The values a field suggests — sets, tags, languages, location names, a game's catalog values or the
+ * The values a field suggests — sets, tags, languages, location and site names, a game's catalog values or the
  * field's fixed choices. Shared by the builder's value box and the search box's own autocomplete, so both
  * offer the same list. Each source is only fetched for the kind that needs it (pass `enabled: false` to
  * fetch nothing).
@@ -47,6 +47,7 @@ export function useValueOptions(
     enabled: kind === 'location',
     staleTime: STALE,
   });
+  const sites = useQuery({ queryKey: ['sites'], queryFn: api.sites, enabled: kind === 'site', staleTime: STALE });
   const wantsSuggestions =
     !!kind &&
     !!field &&
@@ -77,11 +78,13 @@ export function useValueOptions(
         return [...new Set((locations.data ?? []).map((l) => l.name))]
           .sort((a, b) => a.localeCompare(b))
           .map((n) => ({ value: n, label: n }));
+      case 'site':
+        return (sites.data ?? []).map((s) => ({ value: s.name, label: s.name }));
       default: {
         const fromServer = suggestions.data ?? [];
         const fixed = field?.choices ?? [];
         return plain([...new Set([...fixed, ...fromServer])]);
       }
     }
-  }, [kind, sets.data, tags.data, languages.data, locations.data, suggestions.data, field, game, t]);
+  }, [kind, sets.data, tags.data, languages.data, locations.data, sites.data, suggestions.data, field, game, t]);
 }

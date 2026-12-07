@@ -41,6 +41,7 @@ import UnfoldMoreIcon from '@mui/icons-material/UnfoldMore';
 import { api, type ListingFields } from '../../api/client';
 import type { CardGroupDto, ListingRowDto } from '../../api/types';
 import { useGame } from '../../context/GameContext';
+import { useSite } from '../../context/SiteContext';
 import { useFormatters } from '../../i18n/format';
 import { LanguageChip, languageName } from '../../lib/cardLanguages';
 import { orderColumns, PAGE_SIZES } from '../../lib/savedViews';
@@ -69,6 +70,7 @@ export const LISTING_GROUPABLE_FIELDS = [
   'isFoil',
   'game',
   'containerName',
+  'siteName',
 ] as const;
 
 /** A grid row: a listing, or (when grouped) a group header dressed as an empty listing with a negative id. */
@@ -214,6 +216,9 @@ export function ListingsTab() {
   const fmt = useFormatters();
   const qc = useQueryClient();
   const { game } = useGame();
+  // Listings follow the top-bar site (a listing is at its copy's site); the Site column and grouping
+  // only appear when there are several sites.
+  const { siteId, multiSite } = useSite();
   const sv = useSavedViews({ page: 'Listings' });
   const view = sv.state;
   const [search, setSearch] = useState(view.q);
@@ -222,7 +227,9 @@ export function ListingsTab() {
 
   const { pageSize, sort, dir } = view;
   const [page, setPage] = useState(0);
-  const groupFields: string[] = LISTING_GROUPABLE_FIELDS.filter((f) => f !== 'game' || !game);
+  const groupFields: string[] = LISTING_GROUPABLE_FIELDS.filter(
+    (f) => (f !== 'game' || !game) && (f !== 'siteName' || multiSite),
+  );
   const groupColumns = (view.groupColumns ?? []).filter((f) => groupFields.includes(f));
   const grouped = groupColumns.length > 0;
   const groupKey = groupColumns.join(',');
@@ -243,15 +250,16 @@ export function ListingsTab() {
 
   // A new scope, sort or page size starts over on page 1 with nothing selected; a new grouping opens
   // every group again.
-  useEffect(() => setPage(0), [game, view.q, sort, dir, pageSize, groupKey]);
-  useEffect(() => setSelected(new Map()), [game, view.q, groupKey]);
-  useEffect(() => setCollapse(ALL_EXPANDED), [game, groupKey]);
+  useEffect(() => setPage(0), [game, siteId, view.q, sort, dir, pageSize, groupKey]);
+  useEffect(() => setSelected(new Map()), [game, siteId, view.q, groupKey]);
+  useEffect(() => setCollapse(ALL_EXPANDED), [game, siteId, groupKey]);
 
   const query = useQuery({
-    queryKey: ['listings', 'search', game ?? null, view.q, page, pageSize, sort, dir, groupKey, collapse],
+    queryKey: ['listings', 'search', game ?? null, siteId ?? null, view.q, page, pageSize, sort, dir, groupKey, collapse],
     queryFn: () =>
       api.listingSearch({
         game,
+        siteId,
         q: view.q,
         skip: page * pageSize,
         take: pageSize,
@@ -416,6 +424,9 @@ export function ListingsTab() {
     },
     { field: 'isFoil', headerName: t('common.labels.foil'), width: 50, type: 'boolean' },
     { field: 'containerName', headerName: t('common.labels.location'), flex: 1, minWidth: 100 },
+    ...(multiSite
+      ? [{ field: 'siteName', headerName: t('locations.sites.column'), width: 110, sortable: false } satisfies GridColDef<Row>]
+      : []),
     {
       field: 'channel',
       headerName: t('common.labels.channel'),
@@ -581,7 +592,7 @@ export function ListingsTab() {
   return (
     <Stack spacing={1}>
       <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-        <Button variant="outlined" startIcon={<DownloadIcon />} component="a" href={api.pickListPdfUrl(game)}>
+        <Button variant="outlined" startIcon={<DownloadIcon />} component="a" href={api.pickListPdfUrl(game, siteId)}>
           {t('sales.listings.pickListPdf')}
         </Button>
         <Tooltip describeChild title={t('sales.listings.markAllPickedTooltip')}>

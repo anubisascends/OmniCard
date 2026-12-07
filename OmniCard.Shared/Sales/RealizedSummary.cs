@@ -7,4 +7,5 @@ public record RealizedSummary(
     IReadOnlyList<RealizedLine> ByGame,
     decimal TotalFees = 0m,
     decimal TotalShippingCost = 0m,
-    decimal TotalShippingCharged = 0m);
+    decimal TotalShippingCharged = 0m,
+    IReadOnlyList<RealizedLine>? BySite = null);

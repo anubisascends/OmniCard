@@ -89,7 +89,7 @@ In the **To buy** grid, a grey **+N** next to the count means you have N more co
 
 ### What counts as owned
 
-A copy counts as owned only when it's the same printing and the same finish (foil or not), in a site you can see. A copy of the same printing in another language also counts, unless the list is set to one language. Copies that are listed for sale, sitting in an ignored location, flagged missing, or traded away don't count.
+A copy counts as owned only when it's the same printing and the same finish (foil or not), in a site you can see. With more than one site, only copies at the site chosen in the site selector at the top count; choose **All Sites** to count every site you can see. The pick list, exports, **Use other printings you own** and **Put cards away** follow the same choice, so you only pull cards from the building you're in. A copy of the same printing in another language also counts, unless the list is set to one language. Copies that are listed for sale, sitting in an ignored location, flagged missing, or traded away don't count.
 
 ### Value totals
 

@@ -147,12 +147,12 @@ public sealed class ListsController(
 
     [HttpGet("{id:int}/items")]
     [RequirePermission(Permissions.ListsView)]
-    public ActionResult<IReadOnlyList<CardListItemDto>> Items(int id)
+    public ActionResult<IReadOnlyList<CardListItemDto>> Items(int id, [FromQuery] int? siteId = null)
     {
         var list = FindList(id);
         if (list is null)
             return new List<CardListItemDto>();
-        return BuildItemDtos(list, lists.GetItems(id));
+        return BuildItemDtos(list, lists.GetItems(id), siteId);
     }
 
     /// <summary>Re-fetch the list's deck (the stored source URL, or <c>Url</c> when given) and return what
@@ -161,7 +161,7 @@ public sealed class ListsController(
     /// copies the collection already covers (forced language and readable sites apply).</summary>
     [HttpPost("{id:int}/update-preview")]
     [RequirePermission(Permissions.ListsEdit)]
-    public async Task<ActionResult<ListUpdatePreviewDto>> PreviewUpdate(int id, [FromBody] ListUpdatePreviewRequest request)
+    public async Task<ActionResult<ListUpdatePreviewDto>> PreviewUpdate(int id, [FromBody] ListUpdatePreviewRequest request, [FromQuery] int? siteId = null)
     {
         var list = FindList(id);
         if (list is null)
@@ -187,7 +187,7 @@ public sealed class ListsController(
                 Id = -(n + 1), GameCardId = r.GameCardId, CardName = r.CardName, SetCode = r.SetCode,
                 CollectorNumber = r.CollectorNumber, IsFoil = r.IsFoil, Quantity = r.NewQuantity,
             }).ToList();
-            foreach (var plan in planner.Plan(list.Game, hypothetical, siteAccess?.Current.ReadableSiteIds, language: list.Language))
+            foreach (var plan in planner.Plan(list.Game, hypothetical, Sites(siteId), language: list.Language))
                 ownedByCard[plan.Item.GameCardId] = plan.OwnedQuantity;
         }
 
@@ -225,12 +225,12 @@ public sealed class ListsController(
     /// user approves stand-ins via <see cref="ApplySubstitutes"/>.</summary>
     [HttpPost("{id:int}/substitutes")]
     [RequirePermission(Permissions.ListsView)]
-    public ActionResult<IReadOnlyList<ListItemSubstitutesDto>> FindSubstitutes(int id)
+    public ActionResult<IReadOnlyList<ListItemSubstitutesDto>> FindSubstitutes(int id, [FromQuery] int? siteId = null)
     {
         var list = FindList(id);
         if (list is null)
             return NotFound();
-        var found = planner.FindSubstitutes(list.Game, lists.GetItems(id), siteAccess?.Current.ReadableSiteIds, list.Language);
+        var found = planner.FindSubstitutes(list.Game, lists.GetItems(id), Sites(siteId), list.Language);
         var images = ImagesFor(list.Game, found.SelectMany(f => f.Candidates).Select(c => c.GameCardId));
         return found.Select(f => new ListItemSubstitutesDto(
             f.Item.Id, f.Item.CardName, f.Item.SetCode, f.Item.CollectorNumber, f.Item.IsFoil, f.MissingQuantity,
@@ -246,7 +246,7 @@ public sealed class ListsController(
     /// can't read, in a location ignored for lists, or listed for sale is rejected.</summary>
     [HttpPost("{id:int}/substitutes/apply")]
     [RequirePermission(Permissions.ListsEdit)]
-    public IActionResult ApplySubstitutes(int id, [FromBody] ListSubstitutionsApplyRequest request)
+    public IActionResult ApplySubstitutes(int id, [FromBody] ListSubstitutionsApplyRequest request, [FromQuery] int? siteId = null)
     {
         var list = FindList(id);
         if (list is null)
@@ -255,7 +255,7 @@ public sealed class ListsController(
         if (subs.Count == 0)
             return BadRequest(new { error = "Choose at least one card to use" });
 
-        var offered = planner.FindSubstitutes(list.Game, lists.GetItems(id), siteAccess?.Current.ReadableSiteIds, list.Language)
+        var offered = planner.FindSubstitutes(list.Game, lists.GetItems(id), Sites(siteId), list.Language)
             .SelectMany(f => f.Candidates.Where(c => c.IgnoredReason is null).Select(c => (f.Item.Id, c.LotId)))
             .ToHashSet();
         if (subs.Any(s => !offered.Contains((s.ItemId, s.LotId))))
@@ -268,7 +268,7 @@ public sealed class ListsController(
     /// frozen printing on the list — it never creates a lot or otherwise touches the collection.</summary>
     [HttpPost("{id:int}/items")]
     [RequirePermission(Permissions.ListsEdit)]
-    public ActionResult<CardListItemDto> AddItem(int id, [FromBody] AddListItemRequest request)
+    public ActionResult<CardListItemDto> AddItem(int id, [FromBody] AddListItemRequest request, [FromQuery] int? siteId = null)
     {
         if (string.IsNullOrWhiteSpace(request.GameCardId))
             return BadRequest(new { error = "A card is required" });
@@ -288,7 +288,7 @@ public sealed class ListsController(
         };
         var item = lists.AddPrinting(id, match, request.IsFoil, request.IsFoil ? request.FoilType : null,
             Math.Max(1, request.Quantity), ListItemSource.Manual);
-        return BuildItemDtos(list, [item])[0];
+        return BuildItemDtos(list, [item], siteId)[0];
     }
 
     /// <summary>Add a card the user already owns to the list by referencing an existing inventory lot.
@@ -297,7 +297,7 @@ public sealed class ListsController(
     [HttpPost("{id:int}/items/from-collection")]
     [RequirePermission(Permissions.ListsEdit)]
     [RequireSiteAccess(SiteAccessLevel.Read, Lots = "LotId")]
-    public ActionResult<CardListItemDto> AddItemFromCollection(int id, [FromBody] AddListItemFromCollectionRequest request)
+    public ActionResult<CardListItemDto> AddItemFromCollection(int id, [FromBody] AddListItemFromCollectionRequest request, [FromQuery] int? siteId = null)
     {
         if (request.LotId <= 0)
             return BadRequest(new { error = "A collection card is required" });
@@ -306,7 +306,7 @@ public sealed class ListsController(
             return NotFound();
 
         var item = lists.AddOwnedLot(id, request.LotId, Math.Max(1, request.Quantity));
-        return BuildItemDtos(list, [item])[0];
+        return BuildItemDtos(list, [item], siteId)[0];
     }
 
     [HttpDelete("items/{itemId:int}")]
@@ -338,9 +338,9 @@ public sealed class ListsController(
     /// <summary>Printable copy of the whole list (quantities, owned counts, prices, totals).</summary>
     [HttpGet("{id:int}/print.pdf")]
     [RequirePermission(Permissions.ListsView)]
-    public IActionResult PrintPdf(int id)
+    public IActionResult PrintPdf(int id, [FromQuery] int? siteId = null)
     {
-        if (PlanList(id) is not var (list, plan))
+        if (PlanList(id, siteId) is not var (list, plan))
             return NotFound();
         var lines = plan.Select(p => new ListPrintLine(p.Item.CardName, p.Item.SetCode, p.Item.CollectorNumber,
             p.Item.IsFoil, p.Item.Quantity, p.OwnedQuantity, p.Item.IsUnpriced ? null : p.Item.AddedMarketPrice)).ToList();
@@ -352,9 +352,9 @@ public sealed class ListsController(
     /// section/page/slot order, each with a tick-box.</summary>
     [HttpGet("{id:int}/pick-list.pdf")]
     [RequirePermission(Permissions.ListsView)]
-    public IActionResult PickListPdf(int id)
+    public IActionResult PickListPdf(int id, [FromQuery] int? siteId = null)
     {
-        if (PlanList(id) is not var (list, plan))
+        if (PlanList(id, siteId) is not var (list, plan))
             return NotFound();
         var result = ListFulfillmentPlanner.ToCheckResult(list.Name, plan);
         var bytes = TempFile.Produce(".pdf", path => printExporter.ExportPullList(result, path, "Pick List"));
@@ -364,9 +364,9 @@ public sealed class ListsController(
     /// <summary>Printable buy list: the copies the collection doesn't cover, with prices and a tick-box.</summary>
     [HttpGet("{id:int}/buy-list.pdf")]
     [RequirePermission(Permissions.ListsView)]
-    public IActionResult BuyListPdf(int id)
+    public IActionResult BuyListPdf(int id, [FromQuery] int? siteId = null)
     {
-        if (PlanList(id) is not var (list, plan))
+        if (PlanList(id, siteId) is not var (list, plan))
             return NotFound();
         var result = ListFulfillmentPlanner.ToCheckResult(list.Name, plan);
         var bytes = TempFile.Produce(".pdf", path => printExporter.ExportMissingList(result, path, "Buy List"));
@@ -378,7 +378,7 @@ public sealed class ListsController(
     /// collection doesn't cover) or <c>owned</c>, split exactly like the pick / buy lists.</summary>
     [HttpGet("{id:int}/export")]
     [RequirePermission(Permissions.ListsView)]
-    public IActionResult Export(int id, [FromQuery] string? scope, [FromQuery] string? format)
+    public IActionResult Export(int id, [FromQuery] string? scope, [FromQuery] string? format, [FromQuery] int? siteId = null)
     {
         ListExportScope? parsedScope = scope?.ToLowerInvariant() switch
         {
@@ -392,7 +392,7 @@ public sealed class ListsController(
         var csv = string.Equals(format, "csv", StringComparison.OrdinalIgnoreCase);
         if (!csv && !string.IsNullOrEmpty(format) && !string.Equals(format, "text", StringComparison.OrdinalIgnoreCase))
             return BadRequest(new { error = $"Unknown format '{format}'" });
-        if (PlanList(id) is not var (list, plan))
+        if (PlanList(id, siteId) is not var (list, plan))
             return NotFound();
 
         var lines = ListExportFormatter.Lines(plan, exportScope);
@@ -416,7 +416,7 @@ public sealed class ListsController(
     [HttpPost("{id:int}/fulfill")]
     [RequirePermission(Permissions.ListsCommit)]
     [RequireSiteAccess(SiteAccessLevel.Write, Location = "MoveToContainerId,AddToContainerId")]
-    public ActionResult<FulfillListResultDto> Fulfill(int id, [FromBody] FulfillListRequest request)
+    public ActionResult<FulfillListResultDto> Fulfill(int id, [FromBody] FulfillListRequest request, [FromQuery] int? siteId = null)
     {
         var moveTo = request.MoveToContainerId is > 0 ? request.MoveToContainerId : null;
         var addTo = request.AddToContainerId is > 0 ? request.AddToContainerId : null;
@@ -431,7 +431,7 @@ public sealed class ListsController(
         if (items.Count == 0)
             return BadRequest(new { error = "The list is empty" });
 
-        var plan = planner.Plan(list.Game, items, siteAccess?.Current.ReadableSiteIds, moveTo, list.Language);
+        var plan = planner.Plan(list.Game, items, Sites(siteId), moveTo, list.Language);
         var picks = moveTo is null ? [] : plan.SelectMany(p => p.Picks).ToList();
         var toAdd = addTo is null ? [] : plan.Where(p => p.MissingQuantity > 0).ToList();
 
@@ -509,14 +509,18 @@ public sealed class ListsController(
         return new FulfillListResultDto(moved, added, remaining, listDeleted, ruleTagged);
     }
 
-    /// <summary>The list and its owned/missing split over the sites the user can read; null when the list
-    /// doesn't exist.</summary>
-    private (CardList List, IReadOnlyList<ListItemPlan> Plan)? PlanList(int id)
+    /// <summary>The sites a list's owned copies are looked for in: those the user can read, narrowed to
+    /// <paramref name="siteId"/> (the site picked in the top bar) when given.</summary>
+    private IReadOnlyCollection<int>? Sites(int? siteId) => siteAccess?.Current.ScopeTo(siteId);
+
+    /// <summary>The list and its owned/missing split over the sites the user can read (narrowed to
+    /// <paramref name="siteId"/>); null when the list doesn't exist.</summary>
+    private (CardList List, IReadOnlyList<ListItemPlan> Plan)? PlanList(int id, int? siteId)
     {
         var list = FindList(id);
         if (list is null)
             return null;
-        return (list, planner.Plan(list.Game, lists.GetItems(id), siteAccess?.Current.ReadableSiteIds, language: list.Language));
+        return (list, planner.Plan(list.Game, lists.GetItems(id), Sites(siteId), language: list.Language));
     }
 
     /// <summary>No <c>GetList(id)</c> on the service — scan the (few) games to find the owning list.</summary>
@@ -545,12 +549,12 @@ public sealed class ListsController(
     /// <summary>Maps list items to DTOs, enriching each with how many copies the collection already covers
     /// (exact printing in the list's language over readable sites, the same split fulfillment uses) and its
     /// best display art (local cache → catalog CDN) for hover previews.</summary>
-    private List<CardListItemDto> BuildItemDtos(CardList list, IReadOnlyList<CardListItem> items)
+    private List<CardListItemDto> BuildItemDtos(CardList list, IReadOnlyList<CardListItem> items, int? siteId = null)
     {
         if (items.Count == 0)
             return [];
 
-        var planByItem = planner.Plan(list.Game, items, siteAccess?.Current.ReadableSiteIds, language: list.Language)
+        var planByItem = planner.Plan(list.Game, items, Sites(siteId), language: list.Language)
             .ToDictionary(p => p.Item.Id);
         var images = ImagesFor(list.Game, items.Select(i => i.GameCardId));
         // Each printing's catalog language, so the page can flag rows not printed in the list's language.
