@@ -40,7 +40,7 @@ dotnet publish OmniCard.Web/OmniCard.Web.csproj -c Release -r win-x64 --self-con
 
 See **`OmniCard.Web/README.md`** for the full deployment/operations guide (SQL Server setup, data migration, config keys, eBay, artwork).
 
-CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` on `windows-latest` (with coverage) and on `ubuntu-24.04` (with the distro's `libtesseract5`/`liblept5` and fonts) for every push to `master` and every PR. Releases (`.github/workflows/release.yml`) build the SPA, publish a framework-dependent win-x64 web build, and attach the IIS zip to the GitHub Release. `Dockerfile` + `docker-compose.yml` package the app for Linux (see README ▸ Docker / Linux).
+CI (`.github/workflows/ci.yml`) runs `dotnet build` + `dotnet test` on `windows-latest` (with coverage) and on `ubuntu-24.04` (with the distro's `libtesseract5`/`liblept5` and fonts) for every push to `master` and every PR. Releases (`.github/workflows/release.yml`) build the SPA, publish a framework-dependent win-x64 web build, and attach it to the GitHub Release as `OmniCard-Web-v{VERSION}-win-x64.zip` (one zip for IIS or the Windows service via its `install-service.ps1`). `Dockerfile` + `docker-compose.yml` package the app for Linux (see README ▸ Docker / Linux).
 
 Requires the .NET 10 SDK, Node 18+ (SPA), SQL Server 2019+ (unified store + catalogs). Runs on Windows and Linux (target framework `net10.0`). On Linux, OCR uses the distribution's Tesseract (mapped by `OmniCard.Imaging/TesseractNativeSetup.cs`) and QuestPDF needs system fonts. Gotcha: `dotnet run` spawns `OmniCard.Web.exe` that lingers and locks DLLs — `taskkill //F //IM OmniCard.Web.exe` before rebuilding.
 

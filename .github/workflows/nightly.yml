@@ -134,7 +134,7 @@ jobs:
           npm ci
           npm run build
 
-      # --- Web app: framework-dependent package for IIS (same flags as the tagged Release). ---
+      # --- Web app: framework-dependent win-x64 package for IIS or a Windows service (same flags as the tagged Release). ---
       - name: Publish web app
         run: >
           dotnet publish OmniCard.Web/OmniCard.Web.csproj -c Release -r win-x64
@@ -146,7 +146,7 @@ jobs:
         shell: bash
         run: |
           ROOT="$PWD"
-          ARTIFACT="OmniCard-Web-v${{ needs.check.outputs.version }}-iis.zip"
+          ARTIFACT="OmniCard-Web-v${{ needs.check.outputs.version }}-win-x64.zip"
           rm -f publish-web/*.pdb
           cd publish-web
           7z a -tzip "$ROOT/$ARTIFACT" ./*
