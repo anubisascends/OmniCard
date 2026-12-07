@@ -569,7 +569,7 @@ public static class ScryfallCardFilter
         Expression Like(string prop, string pattern) => Expression.AndAlso(
             Expression.NotEqual(Expression.Property(p, prop), Expression.Constant(null, typeof(string))),
             Expression.Call(LikeMethod, Expression.Property(null, typeof(EF), nameof(EF.Functions)),
-                Expression.Property(p, prop), Expression.Constant(pattern)));
+                Expression.Property(p, prop), QueryValue.Of(pattern)));
 
         Expression Substr(string prop) => Like(prop, $"%{f.Value}%");
 
@@ -598,12 +598,12 @@ public static class ScryfallCardFilter
             case "artist": return f.Op == ComparisonOp.NotEqual ? null : Substr("Artist");
             case "watermark": return f.Op == ComparisonOp.NotEqual ? null : Substr("Watermark");
             case "cn": return f.Op is ComparisonOp.Contains or ComparisonOp.Exact
-                            ? Expression.Equal(Expression.Property(p, "CollectorNumber"), Expression.Constant(f.Value))
+                            ? Expression.Equal(Expression.Property(p, "CollectorNumber"), QueryValue.Of(f.Value))
                             : null;
             case "cmc":
                 if (!double.TryParse(f.Value, NumberStyles.Float, CultureInfo.InvariantCulture, out var mv)) return null;
                 var cmc = Expression.Property(p, "Cmc");
-                var k = Expression.Constant(mv);
+                var k = QueryValue.Of(mv, cmc.Type);
                 return f.Op switch
                 {
                     ComparisonOp.LessThan => Expression.LessThan(cmc, k),

@@ -2189,9 +2189,14 @@ public sealed class ScryfallService : IScryfallService, ICardGameService, ILowPr
                 using var ms = new MemoryStream(png);
                 var hash = _hashService.ComputeHash(ms);
 
-                await context.Database.ExecuteSqlRawAsync(
-                    "INSERT OR REPLACE INTO SetSymbolHashes (SetCode, ImageHash) VALUES ({0}, {1})",
-                    setCode, (long)hash);
+                // An EF upsert rather than SQLite's INSERT OR REPLACE, which SQL Server rejects (every
+                // symbol hash used to fail there and nothing was stored).
+                var row = await context.SetSymbolHashes.FindAsync([setCode], ct);
+                if (row is null)
+                    context.SetSymbolHashes.Add(new SetSymbolHash { SetCode = setCode, ImageHash = hash });
+                else
+                    row.ImageHash = hash;
+                await context.SaveChangesAsync(ct);
                 computed++;
             }
             catch (Exception ex)

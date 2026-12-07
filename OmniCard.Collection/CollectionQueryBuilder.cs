@@ -251,13 +251,15 @@ public static class CollectionQueryBuilder
             nameof(DbFunctionsExtensions.Like),
             [typeof(DbFunctions), typeof(string), typeof(string)])!;
 
+    /// <summary>A LIKE whose pattern goes to SQL as a parameter (<see cref="QueryValue"/>), so searches reuse
+    /// their plans instead of each one compiling a new ad-hoc statement.</summary>
     private static LinqExpression CallLike(LinqExpression property, string pattern)
     {
         return LinqExpression.Call(
             LikeMethod,
             LinqExpression.Property(null, typeof(EF), nameof(EF.Functions)),
             property,
-            LinqExpression.Constant(pattern));
+            QueryValue.Of(pattern));
     }
 
     private static LinqExpression BuildFilterExpression(System.Linq.Expressions.ParameterExpression param, FilterNode node, OmniCardDbContext context,
@@ -422,8 +424,8 @@ public static class CollectionQueryBuilder
         var prop = LinqExpression.Property(param, nameof(CollectionCard.Number));
         return op switch
         {
-            ComparisonOp.NotEqual => LinqExpression.NotEqual(prop, LinqExpression.Constant(value)),
-            _ => LinqExpression.Equal(prop, LinqExpression.Constant(value)),
+            ComparisonOp.NotEqual => LinqExpression.NotEqual(prop, QueryValue.Of(value)),
+            _ => LinqExpression.Equal(prop, QueryValue.Of(value)),
         };
     }
 
@@ -444,7 +446,7 @@ public static class CollectionQueryBuilder
     {
         var prop = LinqExpression.Property(param, nameof(CollectionCard.Language));
         var code = CardLanguages.Normalize(value) ?? value.Trim().ToLowerInvariant();
-        var equal = LinqExpression.Equal(prop, LinqExpression.Constant(code));
+        var equal = LinqExpression.Equal(prop, QueryValue.Of<string?>(code));
         return op == ComparisonOp.NotEqual ? LinqExpression.Not(equal) : equal;
     }
 
@@ -634,10 +636,10 @@ public static class CollectionQueryBuilder
         var (from, until) = SearchValueRanges.DateBounds(op, start, end);
         LinqExpression inside = LinqExpression.Constant(true);
         if (from is { } f)
-            inside = LinqExpression.GreaterThanOrEqual(date, LinqExpression.Constant(f));
+            inside = LinqExpression.GreaterThanOrEqual(date, QueryValue.Of(f, date.Type));
         if (until is { } u)
         {
-            var below = LinqExpression.LessThan(date, LinqExpression.Constant(u));
+            var below = LinqExpression.LessThan(date, QueryValue.Of(u, date.Type));
             inside = from is null ? below : LinqExpression.AndAlso(inside, below);
         }
         return op == ComparisonOp.NotEqual ? LinqExpression.Not(inside) : inside;

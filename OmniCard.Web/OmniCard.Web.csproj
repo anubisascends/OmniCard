@@ -12,6 +12,12 @@
     <CopyDebugSymbolFilesFromPackages>false</CopyDebugSymbolFilesFromPackages>
     <CopyDocumentationFilesFromPackages>false</CopyDocumentationFilesFromPackages>
     <UserSecretsId>c87c86f9-0e91-4aad-abf0-87b5add7062c</UserSecretsId>
+    <!-- Workstation GC, not ASP.NET Core's default Server GC. Server GC keeps one heap (and its headroom)
+         per core and returns memory lazily — built for high-throughput servers, it left the service near
+         900 MB on a small LAN box. A handful of users don't need that throughput; workstation (concurrent)
+         GC keeps the process far smaller. Can be overridden per server with DOTNET_gcServer=1. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
   </PropertyGroup>
 
   <!-- Strip native debug symbols from the publish output. The property above doesn't catch these
