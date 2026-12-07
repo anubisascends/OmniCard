@@ -56,9 +56,12 @@ public sealed class IntakeService(
                 ?? throw new IntakeException($"Unknown game '{line.Item.Game}'"));
 
         var (market, low) = LookupPrices(lines, games);
+        // Bought cards go to the intake location, so its site's want list applies (with the global one).
+        var site = settings.LocationId is int intakeLocation ? buyList.SiteOfLocation(intakeLocation) : null;
         // A card left out claims no wanted copies, so a later copy of it can take them.
         var allocations = buyList.Allocate(lines.Select((l, i) => new BuyListCandidate(
-            games[i], l.Item.Name, l.Item.GameCardId, l.Item.IsFoil, l.Excluded == true ? 0 : Math.Max(1, l.Item.Quantity))).ToList());
+            games[i], l.Item.Name, l.Item.GameCardId, l.Item.IsFoil, l.Excluded == true ? 0 : Math.Max(1, l.Item.Quantity),
+            site)).ToList());
         var priced = new List<PricedLine>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
         {
@@ -190,7 +193,7 @@ public sealed class IntakeService(
         };
 
         var parts = bought.SelectMany(SplitForBuyList).ToList();
-        var setAside = bought.Select(l => l.Game).Distinct().ToDictionary(g => g, buyList.SetAsideLocation);
+        var setAside = bought.Select(l => l.Game).Distinct().ToDictionary(g => g, g => buyList.SetAsideLocation(g, location.SiteId));
         var targets = parts.Select(p => SetAsideTarget(p, setAside, canWriteLocation)).ToList();
 
         var recordLines = parts.Select((part, i) =>

@@ -1520,6 +1520,9 @@ function DetailPanel({
               {t('buyList.scan.detailTitle', { count: item.buyList.wantedQuantity })} ·{' '}
               {t(`buyList.priority.${item.buyList.priority}`)}
             </Typography>
+            {item.buyList.siteName && (
+              <Typography variant="body2">{t('buyList.scan.wantedAt', { site: item.buyList.siteName })}</Typography>
+            )}
             {item.buyList.note && (
               <Typography variant="body2" sx={{ whiteSpace: 'pre-line' }}>
                 {item.buyList.note}
@@ -2802,10 +2805,19 @@ export function ScanPage({
   // --- Buy List: flag the cards on the game's list, checked by identity so a hand-corrected card counts.
   // The server decides which copies are really wanted when the cards are committed or bought. ---
   const buyListInFlight = useRef(new Set<string>());
+  // Where the cards will go decides which site's own list applies; changing it checks them again.
+  const buyListLocation = intake || containerId === '' ? undefined : containerId;
+  const buyListSig = useCallback(
+    (it: ScanItem) => {
+      const sig = buyListSignature(it, game);
+      return sig === null ? null : `${sig}@${buyListLocation ?? ''}`;
+    },
+    [game, buyListLocation],
+  );
   useEffect(() => {
     if (auditMode) return;
     const pending = items.flatMap((it) => {
-      const sig = buyListSignature(it, game);
+      const sig = buyListSig(it);
       return sig !== null && sig !== it.buyListSig && !buyListInFlight.current.has(`${it.key}|${sig}`) ? [{ it, sig }] : [];
     });
     if (pending.length === 0) return;
@@ -2820,7 +2832,7 @@ export function ScanPage({
           setItems((prev) =>
             prev.map((it) => {
               const sig = sigs.get(it.key);
-              if (sig === undefined || buyListSignature(it, game) !== sig) return it;
+              if (sig === undefined || buyListSig(it) !== sig) return it;
               return { ...it, buyList: hits.get(it.key), buyListSig: sig };
             }),
           );
@@ -2828,6 +2840,7 @@ export function ScanPage({
           .scanBuyList(
             game,
             chunk.map(({ it }) => toRuleItem(it)),
+            buyListLocation,
           )
           .then((res) => settle(new Map(res.map((r) => [r.key, r.hit]))))
           .catch((e) => {
@@ -2838,7 +2851,7 @@ export function ScanPage({
       }
     }, 300);
     return () => window.clearTimeout(handle);
-  }, [items, game, auditMode]);
+  }, [items, game, auditMode, buyListSig, buyListLocation]);
   const buyListCount = useMemo(() => items.filter((it) => it.buyList).length, [items]);
   // Nothing left to show: don't leave the list filtered down to nothing.
   useEffect(() => {

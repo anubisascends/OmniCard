@@ -12,7 +12,8 @@ namespace OmniCard.Web.Services;
 /// unique names, the default site can't be deleted or re-permissioned (everyone always sees it), and
 /// a deleted site's locations are moved to another site rather than orphaned.
 /// </summary>
-public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, SiteAccessService access)
+public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, SiteAccessService access,
+    OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -93,9 +94,26 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
                 $"This site's locations can't move: {string.Join(" ", clashes.Select(c => c.Error))} " +
                 "Rename them first, or move them to another site.");
         db.SiteAccessGrants.RemoveRange(db.SiteAccessGrants.Where(g => g.SiteId == id));
+        // The site's own want list joins the target site's.
+        foreach (var entry in db.BuyListEntries.Where(e => e.SiteId == id))
+            entry.SiteId = targetId;
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();
+
+        // Its set-aside locations moved with the locations: the target keeps its own where it has one.
+        if (buyListSettings is not null)
+        {
+            var settings = buyListSettings.Get();
+            if (settings.SiteSetAsideLocationIds.Remove(id, out var moved))
+            {
+                if (!settings.SiteSetAsideLocationIds.TryGetValue(targetId, out var target))
+                    settings.SiteSetAsideLocationIds[targetId] = target = [];
+                foreach (var (game, locationId) in moved)
+                    target.TryAdd(game, locationId);
+                buyListSettings.Save(settings);
+            }
+        }
         return true;
     }
 

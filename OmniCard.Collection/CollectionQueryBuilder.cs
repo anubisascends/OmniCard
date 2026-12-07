@@ -167,6 +167,7 @@ public static class CollectionQueryBuilder
             var entries = context.BuyListEntries.AsNoTracking().Where(e => e.WantedQuantity > 0).ToList();
             foreach (var card in loaded)
                 card.OnBuyList = entries.Any(e => e.Game == card.Game
+                    && BuyListMatcher.AppliesAt(e, card.Container?.SiteId ?? Shared.Sites.Site.DefaultSiteId)
                     && BuyListMatcher.Matches(e, card.Name, card.GameCardId, card.IsFoil));
         }
 
@@ -610,9 +611,11 @@ public static class CollectionQueryBuilder
     private static LinqExpression BuildBuyListExpression(System.Linq.Expressions.ParameterExpression param, OmniCardDbContext context)
     {
         var entries = context.BuyListEntries.AsNoTracking();
+        // BuyListMatcher.AppliesAt + Matches: a site's entry only marks copies in that site (no location = default).
         System.Linq.Expressions.Expression<Func<CollectionCard, bool>> onList = c => entries.Any(e =>
             e.WantedQuantity > 0
             && e.Game == c.Game
+            && (e.SiteId == null || e.SiteId == (c.Container == null ? Shared.Sites.Site.DefaultSiteId : c.Container.SiteId))
             && (e.Foil == null || e.Foil == c.IsFoil)
             && (e.GameCardId == c.GameCardId
                 || (!e.PinPrinting

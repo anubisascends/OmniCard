@@ -120,6 +120,9 @@ namespace OmniCard.Web.Migrations
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
 
+                    b.Property<int?>("SiteId")
+                        .HasColumnType("int");
+
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
 
@@ -127,6 +130,8 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
 
                     b.HasIndex("Game", "WantedQuantity");
 
@@ -2367,6 +2372,14 @@ namespace OmniCard.Web.Migrations
                         .HasForeignKey("ContainerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.BuyList.BuyListEntry", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Dashboard.DashboardLayout", b =>

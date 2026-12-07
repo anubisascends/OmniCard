@@ -74,8 +74,9 @@ export type AddCardTarget =
   /** A list line: an owned copy is referenced (moved only when the list is put away), a catalog printing
    * is recorded as wholly new. `language` is the list's forced card language, which the search starts on. */
   | { kind: 'list'; listId: number; language?: string | null }
-  /** A card the owner wants: the picked printing, or any printing of it, on its game's Buy List. */
-  | { kind: 'buyList' };
+  /** A card the owner wants: the picked printing, or any printing of it, on its game's Buy List — the global
+   * list, or the site's own when `siteId` is set (`siteName` for the title). */
+  | { kind: 'buyList'; siteId?: number; siteName?: string };
 
 /** How to take one add back: delete the new lot, or take the added copies off a (possibly merged) list line. */
 type Undo =
@@ -658,6 +659,7 @@ export function AddCardDialog({
           case 'buyList': {
             const entry = await api.buyListCreate({
               game,
+              siteId: target.siteId ?? null,
               name: s.name,
               gameCardId: s.gameCardId,
               setCode: s.setCode,
@@ -929,7 +931,8 @@ export function AddCardDialog({
       <DialogTitle>
         {target.kind === 'location' && t('dialogs.addCard.title', { location: target.locationName })}
         {target.kind === 'list' && t('dialogs.addToList.title')}
-        {target.kind === 'buyList' && t('buyList.add.title')}
+        {target.kind === 'buyList' &&
+          (target.siteName ? t('buyList.add.titleSite', { site: target.siteName }) : t('buyList.add.title'))}
         {target.kind === 'pocket' && (
           <>
             {t('dialogs.addToSlot.title')}

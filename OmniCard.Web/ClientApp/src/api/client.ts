@@ -969,11 +969,13 @@ export const api = {
   intakeDetail: (id: number) => request<IntakeDetailDto>(`/api/intake/${id}`),
 
   // Inventory (sealed)
-  inventoryProducts: (game?: string, category?: string) =>
-    request<ProductDto[]>(`/api/inventory/products${qs({ game, category })}`),
-  inventoryValuation: () => request<InventoryValuationDto>('/api/inventory/valuation'),
-  inventoryLots: (productId: number) =>
-    request<InventoryLotDto[]>(`/api/inventory/products/${productId}/lots`),
+  // Reads count only sites the user can read; `siteId` narrows to one (a product held only elsewhere is left out).
+  inventoryProducts: (game?: string, category?: string, siteId?: number) =>
+    request<ProductDto[]>(`/api/inventory/products${qs({ game, category, siteId })}`),
+  inventoryValuation: (siteId?: number) =>
+    request<InventoryValuationDto>(`/api/inventory/valuation${qs({ siteId })}`),
+  inventoryLots: (productId: number, siteId?: number) =>
+    request<InventoryLotDto[]>(`/api/inventory/products/${productId}/lots${qs({ siteId })}`),
   inventoryProductCreate: (body: ProductFields) =>
     request<ProductDto>('/api/inventory/products', { method: 'POST', body: JSON.stringify(body) }),
   inventoryProductUpdate: (id: number, body: ProductFields) =>
@@ -1319,10 +1321,12 @@ export const api = {
       body: JSON.stringify({ containerId, game, items }),
     }),
   /** Which scanned, not-yet-saved cards of one game are on its Buy List. */
-  scanBuyList: (game: string, items: ScanTagRuleItem[]) =>
+  /** `locationId` is where they'll go, so its site's own list applies (with the global one); without it
+   * every site's list flags. */
+  scanBuyList: (game: string, items: ScanTagRuleItem[], locationId?: number) =>
     request<ScanBuyListResultDto[]>('/api/scan/buy-list', {
       method: 'POST',
-      body: JSON.stringify({ game, items }),
+      body: JSON.stringify({ game, items, locationId }),
     }),
   /** The enabled tag rules' tags for scanned, not-yet-saved cards of one game. */
   scanTagRules: (game: string, items: ScanTagRuleItem[]) =>
@@ -1447,15 +1451,17 @@ export const api = {
   scanZipCancel: (id: string) =>
     request<void>(`/api/scan/batches/zip/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   // Tag rules (admin only).
-  buyList: (game: string | undefined, fulfilled: boolean) =>
-    request<BuyListPageDto>(`/api/buy-list${qs({ game, fulfilled })}`),
+  /** The global list plus readable sites' lists; `siteId` shows only that site's beside the global one. */
+  buyList: (game: string | undefined, fulfilled: boolean, siteId?: number) =>
+    request<BuyListPageDto>(`/api/buy-list${qs({ game, fulfilled, siteId })}`),
   buyListCreate: (body: BuyListEntryCreateRequest) =>
     request<BuyListEntryDto>('/api/buy-list', { method: 'POST', body: JSON.stringify(body) }),
   buyListUpdate: (id: number, body: BuyListEntryUpdateRequest) =>
     request<BuyListEntryDto>(`/api/buy-list/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   buyListDelete: (id: number) => request<void>(`/api/buy-list/${id}`, { method: 'DELETE' }),
-  buyListSetAside: (game: string, locationId: number | null) =>
-    request<void>('/api/buy-list/set-aside', { method: 'PUT', body: JSON.stringify({ game, locationId }) }),
+  /** A site's set-aside location for a game (the location's own site), or clears `siteId`'s. */
+  buyListSetAside: (game: string, locationId: number | null, siteId?: number) =>
+    request<void>('/api/buy-list/set-aside', { method: 'PUT', body: JSON.stringify({ game, locationId, siteId }) }),
 
   tagRules: (game?: string) => request<TagRuleDto[]>(`/api/tag-rules${qs({ game })}`),
   tagRuleCreate: (body: TagRuleInput) =>

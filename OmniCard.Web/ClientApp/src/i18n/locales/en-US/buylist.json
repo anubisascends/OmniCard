@@ -2,8 +2,9 @@
   "buyList": {
     "title": "Buy List",
     "intro": "Cards the collection's owner wants to buy. They're flagged when they turn up in a scan or an intake, and customers can see them on the kiosk.",
-    "introAdmin": "Cards the collection's owner wants to buy. They're flagged when they turn up in a scan or an intake, and customers can see them on the kiosk. Each game has its own list.",
+    "introAdmin": "Cards the collection's owner wants to buy. They're flagged when they turn up in a scan or an intake, and customers can see them on the kiosk. Each game has a global list for every site, and each site can have its own list too.",
     "addCard": "Add card",
+    "addCardToSite": "Add card to {{site}}",
     "findInCollection": "Find in collection",
     "search": "Search the Buy List",
     "tabs": {
@@ -15,13 +16,17 @@
     "noMatches": "No cards match that search.",
     "setAside": {
       "label": "Set-aside location",
+      "labelSite": "Set-aside location at {{site}}",
       "none": "None: keep them with the rest",
       "help": "Wanted copies of this game go here when they're added from a scan or bought in an intake, instead of the location they would normally go to.",
       "current": "Wanted copies go to {{location}}.",
-      "pickGame": "Choose a game in the top bar to set where its wanted copies go."
+      "pickGame": "Choose a game in the top bar to set where its wanted copies go.",
+      "pickSite": "Each site has its own set-aside location. Choose a site in the top bar to set where wanted copies go there."
     },
     "row": {
       "anyPrinting": "Any printing",
+      "global": "All sites",
+      "siteTooltip": "Wanted at this site only",
       "wanted": "Want {{count}}",
       "acquired": "{{count}} acquired",
       "owned": "{{count}} in collection",
@@ -30,6 +35,9 @@
     },
     "edit": {
       "title": "Edit {{name}}",
+      "list": "List",
+      "listGlobal": "All sites (global list)",
+      "listHelp": "A site's list only flags and counts cards at that site.",
       "wanted": "Copies wanted",
       "wantedHelp": "0 moves it to Fulfilled.",
       "printing": "Printing",
@@ -55,6 +63,7 @@
     },
     "add": {
       "title": "Add to the Buy List",
+      "titleSite": "Add to the Buy List for {{site}}",
       "button": "Add to Buy List",
       "addedSoFar_one": "{{count}} card added",
       "addedSoFar_other": "{{count}} cards added"
@@ -71,6 +80,7 @@
       "wantedGrail_other": "Buy List Grail: want {{count}}"
     },
     "scan": {
+      "wantedAt": "On the Buy List for {{site}}.",
       "banner_one": "{{count}} Buy List card in this scan. Don't pass it up.",
       "banner_other": "{{count}} Buy List cards in this scan. Don't pass them up.",
       "showOnly": "Show only these",

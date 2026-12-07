@@ -1200,6 +1200,10 @@ public sealed record InventoryLotDto
     public int Quantity { get; init; }
     public decimal? UnitCost { get; init; }
     public int? LocationId { get; init; }
+    /// <summary>Name of the lot's location (null when it has none). Filled by the Inventory lots read.</summary>
+    public string? LocationName { get; init; }
+    /// <summary>Name of the lot's site (no location = the default site). Filled by the Inventory lots read.</summary>
+    public string? SiteName { get; init; }
     public string? Source { get; init; }
     public string? AcquisitionDate { get; init; }
 }
@@ -2419,6 +2423,9 @@ public sealed record ScanTagRulesRequest
 {
     public string Game { get; init; } = "";
     public IReadOnlyList<ScanTagRuleItem> Items { get; init; } = [];
+    /// <summary>Buy List flag only: the location the cards will go to, so its site's want list applies
+    /// (null = not chosen yet: every site's list flags).</summary>
+    public int? LocationId { get; init; }
 }
 
 /// <summary>The rule tags for one scanned card (empty when no rule matches).</summary>
@@ -2444,6 +2451,9 @@ public sealed record BuyListEntryDto
 {
     public int Id { get; init; }
     public string Game { get; init; } = "";
+    /// <summary>The site whose want list this is; null = the global list.</summary>
+    public int? SiteId { get; init; }
+    public string? SiteName { get; init; }
     public string Name { get; init; } = "";
     public string GameCardId { get; init; } = "";
     public string? SetCode { get; init; }
@@ -2468,6 +2478,8 @@ public sealed record BuyListEntryDto
 public sealed record BuyListEntryCreateRequest
 {
     public string Game { get; init; } = "";
+    /// <summary>The site whose want list it goes on; null = the global list.</summary>
+    public int? SiteId { get; init; }
     public string Name { get; init; } = "";
     public string GameCardId { get; init; } = "";
     public string? SetCode { get; init; }
@@ -2485,6 +2497,8 @@ public sealed record BuyListEntryCreateRequest
 /// on the active list.</summary>
 public sealed record BuyListEntryUpdateRequest
 {
+    /// <summary>The site whose want list it's on; null = the global list.</summary>
+    public int? SiteId { get; init; }
     public bool PinPrinting { get; init; }
     public bool? Foil { get; init; }
     public int WantedQuantity { get; init; } = 1;
@@ -2493,7 +2507,7 @@ public sealed record BuyListEntryUpdateRequest
 }
 
 /// <summary>The Buy List page: entries (all games when none was asked for) plus the asked-for game's
-/// set-aside location.</summary>
+/// set-aside location in the asked-for site (the default site when none was).</summary>
 public sealed record BuyListPageDto
 {
     public IReadOnlyList<BuyListEntryDto> Items { get; init; } = [];
@@ -2503,8 +2517,10 @@ public sealed record BuyListPageDto
     public string? SetAsideLocationName { get; init; }
 }
 
-/// <summary>Choose where a game's wanted copies are set aside; null = they stay with the rest.</summary>
-public sealed record BuyListSetAsideRequest(string Game, int? LocationId);
+/// <summary>Choose where a game's wanted copies coming into a site are set aside; a null location = they stay
+/// with the rest. The site is the location's own; <see cref="SiteId"/> says which site to clear (default site
+/// when null).</summary>
+public sealed record BuyListSetAsideRequest(string Game, int? LocationId, int? SiteId = null);
 
 /// <summary>Why a card is flagged: the best matching entry, and the copies wanted across every match.</summary>
 public sealed record BuyListHitDto
@@ -2516,6 +2532,8 @@ public sealed record BuyListHitDto
     public string? Note { get; init; }
     /// <summary>Where wanted copies go when committed; null = no set-aside location.</summary>
     public string? SetAsideLocationName { get; init; }
+    /// <summary>The best matching entry's site; null = it's on the global list.</summary>
+    public string? SiteName { get; init; }
 }
 
 /// <summary>A scanned card that's on the Buy List. <see cref="Key"/> echoes the client's item id.</summary>

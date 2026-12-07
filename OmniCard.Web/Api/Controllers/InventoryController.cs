@@ -4,51 +4,81 @@ using OmniCard.Api.Contracts;
 using OmniCard.Data;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Security;
+using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
+using OmniCard.Web.Services;
 
 namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>Sealed-product inventory: products (non-single), their lots, and total valuation.</summary>
 public sealed class InventoryController(
     IInventoryService inventory,
-    IDbContextFactory<OmniCardDbContext> dbFactory) : ApiControllerBase
+    IDbContextFactory<OmniCardDbContext> dbFactory,
+    RequestSiteAccess siteAccess) : ApiControllerBase
 {
     /// <summary>Products, optionally filtered by game/category. Singles are excluded by default
-    /// (they live in the Collection); pass <c>category=Single</c> to include them.</summary>
+    /// (they live in the Collection); pass <c>category=Single</c> to include them. Quantities count lots in
+    /// sites the user can read (<paramref name="siteId"/> narrows to one); a product whose lots are all in
+    /// other sites is left out.</summary>
     [HttpGet("products")]
     [RequirePermission(Permissions.InventoryView)]
     public ActionResult<IReadOnlyList<ProductDto>> Products(
-        [FromQuery] string? game, [FromQuery] string? category)
-    {
-        var g = LocationsController.ParseGame(game);
-        var cat = ParseCategory(category);
-        var products = inventory.GetProducts(g, cat);
-        if (cat is null)
-            products = products.Where(p => p.Category != ProductCategory.Single).ToList();
+        [FromQuery] string? game, [FromQuery] string? category, [FromQuery] int? siteId = null) =>
+        inventory.GetProductsWithQuantity(LocationsController.ParseGame(game), ParseCategory(category),
+                siteAccess.Current.ScopeTo(siteId))
+            .Select(x => DtoMapping.ToDto(x.Product, x.Quantity))
+            .ToList();
 
-        // Total owned quantity per product, in one grouped query.
-        var ids = products.Select(p => p.Id).ToList();
-        using var ctx = dbFactory.CreateDbContext();
-        var qtyByProduct = ctx.Lots.AsNoTracking()
-            .Where(l => ids.Contains(l.ProductId))
-            .GroupBy(l => l.ProductId)
-            .Select(gr => new { ProductId = gr.Key, Qty = gr.Sum(l => l.Quantity) })
-            .ToDictionary(x => x.ProductId, x => x.Qty);
-
-        return products.Select(p => DtoMapping.ToDto(p, qtyByProduct.GetValueOrDefault(p.Id))).ToList();
-    }
-
+    /// <summary>A product's lots in readable sites (<paramref name="siteId"/> narrows to one), each with its
+    /// location and site name.</summary>
     [HttpGet("products/{id:int}/lots")]
     [RequirePermission(Permissions.InventoryView)]
-    public ActionResult<IReadOnlyList<InventoryLotDto>> Lots(int id) =>
-        inventory.GetLots(id).Select(DtoMapping.ToDto).ToList();
+    public ActionResult<IReadOnlyList<InventoryLotDto>> Lots(int id, [FromQuery] int? siteId = null)
+    {
+        var lots = inventory.GetLots(id, siteAccess.Current.ScopeTo(siteId));
+        using var ctx = dbFactory.CreateDbContext();
+        var locationIds = lots.Where(l => l.LocationId != null).Select(l => l.LocationId!.Value).Distinct().ToList();
+        var locations = ctx.StorageContainers.AsNoTracking()
+            .Where(c => locationIds.Contains(c.Id))
+            .ToDictionary(c => c.Id, c => new { c.Name, c.SiteId });
+        var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+        return lots.Select(l =>
+        {
+            var location = l.LocationId is int lid ? locations.GetValueOrDefault(lid) : null;
+            return DtoMapping.ToDto(l) with
+            {
+                LocationName = location?.Name,
+                SiteName = siteNames.GetValueOrDefault(location?.SiteId ?? Site.DefaultSiteId),
+            };
+        }).ToList();
+    }
 
+    /// <summary>Units, cost and market value of the lots in readable sites (<paramref name="siteId"/> narrows
+    /// to one).</summary>
     [HttpGet("valuation")]
     [RequirePermission(Permissions.InventoryView)]
     public ActionResult<InventoryValuationDto> Valuation(
-        [FromQuery] string? game, [FromQuery] string? category) =>
-        DtoMapping.ToDto(inventory.GetValuation(LocationsController.ParseGame(game), ParseCategory(category)));
+        [FromQuery] string? game, [FromQuery] string? category, [FromQuery] int? siteId = null) =>
+        DtoMapping.ToDto(inventory.GetValuation(LocationsController.ParseGame(game), ParseCategory(category),
+            siteAccess.Current.ScopeTo(siteId)));
+
+    /// <summary>The sites holding a product's lots (a lot with no location is in the default site).</summary>
+    private IReadOnlyList<int> SitesOfProduct(int productId)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var lotIds = ctx.Lots.AsNoTracking().Where(l => l.ProductId == productId).Select(l => l.Id).ToList();
+        return siteAccess.SitesOfLots(lotIds);
+    }
+
+    /// <summary>A product the user can't see: it has lots, and every one is in a site they can't read. A
+    /// product with no lots is shared by every site.</summary>
+    private bool IsHidden(int productId)
+    {
+        if (siteAccess.Current.IsUnrestricted) return false;
+        var sites = SitesOfProduct(productId);
+        return sites.Count > 0 && !sites.Any(siteAccess.Current.CanRead);
+    }
 
     // --- writes ---
 
@@ -87,6 +117,9 @@ public sealed class InventoryController(
             return BadRequest(new { error = $"Unknown game '{request.Game}'" });
         var category = ParseCategory(request.Category) ?? ProductCategory.Box;
 
+        if (IsHidden(id))
+            return NotFound();
+
         // Load-then-patch so the SQL Server RowVersion concurrency token is honored.
         using var ctx = dbFactory.CreateDbContext();
         var existing = ctx.Products.FirstOrDefault(p => p.Id == id);
@@ -106,20 +139,28 @@ public sealed class InventoryController(
         return NoContent();
     }
 
+    /// <summary>Deletes the product and every lot of it, so the user needs write access to every site
+    /// holding one.</summary>
     [HttpDelete("products/{id:int}")]
     [RequirePermission(Permissions.InventoryDelete)]
     public IActionResult DeleteProduct(int id)
     {
+        if (!siteAccess.Current.IsUnrestricted
+            && RequireSiteAccessAttribute.Check(siteAccess.Current, SitesOfProduct(id), SiteAccessLevel.Write) is { } denied)
+            return IsHidden(id) ? NotFound() : denied;
         inventory.DeleteProduct(id);
         return NoContent();
     }
 
     [HttpPost("products/{id:int}/lots")]
     [RequirePermission(Permissions.InventoryCreate)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "LocationId")]
     public ActionResult<InventoryLotDto> AddLot(int id, [FromBody] LotUpsertRequest request)
     {
         if (request.Quantity <= 0)
             return BadRequest(new { error = "Quantity must be at least 1" });
+        if (IsHidden(id))
+            return NotFound();
 
         using (var ctx = dbFactory.CreateDbContext())
         {
@@ -133,6 +174,7 @@ public sealed class InventoryController(
 
     [HttpPut("lots/{id:int}")]
     [RequirePermission(Permissions.InventoryEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Lots = "id", Location = "LocationId")]
     public IActionResult UpdateLot(int id, [FromBody] LotUpsertRequest request)
     {
         if (request.Quantity <= 0)
@@ -153,6 +195,7 @@ public sealed class InventoryController(
 
     [HttpDelete("lots/{id:int}")]
     [RequirePermission(Permissions.InventoryDelete)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Lots = "id")]
     public IActionResult DeleteLot(int id)
     {
         inventory.DeleteLot(id);

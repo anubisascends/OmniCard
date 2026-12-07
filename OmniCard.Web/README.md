@@ -733,20 +733,26 @@ House, and Partner's account doesn't see the children's own site.
   create/rename/delete locations in it, put lists away into it).
 - **Site selector (top bar):** next to the game selector once a user can see more than one site —
   *All Sites* (every site you can read, the default), then *Default*, then the other sites. Remembered
-  per user (user preference `site`). The Collection (list, grouping, Site column), Sets (owned counts)
-  and Locations pages follow it; the Dashboard doesn't. The search language has `site:` (site name;
+  per user (user preference `site`). The Collection (list, grouping, Site column), Sets (owned counts),
+  Locations, Inventory (sealed products, valuation, lots) and Buy List pages follow it; the Dashboard
+  doesn't. The search language has `site:` (site name;
   `site="…"` exact) too. View-only locations show a lock and their actions are hidden. Locations can be created in, or moved to (*⋮ ▸ Move to site…*), any site you can
   write to.
 - **Enforcement** is server-side: collection search/export, set checklists, location lists, binders,
-  decklist checks, lists, trades and scan/import commits only see readable sites (an unreadable location/card answers
-  **404**), and writes need write access to every site involved (**403** otherwise) —
-  `RequireSiteAccessAttribute` + `RequestSiteAccess` → `SiteAccessService`. Sales listings/orders and
-  sealed-product inventory are **not** site-scoped (gate them with section permissions); the Listings
-  grid only blanks the location name of a copy in a site the user can't read.
+  decklist checks, lists, trades, sealed-product inventory and scan/import commits only see readable
+  sites (an unreadable location/card/lot answers **404**), and writes need write access to every site
+  involved (**403** otherwise) — `RequireSiteAccessAttribute` + `RequestSiteAccess` → `SiteAccessService`.
+  A sealed product with no lots stays visible to everyone; one whose lots are all in unreadable sites is
+  hidden. Sales listings/orders are **not** site-scoped yet (gate them with section permissions); the
+  Listings grid only blanks the location name of a copy in a site the user can't read.
 - API: `GET /api/sites` (the caller's visible sites + access level); admin-only `POST/PUT/DELETE
   /api/sites[/{id}]` (`DELETE ?moveToSiteId=`), `GET/PUT /api/sites/{id}/grants`;
   `PUT /api/locations/{id}/site`; `siteId` query param on `GET /api/locations`, `GET /api/collection`,
-  `GET /api/sets/owned`, `GET /api/sets/{game}/{set}[/wantlist.pdf]` and `GET /api/export/collection`; `siteId` on `POST /api/locations`.
+  `GET /api/sets/owned`, `GET /api/sets/{game}/{set}[/wantlist.pdf]`, `GET /api/export/collection`,
+  `GET /api/inventory/products`, `GET /api/inventory/valuation`, `GET /api/inventory/products/{id}/lots`
+  and `GET /api/buy-list`; `siteId` on `POST /api/locations`.
+- Deleting a site moves its locations, its Buy List entries and its Buy List set-aside settings to the
+  chosen site.
 
 ## Box lanes + merging locations
 
@@ -979,21 +985,30 @@ One list per game of the cards the collection's owner wants to buy (`BuyListEntr
 page at `/buy-list`). Everyone can read it; `POST`/`PUT`/`DELETE /api/buy-list` and
 `PUT /api/buy-list/set-aside` are admin-only.
 
+- **Global and site lists.** An entry with no `SiteId` is on the global list and wants cards at every
+  site; one with a `SiteId` wants them only at that site, and counts owned copies there only.
+  `GET /api/buy-list?siteId=` shows the global list plus that site's (default: every readable site);
+  create/update take `siteId`. When both a site entry and a global entry want a card, the site entry is
+  claimed first.
+
 - **Matching.** An entry matches any printing by name (printing details in the name are ignored), or one
   printing (`PinPrinting`), optionally one finish. The printing it was added from always matches.
-- **Flag.** The Scan and Intake pages call `POST /api/scan/buy-list`; the Intake quote carries it per line.
+- **Flag.** The Scan and Intake pages call `POST /api/scan/buy-list` (with the target `LocationId`, so only
+  the lists of that location's site flag a card); the Intake quote carries it per line.
   The intake customer view never shows it.
 - **Count-down.** Scan-page commits (`ApplyBuyList`), scan batch commits and intake buys subtract the copies
   they bring in; at 0 an entry is fulfilled. Other ways of adding cards leave the list alone.
-- **Set-aside location.** Per game, in `buy-list-settings.json` in the data directory. Wanted copies go there
-  unless the user can't write to its site.
+- **Set-aside location.** Per site and game, in `buy-list-settings.json` in the data directory
+  (`PUT /api/buy-list/set-aside` with `siteId`). Wanted copies go to the set-aside of the site they are
+  scanned or bought into, never to another site, and stay put if the user can't write to it. A
+  pre-sites setting still applies, but only to its own location's site.
 - **Buy List rate.** Optional `BuyListCashPercent`/`BuyListTradePercent` in `intake-settings.json`
   (Settings ▸ Intake).
 - **Search.** `is:buylist` on the collection and locations.
 - **Kiosk.** `GET /api/kiosk/buy-list`, switched by `ShowBuyList` in `kiosk-settings.json`. It carries no
   quantities, prices or notes.
 
-Migration: `AddBuyList`.
+Migrations: `AddBuyList`, `AddBuyListEntrySite`.
 
 ## Customer kiosk
 

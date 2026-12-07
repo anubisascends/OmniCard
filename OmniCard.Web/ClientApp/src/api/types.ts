@@ -1018,6 +1018,10 @@ export interface InventoryLotDto {
   quantity: number;
   unitCost?: number | null;
   locationId?: number | null;
+  /** The lot's location name (null when it has none). */
+  locationName?: string | null;
+  /** The lot's site name (no location = the default site). */
+  siteName?: string | null;
   source?: string | null;
   acquisitionDate?: string | null;
 }
@@ -2244,6 +2248,9 @@ export type BuyListPriority = 'Normal' | 'High' | 'Grail';
 export interface BuyListEntryDto {
   id: number;
   game: string;
+  /** The site whose want list it's on; null = the global list. */
+  siteId?: number | null;
+  siteName?: string | null;
   name: string;
   gameCardId: string;
   setCode?: string | null;
@@ -2266,6 +2273,8 @@ export interface BuyListEntryDto {
 
 export interface BuyListEntryCreateRequest {
   game: string;
+  /** The site whose want list it goes on; null = the global list. */
+  siteId?: number | null;
   name: string;
   gameCardId: string;
   setCode?: string | null;
@@ -2280,6 +2289,8 @@ export interface BuyListEntryCreateRequest {
 }
 
 export interface BuyListEntryUpdateRequest {
+  /** The site whose want list it's on; null = the global list. */
+  siteId?: number | null;
   pinPrinting: boolean;
   foil?: boolean | null;
   wantedQuantity: number;
@@ -2303,6 +2314,8 @@ export interface BuyListHitDto {
   /** Staff only: never sent to customers. */
   note?: string | null;
   setAsideLocationName?: string | null;
+  /** The best matching entry's site; null = the global list. */
+  siteName?: string | null;
 }
 
 export interface ScanBuyListResultDto {

@@ -338,7 +338,8 @@ public sealed class CardScanController(
     {
         if (LocationsController.ParseGame(request.Game) is not { } game)
             return BadRequest(new { error = $"Unknown game '{request.Game}'" });
-        return Ok(buyList.Evaluate(game, request.Items));
+        var site = request.LocationId is int locationId ? buyList.SiteOfLocation(locationId) : null;
+        return Ok(buyList.Evaluate(game, request.Items, site));
     }
 
     /// <summary>The enabled tag rules' tags for scanned cards that haven't been saved yet, so the Scan page

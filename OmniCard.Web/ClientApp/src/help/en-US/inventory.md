@@ -45,6 +45,14 @@ Click a column header to sort by it.
 
 The product list follows the game selector at the top of the app. Pick a game to see only that game's products, or choose **All Games** to see everything. The three totals always cover your whole inventory.
 
+### Filter by site
+
+You only see sealed product stored in sites you have access to. A lot with no location counts as being in the **Default** site. A product whose lots are all in sites you can't see is hidden. A product with no lots at all is shown to everyone.
+
+If you can see more than one site, the site selector at the top of the app narrows the page to one site. **Qty**, the three totals and each product's lots then count only that site. Products stored only at other sites are hidden. Choose **All Sites** to see everything you have access to.
+
+To change or delete a lot you need write access to its site. Deleting a product deletes its lots in every site, so it needs write access to all of them.
+
 ## Add a new product
 
 1. Click **New product**.
@@ -80,7 +88,7 @@ The product's **Qty** and the page totals update right away.
 
 ## Edit, move or remove a lot
 
-In the product's details panel, each lot shows its **Qty**, **Cost** and **Source**, with buttons on the right.
+In the product's details panel, each lot shows its **Qty**, **Cost**, **Location** (with its site underneath when you can see more than one) and **Source**, with buttons on the right.
 
 - **Edit a lot**: click the pencil button, change the fields and click **Save**. Lower the **Quantity** after you open or sell some units.
 - **Move a lot**: click the pencil button and pick a different **Location (optional)**. To clear it, click the **×** at the end of the box. The lot then shows as **— none —**, meaning it isn't stored anywhere in particular.

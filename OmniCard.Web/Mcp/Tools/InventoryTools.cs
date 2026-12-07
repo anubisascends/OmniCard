@@ -5,6 +5,7 @@ using OmniCard.Api.Contracts;
 using OmniCard.Data;
 using OmniCard.Shared.Inventory;
 using OmniCard.Web.Api.Mapping;
+using OmniCard.Web.Services;
 
 namespace OmniCard.Web.Mcp.Tools;
 
@@ -13,40 +14,33 @@ namespace OmniCard.Web.Mcp.Tools;
 [McpServerToolType]
 public sealed class InventoryTools(
     IInventoryService inventory,
-    IDbContextFactory<OmniCardDbContext> dbFactory)
+    SiteService sites)
 {
     [McpServerTool(Name = "list_inventory_products")]
     [Description("List sealed-product inventory (boxes, cases, packs, bundles) with total owned quantity. " +
-        "Singles live in the collection and are excluded unless category=Single is passed.")]
+        "Singles live in the collection and are excluded unless category=Single is passed. Pass 'site' to " +
+        "count only one site's stock (products held only elsewhere are left out).")]
     public IReadOnlyList<ProductDto> ListInventoryProducts(
         [Description("Optional game filter: mtg, pokemon, optcg, riftbound, yugioh, finalfantasy, cyberpunk, lorcana.")]
         string? game = null,
         [Description("Optional category: Single, Case, Box, Pack, Deck, Bundle, Other.")]
-        string? category = null)
-    {
-        var g = McpGameParsing.ParseGame(game);
-        var cat = ParseCategory(category);
-        var products = inventory.GetProducts(g, cat);
-        if (cat is null)
-            products = products.Where(p => p.Category != ProductCategory.Single).ToList();
+        string? category = null,
+        [Description("Optional site id or name (see list_sites).")]
+        string? site = null) =>
+        inventory.GetProductsWithQuantity(McpGameParsing.ParseGame(game), ParseCategory(category), Scope(site))
+            .Select(x => DtoMapping.ToDto(x.Product, x.Quantity))
+            .ToList();
 
-        var ids = products.Select(p => p.Id).ToList();
-        using var ctx = dbFactory.CreateDbContext();
-        var qtyByProduct = ctx.Lots.AsNoTracking()
-            .Where(l => ids.Contains(l.ProductId))
-            .GroupBy(l => l.ProductId)
-            .Select(gr => new { ProductId = gr.Key, Qty = gr.Sum(l => l.Quantity) })
-            .ToDictionary(x => x.ProductId, x => x.Qty);
-
-        return products.Select(p => DtoMapping.ToDto(p, qtyByProduct.GetValueOrDefault(p.Id))).ToList();
-    }
+    private IReadOnlyCollection<int>? Scope(string? site) =>
+        McpSiteParsing.ResolveSite(sites, site) is int id ? [id] : null;
 
     [McpServerTool(Name = "list_inventory_lots")]
     [Description("List the individual inventory lots (acquisitions) for one product, with quantity, " +
         "unit cost, source, and location.")]
     public IReadOnlyList<InventoryLotDto> ListInventoryLots(
-        [Description("The product id.")] int productId) =>
-        inventory.GetLots(productId).Select(DtoMapping.ToDto).ToList();
+        [Description("The product id.")] int productId,
+        [Description("Optional site id or name (see list_sites) — only lots in that site.")] string? site = null) =>
+        inventory.GetLots(productId, Scope(site)).Select(DtoMapping.ToDto).ToList();
 
     [McpServerTool(Name = "inventory_valuation")]
     [Description("Total sealed-product inventory valuation: unit count, total cost, and current market value.")]
@@ -54,8 +48,9 @@ public sealed class InventoryTools(
         [Description("Optional game filter: mtg, pokemon, optcg, riftbound, yugioh, finalfantasy, cyberpunk, lorcana.")]
         string? game = null,
         [Description("Optional category: Single, Case, Box, Pack, Deck, Bundle, Other.")]
-        string? category = null) =>
-        DtoMapping.ToDto(inventory.GetValuation(McpGameParsing.ParseGame(game), ParseCategory(category)));
+        string? category = null,
+        [Description("Optional site id or name (see list_sites) — only that site's lots.")] string? site = null) =>
+        DtoMapping.ToDto(inventory.GetValuation(McpGameParsing.ParseGame(game), ParseCategory(category), Scope(site)));
 
     private static ProductCategory? ParseCategory(string? c) =>
         Enum.TryParse<ProductCategory>(c, ignoreCase: true, out var cat) ? cat : null;

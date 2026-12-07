@@ -331,7 +331,7 @@ public sealed class LocationMergeService(
         Add("kiosk", kioskSettings.Get().LocationIds.Any(id => sourceIds.Contains(id)) ? 1 : 0);
         Add("forSale", IsSource(salesSettings.ForSaleLocationId) ? 1 : 0);
         Add("intakeLocation", IsSource(intakeSettings.Get().LocationId) ? 1 : 0);
-        foreach (var (game, id) in buyListSettings.Get().SetAsideLocationIds)
+        foreach (var (game, id) in buyListSettings.Get().AllSetAsideLocations())
             Add("buyListSetAside", IsSource(id) ? 1 : 0, game.DisplayName());
         foreach (var folder in scanFolderSettings.Get().Folders.Where(f => IsSource(f.DefaultContainerId)))
             Add("scanFolder", 1, folder.Game.DisplayName());
@@ -391,13 +391,8 @@ public sealed class LocationMergeService(
             }
 
             var buyList = buyListSettings.Get();
-            var setAsideGames = buyList.SetAsideLocationIds.Where(kv => sourceIds.Contains(kv.Value)).Select(kv => kv.Key).ToList();
-            if (setAsideGames.Count > 0)
-            {
-                foreach (var game in setAsideGames)
-                    buyList.SetAsideLocationIds[game] = keepId;
+            if (buyList.RepointLocations(sourceIds.ToList(), keepId))
                 buyListSettings.Save(buyList);
-            }
 
             var folders = scanFolderSettings.Get();
             if (folders.Folders.Any(f => IsSource(f.DefaultContainerId)))

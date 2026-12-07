@@ -42,12 +42,19 @@ other sites' data on those pages too.
   + `PopulateSiteNames`, `SearchValueKind.Site`, `CollectionGrouping` `siteName`, MCP `set_checklist` `site` arg.
   Tests: `CollectionSiteSearchTests`, `SetChecklistServiceTests` (sites), validator + parameterization cases.
 
-### Phase 2 — sealed Inventory + Buy List
+### Phase 2 — sealed Inventory + Buy List (built 2026-12-07, same branch)
 - Inventory: products/valuation/lots limited to readable sites and the picked site; per-site quantities;
   "hide products with none here". Writes (`AddLot`/`UpdateLot`/`DeleteLot`) checked with `RequireSiteAccess`.
 - Buy List: `BuyListEntry.SiteId` (migration), list = global + picked site's entries; a site list counts
   copies at that site, the global list counts every readable site. Scan/intake matching at site X uses
   global + X entries. Set-aside location per game **per site** (`buy-list-settings.json` grows a site key).
+- Built: `InventoryService.GetProductsWithQuantity/GetLots/GetValuation(..., siteIds)` via `LotSiteScope`
+  (lot-less products stay visible), `InventoryController` site checks + lot Location/Site column;
+  `BuyListEntry.SiteId` + migration `AddBuyListEntrySite`, `BuyListMatcher.AppliesAt`, site-first
+  `InMatchOrder`, `BuyListSettings.SiteSetAsideLocationIds`, `SiteOfLocation` in scan/intake commits,
+  `POST /api/scan/buy-list` takes `LocationId`, site delete moves entries. SPA: Inventory + Buy List follow
+  the picker; entry List dropdown (global/site), site chips, set-aside per picked site.
+  Tests: `InventorySiteScopeTests`, `BuyListSiteTests`.
 
 ### Phase 3 — Sales
 - Listings: filter + hide by the listed copy's site (no migration).

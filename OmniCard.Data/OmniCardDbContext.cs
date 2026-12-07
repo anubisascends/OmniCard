@@ -651,6 +651,8 @@ public class OmniCardDbContext : DbContext
             e.Property(b => b.Note).HasMaxLength(BuyListEntry.MaxNoteLength);
             e.Property(b => b.CreatedByName).HasMaxLength(256);
             e.HasIndex(b => new { b.Game, b.WantedQuantity });
+            // A site's own want list; deleting the site moves its entries first (SiteService.Delete).
+            e.HasOne<Site>().WithMany().HasForeignKey(b => b.SiteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         // Dashboard widget layouts: one per user, plus everyone's default (null user). The unfiltered
