@@ -52,6 +52,14 @@ public sealed class SiteAccess
             : _levels.Where(kv => kv.Value >= SiteAccessLevel.Read).Select(kv => kv.Key)
                 .Append(Site.DefaultSiteId).Distinct().ToList();
 
+    /// <summary>Ids of the sites this user can change, or <c>null</c> when unrestricted. Always includes
+    /// the default site.</summary>
+    public IReadOnlyCollection<int>? WritableSiteIds =>
+        IsUnrestricted
+            ? null
+            : _levels.Where(kv => kv.Value >= SiteAccessLevel.Write).Select(kv => kv.Key)
+                .Append(Site.DefaultSiteId).Distinct().ToList();
+
     /// <summary>The site-id filter for a query optionally narrowed to one site: <c>null</c> = no filter
     /// (unrestricted, all sites), an empty list = nothing visible (the requested site isn't readable),
     /// otherwise the readable sites — or just <paramref name="siteId"/> when given and readable.</summary>

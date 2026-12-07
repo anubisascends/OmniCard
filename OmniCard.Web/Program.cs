@@ -379,7 +379,10 @@ builder.Services.AddSingleton(new PermissionService(writableFactory));
 builder.Services.AddHttpContextAccessor();
 var siteAccessService = new SiteAccessService(writableFactory);
 builder.Services.AddSingleton(siteAccessService);
-builder.Services.AddSingleton(new SiteService(writableFactory, siteAccessService));
+// Deleting a site moves its per-site settings (buy-list set-aside, for-sale location) to the target site.
+builder.Services.AddSingleton(sp => new SiteService(writableFactory, siteAccessService,
+    sp.GetRequiredService<OmniCard.Shared.BuyList.IBuyListSettingsService>(),
+    sp.GetRequiredService<ISalesSettingsService>()));
 // Admin "Reset collection" (Settings ▸ Reset collection): wipes owned cards/locations, keeps sales data.
 builder.Services.AddSingleton(sp => new CollectionResetService(writableFactory,
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IScanFolderSettingsService>(),

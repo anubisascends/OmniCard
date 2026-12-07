@@ -822,7 +822,8 @@ export const api = {
   tags: () => request<{ id: number; name: string; usageCount: number }[]>('/api/tags'),
 
   // Sales
-  orders: () => request<OrderDto[]>('/api/orders'),
+  /** Orders of the readable sites, or just `siteId`'s. */
+  orders: (siteId?: number) => request<OrderDto[]>(`/api/orders${qs({ siteId })}`),
   orderLanes: () => request<WorkflowLaneDto[]>('/api/orders/lanes'),
   orderSetStatus: (id: number, status: string, stageKey?: string) =>
     request<void>(`/api/orders/${id}/status`, {
@@ -830,7 +831,7 @@ export const api = {
       body: JSON.stringify({ status, stageKey }),
     }),
   order: (id: number) => request<OrderDetailDto>(`/api/orders/${id}`),
-  orderCreate: (body: { customerId: number; channel: string; orderNumber?: string }) =>
+  orderCreate: (body: { customerId: number; channel: string; orderNumber?: string; siteId?: number }) =>
     request<OrderDto>('/api/orders', { method: 'POST', body: JSON.stringify(body) }),
   orderUpdate: (
     id: number,
@@ -843,6 +844,8 @@ export const api = {
       shippingCost: number;
       marketplaceFees: number;
       notes?: string | null;
+      /** Moves the order to another site (omit to leave it). */
+      siteId?: number;
     },
   ) => request<void>(`/api/orders/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   orderDelete: (id: number) => request<void>(`/api/orders/${id}`, { method: 'DELETE' }),
@@ -888,14 +891,14 @@ export const api = {
     form.append('channel', channel);
     return postForm<OrderImportPreviewDto>('/api/orders/import/preview', form);
   },
-  orderImportCommit: (channel: string, rows: OrderImportRowDto[]) =>
+  orderImportCommit: (channel: string, rows: OrderImportRowDto[], siteId?: number) =>
     request<{ created: number }>('/api/orders/import/commit', {
       method: 'POST',
-      body: JSON.stringify({ channel, rows }),
+      body: JSON.stringify({ channel, rows, siteId }),
     }),
-  listings: (game?: string) => request<ActiveListingDto[]>(`/api/listings${qs({ game })}`),
-  listingDetails: (game?: string) =>
-    request<ListingDetailDto[]>(`/api/listings/details${qs({ game })}`),
+  listings: (game?: string, siteId?: number) => request<ActiveListingDto[]>(`/api/listings${qs({ game, siteId })}`),
+  listingDetails: (game?: string, siteId?: number) =>
+    request<ListingDetailDto[]>(`/api/listings/details${qs({ game, siteId })}`),
   /** The Listings grid: search (collection syntax + channel:/status:), sort, group and page. */
   listingSearch: (body: ListingSearchBody) =>
     request<ListingSearchResultDto>('/api/listings/search', { method: 'POST', body: JSON.stringify(body) }),
@@ -918,10 +921,13 @@ export const api = {
   /** Update (revise) an already-published eBay listing with edited price/details. */
   ebayListingRevise: (body: ReviseEbayListingBody) =>
     request<EbayListingResultDto>('/api/listings/ebay/revise', { method: 'POST', body: JSON.stringify(body) }),
-  pickListPdfUrl: (game?: string) => `/api/listings/picklist.pdf${qs({ game })}`,
-  settings: () => request<SalesSettingsDto>('/api/settings'),
+  pickListPdfUrl: (game?: string, siteId?: number) => `/api/listings/picklist.pdf${qs({ game, siteId })}`,
+  /** Sales settings; `forSaleLocationId` is `siteId`'s for-sale location (default: the default site's). */
+  settings: (siteId?: number) => request<SalesSettingsDto>(`/api/settings${qs({ siteId })}`),
   settingsUpdate: (body: {
+    /** The for-sale location of its own site; null clears `siteId`'s. */
     forSaleLocationId: number | null;
+    siteId?: number;
     movePickedToForSaleLocation: boolean;
     orderSearchAllGames?: boolean;
   }) =>
@@ -1505,8 +1511,8 @@ export const api = {
     request<void>('/api/settings/scan-folders', { method: 'PUT', body: JSON.stringify(body) }),
 
   // Customer kiosk — staff queue (Sales ▸ Kiosk) and admin settings (Settings ▸ Kiosk)
-  kioskQueue: () => request<KioskQueueEntryDto[]>('/api/kiosk-queue'),
-  kioskQueueCount: () => request<KioskQueueCountDto>('/api/kiosk-queue/count'),
+  kioskQueue: (siteId?: number) => request<KioskQueueEntryDto[]>(`/api/kiosk-queue${qs({ siteId })}`),
+  kioskQueueCount: (siteId?: number) => request<KioskQueueCountDto>(`/api/kiosk-queue/count${qs({ siteId })}`),
   kioskClaim: (id: number) => request<void>(`/api/kiosk-queue/${id}/claim`, { method: 'POST' }),
   kioskUnclaim: (id: number) => request<void>(`/api/kiosk-queue/${id}/unclaim`, { method: 'POST' }),
   kioskRemoveHold: (id: number, holdId: number, quantity?: number) =>
@@ -1518,6 +1524,8 @@ export const api = {
   kioskSettingsUpdate: (body: KioskSettingsDto) =>
     request<KioskSettingsDto>('/api/kiosk-settings', { method: 'PUT', body: JSON.stringify(body) }),
   kioskDevices: () => request<KioskDeviceDto[]>('/api/kiosk-settings/devices'),
+  kioskDeviceUpdate: (id: number, body: { siteId: number; searchOtherSites: boolean }) =>
+    request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   kioskDeviceRevoke: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}/revoke`, { method: 'POST' }),
   kioskDeviceDelete: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'DELETE' }),
 };

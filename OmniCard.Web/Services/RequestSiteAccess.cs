@@ -57,6 +57,33 @@ public sealed class RequestSiteAccess(
             .ToList();
     }
 
+    /// <summary>The site an order belongs to, or null when the order doesn't exist.</summary>
+    public int? SiteOfOrder(int orderId)
+    {
+        using var db = factory.CreateDbContext();
+        return db.Orders.AsNoTracking().Where(o => o.Id == orderId).Select(o => (int?)o.SiteId).FirstOrDefault();
+    }
+
+    /// <summary>The site of the order an order line is on, or null when the line doesn't exist.</summary>
+    public int? SiteOfOrderLine(int lineId)
+    {
+        using var db = factory.CreateDbContext();
+        return (from l in db.OrderLines.AsNoTracking()
+                where l.Id == lineId
+                join o in db.Orders.AsNoTracking() on l.OrderId equals o.Id
+                select (int?)o.SiteId).FirstOrDefault();
+    }
+
+    /// <summary>The distinct sites the listed copies of the given listings live in. Unknown ids contribute nothing.</summary>
+    public IReadOnlyList<int> SitesOfListings(IEnumerable<int> listingIds)
+    {
+        var ids = listingIds.Distinct().ToList();
+        if (ids.Count == 0) return [];
+        using var db = factory.CreateDbContext();
+        var lotIds = db.Listings.AsNoTracking().Where(l => ids.Contains(l.Id)).Select(l => l.LotId).ToList();
+        return SitesOfLots(lotIds);
+    }
+
     public bool CanReadLocation(int containerId) =>
         Current.IsUnrestricted || SiteOfLocation(containerId) is not int site || Current.CanRead(site);
 

@@ -378,6 +378,9 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.Status).HasConversion<string>();
             e.HasIndex(o => o.CustomerId);
             e.HasIndex(o => o.Status);
+            e.Property(o => o.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(o => o.SiteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(o => o.SiteId);
         });
 
         modelBuilder.Entity<OrderLine>(e =>
@@ -564,6 +567,8 @@ public class OmniCardDbContext : DbContext
             e.Property(d => d.Id).ValueGeneratedOnAdd();
             e.Property(d => d.Name).IsRequired().HasMaxLength(KioskDevice.MaxNameLength);
             e.Property(d => d.CreatedBy).HasMaxLength(256);
+            e.Property(d => d.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<KioskSession>(e =>

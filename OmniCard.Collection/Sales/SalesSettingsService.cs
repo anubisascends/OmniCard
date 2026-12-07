@@ -25,6 +25,44 @@ public class SalesSettingsService : ISalesSettingsService
         Save(settings);
     }
 
+    public IReadOnlyDictionary<int, int> SiteForSaleLocationIds => Load().SiteForSaleLocationIds;
+
+    public void SetSiteForSaleLocation(int siteId, int? locationId)
+    {
+        var settings = Load();
+        if (locationId is int id)
+            settings.SiteForSaleLocationIds[siteId] = id;
+        else
+            settings.SiteForSaleLocationIds.Remove(siteId);
+        Save(settings);
+    }
+
+    public bool RepointForSaleLocation(int fromId, int toId)
+    {
+        var settings = Load();
+        var changed = false;
+        if (settings.ForSaleLocationId == fromId)
+        {
+            settings.ForSaleLocationId = toId;
+            changed = true;
+        }
+        foreach (var site in settings.SiteForSaleLocationIds.Where(kv => kv.Value == fromId).Select(kv => kv.Key).ToList())
+        {
+            settings.SiteForSaleLocationIds[site] = toId;
+            changed = true;
+        }
+        if (changed) Save(settings);
+        return changed;
+    }
+
+    public void MoveSiteForSaleLocation(int fromSiteId, int toSiteId)
+    {
+        var settings = Load();
+        if (!settings.SiteForSaleLocationIds.Remove(fromSiteId, out var locationId)) return;
+        settings.SiteForSaleLocationIds.TryAdd(toSiteId, locationId);
+        Save(settings);
+    }
+
     public bool MovePickedToForSaleLocation => Load().MovePickedToForSaleLocation;
 
     public void SetMovePickedToForSaleLocation(bool move)
@@ -122,6 +160,7 @@ public class SalesSettingsService : ISalesSettingsService
         // Guard against old files (or explicit nulls) lacking the phase-3 sections.
         settings.Company ??= new CompanyProfile();
         settings.Receipt ??= new ReceiptSettings();
+        settings.SiteForSaleLocationIds ??= [];
         return settings;
     }
 

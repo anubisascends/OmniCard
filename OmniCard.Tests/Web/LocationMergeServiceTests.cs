@@ -52,6 +52,13 @@ public sealed class LocationMergeServiceTests : IDisposable
         var sales = new Mock<ISalesSettingsService>();
         sales.SetupGet(s => s.ForSaleLocationId).Returns(() => _forSale);
         sales.Setup(s => s.SetForSaleLocationId(It.IsAny<int?>())).Callback<int?>(id => _forSale = id);
+        sales.Setup(s => s.RepointForSaleLocation(It.IsAny<int>(), It.IsAny<int>()))
+            .Returns<int, int>((from, to) =>
+            {
+                if (_forSale != from) return false;
+                _forSale = to;
+                return true;
+            });
         var kiosk = new Mock<IKioskSettingsService>();
         kiosk.Setup(k => k.Get()).Returns(() => _kiosk);
         var intake = new Mock<IIntakeSettingsService>();

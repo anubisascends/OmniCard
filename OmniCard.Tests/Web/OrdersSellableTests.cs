@@ -1,3 +1,5 @@
+using OmniCard.Web.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -36,7 +38,8 @@ public class OrdersSellableTests : IDisposable
         var settings = _settings.Object;
         _orders = new OrderService(factory, new ListingService(factory, settings), new FakeEbayListingService(),
             NullLogger<OrderService>.Instance);
-        _controller = new OrdersController(_orders, new CustomerService(factory), settings, null!, null!, factory);
+        _controller = new OrdersController(_orders, new CustomerService(factory), settings, null!, null!, factory,
+            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(factory), factory));
     }
 
     public void Dispose() => _conn.Dispose();

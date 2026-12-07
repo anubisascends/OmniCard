@@ -16,6 +16,7 @@ public interface IOrderCsvImportService
 
     /// <summary>Creates customers/orders for the included, non-duplicate rows under
     /// <paramref name="channel"/>. Idempotent: order numbers that already exist are skipped. Returns the
-    /// number of orders created.</summary>
-    int Commit(OrderImportPreview preview, SalesChannel channel);
+    /// number of orders created. The orders are made at <paramref name="siteId"/> (default: the default
+    /// site); each moves to the site of the first copy added to it.</summary>
+    int Commit(OrderImportPreview preview, SalesChannel channel, int? siteId = null);
 }

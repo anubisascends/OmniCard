@@ -60,7 +60,7 @@ From then on, sign in with your password. You see the same screen if an administ
 ### Top bar
 
 - **OmniCard** on the left is the app name.
-- The **site selector** appears when you can see more than one site. It narrows the Collection, Sets and Locations pages to one site. Choose **All Sites** to see every site you have access to. Your choice is remembered for your account, so it follows you to other browsers.
+- The **site selector** appears when you can see more than one site. It narrows the Collection, Sets, Locations, Inventory, Buy List and Sales pages to one site. Choose **All Sites** to see every site you have access to. Your choice is remembered for your account, so it follows you to other browsers.
 - The **game selector** filters most pages to one game. Choose **All Games** to see everything at once. Your choice is remembered in this browser.
 - The **Account** button (the person icon) opens your account menu. It shows **Signed in as** with your username, and has **My account** (change your email and password, see [Your account](help:account)) and **Sign out**. Administrators also see **Manage users**, a shortcut to user management.
 

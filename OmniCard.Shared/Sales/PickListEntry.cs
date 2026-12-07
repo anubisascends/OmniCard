@@ -12,4 +12,5 @@ public record PickListEntry(
     int? Page,
     int? Slot,
     decimal ListedPrice,
-    int Quantity);
+    int Quantity,
+    string? SiteName = null);

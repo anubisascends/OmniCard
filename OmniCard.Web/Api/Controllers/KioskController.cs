@@ -90,31 +90,34 @@ public sealed class KioskController(KioskService kiosk, IKioskSettingsService se
     [KioskDevice]
     public ActionResult<KioskSubmitResultDto> Submit() => Run(() => kiosk.Submit(Device.Id));
 
+    /// <summary>The games on show at this kiosk's site (plus other sites' with <paramref name="otherSites"/>,
+    /// when the kiosk allows it).</summary>
     [HttpGet("games")]
     [KioskDevice]
-    public ActionResult<IReadOnlyList<KioskGameDto>> Games() =>
-        settings.Get().Enabled ? kiosk.GetGames() : [];
+    public ActionResult<IReadOnlyList<KioskGameDto>> Games([FromQuery] bool otherSites = false) =>
+        settings.Get().Enabled ? kiosk.GetGames(Device.Id, otherSites) : [];
 
     [HttpGet("cards")]
     [KioskDevice]
     public ActionResult<PagedResult<KioskCardDto>> Cards(
         [FromQuery] string? game, [FromQuery] string? q, [FromQuery] string? sort,
-        [FromQuery] int skip = 0, [FromQuery] int take = 48)
+        [FromQuery] int skip = 0, [FromQuery] int take = 48, [FromQuery] bool otherSites = false)
     {
         if (!settings.Get().Enabled)
             return new PagedResult<KioskCardDto>(0, skip, take, []);
         if (LocationsController.ParseGame(game) is not { } g)
             return BadRequest(new { error = "Pick a game.", code = "bad-game" });
-        return kiosk.Search(Device.Id, g, q, sort, skip, take);
+        return kiosk.Search(Device.Id, g, q, sort, skip, take, otherSites);
     }
 
-    /// <summary>The cards the owner wants to buy, for any customer at the kiosk (no session needed).</summary>
+    /// <summary>The cards the owner wants to buy at this kiosk's site (its list plus the global one), for any
+    /// customer at the kiosk (no session needed).</summary>
     [HttpGet("buy-list")]
     [KioskDevice]
     public ActionResult<IReadOnlyList<KioskBuyListEntryDto>> BuyList()
     {
         var s = settings.Get();
-        return s.Enabled && s.ShowBuyList ? Ok(buyList.ForKiosk()) : Ok(Array.Empty<KioskBuyListEntryDto>());
+        return s.Enabled && s.ShowBuyList ? Ok(buyList.ForKiosk(Device.SiteId)) : Ok(Array.Empty<KioskBuyListEntryDto>());
     }
 
     private ActionResult<T> Run<T>(Func<T> action)

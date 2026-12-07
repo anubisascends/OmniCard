@@ -18,6 +18,16 @@ The [Sales](/sales) page has three tabs: **Orders**, **Listings** and **Customer
 > [!NOTE]
 > If you don't see **Sales** in the menu, or some buttons are missing, ask an administrator for access.
 
+### Sales at more than one site
+
+If you have more than one [site](help:locations), sales belong to sites too:
+
+- A listing belongs to the site its copy is stored in.
+- An order belongs to the site it's sold and shipped from.
+- A kiosk pick list belongs to the site of the kiosk it came from.
+
+The site selector at the top of the app narrows the **Orders**, **Listings** and **Kiosk** tabs to one site. Choose **All Sites** to see every site you have access to. You never see listings, orders or pick lists from sites you don't have access to. Sites you can only view show their sales, but you can't change them.
+
 ## List cards for sale
 
 You list cards from wherever you view them, not from the Sales page.
@@ -64,7 +74,8 @@ The **Listings** tab shows every active listing in a grid that works like the [C
 | **Game** | The card's game. Shown only when **All Games** is selected. |
 | **Set**, **No.**, **Rarity** | The printing |
 | **Cond**, **Lang**, **Foil** | The copy's condition, language and finish |
-| **Location** | Where the copy is stored. Blank if it's in a site you can't see. |
+| **Location** | Where the copy is stored |
+| **Site** | The site the copy is in. Shown only when you can see more than one site. |
 | **Channel** | Manual, TCGplayer or eBay |
 | **Status** | **Listed** (waiting to be pulled) or **Picked** (pulled for sale) |
 | **Qty** | How many copies are listed |
@@ -118,7 +129,7 @@ Click a row to edit the listing. Right-click a row and choose **View on TCGplaye
 
 Picking means pulling listed cards from storage so they're ready to sell. When you mark a listing picked, its status changes to **Picked**. If your for-sale location is turned on, the card also moves to that location, so OmniCard always knows where it is.
 
-1. On the **Listings** tab, click **Pick list (PDF)** to download a printable list of the cards to pull and where each one is stored. The list follows the game selector at the top of the app.
+1. On the **Listings** tab, click **Pick list (PDF)** to download a printable list of the cards to pull and where each one is stored. The list follows the game selector and the site selector at the top of the app. When it covers more than one site, each location starts with its site.
 2. Pull the cards.
 3. Click the check mark on each listing you pulled, or click **Mark all picked (N)** to mark every listed card at once. If you've searched or filtered the grid, **Mark all picked (N)** marks only the listings that match.
 
@@ -128,7 +139,7 @@ If picking fails because no for-sale location is set, an error appears with a li
 
 These options are on the **Administration** page, **Sales** tab:
 
-- **For-sale location**: the location picked cards move to. Click **Change** to pick one, or **Clear** to remove it.
+- **For-sale location**: the location picked cards move to. Click **Change** to pick one, or **Clear** to remove it. Each site has its own for-sale location, and picked cards move to the one at their own site, never to another site. With more than one site, choose a site in the site selector first. The box is then labeled **For-sale location at** and the site's name. If a picked card's site has no for-sale location, picking stops and names that site.
 - **Move picked cards to the for-sale location**: when on, marking a listing picked moves the card to the for-sale location. When off, picking only changes the status and the card stays where it is.
 - **Order card search covers all games**: when on, the add-card search in an order finds listed cards of every game, whatever the game selector is set to. This applies to everyone who edits orders. When off, the search only finds cards of the selected game.
 
@@ -161,7 +172,11 @@ Each lane's dot and the colored stripe on its order cards help you scan the boar
 1. Click **New order**.
 2. Choose a **Customer**. If the buyer isn't listed yet, add them on the **Customers** tab first.
 3. Choose the **Channel** and optionally enter an **Order # (optional)**, such as a marketplace order number.
-4. Click **Create**. The order's details panel opens so you can add cards.
+4. If you have more than one site, choose the **Site** the order is sold at. It starts at the site chosen in the site selector, or **Default**. Only sites you can change are offered.
+5. Click **Create**. The order's details panel opens so you can add cards.
+
+> [!NOTE]
+> An order with no cards yet moves to the site of the first card you add, because that's where its cards come from.
 
 ### Add cards to an order
 
@@ -169,7 +184,7 @@ Each lane's dot and the colored stripe on its order cards help you scan the boar
 2. Each result shows the card's name, set, collector number and condition, plus a price box that starts at the listed price. Change the price if needed. When a listing has more than one copy, the result shows how many are still available.
 3. Click **+** to add the card. Each click adds one copy.
 
-Copies already on another open order (**Created** or **Packed**) aren't offered, so the same card can't be sold twice. To sell a card that isn't listed yet, list it for sale first (see [List cards for sale](help:sales#list-cards-for-sale)).
+Copies already on another open order (**Created** or **Packed**) aren't offered, so the same card can't be sold twice. Neither are copies in sites you can only view or can't see. To sell a card that isn't listed yet, list it for sale first (see [List cards for sale](help:sales#list-cards-for-sale)).
 
 The **Items** heading shows the number of items and the order total. To remove a card, click the trash button on its line.
 
@@ -180,7 +195,7 @@ The **Items** heading shows the number of items and the order total. To remove a
 
 ### Fill in order details
 
-The top of the details panel holds the order's details: **Channel**, **Order #**, **Tracking**, **Carrier**, **Ship charged** (what the buyer paid for shipping), **Ship cost** (what shipping cost you), **Fees** (marketplace fees) and **Notes**. Click **Save header** to keep your changes.
+The top of the details panel holds the order's details: **Channel**, **Order #**, **Site** (only when you have more than one site), **Tracking**, **Carrier**, **Ship charged** (what the buyer paid for shipping), **Ship cost** (what shipping cost you), **Fees** (marketplace fees) and **Notes**. Click **Save header** to keep your changes. To move an order to another site, choose it under **Site** and save. You need edit access to both sites.
 
 To fill in **Tracking** from the label, click **Scan label** (the barcode button in that box) and hold the label up to your camera. With a tracking number saved, you can mark the order shipped by scanning its label on the [Ship](help:shipping) page.
 
@@ -232,7 +247,7 @@ Bring in orders from a marketplace export, such as a TCGplayer shipping export, 
    - For each field, pick the matching column from your file, or leave it **— not mapped —**.
    - **Order number** must be mapped. OmniCard uses it to recognize orders you've already imported.
 4. Click **Preview**.
-5. **Review & import**: check the rows. Untick any you don't want, then click **Import N orders**.
+5. **Review & import**: check the rows. Untick any you don't want, then click **Import N orders**. The new orders are made at the site chosen in the site selector, or at **Default**. Each one moves to the site of the first card you add to it.
 
 ![The Import orders from CSV dialog, mapping step](sales-import-orders-map.png)
 

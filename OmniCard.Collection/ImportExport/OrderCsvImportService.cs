@@ -82,7 +82,7 @@ public class OrderCsvImportService(IDbContextFactory<OmniCardDbContext> dbContex
         return preview;
     }
 
-    public int Commit(OrderImportPreview preview, SalesChannel channel)
+    public int Commit(OrderImportPreview preview, SalesChannel channel, int? siteId = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
         var customers = ctx.Customers.ToList(); // tracked
@@ -116,6 +116,7 @@ public class OrderCsvImportService(IDbContextFactory<OmniCardDbContext> dbContex
             {
                 CustomerId = customer.Id,
                 Channel = channel,
+                SiteId = siteId ?? OmniCard.Shared.Sites.Site.DefaultSiteId,
                 OrderNumber = row.OrderNumber,
                 OrderDate = row.OrderDate,
                 Status = OrderStatus.Created,

@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using OmniCard.Api.Contracts;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Web.Api.Infrastructure;
+using OmniCard.Web.Services;
 using OmniCard.Web.Services.Kiosk;
 
 namespace OmniCard.Web.Api.Controllers;
@@ -11,7 +12,7 @@ namespace OmniCard.Web.Api.Controllers;
 [ApiController]
 [ApiAuth(RequireAdmin = true)]
 [Route("api/kiosk-settings")]
-public sealed class KioskSettingsController(IKioskSettingsService settings, KioskService kiosk) : ControllerBase
+public sealed class KioskSettingsController(IKioskSettingsService settings, KioskService kiosk, SiteService sites) : ControllerBase
 {
     [HttpGet]
     public ActionResult<KioskSettingsDto> Get() => ToDto(settings.Get());
@@ -32,10 +33,28 @@ public sealed class KioskSettingsController(IKioskSettingsService settings, Kios
     }
 
     [HttpGet("devices")]
-    public ActionResult<IReadOnlyList<KioskDeviceDto>> Devices() =>
-        kiosk.ListDevices()
-            .Select(d => new KioskDeviceDto(d.Id, d.Name, d.CreatedAt, d.CreatedBy, d.LastSeenAt, d.RevokedAt is not null))
+    public ActionResult<IReadOnlyList<KioskDeviceDto>> Devices()
+    {
+        var siteNames = sites.GetAll().ToDictionary(s => s.Id, s => s.Name);
+        return kiosk.ListDevices()
+            .Select(d => new KioskDeviceDto(d.Id, d.Name, d.CreatedAt, d.CreatedBy, d.LastSeenAt, d.RevokedAt is not null,
+                d.SiteId, siteNames.GetValueOrDefault(d.SiteId), d.SearchOtherSites))
             .ToList();
+    }
+
+    /// <summary>Which site a kiosk stands in, and whether its customers may search other sites too.</summary>
+    [HttpPut("devices/{id:int}")]
+    public IActionResult UpdateDevice(int id, [FromBody] UpdateKioskDeviceRequest request)
+    {
+        try
+        {
+            return kiosk.UpdateDevice(id, request.SiteId, request.SearchOtherSites) ? NoContent() : NotFound();
+        }
+        catch (KioskException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message, code = ex.Code });
+        }
+    }
 
     [HttpPost("devices/{id:int}/revoke")]
     public IActionResult Revoke(int id) => kiosk.Revoke(id) ? NoContent() : NotFound();

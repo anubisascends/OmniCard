@@ -13,6 +13,7 @@ using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
+using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Helpers;
@@ -20,7 +21,9 @@ using OmniCard.Web.Services;
 
 namespace OmniCard.Web.Api.Controllers;
 
-/// <summary>Active for-sale listings, unlisting, the printable pick list, and pushing listings to eBay.</summary>
+/// <summary>Active for-sale listings, unlisting, the printable pick list, and pushing listings to eBay. A
+/// listing belongs to the site its copy is in: reads show readable sites only (narrowed by the site
+/// picker's <c>siteId</c>), and changing a listing needs write access to its copy's site.</summary>
 public sealed class ListingsController(
     IListingService listings,
     IDbContextFactory<OmniCardDbContext> dbFactory,
@@ -57,24 +60,24 @@ public sealed class ListingsController(
 
     [HttpGet]
     [RequirePermission(Permissions.SalesListingsView)]
-    public ActionResult<IReadOnlyList<ActiveListingDto>> Get([FromQuery] string? game) =>
-        listings.GetActiveListings(LocationsController.ParseGame(game)).Select(DtoMapping.ToDto).ToList();
+    public ActionResult<IReadOnlyList<ActiveListingDto>> Get([FromQuery] string? game, [FromQuery] int? siteId = null) =>
+        listings.GetActiveListings(LocationsController.ParseGame(game), siteAccess.Current.ScopeTo(siteId))
+            .Select(DtoMapping.ToDto).ToList();
 
     /// <summary>Full detail (including listing id and editable sale properties) for the Manage Listings screen.</summary>
     [HttpGet("details")]
     [RequirePermission(Permissions.SalesListingsView)]
-    public ActionResult<IReadOnlyList<ListingDetailDto>> GetDetails([FromQuery] string? game)
+    public ActionResult<IReadOnlyList<ListingDetailDto>> GetDetails([FromQuery] string? game, [FromQuery] int? siteId = null)
     {
         var webBase = ebaySettings.Value.WebBaseUrl;
-        return listings.GetListingDetails(LocationsController.ParseGame(game))
+        return listings.GetListingDetails(LocationsController.ParseGame(game), siteAccess.Current.ScopeTo(siteId))
             .Select(l => DtoMapping.ToDto(l, webBase)).ToList();
     }
 
     /// <summary>The Listings grid: active listings searched with the Collection grid's syntax (plus
     /// <c>channel:</c> / <c>status:</c>), each priced at the card's current market price, then sorted,
-    /// grouped and paged over the whole filtered set — see <see cref="ListingGrid"/>. Sales aren't
-    /// site-scoped, so every listing is searched; only the location name of a copy in a site the user
-    /// can't read is left out.</summary>
+    /// grouped and paged over the whole filtered set — see <see cref="ListingGrid"/>. Only copies in sites
+    /// the user can read are searched (just <see cref="ListingSearchRequest.SiteId"/> when given).</summary>
     [HttpPost("search")]
     [RequirePermission(Permissions.SalesListingsView)]
     public ActionResult<ListingSearchResultDto> Search([FromBody] ListingSearchRequest req)
@@ -109,10 +112,11 @@ public sealed class ListingsController(
         var cardsByLot = lotIds.Count == 0
             ? []
             : CollectionQueryBuilder.BuildFilteredQuery(ctx, cardQuery, LocationsController.ParseGame(req.Game),
-                    containerFilter: null, filterPreset: null, _gameServices, siteIds: null)
+                    containerFilter: null, filterPreset: null, _gameServices, siteIds: siteAccess.Current.ScopeTo(req.SiteId))
                 .Where(c => lotIds.Contains(c.Id))
                 .ToList()
                 .ToDictionary(c => c.Id);
+        CollectionQueryBuilder.PopulateSiteNames(ctx, cardsByLot.Values.ToList());
 
         var items = new List<ListingGridItem>();
         foreach (var a in active)
@@ -153,7 +157,8 @@ public sealed class ListingsController(
                 IsFoil = c.IsFoil,
                 FoilType = c.FoilType,
                 ImageUri = c.ImageUri,
-                ContainerName = container is not null && siteAccess.Current.CanRead(container.SiteId) ? container.Name : null,
+                ContainerName = container?.Name,
+                SiteName = c.SiteName,
                 Channel = i.Listing.Channel.ToString(),
                 Status = i.Listing.Status.ToString(),
                 ListedPrice = i.Listing.ListedPrice,
@@ -183,6 +188,7 @@ public sealed class ListingsController(
     /// <summary>Edit an active listing's sale properties (price, channel, quantity, note) in place.</summary>
     [HttpPut("{listingId:int}")]
     [RequirePermission(Permissions.SalesListingsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Listing = "listingId")]
     public IActionResult Update(int listingId, [FromBody] UpdateListingRequest req)
     {
         if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
@@ -202,6 +208,7 @@ public sealed class ListingsController(
     /// <summary>List a single card lot for sale, splitting the lot when only part of a stack is listed.</summary>
     [HttpPost]
     [RequirePermission(Permissions.SalesListingsCreate)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Lots = "LotId")]
     public IActionResult Create([FromBody] CreateListingRequest req)
     {
         if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
@@ -232,6 +239,7 @@ public sealed class ListingsController(
     /// the eBay section of the List for Sale dialog when the user picks the eBay channel.</summary>
     [HttpGet("ebay/prepare")]
     [RequirePermission(Permissions.SalesListingsCreate)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Lots = "lotId")]
     public ActionResult<EbayListingDraftDto> PrepareEbay([FromQuery] int lotId)
     {
         var card = LoadSingleCard(lotId);
@@ -258,6 +266,7 @@ public sealed class ListingsController(
     /// error so the user can fix setup and retry from the Manage Listings screen.</summary>
     [HttpPost("ebay")]
     [RequirePermission(Permissions.SalesListingsCreate)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Lots = "LotId")]
     public async Task<ActionResult<EbayListingResultDto>> CreateEbay([FromBody] CreateEbayListingRequest req)
     {
         if (req.Quantity <= 0 || req.Price < 0)
@@ -443,6 +452,7 @@ public sealed class ListingsController(
     /// active eBay listing.</summary>
     [HttpPost("ebay/revise")]
     [RequirePermission(Permissions.SalesListingsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Lots = "LotId")]
     public async Task<ActionResult<EbayListingResultDto>> ReviseEbay([FromBody] ReviseEbayListingRequest req)
     {
         if (req.Price < 0)
@@ -530,6 +540,9 @@ public sealed class ListingsController(
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
 
         var ids = req.Items.Select(i => i.LotId).Distinct().ToList();
+        if (!siteAccess.Current.IsUnrestricted
+            && RequireSiteAccessAttribute.Check(siteAccess.Current, siteAccess.SitesOfLots(ids), SiteAccessLevel.Write) is { } denied)
+            return denied;
         using var ctx = dbFactory.CreateDbContext();
         var quantities = ctx.Lots.Where(l => ids.Contains(l.Id)).ToDictionary(l => l.Id, l => l.Quantity);
 
@@ -547,6 +560,7 @@ public sealed class ListingsController(
     /// for-sale location (a 400 is returned if no such location is configured).</summary>
     [HttpPost("pick")]
     [RequirePermission(Permissions.SalesListingsPick)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Lots = "LotIds")]
     public IActionResult Pick([FromBody] LotIdsRequest req)
     {
         try
@@ -566,6 +580,7 @@ public sealed class ListingsController(
     /// local unlist proceeds regardless of the eBay outcome.</summary>
     [HttpDelete("lot/{lotId:int}")]
     [RequirePermission(Permissions.SalesListingsDelete)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Lots = "lotId")]
     public async Task<IActionResult> Unlist(int lotId)
     {
         int? productId = null;
@@ -616,12 +631,13 @@ public sealed class ListingsController(
         return NoContent();
     }
 
-    /// <summary>Printable pick list (cards to pull for active listings), optionally game-filtered.</summary>
+    /// <summary>Printable pick list (cards to pull for active listings), optionally game-filtered, of the
+    /// readable sites (or just <paramref name="siteId"/>).</summary>
     [HttpGet("picklist.pdf")]
     [RequirePermission(Permissions.SalesListingsView)]
-    public IActionResult PickListPdf([FromQuery] string? game)
+    public IActionResult PickListPdf([FromQuery] string? game, [FromQuery] int? siteId = null)
     {
-        var entries = listings.GetPickList(LocationsController.ParseGame(game));
+        var entries = listings.GetPickList(LocationsController.ParseGame(game), siteAccess.Current.ScopeTo(siteId));
         var bytes = TempFile.Produce(".pdf", p => pickListPdf.Export(entries, p));
         return File(bytes, "application/pdf", "pick-list.pdf");
     }

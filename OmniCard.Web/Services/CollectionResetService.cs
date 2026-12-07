@@ -192,6 +192,7 @@ public sealed class CollectionResetService(
             .Where(b => b.Status != ScanBatchStatus.Committed && b.Status != ScanBatchStatus.Discarded && b.DefaultContainerId != null)
             .Select(b => b.DefaultContainerId!.Value).ToList());
         if (salesSettings.ForSaleLocationId is int forSale) keptContainerIds.Add(forSale);
+        keptContainerIds.UnionWith(salesSettings.SiteForSaleLocationIds?.Values ?? []);
         foreach (var folder in scanFolderSettings.Get().Folders)
             if (folder.DefaultContainerId is int id) keptContainerIds.Add(id);
 

@@ -575,6 +575,10 @@ public class ListingsControllerEbayTests : IDisposable
     {
         public int? ForSaleLocationId { get; private set; } = 7;
         public void SetForSaleLocationId(int? id) => ForSaleLocationId = id;
+        public IReadOnlyDictionary<int, int> SiteForSaleLocationIds { get; } = new Dictionary<int, int>();
+        public void SetSiteForSaleLocation(int siteId, int? locationId) { }
+        public bool RepointForSaleLocation(int fromId, int toId) => false;
+        public void MoveSiteForSaleLocation(int fromSiteId, int toSiteId) { }
         public bool MovePickedToForSaleLocation { get; private set; } = true;
         public void SetMovePickedToForSaleLocation(bool move) => MovePickedToForSaleLocation = move;
         public bool OrderSearchAllGames => false;

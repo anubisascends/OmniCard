@@ -136,8 +136,8 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
   // Kiosk pick lists customers sent to the counter that nobody has started picking — the Sales item's badge.
   const kioskCount = useQuery({
-    queryKey: ['kiosk-queue-count'],
-    queryFn: api.kioskQueueCount,
+    queryKey: ['kiosk-queue-count', siteId ?? null],
+    queryFn: () => api.kioskQueueCount(siteId),
     enabled: canAny('sales.kiosk.view'),
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,

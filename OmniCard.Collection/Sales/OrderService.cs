@@ -5,6 +5,7 @@ using OmniCard.Data;
 using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Sites;
 
 namespace OmniCard.Collection.Sales;
 
@@ -14,10 +15,16 @@ public class OrderService(
     IEbayListingService ebayListingService,
     ILogger<OrderService> logger) : IOrderService
 {
-    public List<Order> GetOrders()
+    public List<Order> GetOrders(IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
-        return ctx.Orders.AsNoTracking().OrderByDescending(o => o.OrderDate).ToList();
+        var query = ctx.Orders.AsNoTracking();
+        if (siteIds is not null)
+        {
+            var ids = siteIds.Distinct().ToList();
+            query = query.Where(o => ids.Contains(o.SiteId));
+        }
+        return query.OrderByDescending(o => o.OrderDate).ToList();
     }
 
     public Order? GetOrder(int id)
@@ -59,12 +66,13 @@ public class OrderService(
             .ToList();
     }
 
-    public Order CreateOrder(int customerId, SalesChannel channel, string? orderNumber)
+    public Order CreateOrder(int customerId, SalesChannel channel, string? orderNumber, int? siteId = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
         var order = new Order
         {
             CustomerId = customerId,
+            SiteId = siteId ?? Site.DefaultSiteId,
             Channel = channel,
             OrderNumber = orderNumber,
             Status = OrderStatus.Created,
@@ -102,9 +110,24 @@ public class OrderService(
             Quantity = 1,
             UnitSalePrice = unitSalePrice,
         };
+        AdoptSiteOfFirstCopy(ctx, orderId, [lot]);
         ctx.OrderLines.Add(line);
         ctx.SaveChanges();
         return line;
+    }
+
+    /// <summary>An order with no lines yet takes the site its first copies come from (an imported or new
+    /// order is made before anyone knows where its cards are).</summary>
+    private static void AdoptSiteOfFirstCopy(OmniCardDbContext ctx, int orderId, IReadOnlyCollection<InventoryLot> lots)
+    {
+        if (lots.Count == 0 || ctx.OrderLines.Any(l => l.OrderId == orderId)) return;
+        var first = lots.First();
+        var site = first.LocationId is int locationId
+            ? ctx.StorageContainers.AsNoTracking().Where(c => c.Id == locationId).Select(c => (int?)c.SiteId).FirstOrDefault()
+            : Site.DefaultSiteId;
+        if (site is null) return;
+        var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId);
+        if (order is not null && order.SiteId != site) order.SiteId = site.Value;
     }
 
     public List<OrderLine> AddLines(int orderId, IEnumerable<int> lotIds, decimal unitSalePrice)
@@ -136,6 +159,7 @@ public class OrderService(
             });
         }
 
+        AdoptSiteOfFirstCopy(ctx, orderId, ids.Select(id => lots[id]).ToList());
         ctx.OrderLines.AddRange(lines);
         ctx.SaveChanges();
         return lines;

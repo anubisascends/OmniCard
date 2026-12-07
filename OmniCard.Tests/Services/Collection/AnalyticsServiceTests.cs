@@ -596,6 +596,10 @@ public class AnalyticsServiceTests : IDisposable
     {
         public int? ForSaleLocationId => 99;
         public void SetForSaleLocationId(int? id) { }
+        public IReadOnlyDictionary<int, int> SiteForSaleLocationIds { get; } = new Dictionary<int, int>();
+        public void SetSiteForSaleLocation(int siteId, int? locationId) { }
+        public bool RepointForSaleLocation(int fromId, int toId) => false;
+        public void MoveSiteForSaleLocation(int fromSiteId, int toSiteId) { }
         public bool MovePickedToForSaleLocation => true;
         public void SetMovePickedToForSaleLocation(bool move) { }
         public bool OrderSearchAllGames => false;

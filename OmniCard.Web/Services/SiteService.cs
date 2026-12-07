@@ -13,7 +13,8 @@ namespace OmniCard.Web.Services;
 /// a deleted site's locations are moved to another site rather than orphaned.
 /// </summary>
 public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, SiteAccessService access,
-    OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null)
+    OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null,
+    OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -70,7 +71,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
     }
 
     /// <summary>Deletes a non-default site, first moving its locations (with their cards) to
-    /// <paramref name="moveToSiteId"/> (default: the default site). Its grants go with it.
+    /// <paramref name="moveToSiteId"/> (default: the default site), with its orders, kiosks and want list.
+    /// Its grants go with it.
     /// Returns false when not found; throws for the default site or an invalid target.</summary>
     public bool Delete(int id, int? moveToSiteId)
     {
@@ -97,6 +99,11 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // The site's own want list joins the target site's.
         foreach (var entry in db.BuyListEntries.Where(e => e.SiteId == id))
             entry.SiteId = targetId;
+        // Its orders and kiosks now belong to the target site.
+        foreach (var order in db.Orders.Where(o => o.SiteId == id))
+            order.SiteId = targetId;
+        foreach (var device in db.KioskDevices.Where(d => d.SiteId == id))
+            device.SiteId = targetId;
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();
@@ -114,6 +121,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
                 buyListSettings.Save(settings);
             }
         }
+        // Its for-sale location moved with the locations; the target keeps its own where it has one.
+        salesSettings?.MoveSiteForSaleLocation(id, targetId);
         return true;
     }
 

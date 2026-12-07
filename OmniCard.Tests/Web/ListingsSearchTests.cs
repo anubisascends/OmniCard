@@ -185,15 +185,17 @@ public class ListingsSearchTests : IDisposable
     }
 
     [Fact]
-    public void LocationName_IsHiddenForSitesTheUserCannotRead()
+    public void ListingsOfCopiesInSitesTheUserCannotRead_AreLeftOut()
     {
         List("Lightning Bolt", "bolt", 3m, location: 1);
         List("Black Lotus", "lotus", 1m, location: 2);
 
-        var rows = Search().Items.Select(i => i.Listing!).ToDictionary(l => l.Name);
+        var result = Search();
+        var rows = result.Items.Select(i => i.Listing!).ToDictionary(l => l.Name);
 
         Assert.Equal("Home box", rows["Lightning Bolt"].ContainerName);
-        Assert.Null(rows["Black Lotus"].ContainerName);
+        Assert.False(rows.ContainsKey("Black Lotus"));
+        Assert.Equal(1, result.Listings);
     }
 
     [Fact]

@@ -3,7 +3,9 @@ using OmniCard.Api.Contracts;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Settings;
+using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
+using OmniCard.Web.Services;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -13,7 +15,8 @@ namespace OmniCard.Web.Api.Controllers;
 public sealed class SettingsController(
     ISalesSettingsService settings,
     IScanBadgeSettingsService scanBadges,
-    IDataPathService dataPath) : ApiControllerBase
+    IDataPathService dataPath,
+    RequestSiteAccess siteAccess) : ApiControllerBase
 {
     // Logo lives in a dedicated served subdir (kept out of the data-dir root so we never expose
     // sales-settings.json / keys). One canonical basename; the extension follows the uploaded file.
@@ -24,16 +27,48 @@ public sealed class SettingsController(
 
     private string BrandingDir => Path.Combine(dataPath.DataDirectory, BrandingDirName);
 
+    /// <summary>The sales settings, with the for-sale location of <paramref name="siteId"/> (default: the
+    /// default site) — picked cards move to the one of their own site.</summary>
     [HttpGet]
     [RequirePermission(Permissions.SettingsView)]
-    public ActionResult<SalesSettingsDto> Get() =>
-        new SalesSettingsDto(settings.ForSaleLocationId, settings.MovePickedToForSaleLocation, settings.OrderSearchAllGames);
+    public ActionResult<SalesSettingsDto> Get([FromQuery] int? siteId = null) =>
+        new SalesSettingsDto(ForSaleLocationOf(siteId ?? Site.DefaultSiteId), settings.MovePickedToForSaleLocation,
+            settings.OrderSearchAllGames);
 
+    /// <summary>A site's for-sale location: its own setting, else the one from before sites when that
+    /// location is in this site.</summary>
+    private int? ForSaleLocationOf(int siteId)
+    {
+        if (settings.SiteForSaleLocationIds.TryGetValue(siteId, out var own))
+            return own;
+        return settings.ForSaleLocationId is int legacy && siteAccess.SiteOfLocation(legacy) == siteId ? legacy : null;
+    }
+
+    /// <summary>Saves the sales settings. <see cref="UpdateSalesSettingsRequest.ForSaleLocationId"/> sets the
+    /// for-sale location of that location's own site; null clears the one of
+    /// <see cref="UpdateSalesSettingsRequest.SiteId"/> (default: the default site).</summary>
     [HttpPut]
     [RequirePermission(Permissions.SettingsEdit)]
     public IActionResult Update([FromBody] UpdateSalesSettingsRequest req)
     {
-        settings.SetForSaleLocationId(req.ForSaleLocationId);
+        var siteId = req.SiteId ?? Site.DefaultSiteId;
+        if (req.ForSaleLocationId is int locationId)
+        {
+            if (siteAccess.SiteOfLocation(locationId) is not int locationSite)
+                return BadRequest(new { error = "That location doesn't exist." });
+            siteId = locationSite;
+        }
+        if (RequireSiteAccessAttribute.Check(siteAccess.Current, [siteId], SiteAccessLevel.Write) is { } denied)
+            return denied;
+
+        if (ForSaleLocationOf(siteId) != req.ForSaleLocationId)
+        {
+            settings.SetSiteForSaleLocation(siteId, req.ForSaleLocationId);
+            // The setting from before sites gives way once its site has its own (or none).
+            if (settings.ForSaleLocationId is int legacy && siteAccess.SiteOfLocation(legacy) is var legacySite
+                && (legacySite is null || legacySite == siteId))
+                settings.SetForSaleLocationId(null);
+        }
         settings.SetMovePickedToForSaleLocation(req.MovePickedToForSaleLocation);
         if (req.OrderSearchAllGames is { } allGames)
             settings.SetOrderSearchAllGames(allGames);

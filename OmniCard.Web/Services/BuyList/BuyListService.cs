@@ -379,11 +379,13 @@ public sealed class BuyListService(
     }
 
     /// <summary>The cards customers see at the kiosk: every wanted card, most wanted first.</summary>
-    public IReadOnlyList<KioskBuyListEntryDto> ForKiosk()
+    /// <summary>The kiosk's view of the list: the global entries plus <paramref name="siteId"/>'s (null = every
+    /// entry). Never quantities, prices or notes.</summary>
+    public IReadOnlyList<KioskBuyListEntryDto> ForKiosk(int? siteId = null)
     {
         using var ctx = dbFactory.CreateDbContext();
         return ctx.BuyListEntries.AsNoTracking()
-            .Where(e => e.WantedQuantity > 0)
+            .Where(e => e.WantedQuantity > 0 && (siteId == null || e.SiteId == null || e.SiteId == siteId))
             .AsEnumerable()
             .OrderByDescending(e => e.Priority).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase)
             .Select(e => new KioskBuyListEntryDto

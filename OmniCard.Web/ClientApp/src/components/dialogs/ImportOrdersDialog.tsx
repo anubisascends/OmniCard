@@ -35,6 +35,7 @@ import type { OrderImportPreviewDto, OrderImportRowDto, OrderImportTemplateDto }
 import { useFormatters } from '../../i18n/format';
 
 import { SelectField } from '../SelectField';
+import { useSite } from '../../context/SiteContext';
 const CHANNELS = ['Manual', 'TcgPlayer', 'Ebay'];
 const REQUIRED_FIELD = 'OrderNumber';
 const NONE = '';
@@ -50,6 +51,7 @@ export function ImportOrdersDialog({
   onImported: (created: number) => void;
 }) {
   const { t } = useTranslation();
+  const { siteId, sites } = useSite();
   const fmt = useFormatters();
   const qc = useQueryClient();
 
@@ -123,7 +125,13 @@ export function ImportOrdersDialog({
   });
 
   const commit = useMutation({
-    mutationFn: () => api.orderImportCommit(channel, rows.filter((r) => r.include && !r.isDuplicateOrder)),
+    // New orders start at the top-bar site when the user can change it (each moves to its first card's site).
+    mutationFn: () =>
+      api.orderImportCommit(
+        channel,
+        rows.filter((r) => r.include && !r.isDuplicateOrder),
+        sites.some((x) => x.id === siteId && x.access === 'Write') ? siteId : undefined,
+      ),
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ['orders'] });
       qc.invalidateQueries({ queryKey: ['customers'] });

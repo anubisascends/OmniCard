@@ -208,6 +208,8 @@ public static class DtoMapping
         Carrier = o.Carrier,
         ShippedAt = o.ShippedAt?.ToString("o"),
         Notes = o.Notes,
+        SiteId = o.SiteId,
+        SiteName = o.SiteNameDisplay,
     };
 
     public static ActiveListingDto ToDto(ActiveListing l) =>

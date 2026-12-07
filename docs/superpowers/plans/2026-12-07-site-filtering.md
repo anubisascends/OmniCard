@@ -56,12 +56,23 @@ other sites' data on those pages too.
   the picker; entry List dropdown (global/site), site chips, set-aside per picked site.
   Tests: `InventorySiteScopeTests`, `BuyListSiteTests`.
 
-### Phase 3 — Sales
+### Phase 3 — Sales (built 2026-12-07, same branch)
 - Listings: filter + hide by the listed copy's site (no migration).
 - Orders: `Order.SiteId` (migration, backfill from line lots, else Default). New orders take the site of the
   copies picked, else the picker's site; editable. Order list, kanban, pick-list PDF, Ship page filtered;
   order endpoints check site access.
 - Kiosk: `KioskDevice` site + per-device "search other sites"; holds at other sites marked with the site.
+- Built: `Order.SiteId` + `KioskDevice.SiteId`/`SearchOtherSites` (migration `AddOrderAndKioskSites`, SQL
+  backfill = site holding most of the order's copies); `RequireSiteAccess` gains `Order`/`OrderLine`/
+  `Listing`/`Site`; `OrdersController` filtered + checked, empty order adopts first copy's site
+  (`OrderService.AddLine(s)`), sellable = writable sites; `ListingService` reads take `siteIds`, pick list
+  prefixes sites when several; ship-scan filtered. Gap filler: **per-site for-sale location**
+  (`SalesSettings.SiteForSaleLocationIds`, Settings ▸ Sales follows the picker; pick refuses a site
+  without one). Kiosk: `LocationsFor`, per-site group keys, `otherSites` toggle, queue site/line sites +
+  `CanWrite`, buy list global + device site, device site/toggle in Settings ▸ Kiosk. Site delete moves
+  orders/kiosks/for-sale (and fixes Program.cs never passing buy-list settings to `SiteService`).
+  Tests: `SalesSiteScopeTests`, kiosk site tests in `KioskServiceTests`.
+- Not done: kiosk enrollment picks no site (devices start at Default; set in Settings ▸ Kiosk).
 
 ### Phase 4 — optional
 - Intake records stamped with the site bought at; intake history filter.

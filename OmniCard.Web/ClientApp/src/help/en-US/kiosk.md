@@ -49,6 +49,16 @@ The device now only runs the kiosk. It isn't signed in to OmniCard: opening the 
 > [!TIP]
 > Most tablets have a kiosk or "guided access" mode that locks the screen to one page. Use it to keep customers on the kiosk.
 
+### Kiosks at more than one site
+
+If you have more than one site, each kiosk stands in one site. A new kiosk starts in the **Default** site. To change it, open [Administration](/settings), choose the **Kiosk** tab, and pick the kiosk's **Site** under **Kiosk devices**.
+
+- Customers browse only the browsable locations in the kiosk's own site.
+- Their pick lists become orders at the kiosk's site.
+- The **Cards we're looking for** list shows the global Buy List plus the kiosk's site's list.
+
+Turn on **Customers can search other sites** to let a kiosk's customers include the other sites' browsable locations too. They then see an **Include other stores** switch. Cards kept at another site are marked **At** and the site's name, and a held copy always stays at its own site. Changing a kiosk's site, or turning the switch off, clears the list of a customer who is still browsing on it.
+
 ### Take a device out of kiosk mode
 
 - **On the device:** tap the **Card Kiosk** logo in the top-left corner five times quickly, then enter an administrator's username and password and click **Exit kiosk mode**.
@@ -85,6 +95,8 @@ Open [Sales](/sales) and choose the **Kiosk** tab. The **Sales** menu item and t
 ![Kiosk pick lists on the Sales page](kiosk-queue.png)
 
 Lists sent to the counter come first, oldest first. Each card shows **Where** it is stored: the location, plus the page and slot for binders. Customers who are still browsing are shown below, greyed out.
+
+With more than one site, each list shows its kiosk's site. A card kept at another site starts with **At** and that site's name in bold, so you know to fetch it from there. The tab follows the site selector: a list shows up when its kiosk is in the chosen site or it holds a card kept there. You can only work on lists from kiosks in sites you can change.
 
 1. Click **Start picking** so other staff know you have it. **Put back in queue** undoes this.
 2. Pull the cards. If a card can't be found, or the customer changes their mind, click the bin icon to remove it, or the minus icon to remove one copy.

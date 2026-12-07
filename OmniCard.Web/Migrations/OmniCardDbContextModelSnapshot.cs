@@ -655,7 +655,17 @@ namespace OmniCard.Web.Migrations
                     b.Property<DateTime?>("RevokedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("SearchOtherSites")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SiteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.HasKey("Id");
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("KioskDevices");
                 });
@@ -1131,6 +1141,11 @@ namespace OmniCard.Web.Migrations
                     b.Property<decimal>("ShippingCost")
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<int>("SiteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<string>("StageKey")
                         .HasColumnType("nvarchar(max)");
 
@@ -1144,6 +1159,8 @@ namespace OmniCard.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("SiteId");
 
                     b.HasIndex("Status");
 
@@ -2426,6 +2443,15 @@ namespace OmniCard.Web.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Kiosk.KioskDevice", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Kiosk.KioskHold", b =>
                 {
                     b.HasOne("OmniCard.Shared.Inventory.InventoryLot", null)
@@ -2438,6 +2464,15 @@ namespace OmniCard.Web.Migrations
                         .WithMany()
                         .HasForeignKey("SessionId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.Order", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

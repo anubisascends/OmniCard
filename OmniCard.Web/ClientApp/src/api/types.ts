@@ -775,6 +775,9 @@ export interface OrderDto {
   carrier?: string | null;
   shippedAt?: string | null;
   notes?: string | null;
+  /** The site the order is sold and fulfilled at. */
+  siteId: number;
+  siteName?: string | null;
 }
 
 /** Result of scanning a shipping label on the Ship page (see `ShipScanResultDto` on the server). */
@@ -885,6 +888,8 @@ export interface ListingRowDto {
   foilType?: string | null;
   imageUri?: string | null;
   containerName?: string | null;
+  /** The site the listed copy is in. */
+  siteName?: string | null;
   channel: string;
   status: string;
   listedPrice: number;
@@ -914,6 +919,8 @@ export interface ListingSearchBody {
   groupBy: string[];
   collapsedByDefault: boolean;
   toggled: string[];
+  /** Only listings of copies in this site (omit = every readable site). */
+  siteId?: number;
 }
 
 /** A Listings grid page plus totals over every listing the search matched. */
@@ -2219,6 +2226,8 @@ export interface KioskSessionItemDto {
   quantity: number;
   /** Null when prices are hidden. */
   unitPrice?: number | null;
+  /** The other site these copies are at; null when they're at this kiosk's own site. */
+  siteName?: string | null;
 }
 
 export interface KioskSessionDto {
@@ -2239,6 +2248,10 @@ export interface KioskStatusDto {
   showBuyList: boolean;
   idleTimeoutMinutes: number;
   welcomeMessage?: string | null;
+  /** The site this kiosk stands in (only set when there are several sites). */
+  siteName?: string | null;
+  /** Customers here may also search other sites' kiosk locations. */
+  canSearchOtherSites: boolean;
   session?: KioskSessionDto | null;
 }
 
@@ -2353,6 +2366,8 @@ export interface KioskGameDto {
 
 export interface KioskCardDto {
   key: string;
+  /** The other site these copies are at; null when they're at this kiosk's own site. */
+  siteName?: string | null;
   game: string;
   name: string;
   setName: string;
@@ -2393,6 +2408,9 @@ export interface KioskQueueLineDto {
   page?: number | null;
   slot?: number | null;
   section?: string | null;
+  /** The site the copy is in. */
+  siteId: number;
+  siteName?: string | null;
 }
 
 export interface KioskQueueEntryDto {
@@ -2400,6 +2418,11 @@ export interface KioskQueueEntryDto {
   customerName: string;
   status: 'Browsing' | 'Queued' | 'Picking' | string;
   deviceName?: string | null;
+  /** The site of the kiosk the list came from (where its order is made). */
+  siteId: number;
+  siteName?: string | null;
+  /** Whether you can work this list (write access to its kiosk's site). */
+  canWrite: boolean;
   createdAt: string;
   submittedAt?: string | null;
   lastActivityAt: string;
@@ -2435,6 +2458,10 @@ export interface KioskDeviceDto {
   createdBy?: string | null;
   lastSeenAt?: string | null;
   revoked: boolean;
+  siteId: number;
+  siteName?: string | null;
+  /** Its customers may also search other sites' kiosk locations. */
+  searchOtherSites: boolean;
 }
 
 // --- Intake (buying singles over the counter) ---

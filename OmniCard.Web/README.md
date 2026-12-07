@@ -734,8 +734,8 @@ House, and Partner's account doesn't see the children's own site.
 - **Site selector (top bar):** next to the game selector once a user can see more than one site —
   *All Sites* (every site you can read, the default), then *Default*, then the other sites. Remembered
   per user (user preference `site`). The Collection (list, grouping, Site column), Sets (owned counts),
-  Locations, Inventory (sealed products, valuation, lots) and Buy List pages follow it; the Dashboard
-  doesn't. The search language has `site:` (site name;
+  Locations, Inventory (sealed products, valuation, lots), Buy List and Sales (Orders, Listings, Kiosk
+  queue, pick list) pages follow it; the Dashboard doesn't. The search language has `site:` (site name;
   `site="…"` exact) too. View-only locations show a lock and their actions are hidden. Locations can be created in, or moved to (*⋮ ▸ Move to site…*), any site you can
   write to.
 - **Enforcement** is server-side: collection search/export, set checklists, location lists, binders,
@@ -743,16 +743,28 @@ House, and Partner's account doesn't see the children's own site.
   sites (an unreadable location/card/lot answers **404**), and writes need write access to every site
   involved (**403** otherwise) — `RequireSiteAccessAttribute` + `RequestSiteAccess` → `SiteAccessService`.
   A sealed product with no lots stays visible to everyone; one whose lots are all in unreadable sites is
-  hidden. Sales listings/orders are **not** site-scoped yet (gate them with section permissions); the
-  Listings grid only blanks the location name of a copy in a site the user can't read.
+  hidden.
+- **Sales.** A listing belongs to its copy's site. An order has its own `Order.SiteId` (migration
+  `AddOrderAndKioskSites`: existing orders take the site most of their copies sit in, else the default
+  site); a new or imported order starts at the chosen site (default: the default site) and an order with
+  no lines moves to the site of the first copy added. Order list, listings grid, pick list PDF, ship-scan
+  matches and the kiosk queue show readable sites only; every per-order endpoint checks the order's site
+  (`[RequireSiteAccess(Order = …)]`, `OrderLine`, `Listing`), listing changes check the copy's site, and the
+  order editor's sellable search offers only copies in writable sites. Each site has its own **for-sale
+  location** (`sales-settings.json` `SiteForSaleLocationIds`; the pre-sites `ForSaleLocationId` counts only
+  for its own location's site): picking moves a copy to its own site's, and refuses when that site has
+  none. Customers and store credit stay shared across sites.
 - API: `GET /api/sites` (the caller's visible sites + access level); admin-only `POST/PUT/DELETE
   /api/sites[/{id}]` (`DELETE ?moveToSiteId=`), `GET/PUT /api/sites/{id}/grants`;
   `PUT /api/locations/{id}/site`; `siteId` query param on `GET /api/locations`, `GET /api/collection`,
   `GET /api/sets/owned`, `GET /api/sets/{game}/{set}[/wantlist.pdf]`, `GET /api/export/collection`,
-  `GET /api/inventory/products`, `GET /api/inventory/valuation`, `GET /api/inventory/products/{id}/lots`
-  and `GET /api/buy-list`; `siteId` on `POST /api/locations`.
-- Deleting a site moves its locations, its Buy List entries and its Buy List set-aside settings to the
-  chosen site.
+  `GET /api/inventory/products`, `GET /api/inventory/valuation`, `GET /api/inventory/products/{id}/lots`,
+  `GET /api/buy-list`, `GET /api/orders`, `GET /api/listings[/details]`, `GET /api/listings/picklist.pdf`,
+  `GET /api/kiosk-queue[/count]` and `GET /api/settings` (that site's for-sale location); `siteId` in the
+  body of `POST /api/locations`, `POST /api/orders`, `PUT /api/orders/{id}` (moves it),
+  `POST /api/orders/import/commit`, `POST /api/listings/search` and `PUT /api/settings`.
+- Deleting a site moves its locations, orders, kiosks, Buy List entries, Buy List set-aside settings and
+  for-sale location to the chosen site.
 
 ## Box lanes + merging locations
 
@@ -1022,7 +1034,15 @@ the same Vite build (`ClientApp/kiosk.html` → `wwwroot/app/kiosk.html`, `src/k
   path `/api/kiosk`, 1-year sliding) naming a `KioskDevice` row — never the staff cookie, so the device
   can't reach `/app` or any staff API. Revoke in **Administration ▸ Kiosk**, or tap the kiosk logo five
   times and enter admin credentials (`/api/kiosk/unenroll`).
-- **Holds.** Cards are grouped by printing + condition + language; adding one creates `KioskHold` rows on
+- **Sites.** Each device stands in one site (`KioskDevice.SiteId`, default site at enrollment; set in
+  **Administration ▸ Kiosk** via `PUT /api/kiosk-settings/devices/{id}`): its customers browse the
+  browsable locations of that site, its lists become orders there, and its Buy List is the global list plus
+  that site's. `SearchOtherSites` lets its customers include other sites' browsable locations
+  (`otherSites=true` on `/api/kiosk/games` and `/api/kiosk/cards`); a card group is then per site (the key
+  carries the site) and other-site groups carry `SiteName`. The staff queue shows each list's site and
+  each held copy's site, follows the site picker (a list shows where its kiosk is, or where it holds a
+  copy), and working a list needs write access to its kiosk's site.
+- **Holds.** Cards are grouped by printing + condition + language (+ site); adding one creates `KioskHold` rows on
   specific lots. Available = lot quantity − other open sessions' holds − copies on open (Created/Packed)
   orders − copies actively listed on TCGplayer/eBay (in-store Manual listings stay sellable). All writes go
   through the singleton `KioskService` under one lock, so two kiosks can't hold the same copy (single

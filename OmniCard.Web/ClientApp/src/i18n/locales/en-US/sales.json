@@ -71,6 +71,8 @@
       "title": "New order",
       "customer": "Customer",
       "orderNumberOptional": "Order # (optional)",
+      "site": "Site",
+      "siteHelp": "Where the order is sold. An empty order moves to the site of the first card you add.",
       "creating": "Creating…"
     },
     "listingDialog": {
@@ -141,6 +143,8 @@
       "country": "Country"
     },
     "orderDetail": {
+      "site": "Site",
+      "siteHelp": "Where the order is sold and fulfilled.",
       "printReceipt": "Print receipt",
       "receiptPdf": "PDF",
       "addCard": "Add a card (search cards listed for sale)",

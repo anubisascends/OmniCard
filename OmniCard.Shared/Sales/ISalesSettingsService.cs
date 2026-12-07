@@ -5,6 +5,20 @@ public interface ISalesSettingsService
     int? ForSaleLocationId { get; }
     void SetForSaleLocationId(int? id);
 
+    /// <summary>The for-sale location of each site (site id → location id).</summary>
+    IReadOnlyDictionary<int, int> SiteForSaleLocationIds { get; }
+
+    /// <summary>Sets (or, with null, clears) one site's for-sale location.</summary>
+    void SetSiteForSaleLocation(int siteId, int? locationId);
+
+    /// <summary>Points every for-sale setting that names <paramref name="fromId"/> at <paramref name="toId"/>
+    /// (a merged location). True when something changed.</summary>
+    bool RepointForSaleLocation(int fromId, int toId);
+
+    /// <summary>Moves a deleted site's for-sale location to <paramref name="toSiteId"/>, unless that site
+    /// already has one.</summary>
+    void MoveSiteForSaleLocation(int fromSiteId, int toSiteId);
+
     /// <summary>Whether marking a listing as picked physically moves the card to the for-sale location
     /// (true, the default) or leaves it where it is (false).</summary>
     bool MovePickedToForSaleLocation { get; }

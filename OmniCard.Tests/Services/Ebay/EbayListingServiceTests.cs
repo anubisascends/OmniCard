@@ -778,11 +778,11 @@ public class RecordingListingService : IListingService
 
     public void Unlist(IEnumerable<int> lotIds) => UnlistCalls.Add(lotIds.ToList());
     public int MarkPicked(IEnumerable<int> lotIds) => 0;
-    public List<PickListEntry> GetPickList(CardGame? game = null) => [];
+    public List<PickListEntry> GetPickList(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null) => [];
     public Dictionary<int, ListingStatus> GetActiveListingStatusByLot(IEnumerable<int> lotIds) => [];
-    public List<ActiveListing> GetActiveListings(CardGame? game = null) => [];
+    public List<ActiveListing> GetActiveListings(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null) => [];
     public void MarkSold(int lotId, int orderLineId) { }
-    public List<ListingDetail> GetListingDetails(CardGame? game = null) => [];
+    public List<ListingDetail> GetListingDetails(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null) => [];
     public void UpdateListing(int listingId, decimal price, SalesChannel channel, int quantity, string? note) { }
 }
 

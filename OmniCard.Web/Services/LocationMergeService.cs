@@ -329,7 +329,7 @@ public sealed class LocationMergeService(
         }
 
         Add("kiosk", kioskSettings.Get().LocationIds.Any(id => sourceIds.Contains(id)) ? 1 : 0);
-        Add("forSale", IsSource(salesSettings.ForSaleLocationId) ? 1 : 0);
+        Add("forSale", IsSource(salesSettings.ForSaleLocationId) || (salesSettings.SiteForSaleLocationIds?.Values ?? []).Any(id => IsSource(id)) ? 1 : 0);
         Add("intakeLocation", IsSource(intakeSettings.Get().LocationId) ? 1 : 0);
         foreach (var (game, id) in buyListSettings.Get().AllSetAsideLocations())
             Add("buyListSetAside", IsSource(id) ? 1 : 0, game.DisplayName());
@@ -373,8 +373,8 @@ public sealed class LocationMergeService(
         bool IsSource(int? id) => id is int i && sourceIds.Contains(i);
         try
         {
-            if (IsSource(salesSettings.ForSaleLocationId))
-                salesSettings.SetForSaleLocationId(keepId);
+            foreach (var source in sourceIds)
+                salesSettings.RepointForSaleLocation(source, keepId);
 
             var kiosk = kioskSettings.Get();
             if (kiosk.LocationIds.Any(id => sourceIds.Contains(id)))

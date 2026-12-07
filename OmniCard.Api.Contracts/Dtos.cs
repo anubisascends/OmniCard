@@ -819,6 +819,9 @@ public sealed record OrderDto
     public string? Carrier { get; init; }
     public string? ShippedAt { get; init; }
     public string? Notes { get; init; }
+    /// <summary>The site the order is sold and fulfilled at, and its name.</summary>
+    public int SiteId { get; init; }
+    public string? SiteName { get; init; }
 }
 
 public sealed record SetOrderStatusRequest
@@ -839,6 +842,8 @@ public sealed record CreateOrderRequest
     public int CustomerId { get; init; }
     public string Channel { get; init; } = "Manual";
     public string? OrderNumber { get; init; }
+    /// <summary>The site to make it at (null = the default site). It moves to the site of the first copy added.</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>Editable header fields for a pre-ship order.</summary>
@@ -852,6 +857,8 @@ public sealed record UpdateOrderRequest
     public decimal ShippingCost { get; init; }
     public decimal MarketplaceFees { get; init; }
     public string? Notes { get; init; }
+    /// <summary>Moves the order to another site (null = leave it).</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>A scanned shipping-label barcode. With <see cref="Ship"/> set, a single open (Created/Packed)
@@ -935,6 +942,8 @@ public sealed record OrderImportPreviewDto(
 public sealed record CommitOrderImportRequest
 {
     public string Channel { get; init; } = "Manual";
+    /// <summary>The site the new orders are made at (null = the default site).</summary>
+    public int? SiteId { get; init; }
     public List<OrderImportRowDto> Rows { get; init; } = [];
 }
 
@@ -971,6 +980,8 @@ public sealed record ListingRowDto
     public string? FoilType { get; init; }
     public string? ImageUri { get; init; }
     public string? ContainerName { get; init; }
+    /// <summary>The site the listed copy is in.</summary>
+    public string? SiteName { get; init; }
     public string Channel { get; init; } = "";
     public string Status { get; init; } = "";
     public decimal ListedPrice { get; init; }
@@ -1002,6 +1013,8 @@ public sealed record ListingSearchRequest
     public List<string> GroupBy { get; init; } = [];
     public bool CollapsedByDefault { get; init; }
     public List<string> Toggled { get; init; } = [];
+    /// <summary>Only listings of copies in this site (null = every site the user can read).</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>A page of the Listings grid plus totals over every listing the search matched:
@@ -1104,7 +1117,10 @@ public sealed record SalesSettingsDto(int? ForSaleLocationId, bool MovePickedToF
 
 public sealed record UpdateSalesSettingsRequest
 {
+    /// <summary>The for-sale location of its own site; null clears the one of <see cref="SiteId"/>.</summary>
     public int? ForSaleLocationId { get; init; }
+    /// <summary>Whose for-sale location a null <see cref="ForSaleLocationId"/> clears (null = the default site).</summary>
+    public int? SiteId { get; init; }
     public bool MovePickedToForSaleLocation { get; init; } = true;
     /// <summary>Null leaves the stored value unchanged.</summary>
     public bool? OrderSearchAllGames { get; init; }
@@ -2689,6 +2705,10 @@ public sealed record KioskStatusDto
     public bool ShowBuyList { get; init; }
     public int IdleTimeoutMinutes { get; init; }
     public string? WelcomeMessage { get; init; }
+    /// <summary>The site this kiosk stands in (shown only when there are several sites).</summary>
+    public string? SiteName { get; init; }
+    /// <summary>Whether customers here may also search other sites' kiosk locations and hold cards there.</summary>
+    public bool CanSearchOtherSites { get; init; }
     /// <summary>The customer currently browsing on this device, if any.</summary>
     public KioskSessionDto? Session { get; init; }
 }
@@ -2707,8 +2727,10 @@ public sealed record KioskGameDto(string Id, string DisplayName, int CardCount);
 /// across the kiosk's locations.</summary>
 public sealed record KioskCardDto
 {
-    /// <summary>Opaque group key (product + condition + language) used to hold copies.</summary>
+    /// <summary>Opaque group key (product + condition + language + site) used to hold copies.</summary>
     public string Key { get; init; } = "";
+    /// <summary>The other site these copies are at; null when they're at this kiosk's own site.</summary>
+    public string? SiteName { get; init; }
     public string Game { get; init; } = "";
     public string Name { get; init; } = "";
     public string SetName { get; init; } = "";
@@ -2742,6 +2764,8 @@ public sealed record KioskSessionItemDto
     public int Quantity { get; init; }
     /// <summary>Null when prices are hidden.</summary>
     public decimal? UnitPrice { get; init; }
+    /// <summary>The other site these copies are at; null when they're at this kiosk's own site.</summary>
+    public string? SiteName { get; init; }
 }
 
 public sealed record KioskSessionDto
@@ -2764,6 +2788,11 @@ public sealed record KioskQueueEntryDto
     public string CustomerName { get; init; } = "";
     public string Status { get; init; } = "";
     public string? DeviceName { get; init; }
+    /// <summary>The site of the kiosk the list came from (where the order is made).</summary>
+    public int SiteId { get; init; }
+    public string? SiteName { get; init; }
+    /// <summary>Whether the signed-in user can work this list (write access to its kiosk's site).</summary>
+    public bool CanWrite { get; init; } = true;
     public DateTime CreatedAt { get; init; }
     public DateTime? SubmittedAt { get; init; }
     public DateTime LastActivityAt { get; init; }
@@ -2793,6 +2822,9 @@ public sealed record KioskQueueLineDto
     public int? Page { get; init; }
     public int? Slot { get; init; }
     public string? Section { get; init; }
+    /// <summary>The site the copy is in.</summary>
+    public int SiteId { get; init; }
+    public string? SiteName { get; init; }
 }
 
 public sealed record KioskQueueCountDto(int Queued, int Browsing);
@@ -2813,7 +2845,11 @@ public sealed record KioskSettingsDto
     public string? WelcomeMessage { get; init; }
 }
 
-public sealed record KioskDeviceDto(int Id, string Name, DateTime CreatedAt, string? CreatedBy, DateTime? LastSeenAt, bool Revoked);
+public sealed record KioskDeviceDto(int Id, string Name, DateTime CreatedAt, string? CreatedBy, DateTime? LastSeenAt, bool Revoked,
+    int SiteId = 1, string? SiteName = null, bool SearchOtherSites = false);
+
+/// <summary>Settings ▸ Kiosk: which site a kiosk stands in, and whether its customers may search other sites.</summary>
+public sealed record UpdateKioskDeviceRequest(int SiteId, bool SearchOtherSites);
 
 // ---------------------------------------------------------------------------------------------------
 // Intake (buying singles over the counter)

@@ -1,3 +1,5 @@
+using OmniCard.Web.Services;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -314,7 +316,8 @@ public class KioskServiceTests : IDisposable
         var salesSettings = new Mock<ISalesSettingsService>().Object;
         var orders = new OrderService(_factory, new ListingService(_factory, salesSettings), new FakeEbayListingService(),
             NullLogger<OrderService>.Instance);
-        var controller = new OrdersController(orders, new CustomerService(_factory), salesSettings, null!, null!, _factory, _kiosk);
+        var controller = new OrdersController(orders, new CustomerService(_factory), salesSettings, null!, null!, _factory,
+            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(_factory), _factory), _kiosk);
 
         Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(controller.Sellable("sol", "Mtg").Value));
     }
@@ -327,6 +330,89 @@ public class KioskServiceTests : IDisposable
         Assert.Equal(KioskSettings.MinIdleTimeoutMinutes, s.IdleTimeoutMinutes);
         Assert.Equal([3, 4], s.LocationIds);
         Assert.Null(s.WelcomeMessage);
+    }
+
+    // ── Sites ───────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>A second site with a kiosk location holding one Sol Ring; returns (site, location, lot).</summary>
+    private (int Site, int Location, int Lot) SeedShed(int productId)
+    {
+        var sites = new SiteService(_factory, new SiteAccessService(_factory));
+        var site = sites.Create("Shed", null).Id;
+        int location;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var c = new StorageContainer { Name = "Shed binder", ContainerType = ContainerType.Binder, SiteId = site };
+            ctx.StorageContainers.Add(c);
+            ctx.SaveChanges();
+            location = c.Id;
+        }
+        _settings.Value.LocationIds = [_shop, location];
+        return (site, location, SeedLot(productId, location));
+    }
+
+    [Fact]
+    public void Kiosk_ShowsItsOwnSite_AndOtherSitesOnlyWhenAllowedAndAsked()
+    {
+        var product = SeedProduct("Sol Ring", "C21");
+        SeedLot(product, _shop);
+        SeedShed(product);
+
+        // Its own (default) site only, even when other sites are asked for without permission.
+        Assert.Null(Assert.Single(Search("sol").Items).SiteName);
+        Assert.Single(_kiosk.Search(_deviceA, CardGame.Mtg, "sol", null, 0, 50, otherSites: true).Items);
+
+        _kiosk.UpdateDevice(_deviceA, Shared.Sites.Site.DefaultSiteId, searchOtherSites: true);
+        var both = _kiosk.Search(_deviceA, CardGame.Mtg, "sol", null, 0, 50, otherSites: true).Items;
+        Assert.Equal(2, both.Count);
+        Assert.Null(both[0].SiteName);                   // the kiosk's own site comes first
+        Assert.Equal("Shed", both[1].SiteName);
+        Assert.Equal(2, Assert.Single(_kiosk.GetGames(_deviceA, otherSites: true)).CardCount);
+        Assert.Equal(1, Assert.Single(_kiosk.GetGames(_deviceA)).CardCount);
+    }
+
+    [Fact]
+    public void HoldAtAnotherSite_IsMarked_AndTheOrderIsMadeAtTheKiosksSite()
+    {
+        var product = SeedProduct("Sol Ring", "C21");
+        SeedLot(product, _shop);
+        var (shedSite, _, shedLot) = SeedShed(product);
+        _kiosk.UpdateDevice(_deviceA, Shared.Sites.Site.DefaultSiteId, searchOtherSites: true);
+        var shedKey = _kiosk.Search(_deviceA, CardGame.Mtg, "sol", null, 0, 50, otherSites: true).Items
+            .Single(i => i.SiteName == "Shed").Key;
+
+        _kiosk.StartSession(_deviceA, "Ada");
+        var session = _kiosk.AddHold(_deviceA, shedKey, 1);
+        Assert.Equal("Shed", Assert.Single(session.Items).SiteName);
+        _kiosk.Submit(_deviceA);
+
+        var entry = Assert.Single(_kiosk.GetQueue());
+        Assert.Equal(Shared.Sites.Site.DefaultSiteId, entry.SiteId);
+        var line = Assert.Single(entry.Lines);
+        Assert.Equal((shedLot, shedSite, "Shed"), (line.LotId, line.SiteId, line.SiteName));
+        // A Shed-only view still shows the list, since it holds a Shed copy.
+        Assert.Single(_kiosk.GetQueue([shedSite]));
+        Assert.Equal(0, _kiosk.GetQueueCount([shedSite]).Queued);
+
+        var result = _kiosk.CreateOrder(entry.Id, null, null);
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal(Shared.Sites.Site.DefaultSiteId, ctx.Orders.Single(o => o.Id == result.OrderId).SiteId);
+    }
+
+    [Fact]
+    public void KioskAtAnotherSite_MakesItsOrdersThere()
+    {
+        var product = SeedProduct("Sol Ring", "C21");
+        var (shedSite, _, _) = SeedShed(product);
+        _kiosk.UpdateDevice(_deviceB, shedSite, searchOtherSites: false);
+
+        var key = Assert.Single(Search("sol", _deviceB).Items).Key;
+        var sessionId = QueueList(_deviceB, "Bo", key, 1);
+        Assert.Equal(shedSite, _kiosk.SiteOfSession(sessionId));
+
+        var result = _kiosk.CreateOrder(sessionId, null, null);
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal(shedSite, ctx.Orders.Single(o => o.Id == result.OrderId).SiteId);
     }
 
     private PagedResult<KioskCardDto> Search(string q, int? device = null) =>

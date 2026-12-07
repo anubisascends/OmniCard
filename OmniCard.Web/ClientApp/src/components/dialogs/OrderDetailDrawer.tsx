@@ -32,6 +32,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import { api } from '../../api/client';
 import type { SellableListingDto } from '../../api/types';
+import { useSite } from '../../context/SiteContext';
 import { useGame } from '../../context/GameContext';
 import { useFormatters } from '../../i18n/format';
 
@@ -50,6 +51,8 @@ interface HeaderForm {
   shippingCost: number;
   marketplaceFees: number;
   notes: string;
+  /** The site the order is sold and fulfilled at. */
+  siteId: number;
 }
 
 /** Add-line search: find a card that's listed for sale (the rest of the collection isn't offered),
@@ -160,6 +163,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
+  const { sites, multiSite } = useSite();
   const open = orderId != null;
   const detail = useQuery({
     queryKey: ['order', orderId],
@@ -183,6 +187,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
         shippingCost: o.shippingCost,
         marketplaceFees: o.marketplaceFees,
         notes: o.notes ?? '',
+        siteId: o.siteId,
       });
     }
   }, [detail.data]);
@@ -214,7 +219,16 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
   };
 
   const save = useMutation({
-    mutationFn: () => api.orderUpdate(orderId!, { ...form!, orderNumber: form!.orderNumber || null, notes: form!.notes || null }),
+    mutationFn: () => {
+      const { siteId, ...header } = form!;
+      return api.orderUpdate(orderId!, {
+        ...header,
+        orderNumber: header.orderNumber || null,
+        notes: header.notes || null,
+        // Only a change of site is sent (moving it needs write access to the new site).
+        siteId: siteId !== detail.data?.order.siteId ? siteId : undefined,
+      });
+    },
     onSuccess: invalidate,
   });
   const removeLine = useMutation({
@@ -269,6 +283,22 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
               </SelectField>
               <TextField size="small" label={t('sales.orderDetail.orderNumberShort')} value={form.orderNumber} onChange={set('orderNumber')} disabled={!editable} fullWidth />
             </Stack>
+            {multiSite && (
+              <SelectField
+                size="small"
+                label={t('sales.orderDetail.site')}
+                value={form.siteId}
+                onChange={(e) => setForm((f) => (f ? { ...f, siteId: Number(e.target.value) } : f))}
+                disabled={!editable}
+                helperText={t('sales.orderDetail.siteHelp')}
+              >
+                {sites
+                  .filter((s) => s.access === 'Write' || s.id === detail.data.order.siteId)
+                  .map((s) => (
+                    <MenuItem key={s.id} value={s.id}>{s.name}</MenuItem>
+                  ))}
+              </SelectField>
+            )}
             <Stack direction="row" spacing={2}>
               <TextField
                 size="small"

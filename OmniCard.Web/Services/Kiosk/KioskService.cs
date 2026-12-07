@@ -7,6 +7,7 @@ using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Mapping;
 
 namespace OmniCard.Web.Services.Kiosk;
@@ -36,6 +37,12 @@ public interface IKioskCardEnricher
 /// external channel (TCGplayer/eBay). Every write runs under one process-wide lock, so two kiosks can never
 /// hold the same copy (the app runs as a single server process).</para>
 ///
+/// <para><b>Sites.</b> Each device stands in one site (<see cref="KioskDevice.SiteId"/>): its customers browse
+/// the kiosk locations of that site, and their lists become orders there. A device with
+/// <see cref="KioskDevice.SearchOtherSites"/> may also search other sites' kiosk locations; a card group
+/// is then per site (the key carries the site) so a hold never mixes buildings, and the counter's pick
+/// list says which site each copy is in.</para>
+///
 /// <para><b>Expiry.</b> A Browsing session idle past <see cref="KioskSettings.IdleTimeoutMinutes"/> expires:
 /// it is closed lazily by the next write or queue read, and its holds stop counting at once (availability
 /// ignores idle Browsing sessions even before they're closed). Queued/Picking lists never expire.</para>
@@ -52,14 +59,15 @@ public sealed class KioskService(
 
     // ── Devices ────────────────────────────────────────────────────────────────────────────────
 
-    public KioskDevice Enroll(string? name, string createdBy)
+    public KioskDevice Enroll(string? name, string createdBy, int siteId = Site.DefaultSiteId)
     {
         var trimmed = (name ?? "").Trim();
         if (trimmed.Length == 0) trimmed = "Kiosk";
         if (trimmed.Length > KioskDevice.MaxNameLength) trimmed = trimmed[..KioskDevice.MaxNameLength];
 
         using var ctx = dbFactory.CreateDbContext();
-        var device = new KioskDevice { Name = trimmed, CreatedAt = Now, CreatedBy = createdBy, LastSeenAt = Now };
+        if (!ctx.Sites.Any(s => s.Id == siteId)) siteId = Site.DefaultSiteId;
+        var device = new KioskDevice { Name = trimmed, CreatedAt = Now, CreatedBy = createdBy, LastSeenAt = Now, SiteId = siteId };
         ctx.KioskDevices.Add(device);
         ctx.SaveChanges();
         return device;
@@ -84,6 +92,39 @@ public sealed class KioskService(
     {
         using var ctx = dbFactory.CreateDbContext();
         return ctx.KioskDevices.AsNoTracking().OrderBy(d => d.RevokedAt != null).ThenBy(d => d.Name).ToList();
+    }
+
+    /// <summary>Moves a kiosk to another site and sets whether its customers may search other sites. Its
+    /// customer still browsing starts over (what they held was picked for the old site). False when unknown.</summary>
+    public bool UpdateDevice(int deviceId, int siteId, bool searchOtherSites)
+    {
+        lock (_sync)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var device = ctx.KioskDevices.FirstOrDefault(d => d.Id == deviceId);
+            if (device is null) return false;
+            if (!ctx.Sites.Any(s => s.Id == siteId))
+                throw new KioskException(400, "bad-site", "Choose an existing site.");
+            if (device.SiteId != siteId || (device.SearchOtherSites && !searchOtherSites))
+                foreach (var s in ctx.KioskSessions.Where(s => s.DeviceId == deviceId && s.Status == KioskSessionStatus.Browsing).ToList())
+                    Close(ctx, s, KioskSessionStatus.Cancelled);
+            device.SiteId = siteId;
+            device.SearchOtherSites = searchOtherSites;
+            ctx.SaveChanges();
+            return true;
+        }
+    }
+
+    /// <summary>The site a pick list belongs to: its kiosk's (the default site when the kiosk was deleted).
+    /// Null when the list doesn't exist.</summary>
+    public int? SiteOfSession(int sessionId)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return (from s in ctx.KioskSessions.AsNoTracking()
+                where s.Id == sessionId
+                join d in ctx.KioskDevices.AsNoTracking() on s.DeviceId equals d.Id into dj
+                from d in dj.DefaultIfEmpty()
+                select (int?)(d == null ? Site.DefaultSiteId : d.SiteId)).FirstOrDefault();
     }
 
     /// <summary>Locks the device out and releases its customer's browsing session. False when unknown.</summary>
@@ -123,12 +164,16 @@ public sealed class KioskService(
     public KioskStatusDto GetStatus(KioskDevice device)
     {
         var settings = settingsService.Get();
+        using var ctx = dbFactory.CreateDbContext();
+        var sites = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         return new KioskStatusDto
         {
             Enrolled = true,
             DeviceName = device.Name,
+            SiteName = sites.Count > 1 ? sites.GetValueOrDefault(device.SiteId) : null,
+            CanSearchOtherSites = device.SearchOtherSites && sites.Count > 1,
             Enabled = settings.Enabled,
-            HasLocations = settings.LocationIds.Count > 0,
+            HasLocations = LocationsFor(ctx, settings, device.Id, otherSites: true).Count > 0,
             ShowPrices = settings.ShowPrices,
             ShowBuyList = settings.ShowBuyList,
             IdleTimeoutMinutes = settings.IdleTimeoutMinutes,
@@ -222,13 +267,16 @@ public sealed class KioskService(
         }
     }
 
-    /// <summary>The games that have cards in the kiosk's locations, with how many copies each.</summary>
-    public List<KioskGameDto> GetGames()
+    /// <summary>The games that have cards in the kiosk's locations (of the device's site, plus the other
+    /// sites' when <paramref name="otherSites"/> is asked for and allowed), with how many copies each.</summary>
+    public List<KioskGameDto> GetGames(int? deviceId = null, bool otherSites = false)
     {
         var settings = settingsService.Get();
         if (settings.LocationIds.Count == 0) return [];
         using var ctx = dbFactory.CreateDbContext();
-        return ExposedLots(ctx, settings.LocationIds)
+        var locations = LocationsFor(ctx, settings, deviceId, otherSites);
+        if (locations.Count == 0) return [];
+        return ExposedLots(ctx, locations)
             .GroupBy(r => r.Game)
             .Select(g => new { Game = g.Key, Count = g.Sum(r => r.Quantity) })
             .ToList()
@@ -241,9 +289,12 @@ public sealed class KioskService(
     /// Browsable cards of one game, grouped by printing + condition + language. <paramref name="q"/> is
     /// plain words, each matching the name, set code or set name (or exactly the collector number).
     /// <paramref name="sort"/> is <c>name</c> (default), <c>price-desc</c> or <c>price-asc</c>. Groups
-    /// with nothing left to add are dropped unless this device's customer holds some of them.
+    /// with nothing left to add are dropped unless this device's customer holds some of them. With
+    /// <paramref name="otherSites"/> (when the device allows it) other sites' kiosk locations are searched
+    /// too; their groups carry the site's name.
     /// </summary>
-    public PagedResult<KioskCardDto> Search(int deviceId, CardGame game, string? q, string? sort, int skip, int take)
+    public PagedResult<KioskCardDto> Search(int deviceId, CardGame game, string? q, string? sort, int skip, int take,
+        bool otherSites = false)
     {
         take = Math.Clamp(take, 1, 200);
         skip = Math.Max(0, skip);
@@ -251,7 +302,11 @@ public sealed class KioskService(
         if (settings.LocationIds.Count == 0) return new PagedResult<KioskCardDto>(0, skip, take, []);
 
         using var ctx = dbFactory.CreateDbContext();
-        var query = ExposedLots(ctx, settings.LocationIds).Where(r => r.Game == game);
+        var locations = LocationsFor(ctx, settings, deviceId, otherSites);
+        if (locations.Count == 0) return new PagedResult<KioskCardDto>(0, skip, take, []);
+        var homeSite = DeviceSite(ctx, deviceId).SiteId;
+        var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+        var query = ExposedLots(ctx, locations).Where(r => r.Game == game);
         foreach (var term in (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
             var pattern = $"%{EscapeLike(term)}%";
@@ -267,7 +322,7 @@ public sealed class KioskService(
         var used = UnavailableCopies(ctx, settings);
 
         var groups = rows
-            .GroupBy(r => GroupKey(r.ProductId, r.Condition, r.Language))
+            .GroupBy(r => GroupKey(r.ProductId, r.Condition, r.Language, r.SiteId))
             .Select(g => new CardGroup(g.Key, g.ToList(),
                 g.Sum(r => Math.Max(0, r.Quantity - used.GetValueOrDefault(r.LotId))),
                 g.Sum(r => mine.GetValueOrDefault(r.LotId))))
@@ -283,12 +338,15 @@ public sealed class KioskService(
             "price-asc" => groups.OrderBy(g => g.Card.MarketPrice).ThenBy(g => g.Card.Name),
             _ => groups.OrderBy(g => g.Card.Name).ThenBy(g => g.Card.SetName).ThenBy(g => g.Card.Number, NaturalNumberComparer.Instance),
         };
-        var page = ordered.ThenBy(g => g.Card.Condition).Skip(skip).Take(take).ToList();
+        // The same card at this kiosk's own site comes before the copies at other sites.
+        var page = ordered.ThenBy(g => g.Card.Condition).ThenBy(g => g.Lots[0].SiteId != homeSite)
+            .Skip(skip).Take(take).ToList();
         Enrich(page, prices: !byPrice && settings.ShowPrices, art: true);
 
         var items = page.Select(g => new KioskCardDto
         {
             Key = g.Key,
+            SiteName = g.Lots[0].SiteId != homeSite ? siteNames.GetValueOrDefault(g.Lots[0].SiteId) : null,
             Game = DtoMapping.GameId(g.Card.Game),
             Name = g.Card.Name,
             SetName = g.Card.SetName,
@@ -311,7 +369,7 @@ public sealed class KioskService(
     public KioskSessionDto AddHold(int deviceId, string key, int quantity)
     {
         if (quantity < 1) throw new KioskException(400, "bad-quantity", "Quantity must be at least 1.");
-        var (productId, condition, language) = ParseKey(key);
+        var (productId, condition, language, siteId) = ParseKey(key);
         var settings = settingsService.Get();
 
         lock (_sync)
@@ -321,7 +379,11 @@ public sealed class KioskService(
             var session = CurrentSession(ctx, deviceId, settings, tracked: true)
                           ?? throw new KioskException(409, "no-session", "Your session has ended. Please start again.");
 
-            var lots = GroupLots(ctx, settings.LocationIds, productId, condition, language);
+            // A key from before sites names no site: the kiosk's own site then.
+            siteId ??= DeviceSite(ctx, deviceId).SiteId;
+            var lots = GroupLots(ctx, LocationsFor(ctx, settings, deviceId, otherSites: true), productId, condition, language)
+                .Where(r => r.SiteId == siteId)
+                .ToList();
             if (lots.Count == 0)
                 throw new KioskException(404, "not-found", "That card is no longer available.");
 
@@ -365,7 +427,7 @@ public sealed class KioskService(
     public KioskSessionDto RemoveHold(int deviceId, string key, int quantity)
     {
         if (quantity < 1) throw new KioskException(400, "bad-quantity", "Quantity must be at least 1.");
-        var (productId, condition, language) = ParseKey(key);
+        var (productId, condition, language, siteId) = ParseKey(key);
         var settings = settingsService.Get();
 
         lock (_sync)
@@ -377,9 +439,12 @@ public sealed class KioskService(
             var holds = (from h in ctx.KioskHolds
                          where h.SessionId == session.Id
                          join l in ctx.Lots on h.LotId equals l.Id
+                         join c in ctx.StorageContainers on l.LocationId equals (int?)c.Id into cj
+                         from c in cj.DefaultIfEmpty()
                          where l.ProductId == productId
                                && (l.Condition ?? DefaultCondition) == condition
                                && (l.Language ?? CardLanguages.English) == language
+                               && (siteId == null || (c == null ? Site.DefaultSiteId : c.SiteId) == siteId)
                          orderby h.CreatedAt descending, h.Id descending
                          select h).ToList();
 
@@ -422,8 +487,10 @@ public sealed class KioskService(
 
     // ── Staff queue ────────────────────────────────────────────────────────────────────────────
 
-    /// <summary>Every open pick list: submitted ones first (oldest first), then customers still browsing.</summary>
-    public List<KioskQueueEntryDto> GetQueue()
+    /// <summary>Every open pick list: submitted ones first (oldest first), then customers still browsing.
+    /// <paramref name="siteIds"/> keeps the lists whose kiosk is in those sites or that hold a copy there
+    /// (null = every list).</summary>
+    public List<KioskQueueEntryDto> GetQueue(IReadOnlyCollection<int>? siteIds = null)
     {
         var settings = settingsService.Get();
         lock (_sync)
@@ -442,15 +509,29 @@ public sealed class KioskService(
         if (sessions.Count == 0) return [];
 
         var sessionIds = sessions.Select(s => s.Id).ToList();
-        var deviceNames = read.KioskDevices.AsNoTracking().ToDictionary(d => d.Id, d => d.Name);
+        var devices = read.KioskDevices.AsNoTracking().ToDictionary(d => d.Id);
+        var siteNames = read.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         var lines = (from h in read.KioskHolds.AsNoTracking()
                      where sessionIds.Contains(h.SessionId)
                      join l in read.Lots.AsNoTracking() on h.LotId equals l.Id
                      join p in read.Products.AsNoTracking() on l.ProductId equals p.Id
                      join sc in read.StorageContainers.AsNoTracking() on l.LocationId equals sc.Id into scj
                      from sc in scj.DefaultIfEmpty()
-                     select new { Hold = h, Lot = l, Product = p, LocationName = sc == null ? null : sc.Name })
+                     select new
+                     {
+                         Hold = h, Lot = l, Product = p, LocationName = sc == null ? null : sc.Name,
+                         SiteId = sc == null ? Site.DefaultSiteId : sc.SiteId,
+                     })
                     .ToList();
+        int SiteOf(KioskSession s) => devices.TryGetValue(s.DeviceId, out var d) ? d.SiteId : Site.DefaultSiteId;
+        if (siteIds is not null)
+        {
+            var wanted = siteIds.ToHashSet();
+            sessions = sessions
+                .Where(s => wanted.Contains(SiteOf(s)) || lines.Any(x => x.Hold.SessionId == s.Id && wanted.Contains(x.SiteId)))
+                .ToList();
+            if (sessions.Count == 0) return [];
+        }
 
         var cards = lines.Select(x => new CollectionCard
         {
@@ -487,6 +568,8 @@ public sealed class KioskService(
                     Page = x.Lot.Page,
                     Slot = x.Lot.Slot,
                     Section = x.Lot.Section,
+                    SiteId = x.SiteId,
+                    SiteName = siteNames.GetValueOrDefault(x.SiteId),
                 })
                 .ToList();
             return new KioskQueueEntryDto
@@ -494,7 +577,9 @@ public sealed class KioskService(
                 Id = s.Id,
                 CustomerName = s.CustomerName,
                 Status = s.Status.ToString(),
-                DeviceName = deviceNames.GetValueOrDefault(s.DeviceId),
+                DeviceName = devices.GetValueOrDefault(s.DeviceId)?.Name,
+                SiteId = SiteOf(s),
+                SiteName = siteNames.GetValueOrDefault(SiteOf(s)),
                 CreatedAt = s.CreatedAt,
                 SubmittedAt = s.SubmittedAt,
                 LastActivityAt = s.LastActivityAt,
@@ -506,13 +591,20 @@ public sealed class KioskService(
         }).ToList();
     }
 
-    /// <summary>Submitted lists nobody has claimed yet, and customers still browsing (for the nav badge).</summary>
-    public KioskQueueCountDto GetQueueCount()
+    /// <summary>Submitted lists nobody has claimed yet, and customers still browsing (for the nav badge) — of
+    /// kiosks in <paramref name="siteIds"/> (null = every kiosk).</summary>
+    public KioskQueueCountDto GetQueueCount(IReadOnlyCollection<int>? siteIds = null)
     {
         var cutoff = Now.AddMinutes(-settingsService.Get().IdleTimeoutMinutes);
         using var ctx = dbFactory.CreateDbContext();
-        var queued = ctx.KioskSessions.Count(s => s.Status == KioskSessionStatus.Queued);
-        var browsing = ctx.KioskSessions.Count(s => s.Status == KioskSessionStatus.Browsing && s.LastActivityAt >= cutoff);
+        var sites = siteIds?.ToList();
+        var open = from s in ctx.KioskSessions.AsNoTracking()
+                   join d in ctx.KioskDevices.AsNoTracking() on s.DeviceId equals d.Id into dj
+                   from d in dj.DefaultIfEmpty()
+                   where sites == null || sites.Contains(d == null ? Site.DefaultSiteId : d.SiteId)
+                   select s;
+        var queued = open.Count(s => s.Status == KioskSessionStatus.Queued);
+        var browsing = open.Count(s => s.Status == KioskSessionStatus.Browsing && s.LastActivityAt >= cutoff);
         return new KioskQueueCountDto(queued, browsing);
     }
 
@@ -604,6 +696,8 @@ public sealed class KioskService(
             var order = new Order
             {
                 CustomerId = customer.Id,
+                // The order is made where the kiosk stands (copies held at other sites are fetched from there).
+                SiteId = DeviceSite(ctx, session.DeviceId).SiteId,
                 Channel = SalesChannel.Manual,
                 Status = OrderStatus.Created,
                 StageKey = OrderStatus.Created.ToString().ToLowerInvariant(),
@@ -678,6 +772,7 @@ public sealed class KioskService(
         public bool IsFoil { get; init; }
         public string? FoilType { get; init; }
         public int Quantity { get; init; }
+        public int SiteId { get; init; }
     }
 
     private sealed record CardGroup(string Key, List<LotRow> Lots, int Available, int InMyList)
@@ -692,9 +787,11 @@ public sealed class KioskService(
         return from l in ctx.Lots.AsNoTracking()
                where l.LocationId != null && ids.Contains(l.LocationId.Value) && l.Quantity > 0 && !l.IsMissing && !l.IsTraded
                join p in ctx.Products.AsNoTracking() on l.ProductId equals p.Id
+               join c in ctx.StorageContainers.AsNoTracking() on l.LocationId equals (int?)c.Id
                where p.Category == ProductCategory.Single
                select new LotRow
                {
+                   SiteId = c.SiteId,
                    LotId = l.Id,
                    ProductId = p.Id,
                    Game = p.Game,
@@ -740,6 +837,29 @@ public sealed class KioskService(
     {
         var cards = groups.Select(g => g.Card).ToList();
         if (cards.Count > 0 && (prices || art)) enricher.Enrich(cards, prices);
+    }
+
+    /// <summary>A device's site and whether its customers may search other sites (the default site when the
+    /// device is gone).</summary>
+    private static (int SiteId, bool SearchOtherSites) DeviceSite(OmniCardDbContext ctx, int deviceId) =>
+        ctx.KioskDevices.AsNoTracking().Where(d => d.Id == deviceId)
+            .Select(d => new { d.SiteId, d.SearchOtherSites })
+            .AsEnumerable()
+            .Select(d => (d.SiteId, d.SearchOtherSites))
+            .FirstOrDefault((Site.DefaultSiteId, false));
+
+    /// <summary>The kiosk locations a device's customers browse: those in its own site, plus every other
+    /// site's when <paramref name="otherSites"/> is asked for and the device allows it. No device = all.</summary>
+    private static List<int> LocationsFor(OmniCardDbContext ctx, KioskSettings settings, int? deviceId, bool otherSites)
+    {
+        if (settings.LocationIds.Count == 0) return [];
+        if (deviceId is not int id) return settings.LocationIds.ToList();
+        var (site, canSearchOthers) = DeviceSite(ctx, id);
+        var ids = settings.LocationIds.ToList();
+        return ctx.StorageContainers.AsNoTracking()
+            .Where(c => ids.Contains(c.Id) && (c.SiteId == site || (otherSites && canSearchOthers)))
+            .Select(c => c.Id)
+            .ToList();
     }
 
     /// <summary>Copies per lot nobody else may take: other customers' holds, open orders, and external listings.</summary>
@@ -832,11 +952,17 @@ public sealed class KioskService(
                     where h.SessionId == session.Id
                     join l in ctx.Lots.AsNoTracking() on h.LotId equals l.Id
                     join p in ctx.Products.AsNoTracking() on l.ProductId equals p.Id
-                    select new { Hold = h, Lot = l, Product = p })
+                    join c in ctx.StorageContainers.AsNoTracking() on l.LocationId equals (int?)c.Id into cj
+                    from c in cj.DefaultIfEmpty()
+                    select new { Hold = h, Lot = l, Product = p, SiteId = c == null ? Site.DefaultSiteId : c.SiteId })
                    .ToList();
+        var homeSite = DeviceSite(ctx, session.DeviceId).SiteId;
+        var siteNames = rows.Any(x => x.SiteId != homeSite)
+            ? ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name)
+            : new Dictionary<int, string>();
 
         var groups = rows
-            .GroupBy(x => GroupKey(x.Product.Id, x.Lot.Condition ?? DefaultCondition, x.Lot.Language ?? CardLanguages.English))
+            .GroupBy(x => GroupKey(x.Product.Id, x.Lot.Condition ?? DefaultCondition, x.Lot.Language ?? CardLanguages.English, x.SiteId))
             .Select(g =>
             {
                 var first = g.OrderBy(x => x.Hold.CreatedAt).First();
@@ -869,6 +995,7 @@ public sealed class KioskService(
             ImageUri = g.Card.ImageUri,
             Quantity = g.Quantity,
             UnitPrice = settings.ShowPrices ? g.First.Hold.UnitPrice : null,
+            SiteName = g.First.SiteId != homeSite ? siteNames.GetValueOrDefault(g.First.SiteId) : null,
         }).ToList();
 
         return new KioskSessionDto
@@ -882,14 +1009,22 @@ public sealed class KioskService(
         };
     }
 
-    internal static string GroupKey(int productId, string condition, string language) => $"{productId}|{condition}|{language}";
+    internal static string GroupKey(int productId, string condition, string language, int siteId) =>
+        $"{productId}|{condition}|{language}|{siteId}";
 
-    private static (int ProductId, string Condition, string Language) ParseKey(string? key)
+    /// <summary>A card group key; one from before sites has no site part (null = the kiosk's own site).</summary>
+    private static (int ProductId, string Condition, string Language, int? SiteId) ParseKey(string? key)
     {
         var parts = (key ?? "").Split('|');
-        if (parts.Length != 3 || !int.TryParse(parts[0], out var productId))
+        if (parts.Length is not (3 or 4) || !int.TryParse(parts[0], out var productId))
             throw new KioskException(400, "bad-key", "Unknown card.");
-        return (productId, parts[1], parts[2]);
+        int? siteId = null;
+        if (parts.Length == 4)
+        {
+            if (!int.TryParse(parts[3], out var site)) throw new KioskException(400, "bad-key", "Unknown card.");
+            siteId = site;
+        }
+        return (productId, parts[1], parts[2], siteId);
     }
 
     private static string EscapeLike(string term) =>
