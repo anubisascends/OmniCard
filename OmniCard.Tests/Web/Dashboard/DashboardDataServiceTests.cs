@@ -115,6 +115,17 @@ public class DashboardDataServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task TotalsFollowTheSite_EachSiteCachedOnItsOwn()
+    {
+        await Get(new() { Type = "metric", Metric = "totalUnits" }, [2]);
+        await Get(new() { Type = "metric", Metric = "totalMarket" }, [2]);
+        await Get(new() { Type = "metric", Metric = "totalUnits" }, null);
+
+        _analytics.Verify(a => a.GetHoldings(It.Is<IReadOnlyCollection<int>?>(s => s != null && s.SequenceEqual(new[] { 2 }))), Times.Once);
+        _analytics.Verify(a => a.GetHoldings(null), Times.Once);
+    }
+
+    [Fact]
     public async Task Breakdowns_UseGameDisplayNames()
     {
         var byGame = await Get(new() { Type = "breakdown", GroupBy = "game" });

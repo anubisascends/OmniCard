@@ -16,7 +16,7 @@ namespace OmniCard.Web.Services.Dashboard;
 /// <summary>
 /// Works out a Dashboard widget's data as a table (<see cref="DashboardDataDto"/>), whatever it will be
 /// drawn as. Widgets never follow the game picked in the top bar: a card search names its own game (or
-/// none, for every game).
+/// none, for every game). They do follow the site picked there: the caller passes it as <c>siteIds</c>.
 /// <list type="bullet">
 /// <item><c>metric</c> / <c>breakdown</c> — the holdings valuation and realized sales already behind the
 /// classic Dashboard over <c>siteIds</c> (the sites the user can read; <c>site</c> / <c>salesSite</c>

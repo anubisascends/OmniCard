@@ -26,6 +26,10 @@ export const SALES_METRICS = [
   'shippingCost',
   'shippingCharged',
 ] as const;
+/** The site a widget's data is fetched for: the top bar's site, except for SQL widgets (their query is
+ *  their own, so the site doesn't change them). */
+export const widgetSite = (w: DashboardWidgetDto, siteId: number | undefined) =>
+  w.type === 'sql' ? undefined : siteId;
 export const BREAKDOWNS = ['game', 'category', 'site', 'salesGame', 'salesSite'] as const;
 /** Breakdowns that only make sense with more than one site. */
 export const SITE_BREAKDOWNS: readonly string[] = ['site', 'salesSite'];

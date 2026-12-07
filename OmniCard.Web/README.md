@@ -735,7 +735,8 @@ House, and Partner's account doesn't see the children's own site.
   *All Sites* (every site you can read, the default), then *Default*, then the other sites. Remembered
   per user (user preference `site`). The Collection (list, grouping, Site column), Sets (owned counts),
   Locations, Inventory (sealed products, valuation, lots), Buy List and Sales (Orders, Listings, Kiosk
-  queue, pick list) pages follow it; the Dashboard doesn't. The search language has `site:` (site name;
+  queue, pick list), Intake, Lists and the Dashboard (totals, breakdowns and card-search widgets; SQL widgets
+  run their own query) follow it. The search language has `site:` (site name;
   `site="…"` exact) too. View-only locations show a lock and their actions are hidden. Locations can be created in, or moved to (*⋮ ▸ Move to site…*), any site you can
   write to.
 - **Enforcement** is server-side: collection search/export, set checklists, location lists, binders,
@@ -864,7 +865,8 @@ The Dashboard is a grid of widgets each user can arrange: **Customize** → add,
 duplicate and remove widgets → **Save**. A user sees their own dashboard, else everyone's default
 (administrators edit it with the **Everyone's default** switch while customizing), else the built-in
 layout: the classic five totals over *By Game* / *By Category*, so an upgrade shows the same Dashboard
-as before. Widgets never follow the game picked in the top bar.
+as before. Widgets never follow the game picked in the top bar, but totals, breakdowns and card searches
+follow the site picked there (`POST /api/dashboard/data?siteId=`); SQL widgets don't.
 
 | Widget | Data |
 |---|---|

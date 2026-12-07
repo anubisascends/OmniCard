@@ -27,7 +27,9 @@ import {
   labelColumn,
   statColumn,
   tableColumns,
+  widgetSite,
 } from './widgetModel';
+import { useSite } from '../../context/SiteContext';
 
 // Categorical series colors, used in this fixed order (never cycled): a CVD-validated palette with
 // its own steps for each surface.
@@ -68,9 +70,11 @@ function useCellFormatter() {
 export function WidgetBody({ widget, title }: { widget: DashboardWidgetDto; title: string }) {
   const { t } = useTranslation();
   const isNote = widget.type === 'note';
+  // Totals, breakdowns and card searches follow the site picked in the top bar.
+  const site = widgetSite(widget, useSite().siteId);
   const query = useQuery({
-    queryKey: ['dashboard-widget', ...dataKey(widget)],
-    queryFn: ({ signal }) => api.dashboardWidgetData(widget, signal),
+    queryKey: ['dashboard-widget', site ?? null, ...dataKey(widget)],
+    queryFn: ({ signal }) => api.dashboardWidgetData(widget, site, signal),
     enabled: !isNote,
     staleTime: 30_000,
     retry: false,

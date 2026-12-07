@@ -12,6 +12,8 @@ Until you or an administrator change it, the Dashboard shows five totals over tw
 
 > [!NOTE]
 > Widgets never follow the game picked in the top bar. A card search widget picks its own game, or **All games**.
+>
+> They do follow the site selector at the top, if you have more than one site. Totals, breakdowns and card searches then count only the chosen site, and a chip beside the title names it. Choose **All Sites** to count every site you can see. SQL widgets run your own query, so the site doesn't change them.
 
 ## The totals
 
@@ -121,7 +123,7 @@ Administrators set the dashboard that everyone without their own sees. Click **C
 
 ## How the numbers are worked out
 
-- **Totals and breakdowns count everything you can see**: all games and every location in the sites you have access to. Choosing a game or a site in the top bar doesn't change them. Sales count by the site the card was kept at, and marketplace fees and shipping by the order's site.
+- **Totals and breakdowns count everything you can see**: all games and every location in the sites you have access to, or only the site chosen in the site selector at the top. Choosing a game in the top bar doesn't change them. Sales count by the site the card was kept at, and marketplace fees and shipping by the order's site.
 - **Traded-away cards are left out** once a trade is finalized. See [Trades](help:trades).
 - **Single cards** are valued at their current market price times their quantity. Foil and non-foil copies use their own prices.
 - **Sealed product** is valued at the **Market** price shown for it on the Inventory page. Product with no market price counts as zero. See [Inventory](help:inventory).

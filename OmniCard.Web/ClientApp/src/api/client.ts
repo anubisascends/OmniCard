@@ -450,7 +450,7 @@ export const api = {
   catalogSearchLanguages: () => request<Record<string, string[]>>('/api/meta/catalog-languages'),
 
   // Dashboard
-  dashboard: () => request<DashboardDto>('/api/dashboard'),
+  dashboard: (siteId?: number) => request<DashboardDto>(`/api/dashboard${qs({ siteId })}`),
   dashboardState: () => request<DashboardStateDto>('/api/dashboard/layout'),
   saveDashboardLayout: (layout: DashboardLayoutDto) =>
     request<DashboardLayoutDto>('/api/dashboard/layout', { method: 'PUT', body: JSON.stringify(layout) }),
@@ -458,8 +458,13 @@ export const api = {
   saveDefaultDashboardLayout: (layout: DashboardLayoutDto) =>
     request<DashboardLayoutDto>('/api/dashboard/layout/default', { method: 'PUT', body: JSON.stringify(layout) }),
   resetDefaultDashboardLayout: () => request<void>('/api/dashboard/layout/default', { method: 'DELETE' }),
-  dashboardWidgetData: (widget: DashboardWidgetDto, signal?: AbortSignal) =>
-    request<DashboardDataDto>('/api/dashboard/data', { method: 'POST', body: JSON.stringify(widget), signal }),
+  /** A widget's data at `siteId` (default: every readable site); SQL widgets ignore the site. */
+  dashboardWidgetData: (widget: DashboardWidgetDto, siteId?: number, signal?: AbortSignal) =>
+    request<DashboardDataDto>(`/api/dashboard/data${qs({ siteId })}`, {
+      method: 'POST',
+      body: JSON.stringify(widget),
+      signal,
+    }),
   dashboardSqlSchema: (database: string) =>
     request<DashboardSqlSchemaDto>(`/api/dashboard/sql/schema?database=${encodeURIComponent(database)}`),
 

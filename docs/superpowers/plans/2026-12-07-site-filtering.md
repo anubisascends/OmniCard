@@ -12,7 +12,8 @@ other sites' data on those pages too.
 - **One global picker** in the top bar next to the game picker, "All Sites" + every readable site. Hidden
   while the user can see only one site. Remembered per user (`UserPreference` key `site`). The
   Locations page drops its own site dropdown and follows the global one. The Dashboard does not follow
-  it (same rule as the game picker).
+  it (same rule as the game picker). *Changed 2026-12-07 at the user's request: Dashboard widgets follow
+  the site (SQL widgets excepted); they still ignore the game.*
 - **Buy List:** a global want list *and* site-specific want lists (`BuyListEntry.SiteId`, null = global).
 - **Orders:** new `Order.SiteId`; existing orders whose site can't be worked out go to the Default site.
 - **Kiosk:** each enrolled device belongs to a site; an opt-in lets its customers search other sites and

@@ -33,11 +33,11 @@ public sealed class DashboardController(
     private int? UserId => AppAuthGate.CurrentUserId(HttpContext);
     private bool IsAdmin => AppAuthGate.IsAdmin(HttpContext);
 
+    /// <summary>The classic totals over the sites the user can read, narrowed to <paramref name="siteId"/>.</summary>
     [HttpGet]
-    public ActionResult<DashboardDto> Get()
+    public ActionResult<DashboardDto> Get([FromQuery] int? siteId = null)
     {
-        // Only the sites the user can read count.
-        var sites = siteAccess.Current.ReadableSiteIds;
+        var sites = siteAccess.Current.ScopeTo(siteId);
         var holdings = analytics.GetHoldings(sites);
         var realized = analytics.GetRealized(null, sites);
         return DtoMapping.ToDto(holdings, realized);
@@ -95,9 +95,11 @@ public sealed class DashboardController(
         });
 
     /// <summary>One widget's data — for a saved widget or one being edited. POST because a widget's
-    /// settings (a SQL query, say) can outgrow a query string.</summary>
+    /// settings (a SQL query, say) can outgrow a query string. Totals, breakdowns and card searches count the
+    /// sites the user can read, narrowed to <paramref name="siteId"/> (the site picked in the top bar); a SQL
+    /// widget's query is its own.</summary>
     [HttpPost("data")]
-    public Task<IActionResult> Data([FromBody] DashboardWidgetDto widget, CancellationToken ct) =>
+    public Task<IActionResult> Data([FromBody] DashboardWidgetDto widget, CancellationToken ct, [FromQuery] int? siteId = null) =>
         Run(async userId =>
         {
             var clean = DashboardLayoutService.Sanitize(new DashboardLayoutDto { Widgets = [widget] }).Widgets.FirstOrDefault();
@@ -110,7 +112,7 @@ public sealed class DashboardController(
                 && !layouts.DefaultSql().Contains(DashboardLayoutService.NormalizeSql(clean.Sql ?? "")))
                 return Forbidden("You don't have permission to run your own SQL. Only the SQL widgets on the default dashboard run for you.");
 
-            return Ok(await data.GetAsync(clean, siteAccess.Current.ReadableSiteIds, ct));
+            return Ok(await data.GetAsync(clean, siteAccess.Current.ScopeTo(siteId), ct));
         });
 
     /// <summary>The tables and columns a SQL widget may read in <paramref name="database"/> (<c>main</c>
