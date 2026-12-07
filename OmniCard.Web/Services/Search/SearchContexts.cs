@@ -36,7 +36,7 @@ public static class SearchContexts
 
     /// <summary>Copy fields a catalog search can't answer.</summary>
     private static readonly HashSet<string> CatalogExcluded = new(StringComparer.OrdinalIgnoreCase)
-        { "location", "lane", "tag", "price", "date", "condition", "foil" };
+        { "location", "site", "lane", "tag", "price", "date", "condition", "foil" };
 
     public static SearchContext Parse(string? context) => (context ?? "").Trim().ToLowerInvariant() switch
     {

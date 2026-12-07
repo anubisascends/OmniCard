@@ -247,6 +247,7 @@ public static class ScryfallQueryParser
         "price" => "price",
         "date" => "date",
         "loc" or "location" => "location",
+        "site" => "site",
         "lane" => "lane",
         "tag" or "tags" => "tag",
         _ => field,

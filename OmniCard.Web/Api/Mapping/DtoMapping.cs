@@ -75,6 +75,7 @@ public static class DtoMapping
         MarketPrice = c.MarketPrice,
         ContainerId = c.ContainerId,
         ContainerName = c.Container?.Name,
+        SiteName = c.SiteName,
         Page = c.Page,
         Slot = c.Slot,
         Section = c.Section,

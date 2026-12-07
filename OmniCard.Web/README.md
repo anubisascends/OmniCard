@@ -731,20 +731,22 @@ House, and Partner's account doesn't see the children's own site.
 - **Read** = browse and search the site's locations and cards, export them, and add them to lists.
   **Write** = also change them (edit/move/delete cards, scan or import into its locations, edit binders,
   create/rename/delete locations in it, put lists away into it).
-- **Locations page:** a **Site** filter next to the game filter — *All Sites* (every site you can read,
-  the default), then *Default*, then your other sites. View-only locations show a lock and their
-  actions are hidden. Locations can be created in, or moved to (*⋮ ▸ Move to site…*), any site you can
+- **Site selector (top bar):** next to the game selector once a user can see more than one site —
+  *All Sites* (every site you can read, the default), then *Default*, then the other sites. Remembered
+  per user (user preference `site`). The Collection (list, grouping, Site column), Sets (owned counts)
+  and Locations pages follow it; the Dashboard doesn't. The search language has `site:` (site name;
+  `site="…"` exact) too. View-only locations show a lock and their actions are hidden. Locations can be created in, or moved to (*⋮ ▸ Move to site…*), any site you can
   write to.
-- **Enforcement** is server-side: collection search/export, location lists, binders, decklist checks,
-  lists, trades and scan/import commits only see readable sites (an unreadable location/card answers
+- **Enforcement** is server-side: collection search/export, set checklists, location lists, binders,
+  decklist checks, lists, trades and scan/import commits only see readable sites (an unreadable location/card answers
   **404**), and writes need write access to every site involved (**403** otherwise) —
   `RequireSiteAccessAttribute` + `RequestSiteAccess` → `SiteAccessService`. Sales listings/orders and
   sealed-product inventory are **not** site-scoped (gate them with section permissions); the Listings
   grid only blanks the location name of a copy in a site the user can't read.
 - API: `GET /api/sites` (the caller's visible sites + access level); admin-only `POST/PUT/DELETE
   /api/sites[/{id}]` (`DELETE ?moveToSiteId=`), `GET/PUT /api/sites/{id}/grants`;
-  `PUT /api/locations/{id}/site`; `siteId` query param on `GET /api/locations`, `GET /api/collection`
-  and `GET /api/export/collection`; `siteId` on `POST /api/locations`.
+  `PUT /api/locations/{id}/site`; `siteId` query param on `GET /api/locations`, `GET /api/collection`,
+  `GET /api/sets/owned`, `GET /api/sets/{game}/{set}[/wantlist.pdf]` and `GET /api/export/collection`; `siteId` on `POST /api/locations`.
 
 ## Box lanes + merging locations
 

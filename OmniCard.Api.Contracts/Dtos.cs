@@ -117,6 +117,8 @@ public sealed record CardDto
     public decimal MarketPrice { get; init; }
     public int? ContainerId { get; init; }
     public string? ContainerName { get; init; }
+    /// <summary>The copy's site name — only filled where the Site column can show (the Collection page).</summary>
+    public string? SiteName { get; init; }
     public int? Page { get; init; }
     public int? Slot { get; init; }
     public string? Section { get; init; }

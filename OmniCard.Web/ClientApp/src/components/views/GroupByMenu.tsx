@@ -27,6 +27,7 @@ export const GROUPABLE_FIELDS = [
   'language',
   'isFoil',
   'game',
+  'siteName',
   'containerName',
   'section',
   'listingStatus',

@@ -10,6 +10,8 @@ The Sets page shows every card printed in a set and which ones you own, so you c
 
 The checklist for that set loads below.
 
+Owned counts only include cards in sites you have access to. If you can see more than one site, the site selector in the top bar narrows them to one site, so you can see how complete a set is at, say, your shop. **Owned sets only** follows it too.
+
 ### Show only sets you own cards in
 
 Turn on **Owned sets only** next to the **Set** box to limit the list to sets where you own at least one card. Cards you've traded away don't count. The switch stays on the next time you open the page.

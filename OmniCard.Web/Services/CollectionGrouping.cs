@@ -21,7 +21,7 @@ public static class CollectionGrouping
 {
     /// <summary>Groupable columns, named as the client's grid fields, in menu order.</summary>
     public static readonly IReadOnlyList<string> Fields =
-        ["setCode", "rarity", "condition", "language", "isFoil", "game", "containerName", "section", "listingStatus"];
+        ["setCode", "rarity", "condition", "language", "isFoil", "game", "siteName", "containerName", "section", "listingStatus"];
 
     // Grade order for condition groups; anything else follows alphabetically.
     private static readonly string[] ConditionOrder = ["M", "NM", "LP", "MP", "HP", "DMG"];
@@ -224,6 +224,9 @@ public static class CollectionGrouping
                 return c.IsFoil ? ("true", "true", 1) : ("false", "false", 0);
             case "game":
                 return (DtoMapping.GameId(c.Game), DtoMapping.GameDisplayName(c.Game), 0);
+            case "siteName":
+                // Filled by CollectionQueryBuilder.PopulateSiteNames (a copy with no location is in the default site).
+                return (c.SiteName ?? "", c.SiteName ?? "", 0);
             case "containerName":
                 return c.ContainerId is int id ? (id.ToString(), c.Container?.Name ?? "", 0) : ("", "", 0);
             case "section":

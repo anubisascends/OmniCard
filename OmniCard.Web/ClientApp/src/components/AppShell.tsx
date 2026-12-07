@@ -45,6 +45,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { useGame } from '../context/GameContext';
+import { useSite } from '../context/SiteContext';
 import { usePermissions } from '../context/usePermissions';
 import { SelectField } from './SelectField';
 
@@ -82,10 +83,21 @@ const NAV: { to: string; labelKey: string; icon: ReactNode; perm?: string[]; bad
   { to: '/settings', labelKey: 'administration', icon: <AdminPanelSettingsIcon /> },
 ];
 
+/** The top bar's pickers (site, game): white text and outline on the coloured bar. */
+const topBarSelectSx = {
+  '& .MuiInputBase-root, & .MuiAutocomplete-popupIndicator': { color: 'inherit' },
+  '& .MuiOutlinedInput-root': {
+    '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.5)' },
+    '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.8)' },
+    '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#fff' },
+  },
+} as const;
+
 export function AppShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
   const location = useLocation();
   const { game, setGame } = useGame();
+  const { siteId, setSiteId, sites, multiSite } = useSite();
   const qc = useQueryClient();
   const gamesQuery = useQuery({ queryKey: ['games'], queryFn: api.games });
   const authQuery = useQuery({ queryKey: ['auth-status'], queryFn: api.authStatus });
@@ -196,20 +208,29 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {t('common.app.name')}
           </Typography>
+          {/* The app-wide site filter: only once there's more than one site to choose from. */}
+          {multiSite && (
+            <SelectField
+              size="small"
+              value={siteId ?? '__all__'}
+              onChange={(e) => setSiteId(e.target.value === '__all__' ? undefined : Number(e.target.value))}
+              slotProps={{ htmlInput: { 'aria-label': t('locations.sites.label') } }}
+              sx={{ ...topBarSelectSx, width: { xs: 120, sm: 180 }, mr: 1 }}
+            >
+              <MenuItem value="__all__">{t('locations.sites.all')}</MenuItem>
+              {sites.map((s) => (
+                <MenuItem key={s.id} value={s.id}>
+                  {s.name}
+                </MenuItem>
+              ))}
+            </SelectField>
+          )}
           <SelectField
             size="small"
             value={game ?? '__all__'}
             onChange={(e) => setGame(e.target.value === '__all__' ? undefined : e.target.value)}
             slotProps={{ htmlInput: { 'aria-label': t('common.labels.game') } }}
-            sx={{
-              width: { xs: 150, sm: 220 },
-              '& .MuiInputBase-root, & .MuiAutocomplete-popupIndicator': { color: 'inherit' },
-              '& .MuiOutlinedInput-root': {
-                '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.5)' },
-                '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.8)' },
-                '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderColor: '#fff' },
-              },
-            }}
+            sx={{ ...topBarSelectSx, width: { xs: 150, sm: 220 } }}
           >
             <MenuItem value="__all__">{t('nav.allGames')}</MenuItem>
             {gamesQuery.data?.map((g) => (

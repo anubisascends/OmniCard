@@ -69,6 +69,7 @@ import { CardContextMenu, useCardMenu } from './TcgPlayerLink';
 import { combineQueries } from './locationCardFilter';
 
 import { SelectField } from './SelectField';
+import { useSite } from '../context/SiteContext';
 /** A grid row: a card, or (in grouped mode) a group header dressed as an empty card with a negative id. */
 type TableRow = CardDto & { group?: CardGroupDto };
 
@@ -109,6 +110,7 @@ const ALL_EXPANDED: CollapseState = { byDefault: false, toggled: [] };
 export function CardTable({
   game,
   containerId,
+  siteId,
   showLocation = false,
   view,
   onViewChange,
@@ -118,6 +120,8 @@ export function CardTable({
 }: {
   game?: string;
   containerId?: number;
+  /** Narrow to one site (the Collection page passes the top bar's site; a location page doesn't need it). */
+  siteId?: number;
   showLocation?: boolean;
   /** A fixed search the page adds to the view's (e.g. the chosen lane: `lane:"2"`). */
   scopeQuery?: string;
@@ -136,6 +140,9 @@ export function CardTable({
   // The search sent to the server: the page's fixed scope plus the view's own search.
   const q = combineQueries(scopeQuery, view.q);
   const hasLanes = (lanes?.length ?? 0) >= 2;
+  // The Site column / grouping: beside the Location column, once there's more than one site.
+  const { multiSite } = useSite();
+  const showSite = showLocation && multiSite;
   const [page, setPage] = useState(0);
   const pagination: GridPaginationModel = { page, pageSize };
   const sortModel: GridSortModel = [{ field: sortField, sort: sortDir }];
@@ -156,7 +163,7 @@ export function CardTable({
 
   // Row grouping. Game grouping only means something across games; location only where it's shown.
   const groupFields: string[] = GROUPABLE_FIELDS.filter(
-    (f) => (f !== 'game' || !game) && (f !== 'containerName' || showLocation) && (f !== 'section' || hasLanes),
+    (f) => (f !== 'game' || !game) && (f !== 'containerName' || showLocation) && (f !== 'siteName' || showSite) && (f !== 'section' || hasLanes),
   );
   const groupColumns = (view.groupColumns ?? []).filter((f) => groupFields.includes(f));
   const grouped = groupColumns.length > 0;
@@ -165,28 +172,29 @@ export function CardTable({
 
   // Reset to the first page whenever the scope/mode changes so we never sit on an out-of-range page.
   // A new sort or page size also starts over: the server sorts the whole result set.
-  useEffect(() => setPage(0), [game, q, containerId, stacked, sortField, sortDir, pageSize, groupKey]);
+  useEffect(() => setPage(0), [game, q, containerId, siteId, stacked, sortField, sortDir, pageSize, groupKey]);
 
   // A different scope (or stacking / grouping, which changes the row ids) starts a fresh selection.
   useEffect(() => {
     scopeVersion.current++;
     setSelected(new Map());
     setGroupMembers(new Map());
-  }, [game, q, containerId, stacked, groupKey]);
+  }, [game, q, containerId, siteId, stacked, groupKey]);
 
   // A different grouping (or scope) starts with every group open again.
-  useEffect(() => setCollapse(ALL_EXPANDED), [game, containerId, groupKey]);
+  useEffect(() => setCollapse(ALL_EXPANDED), [game, containerId, siteId, groupKey]);
 
   const query = useQuery({
     queryKey: [
       'collection', containerId ?? null, game ?? null, q ?? '', stacked,
-      pagination.page, pagination.pageSize, sortField, sortDir,
+      pagination.page, pagination.pageSize, sortField, sortDir, siteId ?? null,
     ],
     queryFn: () =>
       api.collection({
         game,
         q,
         containerId,
+        siteId,
         stacked,
         skip: pagination.page * pagination.pageSize,
         take: pagination.pageSize,
@@ -200,13 +208,14 @@ export function CardTable({
   const groupedQuery = useQuery({
     queryKey: [
       'collection', 'grouped', containerId ?? null, game ?? null, q ?? '', stacked,
-      pagination.page, pagination.pageSize, sortField, sortDir, groupKey, collapse,
+      pagination.page, pagination.pageSize, sortField, sortDir, groupKey, collapse, siteId ?? null,
     ],
     queryFn: () =>
       api.collectionGrouped({
         game,
         q,
         containerId,
+        siteId,
         stacked,
         skip: pagination.page * pagination.pageSize,
         take: pagination.pageSize,
@@ -327,7 +336,7 @@ export function CardTable({
       const cards =
         onPage.length === g.rows
           ? onPage.map((id) => rowsById.get(id)!)
-          : await api.collectionGroupCards({ game, q, containerId, stacked, groupBy: groupColumns, groupId: g.id });
+          : await api.collectionGroupCards({ game, q, containerId, siteId, stacked, groupBy: groupColumns, groupId: g.id });
       return { g, cards, version };
     },
     onSuccess: ({ g, cards, version }) => {
@@ -504,6 +513,9 @@ export function CardTable({
           </Tooltip>
         ) : null,
     },
+    ...(showSite
+      ? [{ field: 'siteName', headerName: t('locations.sites.column'), width: 130, sortable: false } as GridColDef<TableRow>]
+      : []),
     ...(showLocation
       ? [{ field: 'containerName', headerName: t('common.labels.location'), flex: 1, minWidth: 120 } as GridColDef<TableRow>]
       : []),

@@ -5,6 +5,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Sets;
 using OmniCard.Web.Api.Mapping;
+using OmniCard.Web.Services;
 
 namespace OmniCard.Web.Mcp.Tools;
 
@@ -14,7 +15,8 @@ namespace OmniCard.Web.Mcp.Tools;
 public sealed class CatalogTools(
     ISetChecklistService setChecklist,
     ICardService cardService,
-    IEnumerable<ICardGameService> gameServices)
+    IEnumerable<ICardGameService> gameServices,
+    SiteService sites)
 {
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices =
         gameServices.ToDictionary(s => s.Game);
@@ -40,13 +42,15 @@ public sealed class CatalogTools(
 
     [McpServerTool(Name = "set_checklist")]
     [Description("The full checklist for one set in a game: every printing annotated with owned quantity " +
-        "and current prices, sorted by collector number.")]
+        "and current prices, sorted by collector number. Pass 'site' to count only copies in that site.")]
     public async Task<SetChecklistDto> SetChecklist(
         [Description("Game: mtg, pokemon, optcg, riftbound, yugioh, finalfantasy, cyberpunk, lorcana.")] string game,
-        [Description("Set code, e.g. 'MH3' (MTG) or 'OP01' (One Piece).")] string setCode)
+        [Description("Set code, e.g. 'MH3' (MTG) or 'OP01' (One Piece).")] string setCode,
+        [Description("Optional site id or name (see list_sites) — owned counts only from that site.")] string? site = null)
     {
         var g = McpGameParsing.RequireGame(game);
-        var checklist = await setChecklist.BuildAsync(g, setCode);
+        var siteId = McpSiteParsing.ResolveSite(sites, site);
+        var checklist = await setChecklist.BuildAsync(g, setCode, siteId is int sid ? [sid] : null);
         return DtoMapping.ToDto(checklist);
     }
 

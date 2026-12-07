@@ -11,7 +11,7 @@ Open [Collection](/collection) from the navigation menu. The page has three part
 - A toolbar with the **Stack duplicates** switch and the **Columns**, **Group by** and **Select** buttons.
 - The card list itself, one card (or stack of identical cards) per row.
 
-The game selector in the top bar decides which game's cards you see. Choose a single game, or **All Games** to see everything at once.
+The game selector in the top bar decides which game's cards you see. Choose a single game, or **All Games** to see everything at once. If you can see more than one site, the site selector next to it narrows the list to one site's cards. Choose **All Sites** to see them all.
 
 ![The Collection page with the search box, toolbar and card list](collection-overview.png)
 
@@ -36,6 +36,7 @@ On a phone the table becomes a list. Each card shows its picture, name, set and 
 | Qty | How many copies the row holds. |
 | Market | Current market price per copy, in US dollars. |
 | Status | **Listed** or **Picked** if the card is listed for sale. |
+| Site | The site the card's location belongs to. Shown when you can see more than one site. |
 | Location | The storage location the card is in. |
 
 Hover over a **Listed** or **Picked** badge to see a reminder that you change listings from **Sales ▸ Listings**.
@@ -84,7 +85,7 @@ Group the list by one or more columns to see it in collapsible sections, such as
 2. Tick the columns to group by. The first one you tick is the outer group (**Level 1**), the next is grouped inside it, and so on.
 3. Use the up and down arrows to change which group sits inside which. Click **Don't group** to go back to a plain list.
 
-You can group by **Set**, **Rarity**, **Condition**, **Language**, **Foil**, **Location** and **Listing status**. When **All Games** is selected you can also group by **Game**.
+You can group by **Set**, **Rarity**, **Condition**, **Language**, **Foil**, **Site** (when you can see more than one site), **Location** and **Listing status**. When **All Games** is selected you can also group by **Game**.
 
 ![The Collection grouped by Set and then Rarity](collection-grouped.png)
 

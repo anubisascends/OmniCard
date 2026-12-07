@@ -181,7 +181,6 @@
     },
     "sites": {
       "label": "Site",
-      "filterLabel": "Site",
       "all": "All Sites",
       "column": "Site",
       "readOnly": "view only",

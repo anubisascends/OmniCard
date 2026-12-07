@@ -536,10 +536,11 @@ export const api = {
 
   // Sets
   sets: (game: string) => request<SetInfoDto[]>(`/api/sets${qs({ game })}`),
-  /** Lower-cased codes of the sets the user owns at least one card in. */
-  ownedSetCodes: (game: string) => request<string[]>(`/api/sets/owned${qs({ game })}`),
-  setChecklist: (game: string, setCode: string) =>
-    request<SetChecklistDto>(`/api/sets/${encodeURIComponent(game)}/${encodeURIComponent(setCode)}`),
+  /** Lower-cased codes of the sets the user owns at least one card in (readable sites; `siteId` narrows). */
+  ownedSetCodes: (game: string, siteId?: number) => request<string[]>(`/api/sets/owned${qs({ game, siteId })}`),
+  /** A set's checklist; owned counts come from readable sites (`siteId` narrows to one). */
+  setChecklist: (game: string, setCode: string, siteId?: number) =>
+    request<SetChecklistDto>(`/api/sets/${encodeURIComponent(game)}/${encodeURIComponent(setCode)}${qs({ siteId })}`),
 
   // Binder
   binder: (id: number, spread: number) =>

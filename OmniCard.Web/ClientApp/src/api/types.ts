@@ -53,7 +53,8 @@ export type SearchValueKind =
   | 'condition'
   | 'language'
   | 'location'
-  | 'tag';
+  | 'tag'
+  | 'site';
 
 /** Which search bar a query is for — each understands a different set of fields. */
 export type SearchContext = 'collection' | 'listings' | 'tagRule' | 'laneRule' | 'scanValidation' | 'catalog';
@@ -132,6 +133,8 @@ export interface CardDto {
   marketPrice: number;
   containerId?: number | null;
   containerName?: string | null;
+  /** The copy's site — only sent where the Site column shows (the Collection page). */
+  siteName?: string | null;
   page?: number | null;
   slot?: number | null;
   section?: string | null;

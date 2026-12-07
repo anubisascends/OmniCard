@@ -20,6 +20,7 @@ public class TagRuleQueryValidatorTests
 
     [Theory]
     [InlineData("loc:binder", "location")]
+    [InlineData("site:shop", "site:")]
     [InlineData("tag:trade", "tag:")]
     [InlineData("usd>5", "prices")]
     [InlineData("price>=1", "prices")]

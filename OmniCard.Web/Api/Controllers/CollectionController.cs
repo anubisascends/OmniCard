@@ -106,6 +106,7 @@ public sealed class CollectionController(
         MarketPriceHydrator.Populate(cardService, cards); // idempotent; prices the page for non-price sorts
         AnnotateListingStatus(cards);
         PopulateTags(cards);
+        CollectionQueryBuilder.PopulateSiteNames(ctx, cards);
 
         var items = cards.Select(DtoMapping.ToDto).ToList();
         return new PagedResult<CardDto>(total, skip, take, items);
@@ -344,6 +345,7 @@ public sealed class CollectionController(
         using var ctx = dbFactory.CreateDbContext();
         var lots = CollectionQueryBuilder.BuildFilteredQuery(ctx, q ?? "", LocationsController.ParseGame(game),
             containerId, filterPreset: null, _gameServices, siteAccess.Current.ScopeTo(siteId)).ToList();
+        CollectionQueryBuilder.PopulateSiteNames(ctx, lots);
 
         MarketPriceHydrator.Populate(cardService, lots);
         if (groupBy.Contains("listingStatus"))

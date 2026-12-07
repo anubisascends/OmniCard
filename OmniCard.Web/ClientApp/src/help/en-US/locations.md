@@ -45,9 +45,10 @@ Open [Locations](/locations) from the navigation menu to see every location you 
 
 ![The Locations page with grouped location tables](locations-page-overview.png)
 
+The site selector in the top bar decides which site's locations you see (it appears when you can see more than one site). Choose **All Sites** or one specific site.
+
 At the top of the page you'll find:
 
-- **Site**: choose **All Sites** or one specific site. Your choice is remembered in this browser.
 - The add bar for creating a new location (see [Create a location](help:locations#create-a-location)).
 - **Hide empty locations**: hides locations that have no cards for the selected game.
 - **Ignored locations…**: opens the dialog that controls which locations lists never take cards from (see [Ignore a location for lists](help:locations#ignore-a-location-for-lists)).
@@ -79,7 +80,7 @@ Click any column header to sort by it.
 
 Type a search in the box above the tables and press **Enter**. Only locations that hold at least one matching card stay visible, and a **Matches** column shows how many matching cards each one holds. The search uses the same syntax as the [Collection](/collection) page: plain text matches card names, and you can use tokens such as `t:creature`, `set:mh3` or `tag:trade`. See [Search syntax](help:search-syntax).
 
-The search follows the **Site** filter and the game selector, so with a game selected only that game's cards count as matches. A line above the tables says how many locations matched. Click **Clear search** (or empty the box and press **Enter**) to show every location again. While a search is active, **Hide empty locations** has no effect.
+The search follows the site selector and the game selector, so with a game selected only that game's cards count as matches. A line above the tables says how many locations matched. Click **Clear search** (or empty the box and press **Enter**) to show every location again. While a search is active, **Hide empty locations** has no effect.
 
 > [!TIP]
 > Searching from here tells you *where* a card is. To see the matching cards themselves, open the location and run the same search in its search box.
@@ -227,7 +228,7 @@ When you pick a box with lanes as the destination for cards (in **Move to…**, 
 
 ### Lane rules
 
-A lane can have a **Rule (optional)**, a search such as `set:mh3` or `r:mythic`. The lane needs a game first. New cards (scans, imports and **Add card**) that aren't given a lane go into the first lane whose rule they match. Rules use the same strict syntax as [tag rules](help:tag-rules), and can't use `lane:`, `loc:`, tags or prices. Rules never move cards that are already stored, and moving cards between locations doesn't use them. The **Query builder** button in the rule box builds a rule by clicking and only offers the fields a rule can use. See the [query builder](help:search-syntax#query-builder).
+A lane can have a **Rule (optional)**, a search such as `set:mh3` or `r:mythic`. The lane needs a game first. New cards (scans, imports and **Add card**) that aren't given a lane go into the first lane whose rule they match. Rules use the same strict syntax as [tag rules](help:tag-rules), and can't use `lane:`, `loc:`, `site:`, tags or prices. Rules never move cards that are already stored, and moving cards between locations doesn't use them. The **Query builder** button in the rule box builds a rule by clicking and only offers the fields a rule can use. See the [query builder](help:search-syntax#query-builder).
 
 ### Lane labels
 
@@ -273,7 +274,7 @@ A bar above the tables shows how many are ticked, with these actions:
 - **Delete…**: delete every ticked location (see below).
 - **Done** leaves selection mode.
 
-Only locations still on the page stay ticked. If you change the **Site** filter, the game selector or the search, any ticked location that's no longer shown is unticked, so an action never reaches a location you can't see. Bulk can be ticked, but only **Ignore for lists** applies to it.
+Only locations still on the page stay ticked. If you change the site selector, the game selector or the search, any ticked location that's no longer shown is unticked, so an action never reaches a location you can't see. Bulk can be ticked, but only **Ignore for lists** applies to it.
 
 A message above the tables says how many locations changed, and how many already had that setting.
 

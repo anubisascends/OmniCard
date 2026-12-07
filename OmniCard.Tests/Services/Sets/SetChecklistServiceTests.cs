@@ -9,6 +9,8 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Matching;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Sets;
+using OmniCard.Shared.Sites;
+using OmniCard.Shared.Storage;
 
 namespace OmniCard.Tests.Services.Sets;
 
@@ -41,7 +43,8 @@ public class SetChecklistServiceTests : IDisposable
     private SetChecklistService CreateService(IEnumerable<SetCatalogCard> catalog)
         => new([new FakeGameService(CardGame.Mtg, catalog.ToList())], new Factory(_options));
 
-    private void AddLot(string? gameCardId, string? setCode, string? collector, int qty, bool traded = false)
+    private void AddLot(string? gameCardId, string? setCode, string? collector, int qty, bool traded = false,
+        int? locationId = null)
     {
         using var ctx = new OmniCardDbContext(_options);
         var product = new Product
@@ -55,8 +58,54 @@ public class SetChecklistServiceTests : IDisposable
         };
         ctx.Products.Add(product);
         ctx.SaveChanges();
-        ctx.Lots.Add(new InventoryLot { ProductId = product.Id, Quantity = qty, IsTraded = traded });
+        ctx.Lots.Add(new InventoryLot { ProductId = product.Id, Quantity = qty, IsTraded = traded, LocationId = locationId });
         ctx.SaveChanges();
+    }
+
+    /// <summary>A second site with one location in it; returns (site id, location id).</summary>
+    private (int SiteId, int LocationId) AddSiteWithLocation(string name)
+    {
+        using var ctx = new OmniCardDbContext(_options);
+        var site = new Site { Name = name };
+        ctx.Sites.Add(site);
+        ctx.SaveChanges();
+        var box = new StorageContainer { Name = name + " box", ContainerType = ContainerType.Box, SiteId = site.Id };
+        ctx.StorageContainers.Add(box);
+        ctx.SaveChanges();
+        return (site.Id, box.Id);
+    }
+
+    [Fact]
+    public async Task BuildAsync_With_Sites_Counts_Only_Copies_In_Them()
+    {
+        var (shop, shopBox) = AddSiteWithLocation("Shop");
+        AddLot(gameCardId: "g1", setCode: "set1", collector: "1", qty: 2);                       // no location = default site
+        AddLot(gameCardId: "g1", setCode: "set1", collector: "1", qty: 3, locationId: shopBox);
+        AddLot(gameCardId: "g10", setCode: "set1", collector: "10", qty: 1, locationId: shopBox);
+        var svc = CreateService(Catalog());
+
+        var everywhere = await svc.BuildAsync(CardGame.Mtg, "set1");
+        var atShop = await svc.BuildAsync(CardGame.Mtg, "set1", [shop]);
+        var atHome = await svc.BuildAsync(CardGame.Mtg, "set1", [Site.DefaultSiteId]);
+
+        Assert.Equal(5, everywhere.Cards.Single(c => c.CollectorNumber == "1").OwnedQuantity);
+        Assert.Equal(3, atShop.Cards.Single(c => c.CollectorNumber == "1").OwnedQuantity);
+        Assert.Equal(1, atShop.Cards.Single(c => c.CollectorNumber == "10").OwnedQuantity);
+        Assert.Equal(2, atHome.Cards.Single(c => c.CollectorNumber == "1").OwnedQuantity);
+        Assert.Equal(0, atHome.Cards.Single(c => c.CollectorNumber == "10").OwnedQuantity);
+    }
+
+    [Fact]
+    public void GetOwnedSetCodes_With_Sites_Ignores_Other_Sites()
+    {
+        var (shop, shopBox) = AddSiteWithLocation("Shop");
+        AddLot(gameCardId: "g1", setCode: "set1", collector: "1", qty: 1);
+        AddLot(gameCardId: "z1", setCode: "set4", collector: "1", qty: 1, locationId: shopBox);
+        var svc = CreateService(Catalog());
+
+        Assert.Equal(["set1"], svc.GetOwnedSetCodes(CardGame.Mtg, [Site.DefaultSiteId]).ToArray());
+        Assert.Equal(["set4"], svc.GetOwnedSetCodes(CardGame.Mtg, [shop]).ToArray());
+        Assert.Empty(svc.GetOwnedSetCodes(CardGame.Mtg, []));
     }
 
     [Fact]

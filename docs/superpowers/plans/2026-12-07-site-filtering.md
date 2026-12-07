@@ -1,0 +1,63 @@
+# Site filtering (global site picker)
+
+A second physical site is being set up. Today only the Locations page can be narrowed to one site, and
+only Collection-type reads respect site grants. Goal: one **global site picker** in the top bar (like the
+game picker) that Collection, Sets, Inventory, Buy List and Sales follow, **and** site grants that hide
+other sites' data on those pages too.
+
+## Decisions (2026-12-07)
+
+- **Filter and permission both.** The picker narrows; `SiteAccessGrant`s decide what can be picked and
+  what the server returns at all (today sealed inventory and sales ignore sites — that changes).
+- **One global picker** in the top bar next to the game picker, "All Sites" + every readable site. Hidden
+  while the user can see only one site. Remembered per user (`UserPreference` key `site`). The
+  Locations page drops its own site dropdown and follows the global one. The Dashboard does not follow
+  it (same rule as the game picker).
+- **Buy List:** a global want list *and* site-specific want lists (`BuyListEntry.SiteId`, null = global).
+- **Orders:** new `Order.SiteId`; existing orders whose site can't be worked out go to the Default site.
+- **Kiosk:** each enrolled device belongs to a site; an opt-in lets its customers search other sites and
+  place holds there (the counter's pick list shows which site each held copy is in).
+- Customers and store credit stay shared across sites.
+
+## Findings
+
+- Collection API (`CollectionController.Get`, grouped, export) already takes `siteId`; the SPA never sent it.
+- **Leak:** `SetsController.Owned` / `Checklist` / `WantList` count copies in every site, ignoring grants.
+- `BuyListService.List` already limits owned counts to readable sites; set-aside is one location per game.
+- Sealed lots carry `LocationId` (site derivable; unlocated = Default site, as `RequestSiteAccess.SitesOfLots`).
+- Listings: site derivable (listing → lot → location → site). Orders have no site at all.
+
+## Phases
+
+### Phase 1 — global picker, Collection, Sets (built 2026-12-07, branch `feat/site-filtering`)
+- SPA `SiteContext` (`useSite()`), picker in `AppShell`; stale/unreadable stored site → All Sites.
+- Collection: `CardTable` takes `siteId` (list, grouped, group cards). Location pages don't pass it.
+- Locations page follows the global site (its own dropdown + localStorage key removed).
+- Sets: `ISetChecklistService` takes `siteIds`; `SetsController` passes `ScopeTo(siteId)` (fixes the leak).
+- `site:` search field (site name, contains / exact / not): parser alias, `SharedSearchSchema`, SQL
+  builder, in-memory matcher, Query builder value picker. Not allowed in tag/lane rules.
+- Site column on the card table + group by Site (`CollectionGrouping`, `GROUPABLE_FIELDS`).
+- Help, i18n, CLAUDE.md.
+- Built: `context/SiteContext.tsx`, `LotSiteScope` (OmniCard.Collection), `CollectionQueryBuilder.BuildSiteExpression`
+  + `PopulateSiteNames`, `SearchValueKind.Site`, `CollectionGrouping` `siteName`, MCP `set_checklist` `site` arg.
+  Tests: `CollectionSiteSearchTests`, `SetChecklistServiceTests` (sites), validator + parameterization cases.
+
+### Phase 2 — sealed Inventory + Buy List
+- Inventory: products/valuation/lots limited to readable sites and the picked site; per-site quantities;
+  "hide products with none here". Writes (`AddLot`/`UpdateLot`/`DeleteLot`) checked with `RequireSiteAccess`.
+- Buy List: `BuyListEntry.SiteId` (migration), list = global + picked site's entries; a site list counts
+  copies at that site, the global list counts every readable site. Scan/intake matching at site X uses
+  global + X entries. Set-aside location per game **per site** (`buy-list-settings.json` grows a site key).
+
+### Phase 3 — Sales
+- Listings: filter + hide by the listed copy's site (no migration).
+- Orders: `Order.SiteId` (migration, backfill from line lots, else Default). New orders take the site of the
+  copies picked, else the picker's site; editable. Order list, kanban, pick-list PDF, Ship page filtered;
+  order endpoints check site access.
+- Kiosk: `KioskDevice` site + per-device "search other sites"; holds at other sites marked with the site.
+
+### Phase 4 — optional
+- Intake records stamped with the site bought at; intake history filter.
+- Order "sellable" search prefers / limits to the current site's copies.
+- List fulfillment / pick plans limited to one site.
+- Dashboard "by site" breakdown.
