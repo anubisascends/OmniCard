@@ -33,16 +33,53 @@ Grab the latest release from the [Releases](../../releases) page:
 
 | Asset | What it is |
 |-------|------------|
-| `OmniCard-Web-v{VERSION}-iis.zip` | The web app, packaged for installation on IIS |
+| `OmniCard-Web-v{VERSION}-win-x64.zip` | The web app for Windows (x64). The same zip installs on **IIS** or as a **Windows service** (it includes `install-service.ps1`) |
+
+On Windows there are two ways to host it. Pick one:
+
+- **IIS**: a good fit on Windows Server, or if you already run IIS.
+- **Windows service**: the app runs on its own built-in web server (Kestrel), with no IIS needed. **Use this on Windows 10/11.** IIS on a client edition of Windows handles at most 10 requests at once, so pages full of card images load slowly.
+
+On Linux, use [Docker](#docker--linux) instead.
+
+Sign-in uses per-user accounts. Both ways create a built-in `Admin` / `admin` account on first start. Change its password.
 
 ## Installing on IIS
 
 1. Install the **.NET 10 Hosting Bundle** (provides the ASP.NET Core Module V2) and **SQL Server**.
 2. Create an **Application Pool** with **No Managed Code**, and a **Site/Application** pointing at the extracted zip.
-3. Configure `DataDirectory`, `ConnectionStrings__OmniCard`, and (optionally) the `eBay__*` keys via `web.config` `environmentVariables` or `appsettings.json`. Sign-in uses per-user accounts (a built-in `Admin` / `admin` account is created on first start — change its password).
+3. Configure `DataDirectory`, `ConnectionStrings__OmniCard`, and (optionally) the `eBay__*` keys via `web.config` `environmentVariables` or `appsettings.json`.
 4. Run the one-time data migration and grant the app-pool identity the needed permissions.
 
-**Full step-by-step deployment/operations guide — SQL Server setup, data migration, config keys, artwork, and eBay — is in [OmniCard.Web/README.md](OmniCard.Web/README.md).**
+## Installing as a Windows service
+
+1. Install the **ASP.NET Core 10 Runtime** (the Hosting Bundle works too) and **SQL Server**.
+2. Extract the zip to a permanent folder, e.g. `C:\OmniCard\app`.
+3. Edit `appsettings.json` in that folder. Set `DataDirectory` to a folder for the app's data (e.g. `C:\OmniCard\data`; create it first) and set `ConnectionStrings:OmniCard`. The service reads only `appsettings.json`: it ignores `web.config`.
+4. In an elevated (Run as administrator) PowerShell, in that folder:
+
+   ```powershell
+   # http only, on port 5000 (the default when IIS isn't installed)
+   powershell -ExecutionPolicy Bypass -File .\install-service.ps1 -HttpPort 5000
+
+   # or http + https, with a certificate from LocalMachine\My
+   powershell -ExecutionPolicy Bypass -File .\install-service.ps1 -HttpPort 80 -HttpsPort 443 -CertificateThumbprint <thumbprint>
+   ```
+
+   The script creates the `OmniCard` service (automatic start, restarts after a crash) under its own account, `NT SERVICE\OmniCard`. That account gets access to the app folder, `DataDirectory` and (for a local SQL Server using Windows auth) the OmniCard databases. The script also opens the ports in Windows Firewall for the local network, then starts the service and checks that it answers. Run it again to change ports or the certificate.
+5. Browse to `http://<server>:5000` (or the ports you chose).
+
+To upgrade:
+
+1. Stop the service: `Stop-Service OmniCard`.
+2. Copy your `appsettings.json` somewhere safe. The zip contains a default one that would replace yours.
+3. Delete everything inside the app folder, so old files from the previous version don't pile up. Keep the folder itself, because it carries the service account's permissions.
+4. Extract the new zip into the folder and copy your `appsettings.json` back.
+5. Start the service: `Start-Service OmniCard`.
+
+You don't need to run `install-service.ps1` again. To remove the service, run `install-service.ps1 -Uninstall`. If the folder already serves an IIS site, the script moves that site's ports and certificate over to the service (and `-Uninstall` gives them back to IIS).
+
+**Full step-by-step deployment/operations guide — SQL Server setup, data migration, config keys, Windows service details, artwork, and eBay — is in [OmniCard.Web/README.md](OmniCard.Web/README.md).**
 
 ## Docker / Linux
 

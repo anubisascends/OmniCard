@@ -55,7 +55,8 @@ whole app — the original WPF desktop app has been retired.
 
 ## Prerequisites
 
-- **.NET 10 SDK** (build) / **.NET 10 Hosting Bundle** (IIS host).
+- **.NET 10 SDK** (build) / **.NET 10 Hosting Bundle** (IIS host) or **ASP.NET Core 10 Runtime**
+  ([Windows service](#run-as-a-windows-service-instead-of-iis) host).
 - **Node 18+ / npm** for the SPA build (developed on Node 24 / npm 9).
 - **SQL Server 2019+** (Express is fine). Default connection targets `localhost` with Windows auth.
 - A **data directory** (default `%LOCALAPPDATA%\OmniCard` — `~/.local/share/OmniCard` on Linux — or `--db <path>`) for `scans/`,
@@ -175,6 +176,9 @@ dotnet publish OmniCard.Web/OmniCard.Web.csproj -c Release -r win-x64 --self-con
 > `CopyDebugSymbolFilesFromPackages` and the `StripNativePdbsFromPublish` target in
 > `OmniCard.Web.csproj`. Together these keep a publish around **~125 MB** instead of ~700 MB.
 
+Releases attach this output as `OmniCard-Web-v{VERSION}-win-x64.zip`. The same zip serves IIS (below) or
+a [Windows service](#run-as-a-windows-service-instead-of-iis).
+
 Deploy the published output to IIS:
 
 1. Install the **.NET 10 Hosting Bundle** on the server (provides the ASP.NET Core Module V2).
@@ -239,8 +243,10 @@ grants). In addition:
 IIS on a Windows **client** OS (Windows 10/11 Pro) runs at most 10 requests at once, so a page full of
 card images queues behind itself and every open tab's scan-hub connection holds a slot. Windows
 Server's IIS has no such cap. On a client OS, run the app as a Windows service on its own web server
-(Kestrel) instead. Every publish ships `install-service.ps1` for this. On the server, in an elevated
-PowerShell in the deployed app folder:
+(Kestrel) instead. Every publish ships `install-service.ps1` for this, including the release zip
+(`OmniCard-Web-v{VERSION}-win-x64.zip`, the same package IIS uses). The service needs the **ASP.NET
+Core 10 Runtime** (or the Hosting Bundle). On the server, in an elevated PowerShell in the deployed app
+folder:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\install-service.ps1            # switch from IIS to the service
@@ -258,6 +264,24 @@ watched scan folders, read on the certificate's private key, and `db_owner` on t
 plus `dbcreator`, for a local SQL Server using Windows auth. It opens the ports in Windows Firewall for
 the local subnet, then starts the service and checks it answers. Re-run it to change ports or the
 certificate; it updates the existing service.
+
+**Fresh install (no IIS site).** The script doesn't need IIS. Extract the release zip to a permanent
+folder and set `DataDirectory` and `ConnectionStrings:OmniCard` in that folder's `appsettings.json`.
+The script reads both from there to grant access, and the service never reads `web.config`. Point
+`DataDirectory` at a real folder: the default (`%LOCALAPPDATA%\OmniCard`) would resolve inside the
+service account's profile. Then pass the ports yourself:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\install-service.ps1 -HttpPort 5000
+powershell -ExecutionPolicy Bypass -File .\install-service.ps1 -HttpPort 80 -HttpsPort 443 -CertificateThumbprint <thumbprint>
+```
+
+With IIS not installed and no ports given, it listens on http port 5000. With IIS installed but no
+site serving the folder, it needs `-HttpPort`/`-HttpsPort` (it won't take over another site's ports
+unasked). `-HttpsPort` needs a certificate with a private key in `LocalMachine\My`. To upgrade a
+service installed from a release zip: `Stop-Service OmniCard`, save `appsettings.json`, empty the folder
+(keep the folder: it holds the service account's permissions), extract the new zip, restore
+`appsettings.json`, `Start-Service OmniCard`. You don't need to run the script again.
 
 - The endpoints live with the service, not in `appsettings.json`, so deploys don't touch them. They're
   in the service's registry `Environment` value: `Kestrel__Endpoints__Http__Url`,

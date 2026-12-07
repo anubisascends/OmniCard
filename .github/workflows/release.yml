@@ -45,11 +45,12 @@ jobs:
           npm ci
           npm run build
 
-      # --- Web app: framework-dependent package for IIS. Self-contained=false keeps it small; the
-      #     target IIS server needs the matching .NET 10 ASP.NET Core Hosting Bundle installed (see
-      #     README). -r win-x64 scopes native assets (SQLite, SkiaSharp, etc.) to one RID. dotnet
-      #     publish auto-generates web.config with the ASP.NET Core Module entry, so the zip is
-      #     drop-in ready for an IIS site root. ---
+      # --- Web app: one framework-dependent win-x64 package for both ways of hosting it on Windows.
+      #     Self-contained=false keeps it small; the server needs the .NET 10 Hosting Bundle (IIS) or
+      #     the ASP.NET Core 10 Runtime (Windows service) installed (see README). -r win-x64 scopes
+      #     native assets (SQLite, SkiaSharp, etc.) to one RID. dotnet publish auto-generates
+      #     web.config with the ASP.NET Core Module entry, so the zip is drop-in ready for an IIS site
+      #     root, and it carries install-service.ps1 to run it as a Windows service instead. ---
       - name: Publish web app
         run: >
           dotnet publish OmniCard.Web/OmniCard.Web.csproj -c Release -r win-x64
@@ -61,7 +62,7 @@ jobs:
         shell: bash
         run: |
           ROOT="$PWD"
-          ARTIFACT="OmniCard-Web-v${{ steps.version.outputs.VERSION }}-iis.zip"
+          ARTIFACT="OmniCard-Web-v${{ steps.version.outputs.VERSION }}-win-x64.zip"
           rm -f publish-web/*.pdb
           cd publish-web
           7z a -tzip "$ROOT/$ARTIFACT" ./*
@@ -71,4 +72,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release upload ${{ github.event.release.tag_name }} "OmniCard-Web-v${{ steps.version.outputs.VERSION }}-iis.zip"
+          gh release upload ${{ github.event.release.tag_name }} "OmniCard-Web-v${{ steps.version.outputs.VERSION }}-win-x64.zip"
