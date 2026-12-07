@@ -89,8 +89,10 @@ public static class CatalogSearchExpressionBuilder
         typeof(DbFunctionsExtensions).GetMethod(nameof(DbFunctionsExtensions.Like),
             [typeof(DbFunctions), typeof(string), typeof(string)])!;
 
+    /// <summary>A LIKE whose pattern goes to SQL as a parameter (<see cref="QueryValue"/>), so catalog searches
+    /// reuse their plans instead of each one compiling a new ad-hoc statement.</summary>
     public static Expression Like(Expression stringProp, string pattern) =>
-        Expression.Call(LikeMethod, Expression.Property(null, typeof(EF), nameof(EF.Functions)), stringProp, Expression.Constant(pattern));
+        Expression.Call(LikeMethod, Expression.Property(null, typeof(EF), nameof(EF.Functions)), stringProp, QueryValue.Of(pattern));
 
     /// <summary>String column predicate. Null-safe (a null column never matches a positive term).</summary>
     public static Expression StringPredicate(ParameterExpression p, string propertyName, ComparisonOp op, string value)
@@ -139,7 +141,7 @@ public static class CatalogSearchExpressionBuilder
             return Expression.Constant(false);
 
         Expression left = prop;
-        Expression right = Expression.Constant(constVal, prop.Type);
+        Expression right = QueryValue.Of(constVal, prop.Type);
         // For nullable columns, EF handles the comparison; but a null column should never match a
         // positive predicate, so guard NotEqual specially.
         var hasValue = Nullable.GetUnderlyingType(prop.Type) is not null

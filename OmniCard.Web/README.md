@@ -64,6 +64,24 @@ whole app — the original WPF desktop app has been retired.
 - **Windows or Linux (x64).** For Linux, the Docker setup in the root [README ▸ Docker / Linux](../README.md#docker--linux)
   bundles everything (SQL Server, OCR libraries, fonts, backups, reverse proxy notes).
 
+### Keep SQL Server's memory in check
+
+SQL Server takes all the memory it is allowed and keeps it. On a box that also runs the app, cap it and
+stop it caching a full plan for every one-off statement (run once in SSMS / `sqlcmd` as an admin; no restart):
+
+```sql
+EXEC sp_configure 'show advanced options', 1; RECONFIGURE;
+EXEC sp_configure 'max server memory (MB)', 1024;      -- 1-1.5 GB is plenty for OmniCard
+EXEC sp_configure 'optimize for ad hoc workloads', 1;  -- one-off statements cache a stub until reused
+RECONFIGURE;
+```
+
+The app itself runs with workstation GC (`<ServerGarbageCollection>false` in the csproj), which keeps the
+process much smaller than ASP.NET Core's default server GC; set the environment variable `DOTNET_gcServer=1`
+to go back to server GC on a busy, many-core host. Search values are sent as SQL parameters
+(`CardMatching/Search/QueryValue`), so searches reuse cached plans. Keep it that way: a hand-built search
+expression must never put a typed value in with `Expression.Constant`.
+
 ## Configuration
 
 Settings come from `appsettings.json` (and the shared `%LOCALAPPDATA%\OmniCard\appsettings.json`,
