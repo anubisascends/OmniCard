@@ -30,6 +30,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import { api } from '../../api/client';
+import { useSite } from '../../context/SiteContext';
 import type {
   DashboardDataDto,
   DashboardFormat,
@@ -47,6 +48,7 @@ import {
   GROUP_FIELDS,
   GROUP_SORTS,
   HOLDINGS_METRICS,
+  SITE_BREAKDOWNS,
   SALES_METRICS,
   SEARCH_OUTPUTS,
   SQL_MAX_ROWS,
@@ -180,6 +182,7 @@ function SourceFields({
   onRunSql: () => void;
 }) {
   const { t } = useTranslation();
+  const { multiSite } = useSite();
   switch (draft.type) {
     case 'metric':
       return (
@@ -219,7 +222,7 @@ function SourceFields({
           size="small"
           fullWidth
         >
-          {BREAKDOWNS.map((b) => (
+          {BREAKDOWNS.filter((b) => multiSite || !SITE_BREAKDOWNS.includes(b) || b === draft.groupBy).map((b) => (
             <MenuItem key={b} value={b}>
               {t(`dashboard.breakdowns.${b}`)}
             </MenuItem>

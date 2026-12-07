@@ -14,7 +14,8 @@ namespace OmniCard.Web.Services;
 /// </summary>
 public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, SiteAccessService access,
     OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null,
-    OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null)
+    OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null,
+    OmniCard.Shared.Intake.IIntakeSettingsService? intakeSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -104,6 +105,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
             order.SiteId = targetId;
         foreach (var device in db.KioskDevices.Where(d => d.SiteId == id))
             device.SiteId = targetId;
+        foreach (var intake in db.Intakes.Where(i => i.SiteId == id))
+            intake.SiteId = targetId;
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();
@@ -123,6 +126,16 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         }
         // Its for-sale location moved with the locations; the target keeps its own where it has one.
         salesSettings?.MoveSiteForSaleLocation(id, targetId);
+        // Likewise its intake location.
+        if (intakeSettings is not null)
+        {
+            var intakeSettingsValue = intakeSettings.Get();
+            if (intakeSettingsValue.SiteLocationIds.Remove(id, out var intakeLocation))
+            {
+                intakeSettingsValue.SiteLocationIds.TryAdd(targetId, intakeLocation);
+                intakeSettings.Save(intakeSettingsValue);
+            }
+        }
         return true;
     }
 

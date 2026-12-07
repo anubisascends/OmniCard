@@ -19,7 +19,8 @@ namespace OmniCard.Web.Services.Dashboard;
 /// none, for every game).
 /// <list type="bullet">
 /// <item><c>metric</c> / <c>breakdown</c> — the holdings valuation and realized sales already behind the
-/// classic Dashboard (every site, as before), cached for <see cref="AnalyticsTtl"/> so a page of
+/// classic Dashboard over <c>siteIds</c> (the sites the user can read; <c>site</c> / <c>salesSite</c>
+/// break them down per site), cached per set of sites for <see cref="AnalyticsTtl"/> so a page of
 /// widgets computes them once.</item>
 /// <item><c>search</c> — owned singles (not traded away) matching the widget's Scryfall-style search,
 /// limited to <c>siteIds</c>.</item>
@@ -39,14 +40,14 @@ public sealed class DashboardDataService(
 
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices = gameServices.ToDictionary(s => s.Game);
     private readonly Lock _cacheLock = new();
-    private (DateTimeOffset At, HoldingsValuation Value)? _holdings;
-    private (DateTimeOffset At, RealizedSummary Value)? _realized;
+    private readonly Dictionary<string, (DateTimeOffset At, HoldingsValuation Value)> _holdings = [];
+    private readonly Dictionary<string, (DateTimeOffset At, RealizedSummary Value)> _realized = [];
 
     public async Task<DashboardDataDto> GetAsync(DashboardWidgetDto widget, IReadOnlyCollection<int>? siteIds, CancellationToken ct) =>
         widget.Type switch
         {
-            "metric" => Metric(widget.Metric),
-            "breakdown" => Breakdown(widget.GroupBy),
+            "metric" => Metric(widget.Metric, siteIds),
+            "breakdown" => Breakdown(widget.GroupBy, siteIds),
             "search" => Search(widget, siteIds),
             "sql" => await sql.RunAsync(widget.Database, widget.Sql, ct),
             _ => throw new DashboardException(DashboardErrorKind.BadRequest, "This widget has no data."),
@@ -54,11 +55,11 @@ public sealed class DashboardDataService(
 
     // --- holdings & sales ---------------------------------------------------------------------------
 
-    private DashboardDataDto Metric(string? metric)
+    private DashboardDataDto Metric(string? metric, IReadOnlyCollection<int>? siteIds)
     {
         var key = metric ?? "totalMarket";
-        decimal? Holdings(Func<HoldingsValuation, decimal> pick) => pick(GetHoldings());
-        decimal? Realized(Func<RealizedSummary, decimal> pick) => pick(GetRealized());
+        decimal? Holdings(Func<HoldingsValuation, decimal> pick) => pick(GetHoldings(siteIds));
+        decimal? Realized(Func<RealizedSummary, decimal> pick) => pick(GetRealized(siteIds));
 
         var (value, kind) = key switch
         {
@@ -78,24 +79,29 @@ public sealed class DashboardDataService(
         return new DashboardDataDto { Columns = [new(key, kind)], Rows = [[value]] };
     }
 
-    private DashboardDataDto Breakdown(string? groupBy)
+    private DashboardDataDto Breakdown(string? groupBy, IReadOnlyCollection<int>? siteIds)
     {
-        if (groupBy == "salesGame")
+        if (groupBy is "salesGame" or "salesSite")
         {
+            var realized = GetRealized(siteIds);
+            var sales = groupBy == "salesGame"
+                ? realized.ByGame.Select(l => l with { Key = GameLabel(l.Key) })
+                : realized.BySite ?? [];
             return new DashboardDataDto
             {
                 Columns = [new("group", "text"), new("sold", "number"), new("proceeds", "money"), new("cost", "money"), new("profit", "money")],
-                Rows = GetRealized().ByGame
-                    .Select(l => new List<object?> { GameLabel(l.Key), l.Count, l.Proceeds, l.Cost, l.Proceeds - l.Cost })
+                Rows = sales
+                    .Select(l => new List<object?> { l.Key, l.Count, l.Proceeds, l.Cost, l.Proceeds - l.Cost })
                     .ToList(),
             };
         }
 
-        var holdings = GetHoldings();
+        var holdings = GetHoldings(siteIds);
         var lines = groupBy switch
         {
             "game" or null => holdings.ByGame.Select(l => l with { Key = GameLabel(l.Key) }),
             "category" => holdings.ByCategory,
+            "site" => holdings.BySite ?? [],
             _ => throw new DashboardException(DashboardErrorKind.BadRequest, $"Unknown breakdown '{groupBy}'."),
         };
         return new DashboardDataDto
@@ -108,29 +114,35 @@ public sealed class DashboardDataService(
     private static string GameLabel(string key) =>
         Enum.TryParse<CardGame>(key, out var game) ? DtoMapping.GameDisplayName(game) : key;
 
-    private HoldingsValuation GetHoldings()
+    private HoldingsValuation GetHoldings(IReadOnlyCollection<int>? siteIds)
     {
+        var key = ScopeKey(siteIds);
         lock (_cacheLock)
         {
             var now = time.GetUtcNow();
-            if (_holdings is { } h && now - h.At < AnalyticsTtl) return h.Value;
-            var value = analytics.GetHoldings();
-            _holdings = (now, value);
+            if (_holdings.TryGetValue(key, out var h) && now - h.At < AnalyticsTtl) return h.Value;
+            var value = analytics.GetHoldings(siteIds);
+            _holdings[key] = (now, value);
             return value;
         }
     }
 
-    private RealizedSummary GetRealized()
+    private RealizedSummary GetRealized(IReadOnlyCollection<int>? siteIds)
     {
+        var key = ScopeKey(siteIds);
         lock (_cacheLock)
         {
             var now = time.GetUtcNow();
-            if (_realized is { } r && now - r.At < AnalyticsTtl) return r.Value;
-            var value = analytics.GetRealized();
-            _realized = (now, value);
+            if (_realized.TryGetValue(key, out var r) && now - r.At < AnalyticsTtl) return r.Value;
+            var value = analytics.GetRealized(null, siteIds);
+            _realized[key] = (now, value);
             return value;
         }
     }
+
+    /// <summary>The cache key of a set of sites (null = every site).</summary>
+    private static string ScopeKey(IReadOnlyCollection<int>? siteIds) =>
+        siteIds is null ? "*" : string.Join(',', siteIds.Order());
 
     // --- card search --------------------------------------------------------------------------------
 

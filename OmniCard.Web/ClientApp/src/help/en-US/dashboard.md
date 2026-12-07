@@ -61,7 +61,7 @@ To go back to the dashboard everyone else sees, click **Customize**, then **Use 
 | Widget | What it shows |
 |---|---|
 | **Total** | One number. Pick it from **Holdings** (**Total Units**, **Cost**, **Market**, **Unrealized**) or **Sales** (**Realized Profit**, **Sales Proceeds**, **Cost of Sold Items**, **Marketplace Fees**, **Items Sold**, **Shipping Cost**, **Shipping Charged**). |
-| **Breakdown table** / **Breakdown chart** | **Holdings by game**, **Holdings by category** or **Sales by game**. |
+| **Breakdown table** / **Breakdown chart** | **Holdings by game**, **Holdings by category** or **Sales by game**. With more than one site you can also pick **Holdings by site** or **Sales by site**. |
 | **Search totals** | How many of your cards match a search, and what they cost and are worth. |
 | **Most valuable cards** | The top cards matching a search. |
 | **Cards by set** | Cards matching a search, totaled per group. |
@@ -121,7 +121,7 @@ Administrators set the dashboard that everyone without their own sees. Click **C
 
 ## How the numbers are worked out
 
-- **Totals and breakdowns count everything**: all games, all sites and all locations. Choosing a game in the top bar doesn't change them.
+- **Totals and breakdowns count everything you can see**: all games and every location in the sites you have access to. Choosing a game or a site in the top bar doesn't change them. Sales count by the site the card was kept at, and marketplace fees and shipping by the order's site.
 - **Traded-away cards are left out** once a trade is finalized. See [Trades](help:trades).
 - **Single cards** are valued at their current market price times their quantity. Foil and non-foil copies use their own prices.
 - **Sealed product** is valued at the **Market** price shown for it on the Inventory page. Product with no market price counts as zero. See [Inventory](help:inventory).

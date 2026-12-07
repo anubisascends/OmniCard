@@ -20,6 +20,7 @@ import { api } from '../../api/client';
 import type { IntakeCustomerViewDto, IntakeSettingsDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { LocationPickerField } from '../LocationPickerField';
+import { useSite } from '../../context/SiteContext';
 
 import { SelectField } from '../SelectField';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -38,7 +39,14 @@ export function IntakeSettingsCard() {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
-  const settings = useQuery({ queryKey: ['intake-settings'], queryFn: api.intakeSettings });
+  // Each site has its own intake location: the field edits the site picked in the top bar.
+  const { siteId, sites, multiSite } = useSite();
+  const intakeSite = siteId ?? (multiSite ? undefined : sites.find((s) => s.isDefault)?.id);
+  const intakeSiteName = multiSite ? sites.find((s) => s.id === intakeSite)?.name : undefined;
+  const settings = useQuery({
+    queryKey: ['intake-settings', intakeSite ?? null],
+    queryFn: () => api.intakeSettings(intakeSite),
+  });
   const [draft, setDraft] = useState<IntakeSettingsDto | null>(null);
 
   useEffect(() => {
@@ -46,9 +54,11 @@ export function IntakeSettingsCard() {
   }, [settings.data]);
 
   const save = useMutation({
-    mutationFn: (body: IntakeSettingsDto) => api.intakeSettingsUpdate(body),
+    // Without a picked site the location isn't shown, and saving sends back the one it was loaded with.
+    mutationFn: (body: IntakeSettingsDto) => api.intakeSettingsUpdate({ ...body, siteId: intakeSite ?? body.siteId }),
     onSuccess: (saved) => {
-      qc.setQueryData(['intake-settings'], saved);
+      void qc.invalidateQueries({ queryKey: ['intake-settings'] });
+      qc.setQueryData(['intake-settings', intakeSite ?? null], saved);
       setDraft(saved);
     },
   });
@@ -220,14 +230,25 @@ export function IntakeSettingsCard() {
 
           <Divider />
           <Box>
-            <LocationPickerField
-              label={t('intake.settings.location')}
-              value={draft.locationId ?? null}
-              onChange={(id) => update({ locationId: id })}
-              clearable
-              emptyText={t('intake.settings.locationNone')}
-              sx={{ maxWidth: 400 }}
-            />
+            {intakeSite === undefined ? (
+              <Typography variant="body2" color="text.secondary">
+                {t('intake.settings.pickSite')}
+              </Typography>
+            ) : (
+              <LocationPickerField
+                label={
+                  intakeSiteName
+                    ? t('intake.settings.locationAtSite', { site: intakeSiteName })
+                    : t('intake.settings.location')
+                }
+                value={draft.locationId ?? null}
+                onChange={(id) => update({ locationId: id })}
+                clearable
+                emptyText={t('intake.settings.locationNone')}
+                siteIds={multiSite ? [intakeSite] : undefined}
+                sx={{ maxWidth: 400 }}
+              />
+            )}
             <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 0.5 }}>
               {t('intake.settings.locationHelp')}
             </Typography>

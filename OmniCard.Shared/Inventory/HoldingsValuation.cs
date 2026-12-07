@@ -6,4 +6,5 @@ public record HoldingsValuation(
     decimal TotalMarket,
     IReadOnlyList<ValuationLine> ByGame,
     IReadOnlyList<ValuationLine> ByCategory,
-    IReadOnlyList<ValuationLine> ByLocation);
+    IReadOnlyList<ValuationLine> ByLocation,
+    IReadOnlyList<ValuationLine>? BySite = null);

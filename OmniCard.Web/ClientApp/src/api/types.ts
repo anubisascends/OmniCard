@@ -838,6 +838,9 @@ export interface SellableListingDto {
   listedPrice: number;
   status: string;
   available: number;
+  siteId: number;
+  /** Set only when the copy is kept at a site other than the order's. */
+  siteName?: string | null;
 }
 
 export interface ActiveListingDto {
@@ -2494,9 +2497,12 @@ export interface IntakeSettingsDto {
   /** Offers round down to a multiple of this (0 = whole cents). */
   roundingStep: number;
   roundingScope: IntakeRoundingScope;
+  /** The intake location of `siteId` (each site has its own). */
   locationId?: number | null;
   /** Read-only: the intake location's name. */
   locationName?: string | null;
+  /** The site `locationId` belongs to; on save, the site whose intake location is set. */
+  siteId?: number | null;
   customerView: IntakeCustomerViewDto;
 }
 
@@ -2552,6 +2558,8 @@ export interface IntakeAcceptRequest {
   note?: string | null;
   expectedCashPaid: number;
   expectedTradePaid: number;
+  /** The site buying: the cards go to its intake location. */
+  siteId?: number;
 }
 
 export interface IntakeAcceptResultDto {
@@ -2571,6 +2579,8 @@ export interface IntakeSummaryDto {
   customerName?: string | null;
   priceBasis: IntakePriceBasis;
   locationName: string;
+  siteId: number;
+  siteName?: string | null;
   cardCount: number;
   marketTotal: number;
   cashPaid: number;

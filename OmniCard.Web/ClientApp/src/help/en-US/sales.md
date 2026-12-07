@@ -184,7 +184,9 @@ Each lane's dot and the colored stripe on its order cards help you scan the boar
 2. Each result shows the card's name, set, collector number and condition, plus a price box that starts at the listed price. Change the price if needed. When a listing has more than one copy, the result shows how many are still available.
 3. Click **+** to add the card. Each click adds one copy.
 
-Copies already on another open order (**Created** or **Packed**) aren't offered, so the same card can't be sold twice. Neither are copies in sites you can only view or can't see. To sell a card that isn't listed yet, list it for sale first (see [List cards for sale](help:sales#list-cards-for-sale)).
+Copies already on another open order (**Created** or **Packed**) aren't offered, so the same card can't be sold twice. Neither are copies in sites you can only view or can't see.
+
+With more than one site, cards at the order's site come first. Cards at other sites are marked *at* the site's name. Tick **Only cards at this order's site** to leave them out. To sell a card that isn't listed yet, list it for sale first (see [List cards for sale](help:sales#list-cards-for-sale)).
 
 The **Items** heading shows the number of items and the order total. To remove a card, click the trash button on its line.
 

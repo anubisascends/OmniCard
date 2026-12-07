@@ -16,6 +16,7 @@
     "confirmDelete": "Delete list \"{{name}}\"?",
     "renamePrompt": "Rename list",
     "detail": {
+      "siteScope": "Owned copies are counted, picked and moved at {{site}} only. Choose All Sites at the top to use every site.",
       "addCard": "Add card",
       "refreshPrices": "Refresh prices",
       "print": "Print",

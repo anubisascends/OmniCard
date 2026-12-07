@@ -72,6 +72,8 @@ public sealed class IntakeSettingsService : IIntakeSettingsService
         s.RoundingStep = IntakeSettings.RoundingSteps.Contains(s.RoundingStep) ? s.RoundingStep : 0m;
         if (!Enum.IsDefined(s.RoundingScope)) s.RoundingScope = IntakeRoundingScope.Total;
         if (s.LocationId is <= 0) s.LocationId = null;
+        s.SiteLocationIds = (s.SiteLocationIds ?? []).Where(e => e.Key > 0 && e.Value > 0)
+            .ToDictionary(e => e.Key, e => e.Value);
         s.CustomerView ??= new IntakeCustomerView();
     }
 

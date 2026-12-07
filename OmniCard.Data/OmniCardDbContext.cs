@@ -620,6 +620,9 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(i => i.CreatedAt);
             e.HasIndex(i => i.CustomerId);
             e.HasIndex(i => i.CreatedByUserId);
+            e.Property(i => i.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasIndex(i => i.SiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<IntakeLine>(e =>

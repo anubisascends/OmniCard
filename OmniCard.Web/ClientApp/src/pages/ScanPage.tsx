@@ -2112,6 +2112,8 @@ export interface ScanIntakeMode {
   onComplete: (cards: IntakeScanCard[]) => void;
   /** Cards that were bought — they're dropped from the scan list (a new array each time). */
   boughtKeys?: string[];
+  /** The buying site's intake location: its site's want list applies (with the global one). */
+  locationId?: number | null;
 }
 
 /** A watched-folder batch under review: its items come from (and edits save to) the server, the game
@@ -2806,7 +2808,8 @@ export function ScanPage({
   // The server decides which copies are really wanted when the cards are committed or bought. ---
   const buyListInFlight = useRef(new Set<string>());
   // Where the cards will go decides which site's own list applies; changing it checks them again.
-  const buyListLocation = intake || containerId === '' ? undefined : containerId;
+  const intakeLocation = intake?.locationId ?? undefined;
+  const buyListLocation = intake ? intakeLocation : containerId === '' ? undefined : containerId;
   const buyListSig = useCallback(
     (it: ScanItem) => {
       const sig = buyListSignature(it, game);

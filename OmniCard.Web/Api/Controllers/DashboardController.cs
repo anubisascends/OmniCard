@@ -36,8 +36,10 @@ public sealed class DashboardController(
     [HttpGet]
     public ActionResult<DashboardDto> Get()
     {
-        var holdings = analytics.GetHoldings();
-        var realized = analytics.GetRealized();
+        // Only the sites the user can read count.
+        var sites = siteAccess.Current.ReadableSiteIds;
+        var holdings = analytics.GetHoldings(sites);
+        var realized = analytics.GetRealized(null, sites);
         return DtoMapping.ToDto(holdings, realized);
     }
 

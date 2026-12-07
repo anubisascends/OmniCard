@@ -393,6 +393,11 @@ namespace OmniCard.Web.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int>("SiteId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
                     b.Property<decimal>("TradePaid")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
@@ -408,6 +413,8 @@ namespace OmniCard.Web.Migrations
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("CustomerId");
+
+                    b.HasIndex("SiteId");
 
                     b.ToTable("Intakes", (string)null);
                 });
@@ -2424,6 +2431,15 @@ namespace OmniCard.Web.Migrations
                         .WithMany()
                         .HasForeignKey("IntakeId")
                         .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Intake.IntakeRecord", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 

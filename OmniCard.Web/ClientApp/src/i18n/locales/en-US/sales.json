@@ -150,6 +150,8 @@
       "addCard": "Add a card (search cards listed for sale)",
       "noListedMatches": "No cards listed for sale match \"{{q}}\".",
       "availableCopies": "{{n}} available",
+      "atSite": "at {{site}}",
+      "onlyThisSite": "Only cards at this order's site",
       "orderTitle": "Order #{{id}}",
       "locked": "This order is {{status}} — header and line edits are locked (change the lane back to Created/Packed to edit).",
       "orderNumberShort": "Order #",

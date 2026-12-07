@@ -79,7 +79,9 @@
     "breakdowns": {
       "game": "Holdings by game",
       "category": "Holdings by category",
-      "salesGame": "Sales by game"
+      "salesGame": "Sales by game",
+      "site": "Holdings by site",
+      "salesSite": "Sales by site"
     },
     "outputs": {
       "summary": "Totals",

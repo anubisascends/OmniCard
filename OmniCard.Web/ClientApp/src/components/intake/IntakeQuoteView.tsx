@@ -79,6 +79,8 @@ export function IntakeQuoteView({
   basis,
   onBasisChange,
   settings,
+  siteId,
+  siteName,
   onBack,
   onBought,
 }: {
@@ -88,6 +90,10 @@ export function IntakeQuoteView({
   basis: IntakePriceBasis;
   onBasisChange: (basis: IntakePriceBasis) => void;
   settings: IntakeSettingsDto;
+  /** The site buying (undefined = none picked yet, so nothing can be bought). */
+  siteId?: number;
+  /** Its name, when there is more than one site. */
+  siteName?: string;
   onBack: () => void;
   onBought: (bought: IntakeBought) => void;
 }) {
@@ -108,8 +114,8 @@ export function IntakeQuoteView({
     [cards, choices],
   );
   const quote = useQuery({
-    queryKey: ['intake-quote', basis, lines],
-    queryFn: () => api.intakeQuote(basis, lines),
+    queryKey: ['intake-quote', basis, lines, siteId ?? null],
+    queryFn: () => api.intakeQuote(basis, lines, siteId),
     placeholderData: keepPreviousData,
   });
   const q = quote.data;
@@ -121,7 +127,7 @@ export function IntakeQuoteView({
 
   const pct = (value: number) => fmt.percent(value / 100, 2);
   const canBuy = can('intake.buy');
-  const buyable = !!q && q.cardCount > 0 && !q.needsPrices && !quote.isFetching && settings.locationId != null;
+  const buyable = !!q && q.cardCount > 0 && !q.needsPrices && !quote.isFetching && siteId !== undefined && settings.locationId != null;
   // Staff see Buy List cards first. The customer view keeps the scan order, so it gives nothing away.
   const staffOrder = useMemo(
     () =>
@@ -259,6 +265,8 @@ export function IntakeQuoteView({
           basis={basis}
           lines={lines}
           settings={settings}
+          siteId={siteId}
+          siteName={siteName}
           onRequote={() => void quote.refetch()}
           onBought={(bought) => {
             setBuyOpen(false);
@@ -610,6 +618,8 @@ function BuyDialog({
   basis,
   lines,
   settings,
+  siteId,
+  siteName,
   onRequote,
   onBought,
 }: {
@@ -619,6 +629,8 @@ function BuyDialog({
   basis: IntakePriceBasis;
   lines: IntakeQuoteLineRequest[];
   settings: IntakeSettingsDto;
+  siteId?: number;
+  siteName?: string;
   onRequote: () => void;
   onBought: (bought: IntakeBought) => void;
 }) {
@@ -669,6 +681,7 @@ function BuyDialog({
         note: note.trim() || null,
         expectedCashPaid: quote.cashPaid,
         expectedTradePaid: quote.tradePaid,
+        siteId,
       });
       return { result, customerName };
     },
@@ -746,7 +759,9 @@ function BuyDialog({
           />
           {settings.locationName && (
             <Typography variant="caption" color="text.secondary">
-              {t('intake.buy.location', { location: settings.locationName })}
+              {siteName
+                ? t('intake.buy.locationAtSite', { location: settings.locationName, site: siteName })
+                : t('intake.buy.location', { location: settings.locationName })}
             </Typography>
           )}
           {setAside.map(([location, copies]) => (

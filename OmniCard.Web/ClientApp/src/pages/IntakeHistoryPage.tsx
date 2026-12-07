@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link as RouterLink, useSearchParams } from 'react-router-dom';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
 import { useFormatters } from '../i18n/format';
 import { useIsPhone } from '../lib/responsive';
+import { useSite } from '../context/SiteContext';
 
 /** Intake history (Intake ▸ History): every buy, newest first — who took the cards in, from whom, at what
  * price — with each buy's cards and the settings in force at the time. */
@@ -36,9 +37,12 @@ export function IntakeHistoryPage() {
   const [params, setParams] = useSearchParams();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
+  // Buys at the site picked in the top bar (All Sites = every site the user can see).
+  const { siteId, multiSite } = useSite();
+  useEffect(() => setPage(0), [siteId]);
   const history = useQuery({
-    queryKey: ['intake-history', page, pageSize],
-    queryFn: () => api.intakeHistory({ page, pageSize }),
+    queryKey: ['intake-history', page, pageSize, siteId ?? null],
+    queryFn: () => api.intakeHistory({ page, pageSize, siteId }),
     placeholderData: keepPreviousData,
   });
   const openId = Number(params.get('id')) || null;
@@ -72,6 +76,7 @@ export function IntakeHistoryPage() {
                   <TableCell>{t('intake.historyPage.colDate')}</TableCell>
                   <TableCell>{t('intake.historyPage.colStaff')}</TableCell>
                   <TableCell>{t('intake.historyPage.colCustomer')}</TableCell>
+                  {multiSite && <TableCell>{t('intake.historyPage.site')}</TableCell>}
                   <TableCell align="right">{t('intake.historyPage.colCards')}</TableCell>
                   <TableCell align="right">{t('intake.historyPage.colMarket')}</TableCell>
                   <TableCell align="right">{t('intake.historyPage.colCash')}</TableCell>
@@ -84,6 +89,7 @@ export function IntakeHistoryPage() {
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmt.dateTime(i.createdAt)}</TableCell>
                     <TableCell>{i.createdByName}</TableCell>
                     <TableCell>{i.customerName ?? t('intake.historyPage.noCustomer')}</TableCell>
+                    {multiSite && <TableCell>{i.siteName}</TableCell>}
                     <TableCell align="right">{fmt.number(i.cardCount)}</TableCell>
                     <TableCell align="right">{fmt.money(i.marketTotal)}</TableCell>
                     <TableCell align="right">{fmt.money(i.cashPaid)}</TableCell>
@@ -116,6 +122,7 @@ function IntakeDetailDialog({ id, onClose }: { id: number | null; onClose: () =>
   const { t } = useTranslation();
   const fmt = useFormatters();
   const isPhone = useIsPhone();
+  const { multiSite } = useSite();
   const detail = useQuery({ queryKey: ['intake-detail', id], queryFn: () => api.intakeDetail(id!), enabled: id != null });
   const d = detail.data;
   return (
@@ -133,7 +140,10 @@ function IntakeDetailDialog({ id, onClose }: { id: number | null; onClose: () =>
                 label={t('intake.historyPage.colCustomer')}
                 value={d.summary.customerName ?? t('intake.historyPage.noCustomer')}
               />
-              <Field label={t('intake.historyPage.location')} value={d.summary.locationName} />
+              <Field
+                label={t('intake.historyPage.location')}
+                value={multiSite && d.summary.siteName ? `${d.summary.siteName} ▸ ${d.summary.locationName}` : d.summary.locationName}
+              />
               <Field
                 label={t('intake.historyPage.basis')}
                 value={d.summary.priceBasis === 'Low' ? t('intake.quote.basisLow') : t('intake.quote.basisMarket')}

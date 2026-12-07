@@ -882,10 +882,15 @@ public sealed record AddOrderLineRequest
 }
 
 /// <summary>A listed-for-sale card the order editor can add as a line: <see cref="Available"/> is the
-/// lot's copies not already on an open (Created/Packed) order.</summary>
+/// lot's copies not already on an open (Created/Packed) order. <see cref="SiteName"/> is set only when the
+/// copy is kept at a site other than the order's.</summary>
 public sealed record SellableListingDto(
     int LotId, string Name, string SetName, string SetCode, string? CollectorNumber,
-    string? Condition, bool IsFoil, decimal ListedPrice, string Status, int Available);
+    string? Condition, bool IsFoil, decimal ListedPrice, string Status, int Available)
+{
+    public int SiteId { get; init; } = 1;
+    public string? SiteName { get; init; }
+}
 
 // --- Order CSV import ---
 
@@ -2881,9 +2886,13 @@ public sealed record IntakeSettingsDto
     public decimal BulkRate { get; init; }
     public decimal RoundingStep { get; init; }
     public string RoundingScope { get; init; } = "Total";
+    /// <summary>The intake location of <see cref="SiteId"/> (each site has its own).</summary>
     public int? LocationId { get; init; }
     /// <summary>Read-only: the intake location's name (null when unset or deleted).</summary>
     public string? LocationName { get; init; }
+    /// <summary>The site <see cref="LocationId"/> belongs to: the one asked for (default: the default site).
+    /// On save, null = the chosen location's own site.</summary>
+    public int? SiteId { get; init; }
     public IntakeCustomerViewDto CustomerView { get; init; } = new();
 }
 
@@ -2904,6 +2913,8 @@ public sealed record IntakeQuoteRequest
 {
     public string PriceBasis { get; init; } = "Market";
     public IReadOnlyList<IntakeQuoteLineRequest> Lines { get; init; } = [];
+    /// <summary>The site buying (its want list applies with the global one); null = the default site.</summary>
+    public int? SiteId { get; init; }
 }
 
 /// <summary>A priced quote line (amounts per copy, averaged when only some copies get the Buy List rate),
@@ -2959,6 +2970,8 @@ public sealed record IntakeAcceptRequest
     /// refused with 409 so they can re-quote.</summary>
     public decimal ExpectedCashPaid { get; init; }
     public decimal ExpectedTradePaid { get; init; }
+    /// <summary>The site buying: the cards go to its intake location. Null = the default site.</summary>
+    public int? SiteId { get; init; }
 }
 
 public sealed record IntakeAcceptResultDto(
@@ -2974,6 +2987,8 @@ public sealed record IntakeSummaryDto
     public string? CustomerName { get; init; }
     public string PriceBasis { get; init; } = "Market";
     public string LocationName { get; init; } = "";
+    public int SiteId { get; init; } = 1;
+    public string? SiteName { get; init; }
     public int CardCount { get; init; }
     public decimal MarketTotal { get; init; }
     public decimal CashPaid { get; init; }

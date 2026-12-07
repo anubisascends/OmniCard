@@ -5,6 +5,7 @@ using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Sites;
 
 namespace OmniCard.Collection;
 
@@ -23,11 +24,15 @@ public class AnalyticsService : IAnalyticsService
         _gameServices = gameServices.ToDictionary(s => s.Game);
     }
 
-    public HoldingsValuation GetHoldings()
+    public HoldingsValuation GetHoldings(IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = _dbContextFactory.CreateDbContext();
-        var lots = ctx.Lots.AsNoTracking().Include(l => l.Product).Where(l => !l.IsTraded).ToList();
-        var containerNames = ctx.StorageContainers.AsNoTracking().ToDictionary(c => c.Id, c => c.Name);
+        var lots = LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds)
+            .Include(l => l.Product).Where(l => !l.IsTraded).ToList();
+        var containers = ctx.StorageContainers.AsNoTracking().Select(c => new { c.Id, c.Name, c.SiteId }).ToList();
+        var containerNames = containers.ToDictionary(c => c.Id, c => c.Name);
+        var siteOfContainer = containers.ToDictionary(c => c.Id, c => c.SiteId);
+        var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
 
         var marketByLotId = new Dictionary<int, decimal>(lots.Count);
 
@@ -84,20 +89,31 @@ public class AnalyticsService : IAnalyticsService
             locationId => locationId.HasValue && containerNames.TryGetValue(locationId.Value, out var name)
                 ? name
                 : "Unassigned");
+        var bySite = Breakdown(
+            l => l.LocationId is int id && siteOfContainer.TryGetValue(id, out var site) ? site : Site.DefaultSiteId,
+            site => siteNames.GetValueOrDefault(site) ?? $"#{site}");
 
-        return new HoldingsValuation(totalUnits, totalCost, totalMarket, byGame, byCategory, byLocation);
+        return new HoldingsValuation(totalUnits, totalCost, totalMarket, byGame, byCategory, byLocation, bySite);
     }
 
-    public RealizedSummary GetRealized(DateTime? since = null)
+    public RealizedSummary GetRealized(DateTime? since = null, IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = _dbContextFactory.CreateDbContext();
         var movements = ctx.Movements.AsNoTracking().ToList();
         var products = ctx.Products.AsNoTracking().ToDictionary(p => p.Id);
+        // The site each sold lot was kept at (a lot without a location, or gone, counts as the default site's).
+        var siteOfLot = (from lot in ctx.Lots.AsNoTracking()
+                         join container in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals container.Id
+                         select new { lot.Id, container.SiteId })
+            .ToDictionary(x => x.Id, x => x.SiteId);
+        var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
 
-        var soldLots = new List<(CardGame? Game, int Quantity, decimal Proceeds, decimal Cost)>();
+        var soldLots = new List<(CardGame? Game, int Site, int Quantity, decimal Proceeds, decimal Cost)>();
 
         foreach (var lotGroup in movements.Where(m => m.LotId.HasValue).GroupBy(m => m.LotId!.Value))
         {
+            var site = siteOfLot.TryGetValue(lotGroup.Key, out var lotSite) ? lotSite : Site.DefaultSiteId;
+            if (siteIds is not null && !siteIds.Contains(site)) continue;
             var sells = lotGroup.Where(m => m.Type == MovementType.Sell
                 && (!since.HasValue || m.Timestamp >= since.Value)).ToList();
             if (sells.Count == 0) continue; // unsold lot, or no sales within the period: excluded
@@ -118,7 +134,7 @@ public class AnalyticsService : IAnalyticsService
             var productId = lotGroup.First().ProductId;
             var game = products.TryGetValue(productId, out var product) ? product.Game : (CardGame?)null;
 
-            soldLots.Add((game, quantity, proceeds, cost));
+            soldLots.Add((game, site, quantity, proceeds, cost));
         }
 
         var totalSold = soldLots.Sum(l => l.Quantity);
@@ -129,6 +145,11 @@ public class AnalyticsService : IAnalyticsService
             .GroupBy(l => l.Game?.ToString() ?? "Unknown")
             .Select(g => new RealizedLine(g.Key, g.Sum(l => l.Quantity), g.Sum(l => l.Proceeds), g.Sum(l => l.Cost)))
             .ToList();
+        var bySite = soldLots
+            .GroupBy(l => l.Site)
+            .Select(g => new RealizedLine(siteNames.GetValueOrDefault(g.Key) ?? $"#{g.Key}",
+                g.Sum(l => l.Quantity), g.Sum(l => l.Proceeds), g.Sum(l => l.Cost)))
+            .ToList();
 
         // Fees and shipping come from Orders (both eBay-synced and manual orders emit a Sell
         // movement, but fees/shipping only live on the Order row), scoped to orders that have
@@ -137,13 +158,15 @@ public class AnalyticsService : IAnalyticsService
             .Where(o => (o.Status == OrderStatus.Shipped || o.Status == OrderStatus.Completed)
                         && o.ShippedAt != null
                         && (!since.HasValue || o.ShippedAt >= since.Value))
+            .ToList()
+            .Where(o => siteIds is null || siteIds.Contains(o.SiteId))
             .ToList();
         var totalFees = orders.Sum(o => o.MarketplaceFees);
         var totalShipCost = orders.Sum(o => o.ShippingCost);
         var totalShipCharged = orders.Sum(o => o.ShippingChargedToBuyer);
 
         return new RealizedSummary(totalSold, totalProceeds, totalCost, byGame,
-            totalFees, totalShipCost, totalShipCharged);
+            totalFees, totalShipCost, totalShipCharged, bySite);
     }
 
     public IReadOnlyList<MovementView> GetMovements(MovementFilter filter)

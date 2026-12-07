@@ -5,6 +5,7 @@ using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Intake;
+using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Services.BuyList;
@@ -44,10 +45,60 @@ public sealed class IntakeService(
     private sealed record BoughtPart(PricedLine Line, int Quantity, bool OnBuyList, decimal UnitPaid);
 
     public IntakeQuoteDto Quote(IntakeQuoteRequest request) =>
-        Quote(request.PriceBasis, request.Lines, settingsService.Get()).Dto;
+        Quote(request.PriceBasis, request.Lines, settingsService.Get(), request.SiteId ?? Site.DefaultSiteId).Dto;
+
+    /// <summary>The intake location of <paramref name="siteId"/>: its own entry in
+    /// <see cref="IntakeSettings.SiteLocationIds"/>, else the older single location when that is at this
+    /// site; null when the site has none (or it was deleted or moved to another site).</summary>
+    public int? LocationFor(IntakeSettings settings, int siteId)
+    {
+        using var db = dbFactory.CreateDbContext();
+        return LocationFor(db, settings, siteId);
+    }
+
+    private static int? LocationFor(OmniCardDbContext db, IntakeSettings settings, int siteId)
+    {
+        bool AtSite(int locationId) => db.StorageContainers.Any(c => c.Id == locationId && c.SiteId == siteId);
+        if (settings.SiteLocationIds.TryGetValue(siteId, out var own) && AtSite(own)) return own;
+        return settings.LocationId is int legacy && AtSite(legacy) ? legacy : null;
+    }
+
+    /// <summary>Saves Settings ▸ Intake. <paramref name="incoming"/>'s <see cref="IntakeSettings.LocationId"/>
+    /// is the intake location of <paramref name="siteId"/> (null = that location's own site, else the
+    /// default site); every other site keeps its own.</summary>
+    /// <returns>The site whose location was saved.</returns>
+    /// <exception cref="IntakeException">The location isn't at that site.</exception>
+    public int SaveSettings(IntakeSettings incoming, int? siteId)
+    {
+        var current = settingsService.Get();
+        using var db = dbFactory.CreateDbContext();
+        int? SiteOf(int locationId) =>
+            db.StorageContainers.Where(c => c.Id == locationId).Select(c => (int?)c.SiteId).FirstOrDefault();
+
+        var wanted = incoming.LocationId;
+        var site = siteId ?? (wanted is int chosen ? SiteOf(chosen) : null) ?? Site.DefaultSiteId;
+        incoming.LocationId = current.LocationId;
+        incoming.SiteLocationIds = new Dictionary<int, int>(current.SiteLocationIds);
+        if (LocationFor(db, current, site) != wanted)
+        {
+            if (wanted is int location)
+            {
+                if (SiteOf(location) != site)
+                    throw new IntakeException("That location isn't at this site.");
+                incoming.SiteLocationIds[site] = location;
+            }
+            else
+                incoming.SiteLocationIds.Remove(site);
+            // The older single location gives way once its site has its own (or it's gone).
+            if (incoming.LocationId is int legacy && (SiteOf(legacy) is not int legacySite || legacySite == site))
+                incoming.LocationId = null;
+        }
+        settingsService.Save(incoming);
+        return site;
+    }
 
     private (IntakeQuoteDto Dto, List<PricedLine> Lines, IntakeTotals Totals) Quote(
-        string priceBasis, IReadOnlyList<IntakeQuoteLineRequest> lines, IntakeSettings settings)
+        string priceBasis, IReadOnlyList<IntakeQuoteLineRequest> lines, IntakeSettings settings, int siteId)
     {
         var basis = ParseBasis(priceBasis);
         var games = new List<CardGame>(lines.Count);
@@ -56,8 +107,8 @@ public sealed class IntakeService(
                 ?? throw new IntakeException($"Unknown game '{line.Item.Game}'"));
 
         var (market, low) = LookupPrices(lines, games);
-        // Bought cards go to the intake location, so its site's want list applies (with the global one).
-        var site = settings.LocationId is int intakeLocation ? buyList.SiteOfLocation(intakeLocation) : null;
+        // Bought cards go to the buying site's intake location, so its want list applies (with the global one).
+        int? site = siteId;
         // A card left out claims no wanted copies, so a later copy of it can take them.
         var allocations = buyList.Allocate(lines.Select((l, i) => new BuyListCandidate(
             games[i], l.Item.Name, l.Item.GameCardId, l.Item.IsFoil, l.Excluded == true ? 0 : Math.Max(1, l.Item.Quantity),
@@ -138,18 +189,21 @@ public sealed class IntakeService(
         return (market, low);
     }
 
-    /// <summary>Buys the included cards. The caller has checked the user may write to
-    /// <see cref="IntakeSettings.LocationId"/>; <paramref name="canWriteLocation"/> decides whether wanted
+    /// <summary>Buys the included cards into the buying site's intake location (<see cref="LocationFor"/>).
+    /// The caller has checked the user may write to it; <paramref name="canWriteLocation"/> decides whether wanted
     /// copies may go to a Buy List set-aside location (refused, they stay in the intake location).</summary>
     /// <exception cref="IntakeException">Nothing to buy, missing prices/customer/location (400/409), or the
     /// totals no longer match what the seller was shown (409, with the fresh quote).</exception>
     public IntakeAcceptResultDto Accept(IntakeAcceptRequest request, int? userId, string userName, Func<int, bool>? canWriteLocation = null)
     {
         var settings = settingsService.Get();
-        if (settings.LocationId is not int locationId)
-            throw new IntakeException("No intake location is set. An administrator can choose one in Settings ▸ Intake.", 409);
+        var siteId = request.SiteId ?? Site.DefaultSiteId;
+        int locationId;
+        using (var lookup = dbFactory.CreateDbContext())
+            locationId = LocationFor(lookup, settings, siteId)
+                ?? throw new IntakeException("No intake location is set for this site. An administrator can choose one in Settings ▸ Intake.", 409);
 
-        var (quote, lines, totals) = Quote(request.PriceBasis, request.Lines, settings);
+        var (quote, lines, totals) = Quote(request.PriceBasis, request.Lines, settings, siteId);
         var bought = lines.Where(l => !l.Priced.Excluded).ToList();
         if (bought.Count == 0)
             throw new IntakeException("There are no cards to buy.");
@@ -182,6 +236,7 @@ public sealed class IntakeService(
             PriceBasis = ParseBasis(request.PriceBasis),
             CashPercent = settings.CashPercent,
             TradePercent = settings.TradePercent,
+            SiteId = location.SiteId,
             LocationId = locationId,
             LocationName = location.Name,
             CardCount = totals.CardCount,
@@ -322,20 +377,24 @@ public sealed class IntakeService(
         return new BuyListCommitResultDto(wanted.Sum(p => p.Quantity), moved, names, refused);
     }
 
-    /// <summary>Intake history, newest first, optionally narrowed to one customer or staff member.</summary>
-    public IntakePageDto List(int page, int pageSize, int? customerId, int? userId, DateTime? from, DateTime? to)
+    /// <summary>Intake history, newest first, optionally narrowed to one customer or staff member, and to
+    /// buys at <paramref name="siteIds"/> (null = every site).</summary>
+    public IntakePageDto List(int page, int pageSize, int? customerId, int? userId, DateTime? from, DateTime? to,
+        IReadOnlyCollection<int>? siteIds = null)
     {
         pageSize = Math.Clamp(pageSize, 1, 200);
         page = Math.Max(0, page);
         using var db = dbFactory.CreateDbContext();
         var query = db.Intakes.AsNoTracking();
+        if (siteIds is not null) query = query.Where(i => siteIds.Contains(i.SiteId));
         if (customerId is int c) query = query.Where(i => i.CustomerId == c);
         if (userId is int u) query = query.Where(i => i.CreatedByUserId == u);
         if (from is DateTime f) query = query.Where(i => i.CreatedAt >= f);
         if (to is DateTime t) query = query.Where(i => i.CreatedAt < t);
         var total = query.Count();
+        var siteNames = SiteNames(db);
         var items = query.OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id)
-            .Skip(page * pageSize).Take(pageSize).AsEnumerable().Select(ToSummary).ToList();
+            .Skip(page * pageSize).Take(pageSize).AsEnumerable().Select(r => ToSummary(r, siteNames)).ToList();
         return new IntakePageDto(items, total);
     }
 
@@ -352,7 +411,7 @@ public sealed class IntakeService(
 
         return new IntakeDetailDto
         {
-            Summary = ToSummary(record),
+            Summary = ToSummary(record, SiteNames(db)),
             CashPercent = record.CashPercent,
             TradePercent = record.TradePercent,
             LocationId = record.LocationId,
@@ -387,7 +446,10 @@ public sealed class IntakeService(
         };
     }
 
-    private static IntakeSummaryDto ToSummary(IntakeRecord r) => new()
+    private static Dictionary<int, string> SiteNames(OmniCardDbContext db) =>
+        db.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+
+    private static IntakeSummaryDto ToSummary(IntakeRecord r, IReadOnlyDictionary<int, string> siteNames) => new()
     {
         Id = r.Id,
         // SQL Server hands DateTimes back unspecified; mark them UTC so the browser shows local time.
@@ -397,6 +459,8 @@ public sealed class IntakeService(
         CustomerName = r.CustomerName,
         PriceBasis = r.PriceBasis.ToString(),
         LocationName = r.LocationName,
+        SiteId = r.SiteId,
+        SiteName = siteNames.GetValueOrDefault(r.SiteId),
         CardCount = r.CardCount,
         MarketTotal = r.MarketTotal,
         CashPaid = r.CashPaid,

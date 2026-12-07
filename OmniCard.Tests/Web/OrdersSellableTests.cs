@@ -109,16 +109,78 @@ public class OrdersSellableTests : IDisposable
             _controller.AddLine(SeedOrder(), new AddOrderLineRequest { LotId = listed, UnitSalePrice = 2m }).Result);
     }
 
+    [Fact]
+    public void Sellable_PutsTheOrdersSiteFirst_AndNamesOtherSites()
+    {
+        var shop = SeedSite("Shop");
+        var home = SeedLot("Sol Ring", "C21", listedPrice: 2m);                  // unlocated = Default site
+        var atShop = SeedLot("Sol Ring", "CMR", listedPrice: 2m, siteId: shop);
+        var controller = AsAdmin();
+
+        var forShop = Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(
+            controller.Sellable("sol", "Mtg", siteId: shop).Value);
+        Assert.Equal([atShop, home], forShop.Select(c => c.LotId));
+        Assert.Null(forShop[0].SiteName);                                      // the order's own site
+        Assert.Equal(OmniCard.Shared.Sites.Site.DefaultSiteName, forShop[1].SiteName); // another site is named
+
+        var onlyShop = Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(
+            controller.Sellable("sol", "Mtg", siteId: shop, onlySite: true).Value);
+        Assert.Equal(atShop, Assert.Single(onlyShop).LotId);
+
+        // Without a site nothing is named.
+        Assert.All(Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(controller.Sellable("sol", "Mtg").Value),
+            c => Assert.Null(c.SiteName));
+    }
+
+    /// <summary>The controller as an administrator (every site writable).</summary>
+    private OrdersController AsAdmin()
+    {
+        int admin;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var user = new OmniCard.Shared.Settings.User { Username = "boss", PasswordHash = "x", IsAdmin = true };
+            ctx.Users.Add(user);
+            ctx.SaveChanges();
+            admin = user.Id;
+        }
+        var http = new DefaultHttpContext
+        {
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+                [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, admin.ToString())], "test")),
+        };
+        var factory = new Factory(_opts);
+        return new OrdersController(_orders, new CustomerService(factory), _settings.Object, null!, null!, factory,
+            new RequestSiteAccess(new HttpContextAccessor { HttpContext = http }, new SiteAccessService(factory), factory));
+    }
+
+    private int SeedSite(string name)
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        var site = new OmniCard.Shared.Sites.Site { Name = name };
+        ctx.Sites.Add(site);
+        ctx.SaveChanges();
+        return site.Id;
+    }
+
     private IReadOnlyList<SellableListingDto> Sellable(string q) =>
         Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(_controller.Sellable(q, "Mtg").Value);
 
-    private int SeedLot(string name, string setCode, decimal? listedPrice, int quantity = 1, CardGame game = CardGame.Mtg)
+    private int SeedLot(string name, string setCode, decimal? listedPrice, int quantity = 1, CardGame game = CardGame.Mtg,
+        int? siteId = null)
     {
         using var ctx = new OmniCardDbContext(_opts);
         var product = new Product { Game = game, Category = ProductCategory.Single, Name = name, SetCode = setCode, SetName = setCode };
         ctx.Products.Add(product);
+        int? locationId = null;
+        if (siteId is int site)
+        {
+            var box = new OmniCard.Shared.Storage.StorageContainer { Name = $"Box {site}", SiteId = site };
+            ctx.StorageContainers.Add(box);
+            ctx.SaveChanges();
+            locationId = box.Id;
+        }
         ctx.SaveChanges();
-        var lot = new InventoryLot { ProductId = product.Id, Quantity = quantity, Condition = "NM" };
+        var lot = new InventoryLot { ProductId = product.Id, Quantity = quantity, Condition = "NM", LocationId = locationId };
         ctx.Lots.Add(lot);
         ctx.SaveChanges();
         if (listedPrice is decimal price)

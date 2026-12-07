@@ -74,8 +74,17 @@ other sites' data on those pages too.
   Tests: `SalesSiteScopeTests`, kiosk site tests in `KioskServiceTests`.
 - Not done: kiosk enrollment picks no site (devices start at Default; set in Settings ▸ Kiosk).
 
-### Phase 4 — optional
+### Phase 4 — intake, order search, lists, dashboard (built 2026-12-07, same branch)
 - Intake records stamped with the site bought at; intake history filter.
 - Order "sellable" search prefers / limits to the current site's copies.
 - List fulfillment / pick plans limited to one site.
 - Dashboard "by site" breakdown.
+- Built: per-site **intake location** (`IntakeSettings.SiteLocationIds`, legacy `LocationId` serves only its
+  own site; `IntakeService.LocationFor`/`SaveSettings`; Settings ▸ Intake location follows the picker),
+  `IntakeRecord.SiteId` (migration `AddIntakeSite`, backfilled from the location's site), quote/accept take
+  `SiteId` (counter follows the picker; All Sites with several sites = quote only), history scoped + Site
+  column, site delete moves intakes + intake location, merge repoints it. Sellable: `siteId` (order's site
+  first, others named) + `onlySite`. Lists: every plan read/PDF/export/substitutes/fulfill takes `siteId`
+  (`ScopeTo`), Lists page follows the picker. Dashboard: `GetHoldings/GetRealized(siteIds)` (gap fix: totals
+  ignored grants), `BySite`, breakdowns `site`/`salesSite` (shown only with several sites).
+  Tests: `IntakeSiteTests`, sellable/analytics/lists site cases.

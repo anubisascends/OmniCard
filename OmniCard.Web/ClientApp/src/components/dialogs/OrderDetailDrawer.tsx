@@ -5,6 +5,7 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
@@ -13,6 +14,7 @@ import {
   DialogTitle,
   Divider,
   Drawer,
+  FormControlLabel,
   IconButton,
   InputAdornment,
   MenuItem,
@@ -56,20 +58,24 @@ interface HeaderForm {
 }
 
 /** Add-line search: find a card that's listed for sale (the rest of the collection isn't offered),
- *  set a sale price (defaults to the listed price), add it to the order. */
-function AddLineSearch({ orderId, onAdded }: { orderId: number; onAdded: () => void }) {
+ *  set a sale price (defaults to the listed price), add it to the order. Copies at the order's site
+ *  come first; copies at other sites are marked with their site, or left out with "Only this site". */
+function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?: number; onAdded: () => void }) {
   const { t } = useTranslation();
   const { game } = useGame();
+  const { multiSite } = useSite();
   const qc = useQueryClient();
   const [q, setQ] = useState('');
+  const [onlySite, setOnlySite] = useState(false);
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
     const h = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(h);
   }, [q]);
   const search = useQuery({
-    queryKey: ['order-sellable', game, debounced],
-    queryFn: () => api.orderSellable({ game, q: debounced, take: 20 }),
+    queryKey: ['order-sellable', game, debounced, siteId, onlySite && multiSite],
+    queryFn: () =>
+      api.orderSellable({ game, q: debounced, take: 20, siteId, onlySite: (onlySite && multiSite) || undefined }),
     enabled: debounced.length >= 2,
   });
   const add = useMutation({
@@ -89,6 +95,12 @@ function AddLineSearch({ orderId, onAdded }: { orderId: number; onAdded: () => v
         value={q}
         onChange={(e) => setQ(e.target.value)}
       />
+      {multiSite && siteId != null && (
+        <FormControlLabel
+          control={<Checkbox size="small" checked={onlySite} onChange={(e) => setOnlySite(e.target.checked)} />}
+          label={t('sales.orderDetail.onlyThisSite')}
+        />
+      )}
       {add.error && (
         <Alert severity="error" sx={{ mt: 1 }}>
           {(add.error as Error).message}
@@ -119,6 +131,7 @@ function AddLineRow({ card, onAdd }: { card: SellableListingDto; onAdd: (price: 
     card.condition,
     card.isFoil && t('common.labels.foil'),
     card.available > 1 && t('sales.orderDetail.availableCopies', { n: card.available }),
+    card.siteName && t('sales.orderDetail.atSite', { site: card.siteName }),
   ].filter(Boolean);
   return (
     <Stack direction="row" spacing={1} alignItems="center">
@@ -377,7 +390,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                 </TableBody>
               </Table>
             )}
-            {editable && <AddLineSearch orderId={orderId!} onAdded={invalidate} />}
+            {editable && <AddLineSearch orderId={orderId!} siteId={detail.data.order.siteId} onAdded={invalidate} />}
 
             <Divider />
             <Stack direction="row" justifyContent="space-between" alignItems="center">

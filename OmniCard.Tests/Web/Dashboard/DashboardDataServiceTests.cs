@@ -41,9 +41,9 @@ public class DashboardDataServiceTests : IDisposable
         var cards = new Mock<ICardService>();
         cards.Setup(c => c.GetGameService(It.IsAny<CardGame>())).Returns(prices.Object);
 
-        _analytics.Setup(a => a.GetHoldings()).Returns(new HoldingsValuation(7, 10m, 25m,
+        _analytics.Setup(a => a.GetHoldings(It.IsAny<IReadOnlyCollection<int>?>())).Returns(new HoldingsValuation(7, 10m, 25m,
             [new ValuationLine("Mtg", 7, 10m, 25m)], [new ValuationLine("Single", 7, 10m, 25m)], []));
-        _analytics.Setup(a => a.GetRealized(null)).Returns(new RealizedSummary(2, 50m, 20m,
+        _analytics.Setup(a => a.GetRealized(null, It.IsAny<IReadOnlyCollection<int>?>())).Returns(new RealizedSummary(2, 50m, 20m,
             [new RealizedLine("Pokemon", 2, 50m, 20m)], TotalFees: 5m));
 
         var sql = new DashboardSqlRunner([new DashboardSqlTarget(DashboardSqlRunner.MainDatabase, "OmniCard", () => _conn)]);
@@ -111,7 +111,7 @@ public class DashboardDataServiceTests : IDisposable
         await Get(new() { Type = "metric", Metric = "totalMarket" });
         await Get(new() { Type = "breakdown", GroupBy = "game" });
 
-        _analytics.Verify(a => a.GetHoldings(), Times.Once);
+        _analytics.Verify(a => a.GetHoldings(It.IsAny<IReadOnlyCollection<int>?>()), Times.Once);
     }
 
     [Fact]

@@ -753,18 +753,28 @@ House, and Partner's account doesn't see the children's own site.
   order editor's sellable search offers only copies in writable sites. Each site has its own **for-sale
   location** (`sales-settings.json` `SiteForSaleLocationIds`; the pre-sites `ForSaleLocationId` counts only
   for its own location's site): picking moves a copy to its own site's, and refuses when that site has
-  none. Customers and store credit stay shared across sites.
+  none. Customers and store credit stay shared across sites. The order editor's search (`GET
+  /api/orders/sellable?siteId=&onlySite=`) lists the order's site first and names other sites.
+- **Intake, lists, dashboard.** Each site has its own **intake location** (`intake-settings.json`
+  `SiteLocationIds`; the pre-sites `LocationId` counts only for its own location's site): the counter buys
+  at the picked site (`siteId` on quote/accept) and refuses a site without one. An intake records its
+  `SiteId` (migration `AddIntakeSite`, backfilled from its location); the history shows readable sites
+  only. Lists count, print, export and put away owned copies at the picked site (`siteId` on every
+  `/api/lists/{id}/…` read and on fulfill). Dashboard totals and breakdowns count readable sites only, with
+  **Holdings by site** / **Sales by site** breakdowns (`site`, `salesSite`).
 - API: `GET /api/sites` (the caller's visible sites + access level); admin-only `POST/PUT/DELETE
   /api/sites[/{id}]` (`DELETE ?moveToSiteId=`), `GET/PUT /api/sites/{id}/grants`;
   `PUT /api/locations/{id}/site`; `siteId` query param on `GET /api/locations`, `GET /api/collection`,
   `GET /api/sets/owned`, `GET /api/sets/{game}/{set}[/wantlist.pdf]`, `GET /api/export/collection`,
   `GET /api/inventory/products`, `GET /api/inventory/valuation`, `GET /api/inventory/products/{id}/lots`,
   `GET /api/buy-list`, `GET /api/orders`, `GET /api/listings[/details]`, `GET /api/listings/picklist.pdf`,
-  `GET /api/kiosk-queue[/count]` and `GET /api/settings` (that site's for-sale location); `siteId` in the
-  body of `POST /api/locations`, `POST /api/orders`, `PUT /api/orders/{id}` (moves it),
-  `POST /api/orders/import/commit`, `POST /api/listings/search` and `PUT /api/settings`.
-- Deleting a site moves its locations, orders, kiosks, Buy List entries, Buy List set-aside settings and
-  for-sale location to the chosen site.
+  `GET /api/kiosk-queue[/count]`, `GET /api/settings` (that site's for-sale location),
+  `GET /api/intake[/settings]` and the `/api/lists/{id}/…` reads; `siteId` in the body of
+  `POST /api/locations`, `POST /api/orders`, `PUT /api/orders/{id}` (moves it),
+  `POST /api/orders/import/commit`, `POST /api/listings/search`, `PUT /api/settings`,
+  `PUT /api/intake/settings` and `POST /api/intake/quote|accept`.
+- Deleting a site moves its locations, orders, kiosks, intakes, Buy List entries, Buy List set-aside
+  settings, and for-sale and intake locations to the chosen site.
 
 ## Box lanes + merging locations
 

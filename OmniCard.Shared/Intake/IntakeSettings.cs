@@ -87,8 +87,14 @@ public sealed class IntakeSettings
 
     public IntakeRoundingScope RoundingScope { get; set; } = IntakeRoundingScope.Total;
 
-    /// <summary>The storage location bought cards are put into. Null = intake can quote but not buy.</summary>
+    /// <summary>The storage location bought cards are put into, from before sites had their own (it still
+    /// serves its own location's site when that site has none in <see cref="SiteLocationIds"/>). Null =
+    /// intake can quote but not buy there.</summary>
     public int? LocationId { get; set; }
+
+    /// <summary>Each site's intake location (site id → location id, a location at that site): cards bought
+    /// at a site never go to another building.</summary>
+    public Dictionary<int, int> SiteLocationIds { get; set; } = [];
 
     public IntakeCustomerView CustomerView { get; set; } = new();
 }

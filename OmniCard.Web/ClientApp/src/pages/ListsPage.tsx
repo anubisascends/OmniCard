@@ -48,6 +48,7 @@ import { ListSubstitutesDialog } from '../components/dialogs/ListSubstitutesDial
 import { ListUpdateDialog } from '../components/dialogs/ListUpdateDialog';
 import { LocationPickerDialog } from '../components/dialogs/LocationPickerDialog';
 import { useGame } from '../context/GameContext';
+import { useSite } from '../context/SiteContext';
 import { useFormatters } from '../i18n/format';
 import { CardContextMenu, useCardMenu } from '../components/TcgPlayerLink';
 import type { TcgCardRef } from '../lib/tcgplayer';
@@ -62,10 +63,11 @@ type PickerTarget = 'move' | 'add';
 /** Print menu: the whole list, the pick list (owned copies by location) and the buy list (what's missing). */
 function PrintMenu({ listId, disabled, onError }: { listId: number; disabled: boolean; onError: (e: Error) => void }) {
   const { t } = useTranslation();
+  const { siteId } = useSite();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-  const print = (fn: (id: number) => Promise<void>) => {
+  const print = (fn: (id: number, siteId?: number) => Promise<void>) => {
     setAnchor(null);
-    fn(listId).catch(onError);
+    fn(listId, siteId).catch(onError);
   };
   return (
     <>
@@ -332,7 +334,13 @@ function ListDetail({ list, onDeleted }: { list: CardListDto; onDeleted: (messag
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
-  const items = useQuery({ queryKey: ['list-items', list.id], queryFn: () => api.listItems(list.id) });
+  // Owned copies are counted, picked and moved at the site picked in the top bar (All Sites = every readable one).
+  const { siteId, sites, multiSite } = useSite();
+  const siteName = multiSite && siteId != null ? sites.find((s) => s.id === siteId)?.name : undefined;
+  const items = useQuery({
+    queryKey: ['list-items', list.id, siteId ?? null],
+    queryFn: () => api.listItems(list.id, siteId),
+  });
   const locations = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations() });
   const [moveTo, setMoveTo] = useState<number | null>(null);
   const [addTo, setAddTo] = useState<number | null>(null);
@@ -378,7 +386,7 @@ function ListDetail({ list, onDeleted }: { list: CardListDto; onDeleted: (messag
         moveToContainerId: what.move ? moveTo : null,
         addToContainerId: what.add ? addTo : null,
         condition,
-      }),
+      }, siteId),
     onSuccess: (r) => {
       qc.invalidateQueries({ queryKey: ['lists'] });
       qc.invalidateQueries({ queryKey: ['collection'] });
@@ -435,6 +443,11 @@ function ListDetail({ list, onDeleted }: { list: CardListDto; onDeleted: (messag
         />
       </Stack>
       {setLanguage.error && <Alert severity="error">{(setLanguage.error as Error).message}</Alert>}
+      {siteName && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+          {t('lists.detail.siteScope', { site: siteName })}
+        </Typography>
+      )}
 
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }} flexWrap="wrap" useFlexGap>
         <Button size="small" variant="outlined" startIcon={<AddIcon />} onClick={() => setAddCardOpen(true)}>

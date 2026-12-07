@@ -854,7 +854,7 @@ export const api = {
     request<ShipScanResultDto>('/api/orders/ship-scan', { method: 'POST', body: JSON.stringify({ code, ship }) }),
   orderShip: (id: number) => request<OrderDto>(`/api/orders/${id}/ship`, { method: 'POST' }),
   /** Listed-for-sale cards (with copies free) matching `q` — the order editor's add-card search. */
-  orderSellable: (opts: { q: string; game?: string; take?: number }) =>
+  orderSellable: (opts: { q: string; game?: string; take?: number; siteId?: number; onlySite?: boolean }) =>
     request<SellableListingDto[]>(`/api/orders/sellable${qs(opts)}`),
   orderAddLine: (id: number, lotId: number, unitSalePrice: number) =>
     request<OrderLineDto>(`/api/orders/${id}/lines`, {
@@ -963,14 +963,15 @@ export const api = {
     request<StoreCreditDto>(`/api/customers/${id}/credit`, { method: 'POST', body: JSON.stringify({ amount, reason }) }),
 
   // Intake (buying singles over the counter)
-  intakeSettings: () => request<IntakeSettingsDto>('/api/intake/settings'),
+  /** The settings with `siteId`'s intake location (default: the default site). */
+  intakeSettings: (siteId?: number) => request<IntakeSettingsDto>(`/api/intake/settings${qs({ siteId })}`),
   intakeSettingsUpdate: (body: IntakeSettingsDto) =>
     request<IntakeSettingsDto>('/api/intake/settings', { method: 'PUT', body: JSON.stringify(body) }),
-  intakeQuote: (priceBasis: IntakePriceBasis, lines: IntakeQuoteLineRequest[]) =>
-    request<IntakeQuoteDto>('/api/intake/quote', { method: 'POST', body: JSON.stringify({ priceBasis, lines }) }),
+  intakeQuote: (priceBasis: IntakePriceBasis, lines: IntakeQuoteLineRequest[], siteId?: number) =>
+    request<IntakeQuoteDto>('/api/intake/quote', { method: 'POST', body: JSON.stringify({ priceBasis, lines, siteId }) }),
   intakeAccept: (body: IntakeAcceptRequest) =>
     request<IntakeAcceptResultDto>('/api/intake/accept', { method: 'POST', body: JSON.stringify(body) }),
-  intakeHistory: (params: { page?: number; pageSize?: number; customerId?: number }) =>
+  intakeHistory: (params: { page?: number; pageSize?: number; customerId?: number; siteId?: number }) =>
     request<IntakePageDto>(`/api/intake${qs(params)}`),
   intakeDetail: (id: number) => request<IntakeDetailDto>(`/api/intake/${id}`),
 
@@ -1126,7 +1127,7 @@ export const api = {
   listRename: (id: number, name: string) =>
     request<void>(`/api/lists/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   listDelete: (id: number) => request<void>(`/api/lists/${id}`, { method: 'DELETE' }),
-  listItems: (id: number) => request<CardListItemDto[]>(`/api/lists/${id}/items`),
+  listItems: (id: number, siteId?: number) => request<CardListItemDto[]>(`/api/lists/${id}/items${qs({ siteId })}`),
   /** Add a single "wholly new" card (chosen from the catalog) to a list. Records a printing reference
    * only — no lot is created and the collection is untouched. */
   listAddItem: (id: number, body: AddListItemRequest) =>
@@ -1147,20 +1148,22 @@ export const api = {
   /** Fulfil a list: owned copies (exact printing) move to `moveToContainerId`, copies not in the collection
    * are created as new lots at `addToContainerId`. Omit either to do only the other half. Done copies come
    * off the list; an emptied list is deleted. */
-  listFulfill: (id: number, body: FulfillListRequest) =>
-    request<FulfillListResultDto>(`/api/lists/${id}/fulfill`, { method: 'POST', body: JSON.stringify(body) }),
+  listFulfill: (id: number, body: FulfillListRequest, siteId?: number) =>
+    request<FulfillListResultDto>(`/api/lists/${id}/fulfill${qs({ siteId })}`, { method: 'POST', body: JSON.stringify(body) }),
   /** Download the whole list as a printable PDF (quantities, owned counts, prices). */
-  listPrintPdf: (id: number) => download(`/api/lists/${id}/print.pdf`, 'list.pdf'),
+  listPrintPdf: (id: number, siteId?: number) => download(`/api/lists/${id}/print.pdf${qs({ siteId })}`, 'list.pdf'),
   /** Download the pick list: owned copies to pull, grouped by location, with tick-boxes. */
-  listPickListPdf: (id: number) => download(`/api/lists/${id}/pick-list.pdf`, 'pick-list.pdf'),
+  listPickListPdf: (id: number, siteId?: number) =>
+    download(`/api/lists/${id}/pick-list.pdf${qs({ siteId })}`, 'pick-list.pdf'),
   /** Download the buy list: copies not in the collection, with prices and tick-boxes. */
-  listBuyListPdf: (id: number) => download(`/api/lists/${id}/buy-list.pdf`, 'buy-list.pdf'),
+  listBuyListPdf: (id: number, siteId?: number) =>
+    download(`/api/lists/${id}/buy-list.pdf${qs({ siteId })}`, 'buy-list.pdf'),
   /** The list (or its to-buy / owned part) as decklist text ("1x Aragorn, the Uniter (LTR) 192") or CSV. */
-  listExportText: (id: number, scope: ListExportScope, format: ListExportFormat) =>
-    requestText(`/api/lists/${id}/export${qs({ scope, format })}`),
+  listExportText: (id: number, scope: ListExportScope, format: ListExportFormat, siteId?: number) =>
+    requestText(`/api/lists/${id}/export${qs({ scope, format, siteId })}`),
   /** Download the same export as a .txt / .csv file. */
-  listExportDownload: (id: number, scope: ListExportScope, format: ListExportFormat) =>
-    download(`/api/lists/${id}/export${qs({ scope, format })}`, format === 'csv' ? 'list.csv' : 'list.txt'),
+  listExportDownload: (id: number, scope: ListExportScope, format: ListExportFormat, siteId?: number) =>
+    download(`/api/lists/${id}/export${qs({ scope, format, siteId })}`, format === 'csv' ? 'list.csv' : 'list.txt'),
   /** Import a Moxfield/Archidekt decklist URL. Omit `listId` to create a new list named after the deck. */
   listImportUrl: (url: string, game: string, listId?: number, language?: string | null) =>
     request<ImportListResultDto>('/api/lists/import-url', {
@@ -1171,8 +1174,8 @@ export const api = {
   listSetLanguage: (id: number, language: string | null) =>
     request<void>(`/api/lists/${id}/language`, { method: 'PUT', body: JSON.stringify({ language }) }),
   /** Re-fetch the list's deck (its stored URL, or `url`) and return the changes, without applying them. */
-  listUpdatePreview: (id: number, url?: string) =>
-    request<ListUpdatePreviewDto>(`/api/lists/${id}/update-preview`, {
+  listUpdatePreview: (id: number, url?: string, siteId?: number) =>
+    request<ListUpdatePreviewDto>(`/api/lists/${id}/update-preview${qs({ siteId })}`, {
       method: 'POST',
       body: JSON.stringify({ url: url || null }),
     }),
@@ -1180,11 +1183,11 @@ export const api = {
   listUpdateApply: (id: number, url: string, rows: ListUpdateRowDto[]) =>
     request<void>(`/api/lists/${id}/update-apply`, { method: 'POST', body: JSON.stringify({ url, rows }) }),
   /** Owned copies of other printings that could stand in for cards the collection is missing. */
-  listSubstitutes: (id: number) =>
-    request<ListItemSubstitutesDto[]>(`/api/lists/${id}/substitutes`, { method: 'POST' }),
+  listSubstitutes: (id: number, siteId?: number) =>
+    request<ListItemSubstitutesDto[]>(`/api/lists/${id}/substitutes${qs({ siteId })}`, { method: 'POST' }),
   /** Apply approved stand-ins. */
-  listApplySubstitutes: (id: number, substitutions: ListSubstitutionDto[]) =>
-    request<void>(`/api/lists/${id}/substitutes/apply`, {
+  listApplySubstitutes: (id: number, substitutions: ListSubstitutionDto[], siteId?: number) =>
+    request<void>(`/api/lists/${id}/substitutes/apply${qs({ siteId })}`, {
       method: 'POST',
       body: JSON.stringify({ substitutions }),
     }),

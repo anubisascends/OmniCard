@@ -296,15 +296,22 @@ public sealed class OrdersController(
     /// name contains every word of <paramref name="q"/> (or whose collector number is one of them),
     /// with copies not already on an open order. The rest of the collection never shows up here.
     /// <paramref name="game"/> is ignored when the store-wide "search all games" sales setting is on. Only copies
-    /// in sites the user can change are offered (adding one needs write access to its site).</summary>
+    /// in sites the user can change are offered (adding one needs write access to its site). With
+    /// <paramref name="siteId"/> (the order's site) that site's copies come first and copies elsewhere
+    /// carry their site's name; with <paramref name="onlySite"/> only that site's copies are offered.</summary>
     [HttpGet("sellable")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
     public ActionResult<IReadOnlyList<SellableListingDto>> Sellable(
-        [FromQuery] string? q, [FromQuery] string? game, [FromQuery] int take = 20)
+        [FromQuery] string? q, [FromQuery] string? game, [FromQuery] int take = 20,
+        [FromQuery] int? siteId = null, [FromQuery] bool onlySite = false)
     {
         var gameFilter = settings.OrderSearchAllGames ? null : LocationsController.ParseGame(game);
         using var ctx = dbFactory.CreateDbContext();
-        var query = ActiveListings(ctx, siteAccess.Current.WritableSiteIds)
+        var writable = siteAccess.Current.WritableSiteIds;
+        IReadOnlyCollection<int>? scope = writable;
+        if (siteId is int only && onlySite)
+            scope = writable is null || writable.Contains(only) ? [only] : [];
+        var query = ActiveListings(ctx, scope)
             .Where(x => gameFilter == null || x.Product.Game == gameFilter);
         foreach (var term in (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
         {
@@ -316,13 +323,30 @@ public sealed class OrdersController(
         }
 
         var committed = ReservedCopies(ctx);
-        return query
-            .OrderBy(x => x.Product.Name).ThenBy(x => x.Product.SetCode)
-            .ToList()
+        var rows = query.OrderBy(x => x.Product.Name).ThenBy(x => x.Product.SetCode).ToList();
+
+        // The site each copy is kept at (an unlocated copy counts as the Default site).
+        var locationIds = rows.Where(x => x.Lot.LocationId != null).Select(x => x.Lot.LocationId!.Value).Distinct().ToList();
+        var siteOfLocation = ctx.StorageContainers.AsNoTracking()
+            .Where(c => locationIds.Contains(c.Id))
+            .Select(c => new { c.Id, c.SiteId })
+            .ToDictionary(c => c.Id, c => c.SiteId);
+        int SiteOf(InventoryLot lot) =>
+            lot.LocationId is int id && siteOfLocation.TryGetValue(id, out var site) ? site : Site.DefaultSiteId;
+        var siteNames = SiteNames();
+
+        return rows
+            .Select(x => (Row: x, Site: SiteOf(x.Lot)))
+            .OrderBy(x => siteId is int preferred && x.Site != preferred ? 1 : 0)   // stable: name/set order kept
             .Select(x => new SellableListingDto(
-                x.Lot.Id, x.Product.Name, x.Product.SetName ?? "", x.Product.SetCode ?? "", x.Product.CollectorNumber,
-                x.Lot.Condition, x.Product.Foil, x.Listing.ListedPrice, x.Listing.Status.ToString(),
-                Math.Min(x.Lot.Quantity, x.Listing.Quantity) - committed.GetValueOrDefault(x.Lot.Id)))
+                x.Row.Lot.Id, x.Row.Product.Name, x.Row.Product.SetName ?? "", x.Row.Product.SetCode ?? "", x.Row.Product.CollectorNumber,
+                x.Row.Lot.Condition, x.Row.Product.Foil, x.Row.Listing.ListedPrice, x.Row.Listing.Status.ToString(),
+                Math.Min(x.Row.Lot.Quantity, x.Row.Listing.Quantity) - committed.GetValueOrDefault(x.Row.Lot.Id))
+            {
+                SiteId = x.Site,
+                // Named only when it differs from the order's site, so a one-site store never sees it.
+                SiteName = siteId is int preferred && x.Site != preferred ? siteNames.GetValueOrDefault(x.Site) : null,
+            })
             .Where(s => s.Available > 0)
             .Take(Math.Clamp(take, 1, 100))
             .ToList();

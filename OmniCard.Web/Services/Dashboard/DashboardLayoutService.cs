@@ -46,7 +46,7 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
         "shippingCost", "shippingCharged",
     ];
 
-    public static readonly IReadOnlyList<string> Breakdowns = ["game", "category", "salesGame"];
+    public static readonly IReadOnlyList<string> Breakdowns = ["game", "category", "site", "salesGame", "salesSite"];
     public static readonly IReadOnlyList<string> SearchOutputs = ["summary", "cards", "groups"];
     public static readonly IReadOnlyList<string> CardSorts = ["value", "price", "quantity", "name", "added"];
     public static readonly IReadOnlyList<string> GroupSorts = ["value", "units", "cards", "group"];
