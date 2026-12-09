@@ -70,6 +70,19 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     protected virtual List<TcgCsvCard> NarrowOcrCandidates(List<TcgCsvCard> candidates, OcrMatchResult ocr,
         ulong imageHash, int maxDistance) => candidates;
 
+    /// <summary>The catalog rows an OCR read names, for a game whose printed numbers don't match the catalog's
+    /// spelling exactly (Star Wars: Unlimited prints "33/262" for TCGplayer's "033/262"), or null to use the
+    /// standard lookup (the number as stored). Rows are then narrowed by <see cref="NarrowOcrCandidates"/> and,
+    /// when several are left, settled by the image hash. Called on the shared read context, under the match gate.</summary>
+    protected virtual List<TcgCsvCard>? FindOcrNumberCandidates(OcrMatchResult ocr) => null;
+
+    /// <summary>Called whenever the read context is replaced (catalog download, hash computation…), so a game's
+    /// own catalog caches can be dropped with the base's.</summary>
+    protected virtual void OnCatalogReloaded() { }
+
+    /// <summary>The service's shared read context (see <see cref="FindOcrNumberCandidates"/>).</summary>
+    protected IQueryable<TcgCsvCard> ReadCards => _readContext.Cards.AsNoTracking();
+
     /// <summary>A group's set code: its abbreviation, or its GroupId when it has none. With
     /// <paramref name="abbreviationShared"/> (see <see cref="DisambiguateSharedSetCodes"/>) the GroupId is
     /// appended so each group stays its own set.</summary>
@@ -241,7 +254,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
 
         var oldContext = _readContext;
         _readContext = _dbContextFactory.CreateDbContext();
-        _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _correctionsCache = null; _fuzzyCache = null;
+        _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _correctionsCache = null; _fuzzyCache = null; OnCatalogReloaded();
         oldContext.Dispose();
     }
 
@@ -410,7 +423,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
 
         var oldContext = _readContext;
         _readContext = _dbContextFactory.CreateDbContext();
-        _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _fuzzyCache = null;
+        _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _fuzzyCache = null; OnCatalogReloaded();
         oldContext.Dispose();
 
         sw.Stop();
@@ -469,7 +482,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         {
             var oldContext = _readContext;
             _readContext = _dbContextFactory.CreateDbContext();
-            _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _correctionsCache = null; _fuzzyCache = null;
+            _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _correctionsCache = null; _fuzzyCache = null; OnCatalogReloaded();
             oldContext.Dispose();
         }
         return changes;
@@ -691,15 +704,78 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
             });
 
         if (results.Count > 0) await SaveHashBatchAsync(results, ct);
+        if (HasBackImages) await ComputeBackImageHashesAsync(client, forceAll, progress, ct);
 
         var oldContext = _readContext;
         _readContext = _dbContextFactory.CreateDbContext();
-        _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _fuzzyCache = null;
+        _hashCache = null; _edgeHashCache = null; _hashSetLookup = null; _fuzzyCache = null; OnCatalogReloaded();
         oldContext.Dispose();
 
         sw.Stop();
         _logger.LogInformation("{Game} hash computation complete: {Hashed} hashed, {Failed} failed in {Sec:F1}s", Game, completed - failed, failed, sw.Elapsed.TotalSeconds);
         progress?.Report($"Done — hashed {completed - failed} cards ({failed} failed).");
+    }
+
+    /// <summary>True when some of the game's printings have a second face worth matching (see
+    /// <see cref="BackImageUrl"/>); enables the back-image pass of <see cref="ComputeImageHashesAsync"/>.</summary>
+    protected virtual bool HasBackImages => false;
+
+    /// <summary>The URL of a printing's other face (TCGplayer's second product image), or null when the
+    /// printing has none worth matching. Only consulted when <see cref="HasBackImages"/>.</summary>
+    protected virtual string? BackImageUrl(int productId, string? imageUrl, string cardType) => null;
+
+    /// <summary>Hashes the second face of the printings <see cref="BackImageUrl"/> names (all of them with
+    /// <paramref name="forceAll"/>, else those not hashed yet) into <see cref="TcgCsvCard.BackImageHash"/>. The
+    /// image is kept beside the front art as <c>{id}_back.png</c>.</summary>
+    private async Task ComputeBackImageHashesAsync(HttpClient client, bool forceAll, IProgress<string>? progress, CancellationToken ct)
+    {
+        List<(int Id, string Url)> backs;
+        await using (var context = _dbContextFactory.CreateDbContext())
+        {
+            var query = context.Cards.Where(c => c.ImageUrl != null);
+            if (!forceAll) query = query.Where(c => c.BackImageHash == null);
+            backs = (await query.Select(c => new { c.ProductId, c.ImageUrl, c.CardType }).ToListAsync(ct))
+                .Select(c => (c.ProductId, Url: BackImageUrl(c.ProductId, c.ImageUrl, c.CardType)))
+                .Where(c => c.Url is not null)
+                .Select(c => (c.ProductId, c.Url!))
+                .ToList();
+        }
+        if (backs.Count == 0) return;
+        progress?.Report($"Computing hashes for {backs.Count} card backs...");
+
+        var hashed = new List<(int Id, ulong Hash)>();
+        var failed = 0;
+        await Parallel.ForEachAsync(backs, new ParallelOptions { MaxDegreeOfParallelism = 8, CancellationToken = ct },
+            async (back, token) =>
+            {
+                try
+                {
+                    var path = Path.Combine(_dataDirectory, $"{GameKey}-art", $"{back.Id}_back.png");
+                    byte[] bytes;
+                    if (File.Exists(path)) bytes = await File.ReadAllBytesAsync(path, token);
+                    else
+                    {
+                        using var response = await client.GetAsync(back.Url, token);
+                        response.EnsureSuccessStatusCode();
+                        bytes = await response.Content.ReadAsByteArrayAsync(token);
+                        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+                        await File.WriteAllBytesAsync(path, bytes, token);
+                    }
+                    var hash = _hashService.ComputeHash(new MemoryStream(bytes));
+                    lock (hashed) hashed.Add((back.Id, hash));
+                }
+                catch (Exception ex) when (!token.IsCancellationRequested)
+                {
+                    _logger.LogWarning(ex, "Failed to compute back hash for {Game} card {Id}", Game, back.Id);
+                    Interlocked.Increment(ref failed);
+                }
+            });
+
+        await using (var context = _dbContextFactory.CreateDbContext())
+            foreach (var (id, hash) in hashed)
+                await context.Cards.Where(c => c.ProductId == id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(c => c.BackImageHash, hash), ct);
+        _logger.LogInformation("{Game} back hashes: {Hashed} hashed, {Failed} failed", Game, hashed.Count, failed);
     }
 
     private async Task SaveHashBatchAsync(List<(int Id, ulong Hash, ulong EdgeHash)> batch, CancellationToken ct)
@@ -843,6 +919,21 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                 if (fuzzy is not null) return fuzzy;
                 // No confident fuzzy resolution — fall through to hash matching below.
             }
+            else if (FindOcrNumberCandidates(ocrResult) is { } custom)
+            {
+                var candidates = custom;
+                if (setFilter is not null) candidates = candidates.Where(c => setFilter.Contains(c.SetCode)).ToList();
+                if (candidates.Count > 0) candidates = NarrowOcrCandidates(candidates, ocrResult, imageHash, maxDistance);
+                if (candidates.Count > 0)
+                {
+                    var hashed = candidates.Where(c => c.ImageHash != null).ToList();
+                    var best = candidates.Count > 1 && hashed.Count > 0
+                        ? hashed.OrderBy(c => PerceptualHashService.HammingDistance(imageHash, c.ImageHash!.Value)).First()
+                        : candidates[0];
+                    LastMatchDiagnostics.DecisionPhase = "OcrCollectorNumber";
+                    return ToMatch(best, 100);
+                }
+            }
             else
             {
                 var num = NormalizeNumber(ocrResult.CollectorNumber);
@@ -917,6 +1008,15 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                 .AsNoTracking().AsEnumerable().ToList();
             _hashCache = entries.Select(c => (c.ProductId, c.Hash)).ToList();
             _hashSetLookup = entries.ToDictionary(c => c.ProductId, c => c.SetCode);
+            // A printing's other face (a leader's unit side) matches as that printing too.
+            if (HasBackImages)
+                foreach (var back in _readContext.Cards.Where(c => c.BackImageHash != null)
+                             .Select(c => new { c.ProductId, Hash = c.BackImageHash!.Value, c.SetCode })
+                             .AsNoTracking().AsEnumerable())
+                {
+                    _hashCache.Add((back.ProductId, back.Hash));
+                    _hashSetLookup.TryAdd(back.ProductId, back.SetCode);
+                }
         }
         if (_correctionsCache is null)
         {

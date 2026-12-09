@@ -47,9 +47,13 @@ whole app — the original WPF desktop app has been retired.
   `54/204 • EN • 1` is the number (stored as TCGplayer has it, `54/204`), the printed language and the set
   number, which is TCGplayer's set abbreviation and so the catalog set code; it picks the set, since every
   204-card set repeats the numbers.
-  Star Wars: Unlimited has no OCR yet: cards are matched by image alone. Landscape Leaders and Bases come off
-  a sheet-fed scanner sideways, so a weak upright match is retried a quarter turn each way and only a
-  landscape card is accepted from the turned picture (`WebScanMatchingService.RefineLandscapeAsync`).
+  Star Wars: Unlimited cards are read from the bottom-right line (`OmniCard.Imaging/StarWarsUnlimitedCodeReader`):
+  `TWI • EN [rarity] 080/257` is the set code (TCGplayer's abbreviation), the language and the number over
+  the set size. The line's runs (set + language, rarity icon, number) are found on the scan and read
+  separately; every number the passes read is looked up and the image picks, since TCGplayer stores some
+  numbers padded (`033/262`) and others not, and a pass can drop a digit. The line is tried upright, then
+  turned (landscape leader fronts and bases fed sideways, upside-down feeds). A leader's unit side prints
+  no line: it matches by the hash of TCGplayer's second product image (`TcgCsvCard.BackImageHash`).
 - **Server-hosted artwork** — card images cached under `{dataDir}/card-images`, served at
   `/card-images` (see [Catalog data](#catalog-data)).
 - **Localized UI** — every SPA string runs through `react-i18next`; the display language follows the

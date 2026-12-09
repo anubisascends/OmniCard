@@ -38,6 +38,10 @@ public class TcgCsvCard
     // Computed locally, not from API.
     public ulong? ImageHash { get; set; }
     public ulong? EdgeHash { get; set; }
+    // pHash of the card's other face, for games whose TCGplayer listing carries it as a second image
+    // (Star Wars: Unlimited leaders: the landscape leader side is the main image, the unit side the second).
+    // Matched like ImageHash, so a copy scanned on either face finds the printing.
+    public ulong? BackImageHash { get; set; }
     public string? LocalImagePath { get; set; }
 
     // Pricing — populated from TCGCSV prices, keyed by ProductId.

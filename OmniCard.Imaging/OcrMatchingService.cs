@@ -745,6 +745,142 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    public Task<StarWarsUnlimitedPrintedCode> ReadStarWarsUnlimitedCodeAsync(byte[] imageData)
+        => Task.Run(() => ReadStarWarsUnlimitedCodeWithReads(imageData).Code);
+
+    // How a Star Wars: Unlimited code-line crop is prepared for Tesseract (see SwuPrepare).
+    private enum SwuInk { Otsu, MinChannel, MinChannelThreshold }
+
+    // The passes over the line, the number and the set + language, as (text height in px, preparation). Tuned
+    // on 87 fi-8170 scans: the min-channel passes read the number best (white ink stays bright in every channel
+    // while the coloured rarity icon and frame go dark); Otsu reads the set code best. Each alone gets ~85% of
+    // numbers; together the right number is among the reads for every card that prints one.
+    private static readonly (double Height, SwuInk Ink)[] SwuNumberPasses =
+        [(70, SwuInk.MinChannel), (90, SwuInk.MinChannel), (50, SwuInk.MinChannel)];
+    private static readonly (double Height, SwuInk Ink)[] SwuSetPasses =
+        [(90, SwuInk.Otsu), (70, SwuInk.Otsu), (70, SwuInk.MinChannelThreshold)];
+
+    /// <summary>Reads a Star Wars: Unlimited card's bottom-right code line ("TWI • EN [rarity] 080/257", see
+    /// <see cref="StarWarsUnlimitedCodeReader"/>). The line's runs (set + language, rarity icon, number) are found
+    /// on the scan; the whole line and the number are read with the <see cref="SwuNumberPasses"/>, the set part
+    /// with the <see cref="SwuSetPasses"/>. The parses vote separately on the set (+ language) and the number;
+    /// every other number read rides along as an alternate. Fixed whole-line crops stand in when the runs
+    /// can't be found. Also returns the raw reads, for diagnostics and tests.</summary>
+    internal (StarWarsUnlimitedPrintedCode Code, List<string> Reads) ReadStarWarsUnlimitedCodeWithReads(byte[] imageData)
+    {
+        var reads = new List<string>();
+        if (!_ocrAvailable) return (StarWarsUnlimitedPrintedCode.Empty, reads);
+        try
+        {
+            using var bitmap = ImageOps.Decode(imageData);
+            var setVotes = new Dictionary<(string Set, string Language), int>();
+            var numberVotes = new Dictionary<(string Number, string Total), int>();
+
+            string Read(Rectangle rect, int textHeight, (double Height, SwuInk Ink) pass, string whitelist)
+            {
+                using var crop = ImageOps.Crop(bitmap, rect);
+                using var prepared = SwuPrepare(crop, pass.Height / Math.Max(1, textHeight), pass.Ink);
+                using var padded = PadWhite(prepared, prepared.Height / 2);
+                var (text, _) = RunOcr(padded, PageSegMode.SingleLine, whitelist);
+                reads.Add(text);
+                return text;
+            }
+            void VoteSet(string text)
+            {
+                if (StarWarsUnlimitedCodeReader.ParseSet(text) is { } set) setVotes[set] = setVotes.GetValueOrDefault(set) + 1;
+            }
+            void VoteNumber(string text)
+            {
+                if (StarWarsUnlimitedCodeReader.ParseNumber(text) is { } n) numberVotes[n] = numberVotes.GetValueOrDefault(n) + 1;
+            }
+
+            var area = ToPixelRect(StarWarsUnlimitedCodeReader.SearchArea, bitmap.Width, bitmap.Height);
+            List<StarWarsUnlimitedCodeReader.Segment> segments;
+            using (var areaCrop = ImageOps.Crop(bitmap, area))
+                segments = StarWarsUnlimitedCodeReader.FindSegments(ImageOps.GetBgra(areaCrop), areaCrop.Width, areaCrop.Height, bitmap.Width);
+
+            if (segments.Count >= 2)
+            {
+                var band = segments[0];
+                int textHeight = band.Y1 - band.Y0 + 1;
+                int padY = Math.Max(2, textHeight * 4 / 10), padX = Math.Max(2, bitmap.Width * 4 / 1000);
+                Rectangle Span(int first, int last) => Rectangle.FromLTRB(
+                    Math.Max(0, area.X + segments[first].X0 - padX), Math.Max(0, area.Y + band.Y0 - padY),
+                    Math.Min(bitmap.Width, area.X + segments[last].X1 + padX + 1), Math.Min(bitmap.Height, area.Y + band.Y1 + padY + 1));
+
+                // Number = the last run; set + language = the runs before the rarity icon (the run before the
+                // number), or the first run when there's no separate icon run.
+                var line = Span(0, segments.Count - 1);
+                var number = Span(segments.Count - 1, segments.Count - 1);
+                var set = Span(0, segments.Count >= 3 ? segments.Count - 3 : 0);
+                foreach (var pass in SwuNumberPasses)
+                {
+                    var text = Read(line, textHeight, pass, StarWarsUnlimitedCodeReader.LineWhitelist);
+                    VoteNumber(text);
+                    VoteSet(text);
+                    VoteNumber(Read(number, textHeight, pass, StarWarsUnlimitedCodeReader.NumberWhitelist));
+                }
+                foreach (var pass in SwuSetPasses)
+                    VoteSet(Read(set, textHeight, pass, StarWarsUnlimitedCodeReader.SetWhitelist));
+            }
+
+            if (setVotes.Count == 0 || numberVotes.Count == 0)
+                foreach (var region in StarWarsUnlimitedCodeReader.FallbackRegions)
+                {
+                    var rect = ToPixelRect(region, bitmap.Width, bitmap.Height);
+                    if (rect.Width < 10 || rect.Height < 5) continue;
+                    var text = Read(rect, rect.Height * 6 / 10, SwuNumberPasses[0], StarWarsUnlimitedCodeReader.LineWhitelist);
+                    VoteSet(text);
+                    VoteNumber(text);
+                }
+
+            var bestSet = setVotes.Count == 0 ? ((string, string)?)null : setVotes.OrderByDescending(v => v.Value).First().Key;
+            var numbers = numberVotes.OrderByDescending(v => v.Value).Select(v => v.Key).ToList();
+            var code = new StarWarsUnlimitedPrintedCode(bestSet?.Item1, bestSet?.Item2,
+                numbers.Count > 0 ? numbers[0].Number : null, numbers.Count > 0 ? numbers[0].Total : null)
+            {
+                AlternateNumbers = numbers.Skip(1).Select(n => $"{n.Number}/{n.Total}").ToList(),
+            };
+            if (code.Number is null)
+                _logger.LogDebug("Star Wars: Unlimited code line not read (reads: {Reads})", string.Join(" | ", reads));
+            else
+                _logger.LogInformation("Star Wars: Unlimited code line read: {Set} {Language} {Number} (alternates {Alternates}; reads: {Reads})",
+                    code.SetCode, code.Language, code.CatalogNumber, string.Join(", ", code.AlternateNumbers), string.Join(" | ", reads));
+            return (code, reads);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Star Wars: Unlimited code line read failed");
+            return (StarWarsUnlimitedPrintedCode.Empty, reads);
+        }
+    }
+
+    /// <summary>Scales a code-line crop by <paramref name="scale"/> and turns it black-on-white: Otsu on luminance,
+    /// or the darkest channel inverted (white ink is bright in every channel, coloured frame and icon aren't),
+    /// as grey or thresholded.</summary>
+    private static SKBitmap SwuPrepare(SKBitmap crop, double scale, SwuInk ink)
+    {
+        int tw = Math.Max(1, (int)Math.Round(crop.Width * scale)), th = Math.Max(1, (int)Math.Round(crop.Height * scale));
+        if (ink == SwuInk.Otsu) return BinarizeOtsu(crop, tw);
+        var px = ImageOps.GetBgra(crop);
+        for (int i = 0; i < px.Length; i += 4)
+        {
+            var min = Math.Min(px[i], Math.Min(px[i + 1], px[i + 2]));
+            var v = ink == SwuInk.MinChannelThreshold ? (min > 120 ? (byte)0 : (byte)255) : (byte)(255 - min);
+            px[i] = px[i + 1] = px[i + 2] = v;
+        }
+        using var inverted = ImageOps.FromBgra(px, crop.Width, crop.Height);
+        return ImageOps.Resize(inverted, tw, th);
+    }
+
+    // A white margin around a prepared line: Tesseract misses glyphs that touch the image edge.
+    private static SKBitmap PadWhite(SKBitmap source, int margin)
+    {
+        var padded = ImageOps.Create(source.Width + 2 * margin, source.Height + 2 * margin, SKColors.White);
+        ImageOps.DrawOver(padded, source, margin, margin);
+        return padded;
+    }
+
     // Yu-Gi-Oh! edition text location varies by frame era:
     //  • Modern (2020+): bottom line next to the password — "{8-digit password} 1st Edition".
     //  • Older reprints (e.g. Legendary Collection): just ABOVE the effect box on the LEFT.

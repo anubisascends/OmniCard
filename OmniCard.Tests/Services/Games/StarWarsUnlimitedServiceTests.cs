@@ -48,7 +48,10 @@ public class StarWarsUnlimitedServiceTests : IDisposable
       {"groupId":23451,"name":"Spark of Rebellion: Weekly Play Promos","abbreviation":"SOR-WPP"},
       {"groupId":24854,"name":"Sector and Regional Promos: Season 2","abbreviation":"P26"},
       {"groupId":24784,"name":"Galactic Championship 2026","abbreviation":"P26"},
-      {"groupId":24272,"name":"Gamegenic Promos","abbreviation":""}
+      {"groupId":24272,"name":"Gamegenic Promos","abbreviation":""},
+      {"groupId":24622,"name":"Twin Suns","abbreviation":"TS26"},
+      {"groupId":23956,"name":"Jump to Lightspeed","abbreviation":"JTL"},
+      {"groupId":23488,"name":"Shadows of the Galaxy","abbreviation":"SHD"}
     ],"success":true,"errors":[]}
     """;
 
@@ -96,6 +99,24 @@ public class StarWarsUnlimitedServiceTests : IDisposable
             : uri.Contains("/24784/") ?
             [
                 Card(700002, 24784, "Boba Fett - Collecting the Bounty", "001", "Special", "Leader", "Cunning;Villainy", Ext("Cost", "5")),
+            ]
+            : uri.Contains("/24622/") ?
+            [
+                Card(679142, 24622, "Count Dooku - Offering Aid", "1/84", "Common", "Leader", "Cunning"),
+                Card(679200, 24622, "Rush Clovis - Banking Clan Scion", "17/84", "Common", "Unit", "Cunning"),
+                Card(679203, 24622, "Raxian Assembly", "71/84", "Common", "Unit", "Command"),
+                Card(679204, 24622, "Separatist Super Tank", "77/84", "Uncommon", "Unit", "Command"),
+            ]
+            : uri.Contains("/23956/") ?
+            [
+                Card(621167, 23956, "Onyx Squadron Brute", "033/262", "Common", "Unit", "Command"),
+                Card(621168, 23956, "Hondo Ohnaka - Superfluous Swindler", "071/262", "Uncommon", "Unit", "Cunning"),
+                Card(624073, 23956, "Mos Eisley // Shield", "030/262 // T04/T04", "Common", "Base", "Cunning"),
+                Card(624074, 23956, "Mos Eisley // Experience", "030/262 // T03/T04", "Common", "Base", "Cunning"),
+            ]
+            : uri.Contains("/23488/") ?
+            [
+                Card(620071, 23488, "Pyke Sentinel", "071/262", "Common", "Unit", "Cunning"),
             ]
             : uri.Contains("/24272/") ?
             [
@@ -193,6 +214,151 @@ public class StarWarsUnlimitedServiceTests : IDisposable
         Assert.Equal("540407", match?.GameSpecificId);
     }
 
+    private static OcrMatchResult Read(string number, string? setCode, params string[] alternates) =>
+        new() { CollectorNumber = number, CollectorNumberConfidence = 0.9, SetCode = setCode, CollectorTexts = alternates };
+
+    [Theory]
+    [InlineData("33/262", "JTL", "621167")]       // printed unpadded, stored "033/262"
+    [InlineData("33/262", "JTI", "621167")]       // set code a letter off
+    [InlineData("33/282", "JTL", "621167")]       // total a digit off
+    [InlineData("17/84", "TS28", "679200")]
+    [InlineData("285/252", "SOR", "540407")]      // a variant, stored as a bare "285"
+    [InlineData("10/20", "SOR", "542143")]        // a promo printing the set's code: found in SOR-WPP
+    [InlineData("1/84", "TS26", "679142")]
+    public async Task FindClosestMatch_ResolvesTheCodeLine(string number, string setCode, string expectedId)
+    {
+        var svc = await DownloadedService();
+
+        var match = svc.FindClosestMatch(0UL, ocrResult: Read(number, setCode));
+
+        Assert.Equal(expectedId, match?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_DoubleFacedBase_ReadsItsFront()
+    {
+        var svc = await DownloadedService();
+
+        var match = svc.FindClosestMatch(0UL, ocrResult: Read("30/262", "JTL"));
+
+        Assert.Contains(match?.GameSpecificId, new[] { "624073", "624074" });
+    }
+
+    [Theory]
+    [InlineData("1/84", "17/84")]
+    [InlineData("17/84", "1/84")]
+    public async Task FindClosestMatch_AlternateReads_TheImagePicks(string primary, string alternate)
+    {
+        var svc = await DownloadedService();
+        const ulong clovis = 0x0123456789ABCDEFUL;
+        using (var ctx = _factory.CreateDbContext())
+        {
+            ctx.Cards.Where(c => c.ProductId == 679200).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, clovis));
+            ctx.Cards.Where(c => c.ProductId == 679142).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, ~clovis));
+        }
+        svc = await RehashedService();
+
+        var match = svc.FindClosestMatch(clovis ^ 0xFUL, ocrResult: Read(primary, "TS26", alternate));
+
+        Assert.Equal("679200", match?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_NoSetRead_NumberAndTotalAcrossSets_TheImagePicks()
+    {
+        await DownloadedService();
+        const ulong pyke = 0x00FF00FF00FF00FFUL;
+        using (var ctx = _factory.CreateDbContext())
+        {
+            ctx.Cards.Where(c => c.ProductId == 620071).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, pyke));
+            ctx.Cards.Where(c => c.ProductId == 621168).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, ~pyke));
+        }
+        var svc = await RehashedService();
+
+        Assert.Equal("620071", svc.FindClosestMatch(pyke, ocrResult: Read("71/262", null))?.GameSpecificId);
+        Assert.Equal("621168", svc.FindClosestMatch(~pyke, ocrResult: Read("71/262", null))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_ReadOfACardWhoseArtIsNothingLikeTheScan_IsIgnored()
+    {
+        await DownloadedService();
+        const ulong art = 0x0123456789ABCDEFUL;
+        using (var ctx = _factory.CreateDbContext())
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, art));
+        var svc = await RehashedService();
+
+        svc.FindClosestMatch(art ^ 0xFFFFFFFFUL, ocrResult: Read("33/262", "JTL"));
+        Assert.NotEqual("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+
+        var read = svc.FindClosestMatch(art ^ 0xFFUL, ocrResult: Read("33/262", "JTL"));
+        Assert.Equal("621167", read?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Theory]
+    [InlineData("TS28", "TS26")]
+    [InlineData("STL", "JTL")]
+    [InlineData("SHO", "SHD")]
+    [InlineData("TWIO", "TWI")]
+    public void CandidateSets_SnapToACodeALetterAway(string read, string expected)
+    {
+        var known = new HashSet<string>(["TS26", "JTL", "SHD", "TWI", "SOR"], StringComparer.OrdinalIgnoreCase);
+        Assert.Equal([expected], StarWarsUnlimitedService.CandidateSets(read, known)!);
+    }
+
+    [Fact]
+    public async Task ComputeImageHashes_HashesLeaderBacksOnly()
+    {
+        var requested = new List<string>();
+        var png = OmniCard.Tests.Fakes.TestImages.Png(40, 56, SkiaSharp.SKColors.Gray,
+            c => c.DrawRect(new SkiaSharp.SKRect(0, 0, 20, 20), OmniCard.Tests.Fakes.TestImages.Fill(SkiaSharp.SKColors.Black)));
+        var dataPath = new Moq.Mock<IDataPathService>();
+        dataPath.Setup(d => d.DataDirectory).Returns(_dataDir);
+        var svc = new StarWarsUnlimitedService(
+            new SwuHttpClientFactory(new SwuBytesHandler(uri =>
+            {
+                lock (requested) requested.Add(uri);
+                return uri.EndsWith("/groups") ? System.Text.Encoding.UTF8.GetBytes(GroupsJson)
+                    : uri.EndsWith("/products") ? System.Text.Encoding.UTF8.GetBytes(ProductsFor(uri))
+                    : uri.EndsWith(".jpg") ? png
+                    : null;
+            })),
+            _factory, new PerceptualHashService(NullLogger<PerceptualHashService>.Instance), dataPath.Object,
+            NullLogger<StarWarsUnlimitedService>.Instance);
+
+        await svc.DownloadBulkDataAsync();
+        await svc.ComputeImageHashesAsync(forceAll: true);
+
+        using var ctx = _factory.CreateDbContext();
+        var leaders = ctx.Cards.Where(c => c.CardType == "Leader").ToList();
+        Assert.NotEmpty(leaders);
+        Assert.All(leaders, l => Assert.NotNull(l.BackImageHash));
+        Assert.All(ctx.Cards.Where(c => c.CardType != "Leader").ToList(), c => Assert.Null(c.BackImageHash));
+        Assert.Contains("https://tcgplayer-cdn.tcgplayer.com/product/679142_1_400w.jpg", requested);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_LeaderScannedOnItsUnitSide_MatchesByTheBackImage()
+    {
+        await DownloadedService();
+        const ulong front = 0x0F0F0F0F0F0F0F0FUL, unitSide = 0x3C3C3C3C3C3C3C3CUL;
+        using (var ctx = _factory.CreateDbContext())
+        {
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, ~front));
+            ctx.Cards.Where(c => c.ProductId == 679142).ExecuteUpdate(s => s
+                .SetProperty(c => c.ImageHash, front).SetProperty(c => c.BackImageHash, unitSide));
+        }
+        var svc = await RehashedService();
+
+        Assert.Equal("679142", svc.FindClosestMatch(unitSide ^ 0x7UL)?.GameSpecificId);
+        Assert.Equal("679142", svc.FindClosestMatch(front ^ 0x7UL)?.GameSpecificId);
+    }
+
+    // A fresh service over the same catalog (its read context sees hashes set behind its back).
+    private Task<StarWarsUnlimitedService> RehashedService() => Task.FromResult(CreateService());
+
     [Fact]
     public void SubtypePrices_NormalAndFoil()
     {
@@ -266,4 +432,15 @@ file class SwuHttpClientFactory(HttpMessageHandler handler) : IHttpClientFactory
 file class SwuFactory(DbContextOptions<StarWarsUnlimitedDbContext> options) : IDbContextFactory<StarWarsUnlimitedDbContext>
 {
     public StarWarsUnlimitedDbContext CreateDbContext() => new(options);
+}
+
+file class SwuBytesHandler(Func<string, byte[]?> route) : HttpMessageHandler
+{
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+    {
+        var body = route(request.RequestUri!.ToString());
+        return Task.FromResult(body is null
+            ? new HttpResponseMessage(System.Net.HttpStatusCode.NotFound)
+            : new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(body) });
+    }
 }

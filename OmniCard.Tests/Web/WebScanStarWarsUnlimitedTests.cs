@@ -70,6 +70,36 @@ public class WebScanStarWarsUnlimitedTests
     }
 
     [Fact]
+    public async Task CodeLine_PassesSetNumberAlternatesAndLanguage()
+    {
+        var ocr = new FakeOcr { Code = new StarWarsUnlimitedPrintedCode("TS26", "FR", "1", "84") { AlternateNumbers = ["17/84"] } };
+        var game = new FakeGame(uprightConfidence: 90, rotatedHash: RotatedHash(90), rotatedType: "Leader");
+
+        var dto = await Build(ocr, game).MatchAsync(Scan, CardGame.StarWarsUnlimited, isFoil: false);
+
+        Assert.Equal("ocr-id", dto.GameCardId);
+        var read = Assert.Single(game.Reads);
+        Assert.Equal("1/84", read.CollectorNumber);
+        Assert.Equal("TS26", read.SetCode);
+        Assert.Equal(["17/84"], read.CollectorTexts);
+        Assert.Equal("fr", dto.Language);
+        Assert.False(ocr.MtgCalled);
+    }
+
+    [Fact]
+    public async Task CodeLine_ReadOnlyOnceTurned_StillResolves()
+    {
+        // Nothing reads upright; the quarter turn finds the line (a base fed sideways).
+        var ocr = new FakeOcr { Code = new StarWarsUnlimitedPrintedCode("TS26", "EN", "10", "84"), ReadFromCall = 1 };
+        var game = new FakeGame(uprightConfidence: 20, rotatedHash: RotatedHash(90), rotatedType: "Base");
+
+        var dto = await Build(ocr, game).MatchAsync(Scan, CardGame.StarWarsUnlimited, isFoil: false);
+
+        Assert.Equal("ocr-id", dto.GameCardId);
+        Assert.Equal("10/84", Assert.Single(game.Reads).CollectorNumber);
+    }
+
+    [Fact]
     public void IsLandscape_LeadersAndBases()
     {
         Assert.True(OmniCard.CardMatching.Games.StarWarsUnlimitedService.IsLandscape(new TcgCsvCard { CardType = "Leader" }));
@@ -80,6 +110,11 @@ public class WebScanStarWarsUnlimitedTests
 
     private sealed class FakeOcr : IOcrMatchingService
     {
+        public StarWarsUnlimitedPrintedCode Code = StarWarsUnlimitedPrintedCode.Empty;
+        public int ReadFromCall;   // the code is read from this call on (0 = upright)
+        public int Calls;
+        public Task<StarWarsUnlimitedPrintedCode> ReadStarWarsUnlimitedCodeAsync(byte[] d) =>
+            Task.FromResult(Calls++ >= ReadFromCall ? Code : StarWarsUnlimitedPrintedCode.Empty);
         public bool MtgCalled;
         public Dictionary<string, ulong> SymbolHashes { get; set; } = [];
         public Task<OcrMatchResult> AnalyzeCardAsync(byte[] d) => Task.FromResult(new OcrMatchResult());
@@ -101,11 +136,19 @@ public class WebScanStarWarsUnlimitedTests
         private readonly HashSet<ulong> _otherRotations = [RotatedHash(90), RotatedHash(270)];
 
         public CardGame Game => CardGame.StarWarsUnlimited;
-        public MatchDiagnostics? LastMatchDiagnostics => null;
+        public MatchDiagnostics? LastMatchDiagnostics { get; private set; }
+        public List<OcrMatchResult> Reads { get; } = [];
 
         public CardMatch? FindClosestMatch(ulong imageHash, ulong[]? artHashes = null, OcrMatchResult? ocrResult = null,
             IReadOnlySet<string>? setFilter = null, IReadOnlySet<string>? preferredSets = null, int maxDistance = 14, ulong? scanEdgeHash = null)
         {
+            LastMatchDiagnostics = new MatchDiagnostics();
+            if (ocrResult?.CollectorNumber is { } number)
+            {
+                Reads.Add(ocrResult);
+                LastMatchDiagnostics.DecisionPhase = "OcrCollectorNumber";
+                return new CardMatch { Name = "Read card", SetCode = ocrResult.SetCode ?? "", CollectorNumber = number, GameSpecificId = "ocr-id", Confidence = 100 };
+            }
             if (imageHash == rotatedHash)
                 return new CardMatch
                 {

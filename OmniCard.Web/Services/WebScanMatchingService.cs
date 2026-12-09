@@ -49,6 +49,9 @@ public sealed class WebScanMatchingService : IScanMatcher
     // A parsed Lorcana collector line ("54/204 • EN • 1"), likewise.
     private const double LorcanaReadConfidence = 0.9;
 
+    // A parsed Star Wars: Unlimited code line ("TWI • EN 080/257"), likewise.
+    private const double StarWarsUnlimitedReadConfidence = 0.9;
+
     // MatchDiagnostics.DecisionPhase a game service reports when its collector-number read decided the match.
     private const string OcrCollectorNumberPhase = "OcrCollectorNumber";
 
@@ -360,9 +363,7 @@ public sealed class WebScanMatchingService : IScanMatcher
                             code.Number, code.Number is null ? 0 : LorcanaReadConfidence, current, code.SetCode);
                     }
                 case CardGame.StarWarsUnlimited:
-                    // No collector-line read yet: the image decides. Landscape Leaders and Bases are fed sideways.
-                    return await RefineLandscapeAsync(imageBytes, gameService, setFilter, current,
-                        m => StarWarsUnlimitedService.IsLandscape(m.Source as TcgCsvCard));
+                    return await RefineStarWarsUnlimitedAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
                 default: // MTG
                     {
                         // Ground truth: bottom-left (set, collector) uniquely identifies a Scryfall printing.
@@ -576,6 +577,59 @@ public sealed class WebScanMatchingService : IScanMatcher
         return current;
     }
 
+    // Star Wars: Unlimited orientations to read the code line in: upright, then a quarter turn each way (a
+    // landscape leader front or base fed sideways), then upside down.
+    private static readonly int[] StarWarsUnlimitedOrientations = [0, 90, 270, 180];
+
+    /// <summary>
+    /// Resolve a Star Wars: Unlimited scan from its bottom-right code line ("TWI • EN [rarity] 080/257"): the set
+    /// code and number name the printing, every other number the OCR passes read rides along so the image picks
+    /// among them (<see cref="StarWarsUnlimitedService"/>), and the language marker is the copy's language. The
+    /// line is looked for upright first, then turned, which also recognizes landscape cards fed sideways. A card
+    /// with no line on the scanned face (a leader's unit side) or one that names nothing (a token) falls back
+    /// to the image, with sideways landscape art tried too (<see cref="RefineLandscapeAsync"/>).
+    /// </summary>
+    private async Task<CardMatch?> RefineStarWarsUnlimitedAsync(
+        byte[] imageBytes, ICardGameService gameService, ulong hash, ulong? edgeHash,
+        IReadOnlySet<string>? setFilter, CardMatch? current, LanguageEvidence languageEvidence)
+    {
+        foreach (var rot in StarWarsUnlimitedOrientations)
+        {
+            var atZero = rot == 0;
+            var bytes = atZero ? imageBytes : RotateImage(imageBytes, rot);
+            var code = await _ocrService.ReadStarWarsUnlimitedCodeAsync(bytes);
+            if (code.CatalogNumber is null) continue;
+
+            if (CardLanguages.Normalize(code.Language) is { } lang) languageEvidence.Detected ??= lang;
+            var rotHash = atZero ? hash : _hashService.ComputeHash(new MemoryStream(bytes));
+            var ocr = new OcrMatchResult
+            {
+                CollectorNumber = code.CatalogNumber,
+                CollectorNumberConfidence = StarWarsUnlimitedReadConfidence,
+                SetCode = code.SetCode,
+                CollectorTexts = code.AlternateNumbers,
+            };
+            var (match, fromRead) = await RunGatedAsync(() =>
+            {
+                var m = gameService.FindClosestMatch(rotHash, null, ocr, setFilter, null, scanEdgeHash: atZero ? edgeHash : null);
+                return (m, gameService.LastMatchDiagnostics?.DecisionPhase == OcrCollectorNumberPhase);
+            });
+            if (fromRead && match is not null)
+            {
+                if (!atZero)
+                    _logger.LogInformation(
+                        "Star Wars: Unlimited scan read after a {Rot}° turn (\"{Name}\" {Set} #{Num}) — card fed sideways or upside down",
+                        rot, match.Name, match.SetCode, match.CollectorNumber);
+                return match;
+            }
+            // The line was read but names nothing in the catalog (a token, a promo not listed): other
+            // orientations won't read better, so the image decides.
+            break;
+        }
+        return await RefineLandscapeAsync(imageBytes, gameService, setFilter, current,
+            m => StarWarsUnlimitedService.IsLandscape(m.Source as TcgCsvCard));
+    }
+
     /// <summary>
     /// Image-only match of a landscape card fed sideways (a Star Wars: Unlimited Leader or Base): the scan arrives
     /// portrait-framed with the card turned 90°, so its 0° hash is nothing like the catalog's landscape art. Tries
@@ -689,6 +743,22 @@ public sealed class WebScanMatchingService : IScanMatcher
                                 CollectorNumberConfidence = CyberpunkReadConfidence,
                                 SetCode = code.SetCode,
                             };
+                        break;
+                    }
+                case CardGame.StarWarsUnlimited:
+                    {
+                        var code = await _ocrService.ReadStarWarsUnlimitedCodeAsync(rotatedBytes);
+                        if (code.CatalogNumber is not null)
+                        {
+                            ocr = new OcrMatchResult
+                            {
+                                CollectorNumber = code.CatalogNumber,
+                                CollectorNumberConfidence = StarWarsUnlimitedReadConfidence,
+                                SetCode = code.SetCode,
+                                CollectorTexts = code.AlternateNumbers,
+                            };
+                            if (CardLanguages.Normalize(code.Language) is { } lang) languageEvidence.Detected ??= lang;
+                        }
                         break;
                     }
                 case CardGame.Lorcana:
