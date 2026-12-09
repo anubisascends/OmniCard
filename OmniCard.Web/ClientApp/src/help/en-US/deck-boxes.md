@@ -108,12 +108,14 @@ OmniCard uses two special tags to understand your deck. Add them in a card's det
 | Final Fantasy TCG | Standard, Classic |
 | Cyberpunk TCG | Constructed, Sealed |
 | Disney Lorcana | Core Constructed, Infinity Constructed, Sealed |
+| Star Wars: Unlimited | Premier, Twin Suns, Limited |
 
 A few things to know about the built-in rules:
 
 - In Commander, Brawl and Oathbreaker, basic lands are exempt from the singleton rule.
 - In Cyberpunk TCG Constructed, tag your three Legends `commander`. They count toward the deck size, so the deck is 43 to 53 cards in all.
 - In Disney Lorcana, copies are counted by full card name, so an Enchanted printing counts separately from the regular one. The two-ink limit isn't checked.
+- In Star Wars: Unlimited, tag your leader `commander` (two leaders in Twin Suns). The leader and the base count toward the deck size, so a Premier deck is at least 52 cards in all, Twin Suns at least 83 and Limited at least 32. Copies are counted by full card name, so a Hyperspace or Showcase printing counts separately from the regular one. Aspect penalties aren't checked.
 - In One Piece, copies are counted by card number, so alternate arts of the same number count as the same card.
 - The checks cover deck size, copy limits and commanders only. They don't check banned lists or card legality in a format.
 

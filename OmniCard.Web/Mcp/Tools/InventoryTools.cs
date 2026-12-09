@@ -21,7 +21,7 @@ public sealed class InventoryTools(
         "Singles live in the collection and are excluded unless category=Single is passed. Pass 'site' to " +
         "count only one site's stock (products held only elsewhere are left out).")]
     public IReadOnlyList<ProductDto> ListInventoryProducts(
-        [Description("Optional game filter: mtg, pokemon, optcg, riftbound, yugioh, finalfantasy, cyberpunk, lorcana.")]
+        [Description("Optional game filter: mtg, pokemon, optcg, riftbound, yugioh, finalfantasy, cyberpunk, lorcana, starwarsunlimited.")]
         string? game = null,
         [Description("Optional category: Single, Case, Box, Pack, Deck, Bundle, Other.")]
         string? category = null,
@@ -45,7 +45,7 @@ public sealed class InventoryTools(
     [McpServerTool(Name = "inventory_valuation")]
     [Description("Total sealed-product inventory valuation: unit count, total cost, and current market value.")]
     public InventoryValuationDto InventoryValuation(
-        [Description("Optional game filter: mtg, pokemon, optcg, riftbound, yugioh, finalfantasy, cyberpunk, lorcana.")]
+        [Description("Optional game filter: mtg, pokemon, optcg, riftbound, yugioh, finalfantasy, cyberpunk, lorcana, starwarsunlimited.")]
         string? game = null,
         [Description("Optional category: Single, Case, Box, Pack, Deck, Bundle, Other.")]
         string? category = null,

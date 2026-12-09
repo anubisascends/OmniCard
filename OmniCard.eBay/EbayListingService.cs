@@ -470,6 +470,7 @@ public class EbayListingService : IEbayListingService
         CardGame.Riftbound => "Riftbound",
         CardGame.Cyberpunk => "Cyberpunk TCG",
         CardGame.Lorcana => "Disney Lorcana",
+        CardGame.StarWarsUnlimited => "Star Wars: Unlimited",
         _ => "Magic: The Gathering",
     };
 

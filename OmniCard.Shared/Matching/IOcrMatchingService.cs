@@ -59,6 +59,11 @@ public interface IOcrMatchingService
     /// set number). Default <see cref="LorcanaPrintedCode.Empty"/> so test doubles needn't implement it.</summary>
     Task<LorcanaPrintedCode> ReadLorcanaCodeAsync(byte[] imageData)
         => Task.FromResult(LorcanaPrintedCode.Empty);
+    /// <summary>Reads a Star Wars: Unlimited card's bottom-right code line ("TWI • EN [rarity] 080/257": set code,
+    /// language, number over set size). A landscape card (leader front, base) must be passed turned upright.
+    /// Default <see cref="StarWarsUnlimitedPrintedCode.Empty"/> so test doubles needn't implement it.</summary>
+    Task<StarWarsUnlimitedPrintedCode> ReadStarWarsUnlimitedCodeAsync(byte[] imageData)
+        => Task.FromResult(StarWarsUnlimitedPrintedCode.Empty);
     /// <summary>Reads the printing cues of an old-frame (pre-2015) MTG card — title, border colour and the
     /// bottom credit/copyright line — for when there is no set code + collector number to OCR. Default
     /// returns no evidence so test doubles needn't implement it; the real service overrides it.</summary>

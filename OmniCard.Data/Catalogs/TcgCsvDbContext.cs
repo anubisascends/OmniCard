@@ -54,6 +54,7 @@ public abstract class TcgCsvDbContext : DbContext
             CatalogSchema.AddSqlServerColumnIfMissing(this, "Cards", "LowPrice", "decimal(18,2) NULL");
             CatalogSchema.AddSqlServerColumnIfMissing(this, "Cards", "FoilLowPrice", "decimal(18,2) NULL");
             CatalogSchema.AddSqlServerColumnIfMissing(this, "Cards", "UpstreamSetCode", "nvarchar(max) NULL");
+            CatalogSchema.AddSqlServerColumnIfMissing(this, "Cards", "BackImageHash", "decimal(20,0) NULL");
             return;
         }
 
@@ -70,6 +71,7 @@ public abstract class TcgCsvDbContext : DbContext
         AddColumnIfMissing(conn, "FoilLowPrice TEXT");
         AddColumnIfMissing(conn, "PriceUpdatedAt TEXT");
         AddColumnIfMissing(conn, "UpstreamSetCode TEXT");
+        AddColumnIfMissing(conn, "BackImageHash INTEGER");
     }
 
     private static void AddColumnIfMissing(System.Data.Common.DbConnection conn, string columnDef)

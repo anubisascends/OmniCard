@@ -386,7 +386,27 @@ Sets without a code on TCGplayer use a number as their code (for example `set:24
 
 Set codes are the set numbers printed on the cards, so `set:1` finds The First Chapter. Card numbers include the set size, as printed: `cn:54/204`.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG and Disney Lorcana, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Star Wars: Unlimited
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| aspect | `asp`, `color`, `c` | `aspect:villainy` | Aspect: Vigilance, Command, Aggression, Cunning, Heroism or Villainy. |
+| cost | | `cost<=3` | Cost. Supports < >. |
+| power | `pow` | `power>=4` | Power. Supports < >. |
+| hp | `health` | `hp>=6` | HP, including a base's HP. Supports < >. |
+| arena | | `arena:space` | A unit's arena: Ground or Space. |
+| trait | `traits` | `trait:jedi` | Trait, for example Jedi, Imperial or Bounty Hunter. |
+| text | `o`, `oracle` | `o:ambush` | Rules text. |
+
+Aspects also go by their colors: `c:blue` Vigilance, `c:green` Command, `c:red` Aggression, `c:yellow` Cunning, `c:white` Heroism, `c:black` Villainy.
+
+- **Several aspects.** `aspect:villainy` finds every card with Villainy among its aspects. `aspect=villainy` finds only cards whose one aspect is Villainy.
+- **Rarity** follows Common, Uncommon, Rare, Legendary: `r>=rare` finds Rares and Legendaries. Special (starter-deck) cards are outside that order; find them with `r:s`.
+- **Card types** are Leader, Base, Unit, Event and Upgrade: `t:leader`.
+
+Set codes are the codes printed on the cards, so `set:sor` finds Spark of Rebellion. Hyperspace, Showcase and other variants are separate printings with their own numbers.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana and Star Wars: Unlimited, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -414,6 +434,7 @@ Select a single game for the full set of short forms.
 | `might>=5 domain:body` | Body cards with 5+ might (Riftbound). |
 | `c:r ram<=2 trait:merc` | Red Mercs with RAM 2 or less (Cyberpunk TCG). |
 | `ink:amethyst class:villain cost<=4` | Amethyst villains costing 4 or less (Disney Lorcana). |
+| `aspect:villainy arena:space cost<=3` | Villainy space units costing 3 or less (Star Wars: Unlimited). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting

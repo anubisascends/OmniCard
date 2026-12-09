@@ -439,6 +439,7 @@ public sealed class LocationImportService(
         CardGame.FinalFantasy => "Final Fantasy TCG",
         CardGame.Cyberpunk => "Cyberpunk TCG",
         CardGame.Lorcana => "Disney Lorcana",
+        CardGame.StarWarsUnlimited => "Star Wars: Unlimited",
         _ => game.ToString(),
     };
 

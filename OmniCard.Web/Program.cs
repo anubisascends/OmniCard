@@ -152,6 +152,8 @@ builder.Services.AddDbContextFactory<CyberpunkDbContext>(options =>
     Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Cyberpunk")));
 builder.Services.AddDbContextFactory<LorcanaDbContext>(options =>
     Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Lorcana")));
+builder.Services.AddDbContextFactory<StarWarsUnlimitedDbContext>(options =>
+    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "StarWarsUnlimited")));
 
 // Infrastructure services needed by game services
 builder.Services.AddSingleton<IDataPathService>(new WebDataPathService(dataDir));
@@ -180,6 +182,8 @@ builder.Services.AddSingleton<CyberpunkService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<CyberpunkService>());
 builder.Services.AddSingleton<LorcanaService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<LorcanaService>());
+builder.Services.AddSingleton<StarWarsUnlimitedService>();
+builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<StarWarsUnlimitedService>());
 
 // Card & decklist services
 builder.Services.AddSingleton<ICardService, WebCardService>();
@@ -426,6 +430,7 @@ builder.Services.AddSingleton(_ =>
         (CardGame.Mtg, "Scryfall"), (CardGame.OnePiece, "Optcg"), (CardGame.Riftbound, "Riftbound"),
         (CardGame.Pokemon, "Pokemon"), (CardGame.YuGiOh, "Yugioh"), (CardGame.FinalFantasy, "FinalFantasy"),
         (CardGame.Cyberpunk, "Cyberpunk"), (CardGame.Lorcana, "Lorcana"),
+        (CardGame.StarWarsUnlimited, "StarWarsUnlimited"),
     ];
     return new DashboardSqlRunner(
     [
@@ -560,6 +565,7 @@ using (var scope = app.Services.CreateScope())
     EnsureCatalog<FinalFantasyDbContext>();
     EnsureCatalog<CyberpunkDbContext>();
     EnsureCatalog<LorcanaDbContext>();
+    EnsureCatalog<StarWarsUnlimitedDbContext>();
 }
 
 // One-time rewrite of MTG Product.CardType to the full catalog type line, so t:vampire/t:legendary
