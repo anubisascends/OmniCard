@@ -1728,7 +1728,52 @@ public sealed record ScanMatchDto
     /// a bullet a non-foil). Null when not read — the scan's own foil setting stands. When set, matching
     /// and <see cref="MarketPrice"/> already used it in place of the requested finish.</summary>
     public bool? FoilDetected { get; init; }
+    /// <summary>True when grading was asked for and the image is the game's card back (a duplex scan's
+    /// reverse side): nothing was matched. The client pairs it with the front scanned before it and grades
+    /// the two together (<c>POST /api/scan/grade</c>).</summary>
+    public bool IsCardBack { get; init; }
 }
+
+// --- Condition grading (estimated) ---
+
+/// <summary>One measured axis of a condition estimate. <see cref="Axis"/>: Centering, Corners, Edges or
+/// Surface; <see cref="Score"/> 100 (pristine) → 0; <see cref="Condition"/> the axis's own condition (null for
+/// centering, which never lowers a raw card's condition, and for an axis not measured).</summary>
+public sealed record ConditionAxisDto(string Axis, bool Measured, double Score, string? Condition);
+
+/// <summary>Centering as border shares in percent: 55 = the left (top) border is 55% of left + right.</summary>
+public sealed record CenteringRatioDto(double LeftRight, double TopBottom);
+
+/// <summary>A spot the grader counted against the card. <see cref="Face"/> Front/Back; <see cref="Where"/> an
+/// edge ("top"), a corner ("top-left") or "surface"; <see cref="Size"/> in mm (mm² for a surface mark); the
+/// box is in the uploaded image's pixels.</summary>
+public sealed record ConditionDefectDto(string Axis, string Face, string Where, double Size, int X, int Y, int Width, int Height);
+
+/// <summary>
+/// The condition estimated from a card's scan: never a grade. <see cref="Condition"/> is null when nothing
+/// could be measured (e.g. the card's outline wasn't found). <see cref="ConfidenceLevel"/> is High, Medium or
+/// Low; <see cref="Limitations"/> say why it isn't more certain (OutlineNotFound, CroppedEdges,
+/// EdgeAtImageBorder, Camera, Foil, NoBack, NoReference, LowContrastBorder, CenteringNotMeasurable,
+/// BorderlessEdges).
+/// </summary>
+public sealed record ConditionEstimateDto
+{
+    public string? Condition { get; init; }
+    public double Confidence { get; init; }
+    public string ConfidenceLevel { get; init; } = "Low";
+    public IReadOnlyList<ConditionAxisDto> Axes { get; init; } = [];
+    public CenteringRatioDto? FrontCentering { get; init; }
+    public CenteringRatioDto? BackCentering { get; init; }
+    public IReadOnlyList<ConditionDefectDto> Defects { get; init; } = [];
+    public IReadOnlyList<string> Limitations { get; init; } = [];
+    public int GraderVersion { get; init; }
+    /// <summary>The card's back was graded too.</summary>
+    public bool HasBack { get; init; }
+}
+
+/// <summary>The estimate stored with a copy when it was scanned (<c>GET /api/collection/{id}/condition-estimate</c>),
+/// and when it was made.</summary>
+public sealed record LotConditionEstimateDto(ConditionEstimateDto Estimate, DateTime CreatedUtc);
 
 /// <summary>One catalog card returned by the correction search (<c>GET /api/scan/search</c>).</summary>
 /// <remarks><c>Foil</c>: the printing comes in one finish only — true = foil only, false = non-foil only,
@@ -1768,6 +1813,9 @@ public sealed record ScanCommitItem
     /// <summary>The lane of a multi-lane target this copy goes into (overrides the request's lane); null = the
     /// request's lane, else automatic. An unknown lane, or one of another game, refuses the commit (409).</summary>
     public string? Lane { get; init; }
+    /// <summary>The condition estimated from the scan, when grading was on. Stored with the copy whatever
+    /// <see cref="Condition"/> the reviewer settled on (that difference is worth knowing).</summary>
+    public ConditionEstimateDto? ConditionEstimate { get; init; }
 }
 
 /// <summary>Commit a batch of confirmed scans into a storage location.</summary>

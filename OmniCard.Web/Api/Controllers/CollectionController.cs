@@ -17,6 +17,8 @@ using OmniCard.Web.Helpers;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 
+using OmniCard.Web.Services.Grading;
+
 namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
@@ -404,6 +406,18 @@ public sealed class CollectionController(
         }
         var tcgUrl = TcgPlayerLink.ForCards([card], scryfallFactory)[card.Id].Url;
         return DtoMapping.ToDto(card) with { TcgPlayerUrl = tcgUrl };
+    }
+
+    /// <summary>The condition estimated from the copy's scan, if it was graded when scanned (204 otherwise).</summary>
+    [HttpGet("{id:int}/condition-estimate")]
+    [RequirePermission(Permissions.CollectionView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Lots = "id")]
+    public ActionResult<LotConditionEstimateDto> GetConditionEstimate(int id)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var row = ctx.ConditionEstimates.AsNoTracking().FirstOrDefault(e => e.LotId == id);
+        if (row is null) return NoContent();
+        return new LotConditionEstimateDto(ConditionEstimateMapping.FromEntity(row), row.CreatedUtc);
     }
 
     /// <summary>Edit a card's condition / language / foil / quantity / cost.</summary>

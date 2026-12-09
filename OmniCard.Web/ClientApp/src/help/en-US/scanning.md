@@ -99,6 +99,7 @@ The top panel controls apply to every scan you add **after** you set them:
 - **Condition** — NM, LP, MP, HP or DMG.
 - **Card language** — **Auto (detect)** reads the language printed on Magic: The Gathering and Yu-Gi-Oh! cards. When no language can be read, the card is matched as English, even if the art matched another language's printing. A printing that only exists in another language keeps that language. For other games, or to scan a stack of non-English cards, pick the language of the cards you are scanning.
 - **Scanner** — the scanner your image files come from (see [Using a different scanner](#using-a-different-scanner)). OmniCard remembers your choice for next time.
+- **Estimate condition** — turn on to have OmniCard estimate each card's condition from its scan (see [Estimate condition](#estimate-condition)). OmniCard remembers your choice, on this page and on the Intake page.
 - **Foil** — tick this before scanning foil cards. It marks the new scans as foil, helps matching cope with foil shine, and shows the foil market value. Magic: The Gathering cards from Magic 2015 on print their finish themselves: a star (★) between the set code and the language means foil, a dot (•) means non-foil. OmniCard reads that mark and sets **Foil** on each scan to match, whatever this switch says, so you can scan foils and non-foils together.
 
 Changing these later does not change cards already in the list. To change existing cards, edit them individually or in bulk (see [Card properties](#card-properties)).
@@ -248,6 +249,21 @@ The **Card properties** section of the detail panel sets the details for that co
 5. Click **Apply to N**.
 
 ![The Edit selected cards window with Condition and Tags ticked](scanning-bulk-edit.png)
+
+## Estimate condition
+
+With **Estimate condition** on, OmniCard looks at each matched card's corners, edges and surface and estimates its condition: NM, LP, MP, HP or DMG. The estimate fills in the card's **Condition**, and the row shows it as, for example, **LP (est.)**. The dot on that chip shows how sure the estimate is: green is high, amber is medium, grey is low. Click the chip to see why: each part's condition, the centering, and anything that made the estimate less certain.
+
+> [!WARNING]
+> It is an estimate from the image, not a grade. Check each card before you add it.
+
+- **Your choice always wins.** If you set a card's condition yourself, in the detail panel or with **Edit**, a later estimate never changes it. **Condition** shows *Set from the estimate* while the estimate is in charge.
+- **Scan both sides.** If your scanner scans the back of each card too, add the images in the order the scanner wrote them (front, back, front, back…). OmniCard recognises each back, puts it with the card scanned just before it, and checks both sides. The back is where edge wear shows most. A card with its back shows **Back scanned**, and the back appears beside the estimate in the detail panel. A back with no card before it stays in the list as **Card back: not matched**: remove it, or check the order of your files.
+- **Centering** is shown, but it doesn't lower the condition.
+- **Corrections count.** When you correct a card, its condition is estimated again against the new printing's picture.
+- **Photos** from a phone or webcam get an estimate too, but always with low confidence: light and angle hide wear.
+- **Scanners that cut into the card** (for example the Canon RS40) don't show the card's edges, so only the surface is checked.
+- The estimate is kept with each copy you add, even if you chose another condition. You can see it in the card's details as **Estimated when scanned**.
 
 ## Filter and sort the list
 

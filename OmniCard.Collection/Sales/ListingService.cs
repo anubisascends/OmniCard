@@ -91,6 +91,7 @@ public class ListingService(
                     Section = lot.Section,
                 };
                 ctx.Lots.Add(split);
+                ConditionEstimates.ForSplit(ctx, lot, split);
                 ctx.SaveChanges();
 
                 ctx.Movements.Add(new InventoryMovement

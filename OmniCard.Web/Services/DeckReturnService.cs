@@ -76,6 +76,7 @@ public sealed class DeckReturnService(
                 if (step.MergeInto is { } target)
                 {
                     target.Quantity += step.Quantity;
+                    ConditionEstimates.ForMerge(ctx, lot, target);
                     if (whole)
                     {
                         ctx.LotTags.RemoveRange(ctx.LotTags.Where(t => t.LotId == lot.Id));
@@ -116,6 +117,7 @@ public sealed class DeckReturnService(
                         Section = step.Section,
                     };
                     ctx.Lots.Add(final);
+                    ConditionEstimates.ForSplit(ctx, lot, final);
                 }
                 landed.Add((step, final));
             }

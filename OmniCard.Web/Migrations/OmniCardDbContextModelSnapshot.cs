@@ -561,6 +561,49 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("Movements");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LotConditionEstimate", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Condition")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<double>("Confidence")
+                        .HasColumnType("float");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("DetailsJson")
+                        .IsRequired()
+                        .HasMaxLength(32000)
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("GraderVersion")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("HadBack")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("LotId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Condition");
+
+                    b.HasIndex("LotId")
+                        .IsUnique();
+
+                    b.ToTable("ConditionEstimates");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Inventory.Product", b =>
                 {
                     b.Property<int>("Id")
@@ -2457,6 +2500,17 @@ namespace OmniCard.Web.Migrations
                         .IsRequired();
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LotConditionEstimate", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Inventory.InventoryLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Lot");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Kiosk.KioskDevice", b =>

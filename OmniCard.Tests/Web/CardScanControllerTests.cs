@@ -50,7 +50,7 @@ public class CardScanControllerTests : IDisposable
 
     // Match is constructed with a null matcher for the validation cases below — they all short-circuit
     // before the matcher is ever invoked (no image / bad type / oversized / unknown game).
-    private CardScanController CreateController() =>
+    private CardScanController CreateController(OmniCard.Web.Services.Grading.ConditionGradingService? grading = null) =>
         new(matcher: null!, normalizer: null!, _cardService.Object, _binderCards, _tagService.Object,
             new CsvExportImportService(null, null, NullLogger<CsvExportImportService>.Instance),
             new ScanCommitService(_cardService.Object, _binderCards, _tagService.Object, BuyListServices.Create(new MockFactory(_opts)),
@@ -58,7 +58,8 @@ public class CardScanControllerTests : IDisposable
             TagRuleServices.Create(new MockFactory(_opts)),
             BuyListServices.Create(new MockFactory(_opts)),
             siteAccess: null!, // only read when a commit asks for the Buy List; these don't
-            NullLogger<CardScanController>.Instance);
+            NullLogger<CardScanController>.Instance,
+            grading);
 
     private static IFormFile CreateFormFile(byte[]? content = null, string contentType = "image/jpeg",
         string fileName = "test.jpg", long? overrideLength = null)
@@ -77,6 +78,31 @@ public class CardScanControllerTests : IDisposable
     {
         var result = await CreateController().Match(null!, "Mtg", false, null, CancellationToken.None);
         Assert.IsType<BadRequestObjectResult>(result.Result);
+    }
+
+    [Fact]
+    [Trait("Category", OmniCard.Tests.Services.Matching.ParallelImages.SlowCategory)]
+    public async Task Match_GradingOn_ACardBackIsMarked_AndNeverMatched()
+    {
+        // The matcher is null: reaching it would throw.
+        var file = CreateFormFile(OmniCard.Tests.Services.Grading.SyntheticScans.Scan(), "image/png", "0002.png");
+        var result = await CreateController(Grading.ConditionGradingServiceTests.Create())
+            .Match(file, "Mtg", false, null, CancellationToken.None, grade: true);
+
+        var dto = Assert.IsType<ScanMatchDto>(Assert.IsType<OkObjectResult>(result.Result).Value);
+        Assert.True(dto.IsCardBack);
+        Assert.False(dto.Matched);
+    }
+
+    [Fact]
+    public async Task Grade_ChecksItsInput()
+    {
+        var file = CreateFormFile();
+        Assert.IsType<ObjectResult>((await CreateController().Grade(file, "Mtg", CancellationToken.None)).Result);
+        var grading = Grading.ConditionGradingServiceTests.Create();
+        Assert.IsType<BadRequestObjectResult>((await CreateController(grading).Grade(file, "Nope", CancellationToken.None)).Result);
+        Assert.IsType<BadRequestObjectResult>((await CreateController(grading)
+            .Grade(file, "Mtg", CancellationToken.None, back: CreateFormFile(contentType: "text/plain", fileName: "b.txt"))).Result);
     }
 
     [Fact]

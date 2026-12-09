@@ -192,6 +192,7 @@ public sealed class WebBinderCardService
                 Section = lanes.SectionFor(containerId, lot.Product.Game, null),
             };
             DeckOrigin.ForSplit(context, lot, split, containerId);
+            ConditionEstimates.ForSplit(context, lot, split);
             context.Lots.Add(split);
             movements.Add((split, quantity));
             moved += quantity;
@@ -348,7 +349,8 @@ public sealed class WebBinderCardService
     /// (parallel to <paramref name="cards"/>). Unlike <see cref="ImportCollectionCards"/> this never
     /// skips duplicates (a scanned card is a real physical copy) and surfaces the ids so the caller
     /// can attach per-copy tags after the lots exist.</summary>
-    public IReadOnlyList<int> AddScannedLots(IReadOnlyList<CollectionCard> cards)
+    public IReadOnlyList<int> AddScannedLots(IReadOnlyList<CollectionCard> cards,
+        IReadOnlyList<LotConditionEstimate?>? estimates = null)
     {
         using var context = _dbFactory.CreateDbContext();
 
@@ -371,6 +373,12 @@ public sealed class WebBinderCardService
             lot.Section = sections[i];
             context.Lots.Add(lot);
             lots.Add(lot);
+            // The condition estimated from the scan stays with the copy (saved with it, in one go).
+            if (estimates is not null && i < estimates.Count && estimates[i] is { } estimate)
+            {
+                estimate.Lot = lot;
+                context.ConditionEstimates.Add(estimate);
+            }
         }
 
         context.SaveChanges();
@@ -801,6 +809,7 @@ public sealed class WebBinderCardService
             Slot = slot,
         };
         DeckOrigin.ForSplit(context, lot, placed, containerId);
+        ConditionEstimates.ForSplit(context, lot, placed);
         context.Lots.Add(placed);
         context.SaveChanges();
 
@@ -833,6 +842,7 @@ public sealed class WebBinderCardService
         lot.Quantity -= quantity;
         var split = NewSplitLot(lot, quantity);
         context.Lots.Add(split);
+        ConditionEstimates.ForSplit(context, lot, split);
         context.SaveChanges();
 
         context.Movements.Add(SplitMovement(split));
@@ -855,6 +865,7 @@ public sealed class WebBinderCardService
         var singles = Enumerable.Range(0, lot.Quantity - 1).Select(_ => NewSplitLot(lot, 1)).ToList();
         lot.Quantity = 1;
         context.Lots.AddRange(singles);
+        foreach (var single in singles) ConditionEstimates.ForSplit(context, lot, single);
         context.SaveChanges();
 
         context.Movements.AddRange(singles.Select(SplitMovement));
@@ -955,6 +966,7 @@ public sealed class WebBinderCardService
             Section = section,
         };
         DeckOrigin.ForSplit(context, lot, moved, containerId);
+        ConditionEstimates.ForSplit(context, lot, moved);
         context.Lots.Add(moved);
         context.SaveChanges();
 

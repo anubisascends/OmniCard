@@ -68,6 +68,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<LotConditionEstimate> ConditionEstimates => Set<LotConditionEstimate>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
@@ -677,6 +678,20 @@ public class OmniCardDbContext : DbContext
         });
 
         // Per-user remembered UI settings (one row per user + key; they go with their user).
+        modelBuilder.Entity<LotConditionEstimate>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).ValueGeneratedOnAdd();
+            e.Property(c => c.Condition).IsRequired().HasMaxLength(8);
+            e.Property(c => c.DetailsJson).IsRequired().HasMaxLength(LotConditionEstimate.MaxDetailsLength);
+            // One estimate per copy; it goes when the copy does.
+            e.HasIndex(c => c.LotId).IsUnique();
+            e.HasIndex(c => c.Condition);
+            e.HasOne(c => c.Lot).WithMany()
+                .HasForeignKey(c => c.LotId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<UserPreference>(e =>
         {
             e.HasKey(p => new { p.UserId, p.Key });

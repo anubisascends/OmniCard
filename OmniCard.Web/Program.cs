@@ -295,6 +295,8 @@ builder.Services.AddSingleton(sp => new OmniCard.Web.Services.BuyList.BuyListSer
     sp.GetRequiredService<ILogger<OmniCard.Web.Services.BuyList.BuyListService>>()));
 // Shared scan → lots write path (interactive scan commit + watched-folder batch commits).
 builder.Services.AddSingleton<ScanCommitService>();
+// Estimated condition from a scan (Scan page / Intake "Estimate condition"): card-back recognition + grading.
+builder.Services.AddSingleton<OmniCard.Web.Services.Grading.ConditionGradingService>();
 // Admin-defined auto-tagging rules (Settings ▸ Tag rules): checked in scan review, applied to imports.
 builder.Services.AddSingleton(sp => new OmniCard.Web.Services.TagRules.TagRuleService(
     writableFactory,

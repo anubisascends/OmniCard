@@ -32,6 +32,7 @@ import { api } from '../../api/client';
 import { ENGLISH, LanguageSelect } from '../../lib/cardLanguages';
 import { useFormatters } from '../../i18n/format';
 import { CardImage } from '../CardImage';
+import { EstimateChip } from '../ConditionEstimate';
 import { TcgPlayerButton } from '../TcgPlayerLink';
 import { LocationPickerDialog } from './LocationPickerDialog';
 import { ListForSaleDialog } from './ListForSaleDialog';
@@ -52,6 +53,12 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
   });
   const locationsQuery = useQuery({ queryKey: ['locations', undefined], queryFn: () => api.locations() });
   const tagsQuery = useQuery({ queryKey: ['tags'], queryFn: api.tags });
+  // The condition estimated when the copy was scanned (most copies have none).
+  const estimateQuery = useQuery({
+    queryKey: ['card-condition-estimate', cardId],
+    queryFn: () => api.cardConditionEstimate(cardId!).then((r) => r ?? null),
+    enabled: cardId != null,
+  });
 
   const [condition, setCondition] = useState('NM');
   const [language, setLanguage] = useState(ENGLISH);
@@ -218,6 +225,14 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
                 </MenuItem>
               ))}
             </SelectField>
+            {estimateQuery.data && (
+              <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: -1 }}>
+                <Typography variant="caption" color="text.secondary">
+                  {t('dialogs.cardEdit.estimatedWhenScanned', { date: fmt.date(estimateQuery.data.createdUtc) })}
+                </Typography>
+                <EstimateChip estimate={estimateQuery.data.estimate} />
+              </Stack>
+            )}
 
             <LanguageSelect game={card.game} value={language} onChange={setLanguage} fullWidth sx={{}} />
 

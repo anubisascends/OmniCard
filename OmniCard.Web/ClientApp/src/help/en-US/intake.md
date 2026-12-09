@@ -6,7 +6,7 @@ Buy cards from a seller at the counter. Scan their cards with your phone, check 
 
 1. Open [Intake](/intake). On a phone it's in the bottom bar.
 2. Scan each of the seller's cards: tap **Take photo**, or use **Add images** or **Use webcam**. Scanning works exactly like the [Scan page](help:scanning).
-3. Check every match. Correct any card OmniCard got wrong, set its condition, then confirm it.
+3. Check every match. Correct any card OmniCard got wrong, set its condition, then confirm it. With **Estimate condition** on, OmniCard fills in each card's condition from its scan (see [Estimate condition](help:scanning#estimate-condition)). The quote shows the estimate to staff; the customer view shows only the condition.
 4. Tap **Complete**. The quote opens.
 5. Show the seller the offer. Tap **Customer view** to hand them the phone.
 6. Tap **Buy**, choose the customer, and confirm.

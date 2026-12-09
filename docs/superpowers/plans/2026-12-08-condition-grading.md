@@ -1,6 +1,7 @@
 # Condition grading (estimated) — plan
 
-Status: phase 1 (engine) built 2026-12-08, uncommitted; tuning waits for the labeled samples. Phases 2–4 not started.
+Status: phase 1 (engine) committed (c40421f); phase 2 (Scan page, webcam, intake, storage) built 2026-12-08, uncommitted,
+not run live. Tuning waits for the labeled samples. Phases 3–4 not started.
 
 ## Goal
 
@@ -175,3 +176,37 @@ its catalog image. The same cards at 300 and 600 dpi.
 2. **Scan resolution → test 600 dpi**: the engine works in millimetres (dpi read from the file, else the
    scanner profile's default), so 300 and 600 dpi samples run through the same code. The baseline test
    reports both when the user supplies both.
+
+## Phase 2 results (2026-12-08)
+
+Built, not run live (tests: `OmniCard.Tests/Web/Grading/`, two grading cases in `CardScanControllerTests`).
+
+- **Server.** `ConditionGradingService` (`OmniCard.Web/Services/Grading/`): `IsCardBack` (card-back asset from
+  `wwwroot/img`, read once per game) and `GradeAsync` (source from the scanner profile: `reference` → Camera,
+  a non-reference profile with `MaxCoverage ≤ 1` → FlatbedCropped; dpi = the profile's default; front
+  reference = the printing's catalog art through `CardImageCacheService`, URL from `FindCardById`; at most
+  ProcessorCount/2 at once). `POST /api/scan/match` takes `grade=true`: a back returns `IsCardBack` without
+  matching. `POST /api/scan/grade` (front, optional back, game, gameCardId, isFoil, scanner, locationId).
+- **Storage.** `LotConditionEstimate` (table `ConditionEstimates`, migration `AddConditionEstimates`): one row per
+  lot, cascade delete, columns `Condition`/`Confidence`/`GraderVersion`/`HadBack` + the whole
+  `ConditionEstimateDto` as `DetailsJson`. `ScanCommitItem.ConditionEstimate` is stored with the lot by
+  `WebBinderCardService.AddScannedLots` (same save) whatever condition was chosen; `ConditionEstimateMapping`
+  checks/clamps what the browser sent. Intake gets it for free (its lines are `ScanCommitItem`s).
+- **Stacks (rule a).** `ConditionEstimates.ForSplit` (OmniCard.Collection/Inventory) next to every split:
+  `WebBinderCardService` move/pocket/split/singles, `CardService` partial move, `ListingService` list split,
+  `DeckReturnService` split; `ForMerge` (worse estimate wins) where a return rejoins a stack. The binder
+  copy/paste pocket copy is a new physical card and takes none. **A new path that splits a lot must call
+  `ForSplit`.**
+- **Card details.** `GET /api/collection/{id}/condition-estimate` (204 when none); `CardEditDrawer` shows
+  "Estimated when scanned (date):" + the chip.
+- **SPA.** Switch "Estimate condition" in the Scan/Intake controls (user preference `scan.grading`, hidden in
+  audits and batches). With it on, added files are sorted by name (numeric-aware) so duplex output stays
+  front, back…; `matchItems` sends `grade`; a back row pairs with the previous image of the same add (`group`)
+  once that one has matched, and leaves the list (`ScanItem.back`); unpaired backs stay as "Card back: not
+  matched". A front is graded once matched and its next image has resolved (`mayGetBack`), again when
+  `gradeSignature` (printing, foil, back) changes; 3 at once. The estimate fills Condition unless
+  `conditionSource === 'manual'` (detail edit or bulk edit). Components: `components/ConditionEstimate.tsx`
+  (`EstimateChip` + popover, `EstimateBreakdown`). Intake quote shows the chip to staff only.
+- **Not yet:** Save as batch / zip upload don't carry estimates or backs (phase 3); audit commits ignore the
+  estimate; `CollectionCardDto` has no estimate summary (comes with search, phase 4). Help: Scanning ▸
+  Estimate condition + an Intake sentence (no screenshot yet).

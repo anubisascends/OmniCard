@@ -1,5 +1,7 @@
 import type {
   BuyListEntryCreateRequest,
+  ConditionEstimateDto,
+  LotConditionEstimateDto,
   CatalogSetCodesDto,
   BuyListEntryDto,
   BuyListEntryUpdateRequest,
@@ -773,6 +775,9 @@ export const api = {
 
   // Card writes
   card: (id: number) => request<CardDto>(`/api/collection/${id}`),
+  /** The condition estimated from the copy's scan; undefined when it wasn't graded. */
+  cardConditionEstimate: (id: number) =>
+    request<LotConditionEstimateDto | undefined>(`/api/collection/${id}/condition-estimate`),
   cardUpdate: (
     id: number,
     body: {
@@ -1260,6 +1265,8 @@ export const api = {
     language?: string,
     scanner?: string,
     locationId?: number | null,
+    /** Condition estimating on: a card back comes back as `isCardBack` instead of being matched. */
+    grade?: boolean,
   ) => {
     const form = new FormData();
     form.append('image', image);
@@ -1268,24 +1275,31 @@ export const api = {
     if (language) form.append('language', language);
     if (scanner) form.append('scanner', scanner);
     if (locationId) form.append('locationId', String(locationId));
+    if (grade) form.append('grade', 'true');
     // One `set` entry per chosen art-fallback set; the server unions them.
     for (const s of sets ?? []) if (s) form.append('set', s);
-    const res = await fetch('/api/scan/match', {
-      method: 'POST',
-      body: form,
-      credentials: 'same-origin',
-    });
-    if (!res.ok) {
-      let message = res.statusText || `HTTP ${res.status}`;
-      try {
-        const b = await res.json();
-        if (b?.error) message = b.error;
-      } catch {
-        /* ignore */
-      }
-      throw new ApiError(res.status, message);
-    }
-    return (await res.json()) as ScanMatchDto;
+    return postForm<ScanMatchDto>('/api/scan/match', form);
+  },
+  /** Estimate a scanned card's condition from its front (as uploaded) and its duplex back, against the
+   * art of the printing it was matched to. */
+  scanGrade: (args: {
+    front: File;
+    back?: File | null;
+    game: string;
+    gameCardId?: string | null;
+    isFoil: boolean;
+    scanner?: string;
+    locationId?: number | null;
+  }) => {
+    const form = new FormData();
+    form.append('front', args.front);
+    if (args.back) form.append('back', args.back);
+    form.append('game', args.game);
+    form.append('isFoil', String(args.isFoil));
+    if (args.gameCardId) form.append('gameCardId', args.gameCardId);
+    if (args.scanner) form.append('scanner', args.scanner);
+    if (args.locationId) form.append('locationId', String(args.locationId));
+    return postForm<ConditionEstimateDto>('/api/scan/grade', form);
   },
   // `sets` scopes the correction search to the chosen "Sets (art fallback)" (empty ⇒ all sets); the
   // server unions them, mirroring the set constraint used for auto-matching. `langs` likewise keeps only

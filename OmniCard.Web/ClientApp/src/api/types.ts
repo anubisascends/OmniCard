@@ -1289,6 +1289,63 @@ export interface ScanMatchDto {
   /** The finish read off the card (MTG: star between set code and language = foil, bullet = non-foil);
    * null when not read. Matching and `marketPrice` already used it. */
   foilDetected?: boolean | null;
+  /** True (condition estimating on) when the image is the game's card back — a duplex scan's reverse
+   * side. Nothing was matched: the page pairs it with the front scanned before it. */
+  isCardBack?: boolean;
+}
+
+/** One axis of a condition estimate: Centering (never lowers the condition), Corners, Edges, Surface. */
+export interface ConditionAxisDto {
+  axis: 'Centering' | 'Corners' | 'Edges' | 'Surface';
+  measured: boolean;
+  /** 100 (pristine) → 0. */
+  score: number;
+  condition?: string | null;
+}
+
+/** Border shares in percent: 55 = the left (top) border is 55% of left + right. */
+export interface CenteringRatioDto {
+  leftRight: number;
+  topBottom: number;
+}
+
+/** A spot the grader counted against the card (box in the uploaded image's pixels). */
+export interface ConditionDefectDto {
+  axis: string;
+  face: 'Front' | 'Back';
+  /** An edge ("top"), a corner ("top-left") or "surface". */
+  where: string;
+  /** mm along an edge, mm² for a surface mark. */
+  size: number;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** The condition estimated from a card's scan — never a grade. `condition` is null when nothing could
+ * be measured. */
+export interface ConditionEstimateDto {
+  condition?: string | null;
+  /** 0–1. */
+  confidence: number;
+  confidenceLevel: 'High' | 'Medium' | 'Low';
+  axes: ConditionAxisDto[];
+  frontCentering?: CenteringRatioDto | null;
+  backCentering?: CenteringRatioDto | null;
+  defects: ConditionDefectDto[];
+  /** Why the estimate isn't more certain: OutlineNotFound, CroppedEdges, EdgeAtImageBorder, Camera, Foil,
+   * NoBack, NoReference, LowContrastBorder, CenteringNotMeasurable, BorderlessEdges. */
+  limitations: string[];
+  graderVersion: number;
+  /** The card's back was graded too. */
+  hasBack: boolean;
+}
+
+/** The estimate kept with a copy from its scan. */
+export interface LotConditionEstimateDto {
+  estimate: ConditionEstimateDto;
+  createdUtc: string;
 }
 
 export interface ScanSearchResultDto {
@@ -1330,6 +1387,8 @@ export interface ScanCommitItem {
   scanHash?: string | null;
   /** The lane of a box split into lanes this copy goes into (overrides the commit's lane). */
   lane?: string | null;
+  /** The condition estimated from the scan (kept with the copy whatever condition was chosen). */
+  conditionEstimate?: ConditionEstimateDto | null;
 }
 
 export interface ScanCommitResultDto {

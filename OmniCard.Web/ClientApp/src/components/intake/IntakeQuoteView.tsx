@@ -44,6 +44,7 @@ import { useFormatters } from '../../i18n/format';
 import { usePermissions } from '../../context/usePermissions';
 import { useIsPhone } from '../../lib/responsive';
 import { BuyListHitChip, buyListFrameSx } from '../BuyListBadge';
+import { EstimateChip } from '../ConditionEstimate';
 import { CardImage } from '../CardImage';
 import { TcgPlayerButton } from '../TcgPlayerLink';
 import type { IntakeScanCard } from '../../pages/ScanPage';
@@ -388,6 +389,8 @@ function QuoteLine({
           </Stack>
 
           <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap sx={{ mt: 0.5 }}>
+            {/* Staff only — the customer view shows just the condition, never that it was estimated. */}
+            {it.conditionEstimate?.condition && <EstimateChip estimate={it.conditionEstimate} />}
             {hit && <BuyListHitChip hit={hit} />}
             {hit && !line.excluded && line.buyListCopies === 0 && (
               <Chip size="small" variant="outlined" label={t('buyList.intake.noCopiesLeft')} />

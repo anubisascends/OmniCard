@@ -1756,6 +1756,7 @@ public sealed class CardService : ICardService
             Section = section,
         };
         context.Lots.Add(moved);
+        ConditionEstimates.ForSplit(context, lot, moved);
         context.SaveChanges();
 
         context.Movements.Add(new InventoryMovement

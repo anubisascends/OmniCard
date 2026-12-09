@@ -400,6 +400,58 @@
       "failedChip": "Failed validation",
       "detailFailed": "This card doesn't match the validation rule: {{query}}",
       "detailFailedNoMatch": "This scan has no matched card, so it can't pass the validation rule: {{query}}"
+    },
+    "grading": {
+      "switch": "Estimate condition",
+      "switchHint": "Estimate each card's condition (NM to DMG) from its scan: corners, edges and surface, on the front and on the back when your scanner scans both sides. The estimate fills in Condition unless you set it yourself. It is an estimate, not a grade: check it.",
+      "chip": "{{condition}} (est.)",
+      "notMeasuredChip": "Condition not estimated",
+      "chipTooltip": "Estimated condition ({{level}} confidence). Click for why.",
+      "level": {
+        "High": "high",
+        "Medium": "medium",
+        "Low": "low"
+      },
+      "summary": "Estimated {{condition}}, {{level}} confidence ({{confidence}})",
+      "notMeasured": "The condition couldn't be estimated from this image.",
+      "chosenDiffers": "This copy is set to {{condition}}.",
+      "axis": {
+        "Corners": "Corners",
+        "Edges": "Edges",
+        "Surface": "Surface",
+        "Centering": "Centering"
+      },
+      "axisValue": "{{condition}} · score {{score}}",
+      "axisNotMeasured": "Not measured",
+      "centeringValue": "{{leftRight}} left/right, {{topBottom}} top/bottom",
+      "backCentering": "Back: {{value}}",
+      "centeringNote": "Centering is shown for information only. It doesn't lower the condition.",
+      "defects_one": "{{count}} spot of wear found",
+      "defects_other": "{{count}} spots of wear found",
+      "withBack": "The card's back was checked too.",
+      "limitationsTitle": "Less certain because:",
+      "limitations": {
+        "OutlineNotFound": "The card's outline couldn't be found in the image.",
+        "CroppedEdges": "The scanner cuts into the card, so its edges and corners aren't in the image.",
+        "EdgeAtImageBorder": "One side of the card touches the edge of the image, so that edge wasn't checked.",
+        "Camera": "A camera photo: light and angle make wear hard to judge.",
+        "Foil": "A foil: its shine looks like surface marks, so the surface counts for less.",
+        "NoBack": "No back image: the back's edges and corners, where wear shows most, weren't checked.",
+        "NoReference": "No clean image of this printing to compare the surface against.",
+        "LowContrastBorder": "Light borders: whitening can't be told apart from the border.",
+        "CenteringNotMeasurable": "Full-art card: centering can't be measured.",
+        "BorderlessEdges": "Edges were read from borderless art only."
+      },
+      "disclaimer": "An estimate from the scan, not a professional grade.",
+      "estimating": "Estimating condition…",
+      "failed": "Couldn't estimate the condition: {{error}}",
+      "detailTitle": "Estimated condition",
+      "back": "Card back",
+      "backAlt": "Back of the card",
+      "backPaired": "Back scanned",
+      "unpairedBack": "Card back: not matched",
+      "unpairedBackHint": "This image is a card back with no front scanned before it. Remove it, or check the scan order.",
+      "conditionFromEstimate": "Set from the estimate"
     }
   }
 }

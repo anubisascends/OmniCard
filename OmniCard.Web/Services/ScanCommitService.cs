@@ -7,6 +7,7 @@ using OmniCard.Shared.Games;
 using OmniCard.Shared.Tags;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Services.BuyList;
+using OmniCard.Web.Services.Grading;
 
 namespace OmniCard.Web.Services;
 
@@ -85,7 +86,8 @@ public sealed class ScanCommitService(
 
     /// <summary>Create one lot per item in <paramref name="containerId"/>, tag each, and teach the
     /// matcher from the confirmed identities. Returns the created lot ids in input order. Each copy goes into
-    /// its own <see cref="ScanCommitItem.Lane"/>, else <paramref name="lane"/>, else its automatic lane.</summary>
+    /// its own <see cref="ScanCommitItem.Lane"/>, else <paramref name="lane"/>, else its automatic lane. An item's
+    /// <see cref="ScanCommitItem.ConditionEstimate"/> is kept with its lot.</summary>
     /// <exception cref="UnknownScanGameException">An item names an unknown game (nothing is written).</exception>
     /// <exception cref="LocationGameMismatchException">The location is a deck box for another game.</exception>
     public IReadOnlyList<int> Commit(int containerId, IReadOnlyList<ScanCommitItem> items, string? lane = null)
@@ -109,7 +111,7 @@ public sealed class ScanCommitService(
 
         // A scanned card is a real physical copy — always create a new lot (never skip as a duplicate).
         // AddScannedLots returns the created lot ids in input order so we can attach per-copy tags.
-        var lotIds = binderCards.AddScannedLots(cards);
+        var lotIds = binderCards.AddScannedLots(cards, items.Select(i => ConditionEstimateMapping.ToEntity(i.ConditionEstimate)).ToList());
         for (var i = 0; i < lotIds.Count; i++)
         {
             var cardTags = items[i].Tags.Where(t => !string.IsNullOrWhiteSpace(t)).ToList();

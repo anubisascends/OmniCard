@@ -88,6 +88,7 @@ import { ScanBatchesPanel, invalidateScanBatches } from '../components/ScanBatch
 import { ScanZipUploadDialog } from '../components/ScanZipUploadDialog';
 import { ScanValidationBar, type ScanValidationResult } from '../components/ScanValidationBar';
 import { BuyListHitChip, buyListFrameSx } from '../components/BuyListBadge';
+import { EstimateBreakdown, EstimateChip } from '../components/ConditionEstimate';
 import type {
   BuyListHitDto,
   AuditCommitResultDto,
@@ -100,6 +101,7 @@ import type {
   ScanBatchUploadItem,
   ScanCommitItem,
   ScanCommitResultDto,
+  ConditionEstimateDto,
   ScanMatchDto,
   ScanSearchResultDto,
   ScanTagRuleItem,
@@ -178,9 +180,27 @@ interface ScanItem extends ItemProps {
   buyList?: BuyListHitDto;
   /** The {@link buyListSignature} {@link buyList} was last worked out for. */
   buyListSig?: string;
+  /** Where {@link ItemProps.condition} came from: the condition estimate, the user (never overwritten by an
+   * estimate), or the session default (unset). */
+  conditionSource?: 'estimated' | 'manual';
+  /** The condition estimated from the scan (Estimate condition on). */
+  estimate?: ConditionEstimateDto;
+  /** The {@link gradeSignature} {@link estimate} was worked out (or is being worked out) for. */
+  estimateSig?: string;
+  /** Grading is running for {@link estimateSig}. */
+  grading?: boolean;
+  gradeError?: string;
+  /** This image is a card back (a duplex scan's reverse) that hasn't been paired with a front. */
+  isBack?: boolean;
+  /** The duplex back paired with this front. */
+  back?: { file: File; fileName: string; previewUrl: string };
+  /** The images added together, in file order (a back pairs with the front before it in the same group). */
+  group?: number;
 }
 
 let seq = 0;
+/** Counts the groups of images added together (see {@link ScanItem.group}). */
+let groupSeq = 0;
 
 /** The scanner profile id meaning "already in the reference layout" (ScannerCalibrationProfiles.ReferenceId). */
 const SCANNER_REFERENCE = 'reference';
@@ -230,6 +250,7 @@ function identityOf(item: ScanItem) {
 function toCommitItem(it: ScanItem, game: string): ScanCommitItem {
   const id = identityOf(it)!;
   return {
+    conditionEstimate: it.estimate?.condition ? it.estimate : null,
     ...id,
     game,
     condition: it.condition,
@@ -285,6 +306,53 @@ function ruleSignature(it: ScanItem, game: string): string | null {
 function buyListSignature(it: ScanItem, game: string): string | null {
   const id = identityOf(it);
   return id ? [game, id.gameCardId, id.name, it.isFoil ? 'foil' : ''].join('|') : null;
+}
+
+// --- Condition estimating: grade each matched card from its scan (and its paired duplex back). ---
+
+/** The user preference holding the "Estimate condition" switch (shared by the Scan and Intake pages). */
+const GRADING_PREF = 'scan.grading';
+const GRADING_DEFAULTS = { enabled: false };
+/** Gradings running at once from this page (the server also limits its own). */
+const MAX_GRADING = 3;
+
+/** Everything a condition estimate depends on: the printing (its art is the surface reference), the finish
+ * and the paired back. When it changes, the card is graded again. Null while there is nothing to grade. */
+function gradeSignature(it: ScanItem): string | null {
+  const id = identityOf(it);
+  if (!id || !it.file || it.isBack) return null;
+  return [id.gameCardId, it.isFoil ? 'foil' : '', it.back?.fileName ?? ''].join('|');
+}
+
+/** A scan's place in the order its images were added (keys count up). */
+const scanOrder = (it: ScanItem) => Number(it.key.slice(1));
+
+/** Numeric-aware file-name order, so a scanner's 0001 (front), 0002 (back)… stay paired. */
+const fileNameCollator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
+
+/** The item an image of a card back belongs to: the front added just before it in the same group, once that
+ * front has matched (a back has to wait for it), if it has no back yet. `undefined` = not decided yet;
+ * `null` = no front to pair with. */
+function frontForBack(items: ScanItem[], back: ScanItem): ScanItem | null | undefined {
+  const order = scanOrder(back);
+  let previous: ScanItem | undefined;
+  for (const it of items)
+    if (it.group === back.group && scanOrder(it) < order && (!previous || scanOrder(it) > scanOrder(previous)))
+      previous = it;
+  if (!previous) return null;
+  if (previous.status === 'matching') return undefined;
+  if (previous.isBack || previous.back || !previous.file) return null;
+  return previous;
+}
+
+/** Whether a front's grading should wait: the image after it may still turn out to be its back. */
+function mayGetBack(items: ScanItem[], front: ScanItem): boolean {
+  if (front.back) return false;
+  const order = scanOrder(front);
+  let next: ScanItem | undefined;
+  for (const it of items)
+    if (it.group === front.group && scanOrder(it) > order && (!next || scanOrder(it) < scanOrder(next))) next = it;
+  return !!next && (next.status === 'matching' || !!next.isBack);
 }
 
 /** Fold freshly computed rule tags into an item: rule tags that no longer apply come off, new ones go
@@ -570,6 +638,7 @@ function ConfidenceChip({ item }: { item: ScanItem }) {
   const fmt = useFormatters();
   if (item.override) return <Chip size="small" color="info" label={t('scan.status.corrected')} />;
   if (item.status === 'matching') return <CircularProgress size={18} />;
+  if (item.isBack) return <Chip size="small" color="warning" label={t('scan.grading.back')} />;
   if (item.status === 'error') return <Chip size="small" color="error" label={t('scan.status.error')} />;
   const m = item.match;
   if (!m?.matched) return <Chip size="small" color="error" label={t('scan.status.noMatch')} />;
@@ -1077,6 +1146,21 @@ function propsSummary(item: ScanItem, t: TFunction): string {
   return parts.join(' · ');
 }
 
+/** The condition estimate's state on a scan: estimating, the estimated condition, a paired back. */
+function GradingChips({ item, size = 'small' }: { item: ScanItem; size?: 'small' | 'medium' }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {item.grading ? (
+        <Chip size={size} variant="outlined" icon={<CircularProgress size={12} />} label={t('scan.grading.estimating')} />
+      ) : (
+        item.estimate && <EstimateChip estimate={item.estimate} size={size} />
+      )}
+      {item.back && <Chip size={size} variant="outlined" label={t('scan.grading.backPaired')} />}
+    </>
+  );
+}
+
 /** Master-list row: scan thumbnail beside matched-art thumbnail + identity + status. Memoized (with
  * key-based callbacks) so moving the selection re-renders two rows, not the whole list. */
 const MasterRow = memo(function MasterRow({
@@ -1187,7 +1271,9 @@ const MasterRow = memo(function MasterRow({
         <Typography variant="body2" color="text.secondary" noWrap display="block">
           {id
             ? `${id.setName} · ${id.setCode.toUpperCase()} #${id.collectorNumber}`
-            : (item.error ?? t('scan.status.noMatch'))}
+            : item.isBack
+              ? t('scan.grading.unpairedBack')
+              : (item.error ?? t('scan.status.noMatch'))}
         </Typography>
         <Typography variant="caption" color="text.secondary" noWrap display="block">
           {propsSummary(item, t)}
@@ -1198,6 +1284,7 @@ const MasterRow = memo(function MasterRow({
             <Chip size="small" color="error" icon={<ErrorOutlineIcon />} label={t('scan.validation.failedChip')} />
           )}
           <ConfidenceChip item={item} />
+          <GradingChips item={item} />
           {laneLabel && (
             <Chip size="small" variant="outlined" label={t('scan.lanes.chip', { lane: laneLabel })} />
           )}
@@ -1229,6 +1316,7 @@ function PropertyFields({
   ruleTags,
   foilDetected,
   disabled = false,
+  conditionEstimated = false,
 }: {
   game: string;
   props: ItemProps;
@@ -1240,6 +1328,8 @@ function PropertyFields({
   /** The finish the matcher read off the card, if any. */
   foilDetected?: boolean | null;
   disabled?: boolean;
+  /** The condition was filled in from the condition estimate. */
+  conditionEstimated?: boolean;
 }) {
   const { t } = useTranslation();
   return (
@@ -1251,6 +1341,7 @@ function PropertyFields({
           value={props.condition}
           disabled={disabled}
           onChange={(e) => onChange({ condition: e.target.value })}
+          helperText={conditionEstimated ? t('scan.grading.conditionFromEstimate') : undefined}
           sx={{ minWidth: 120 }}
         >
           {CONDITIONS.map((c) => (
@@ -1473,6 +1564,7 @@ function DetailPanel({
 
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <ConfidenceChip item={item} />
+          <GradingChips item={item} />
           {!item.override && (
             <ScanValueBadges
               isNew={item.match?.isNew}
@@ -1510,6 +1602,8 @@ function DetailPanel({
               {id.rarity ? ` · ${id.rarity}` : ''}
             </Typography>
           </Box>
+        ) : item.isBack ? (
+          <Alert severity="info">{t('scan.grading.unpairedBackHint')}</Alert>
         ) : (
           <Alert severity="warning">{t('scan.detail.noConfidentMatch')}</Alert>
         )}
@@ -1612,7 +1706,42 @@ function DetailPanel({
           ruleTags={item.ruleTags}
           foilDetected={item.match?.foilDetected}
           disabled={readOnly}
+          conditionEstimated={item.conditionSource === 'estimated'}
         />
+        {(item.estimate || item.grading || item.gradeError || item.back) && (
+          <>
+            <Divider textAlign="left">
+              <Typography variant="caption" color="text.secondary">
+                {t('scan.grading.detailTitle')}
+              </Typography>
+            </Divider>
+            <Stack direction="row" spacing={2} alignItems="flex-start">
+              {item.back && (
+                <Box
+                  component="img"
+                  src={item.back.previewUrl || undefined}
+                  alt={t('scan.grading.backAlt')}
+                  title={item.back.fileName}
+                  sx={{ width: 96, borderRadius: 1, flexShrink: 0, bgcolor: 'action.hover' }}
+                />
+              )}
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                {item.grading && (
+                  <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+                    <CircularProgress size={16} />
+                    <Typography variant="body2">{t('scan.grading.estimating')}</Typography>
+                  </Stack>
+                )}
+                {item.gradeError && !item.grading && (
+                  <Alert severity="warning" sx={{ mb: 1 }}>
+                    {t('scan.grading.failed', { error: item.gradeError })}
+                  </Alert>
+                )}
+                {item.estimate && <EstimateBreakdown estimate={item.estimate} chosen={item.condition} />}
+              </Box>
+            </Stack>
+          </>
+        )}
         {lanes && lanes.length >= 2 && (
           <SelectField
             size="small"
@@ -2166,6 +2295,11 @@ export function ScanPage({
   const [items, setItems] = useState<ScanItem[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [controls, setControls] = useState<ScanListControls>(DEFAULT_CONTROLS);
+  // Estimate condition: on for the user's local scans (background batches are graded on the server).
+  const [gradingPrefs, setGradingPrefs] = useUserPreference(GRADING_PREF, GRADING_DEFAULTS);
+  const gradingOn = !batch && !auditMode && gradingPrefs.enabled === true;
+  const gradingRef = useRef(gradingOn);
+  gradingRef.current = gradingOn;
   // Scan validation: the query typed (or loaded from a saved rule) and the last run's outcome. Every
   // run replaces the outcome wholesale, so an earlier pass can never vouch for a card.
   const [validationQuery, setValidationQuery] = useState('');
@@ -2273,7 +2407,9 @@ export function ScanPage({
   const dropItems = (shouldDrop: (it: ScanItem) => boolean | undefined) =>
     setItems((prev) => {
       prev.forEach((it) => {
-        if (shouldDrop(it)) URL.revokeObjectURL(it.previewUrl);
+        if (!shouldDrop(it)) return;
+        URL.revokeObjectURL(it.previewUrl);
+        if (it.back) URL.revokeObjectURL(it.back.previewUrl);
       });
       return prev.filter((it) => !shouldDrop(it));
     });
@@ -2293,7 +2429,15 @@ export function ScanPage({
   // Free every remaining preview URL when the page unmounts (navigating away mid-session).
   const itemsRef = useRef(items);
   itemsRef.current = items;
-  useEffect(() => () => itemsRef.current.forEach((it) => URL.revokeObjectURL(it.previewUrl)), []);
+  useEffect(
+    () =>
+      () =>
+        itemsRef.current.forEach((it) => {
+          URL.revokeObjectURL(it.previewUrl);
+          if (it.back) URL.revokeObjectURL(it.back.previewUrl);
+        }),
+    [],
+  );
 
   // Right-click a matched scan: View on TCGplayer. Unmatched rows keep the browser's own menu.
   const cardMenu = useCardMenu<TcgCardRef>();
@@ -2460,11 +2604,85 @@ export function ScanPage({
       prev.map((it) => {
         if (!visibleKeys.has(it.key) || !it.include) return it;
         const patch = applyBulk(state, it);
-        return { ...it, ...patch, ...(patch.tags ? withUserTags(it, patch.tags) : {}) };
+        return {
+          ...it,
+          ...patch,
+          ...(patch.tags ? withUserTags(it, patch.tags) : {}),
+          ...(patch.condition !== undefined ? { conditionSource: 'manual' as const } : {}),
+        };
       }),
     );
     setBulkOpen(false);
   };
+
+  // --- Condition estimating: pair each duplex back with its front, then grade matched cards. ---
+  // A back leaves the list and rides on the front scanned just before it; one with no front stays as a row.
+  useEffect(() => {
+    const pairs = new Map<string, ScanItem>();
+    for (const it of items) {
+      if (!it.isBack || !it.file) continue;
+      const front = frontForBack(items, it);
+      if (front && !pairs.has(front.key)) pairs.set(front.key, it);
+    }
+    if (pairs.size === 0) return;
+    const backKeys = new Set([...pairs.values()].map((b) => b.key));
+    setItems((prev) =>
+      prev
+        .filter((it) => !backKeys.has(it.key))
+        .map((it) => {
+          const b = pairs.get(it.key);
+          return b?.file ? { ...it, back: { file: b.file, fileName: b.fileName, previewUrl: b.previewUrl } } : it;
+        }),
+    );
+  }, [items]);
+
+  // Grade each matched card once its identity, finish and back are known; again when any of them changes.
+  // The estimate fills Condition unless the user set it.
+  const gradingInFlight = useRef(0);
+  const [gradingTick, setGradingTick] = useState(0);
+  useEffect(() => {
+    if (!gradingOn || readOnly) return;
+    const slots = MAX_GRADING - gradingInFlight.current;
+    if (slots <= 0) return;
+    const ready = items.filter((it) => {
+      const sig = gradeSignature(it);
+      return sig !== null && sig !== it.estimateSig && it.status !== 'matching' && !mayGetBack(items, it);
+    });
+    for (const it of ready.slice(0, slots)) {
+      const sig = gradeSignature(it)!;
+      const id = identityOf(it)!;
+      gradingInFlight.current++;
+      updateItem(it.key, { grading: true, estimateSig: sig, gradeError: undefined });
+      const settle = (patch: (x: ScanItem) => Partial<ScanItem>) =>
+        setItems((prev) => prev.map((x) => (x.key === it.key && x.estimateSig === sig ? { ...x, ...patch(x) } : x)));
+      api
+        .scanGrade({
+          front: it.file!,
+          back: it.back?.file,
+          game,
+          gameCardId: id.gameCardId,
+          isFoil: it.isFoil,
+          scanner: it.scanner,
+          locationId: containerId === '' ? null : containerId,
+        })
+        .then((estimate) =>
+          settle((x) => ({
+            grading: false,
+            estimate,
+            ...(estimate.condition && x.conditionSource !== 'manual'
+              ? { condition: estimate.condition, conditionSource: 'estimated' as const }
+              : {}),
+          })),
+        )
+        .catch((e) => settle(() => ({ grading: false, gradeError: (e as Error).message })))
+        .finally(() => {
+          gradingInFlight.current--;
+          setGradingTick((n) => n + 1);
+        });
+    }
+    // updateItem / containerId: a plain setter and the destination at the time each card is graded.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, gradingOn, readOnly, game, gradingTick]);
 
   // --- Lanes: a target box split into lanes shows each card's lane (rules first) and lets review change it. ---
   // Batches commit the server's saved copy, so only the commit's lane applies there.
@@ -2522,7 +2740,15 @@ export function ScanPage({
   const updateProps = (key: string, patch: Partial<ItemProps>) =>
     setItems((prev) =>
       prev.map((it) =>
-        it.key === key ? { ...it, ...patch, ...(patch.tags ? withUserTags(it, patch.tags) : {}) } : it,
+        it.key === key
+          ? {
+              ...it,
+              ...patch,
+              ...(patch.tags ? withUserTags(it, patch.tags) : {}),
+              // A condition picked by hand is never overwritten by an estimate.
+              ...(patch.condition !== undefined ? { conditionSource: 'manual' as const } : {}),
+            }
+          : it,
       ),
     );
 
@@ -2550,10 +2776,15 @@ export function ScanPage({
   async function stageFiles(chosen: File[], captured = false) {
     const scanner = captured ? SCANNER_REFERENCE : scannerId || undefined;
     if (chosen.length === 0) return;
+    // A duplex scanner writes front, back, front, back… by name: keep that order, so each back follows
+    // its front (a back pairs with the image before it).
+    if (gradingOn && !captured) chosen = [...chosen].sort((a, b) => fileNameCollator.compare(a.name, b.name));
+    const group = groupSeq++;
     // Seed each new scan's per-copy properties from the current batch defaults. A TIFF gets no local
     // blob preview (browsers can't render it) — the server preview arrives with the match.
     const staged: ScanItem[] = chosen.map((file) => ({
       key: `s${seq++}`,
+      group,
       fileName: file.name,
       previewUrl: isTiff(file) ? '' : URL.createObjectURL(file),
       file,
@@ -2598,7 +2829,19 @@ export function ScanPage({
             language,
             staging.scanner,
             containerId === '' ? null : containerId,
+            gradingRef.current,
           );
+          if (match.isCardBack) {
+            // A duplex back: paired with its front (and graded with it) once that front has matched.
+            updateItem(staging.key, {
+              status: 'done',
+              match,
+              isBack: true,
+              include: false,
+              ...(match.scanPreviewDataUri ? { previewUrl: match.scanPreviewDataUri } : {}),
+            });
+            continue;
+          }
           // TIFF uploads carry no local preview; adopt the server-rendered one when present.
           const patch: Partial<ScanItem> = { status: 'done', match, include: match.matched };
           // The server's language (printed marker > session choice > matched printing) seeds the copy.
@@ -2680,7 +2923,15 @@ export function ScanPage({
           // Blob URLs die with the tab; TIFFs never had one (their preview is the server's data URI).
           previewUrl:
             !it.file || isTiff(it.file) ? (it.match?.scanPreviewDataUri ?? '') : URL.createObjectURL(it.file),
+          back: it.back && {
+            ...it.back,
+            previewUrl: isTiff(it.back.file) ? '' : URL.createObjectURL(it.back.file),
+          },
+          // A grading cut off by the refresh runs again.
+          grading: undefined,
+          estimateSig: it.grading ? undefined : it.estimateSig,
         }));
+        groupSeq = Math.max(groupSeq, ...revived.map((it) => (it.group ?? -1) + 1));
         setGame(restored.game);
         setItems((prev) => [...prev, ...revived]);
         setRestoredKeys(new Set(revived.map((it) => it.key)));
@@ -3501,6 +3752,19 @@ export function ScanPage({
               control={<Checkbox checked={isFoil} onChange={(e) => setIsFoil(e.target.checked)} />}
               label={t('common.labels.foil')}
             />
+            {!auditMode && (
+              <Tooltip title={t('scan.grading.switchHint')}>
+                <FormControlLabel
+                  control={
+                    <Switch
+                      checked={gradingPrefs.enabled === true}
+                      onChange={(e) => setGradingPrefs({ enabled: e.target.checked })}
+                    />
+                  }
+                  label={t('scan.grading.switch')}
+                />
+              </Tooltip>
+            )}
             <Tooltip title={t('scan.controls.scannerHelp')}>
               <Box>
                 <ScannerSelect

@@ -13,6 +13,7 @@ using OmniCard.Shared.Tags;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Helpers;
 using OmniCard.Web.Services.BuyList;
+using OmniCard.Web.Services.Grading;
 using OmniCard.Web.Services.TagRules;
 
 namespace OmniCard.Web.Api.Controllers;
@@ -38,7 +39,8 @@ public sealed class CardScanController(
     TagRuleService tagRules,
     BuyListService buyList,
     RequestSiteAccess siteAccess,
-    ILogger<CardScanController> logger) : ControllerBase
+    ILogger<CardScanController> logger,
+    ConditionGradingService? grading = null) : ControllerBase
 {
     /// <summary>Upper bound on correction-search results. High enough to show every printing of a
     /// card (the old hard cap of 20 hid later printings); still bounded so a bare common name can't
@@ -83,14 +85,17 @@ public sealed class CardScanController(
     /// <paramref name="scanner"/> is the scanner profile the image came from (blank = the default;
     /// <c>reference</c> for webcam / photo captures, already in the reference layout): the image is brought
     /// into the layout the OCR is calibrated on before matching. The default is the scanner of the site
-    /// <paramref name="locationId"/> (the session's destination) belongs to, else the overall default.</summary>
+    /// <paramref name="locationId"/> (the session's destination) belongs to, else the overall default.
+    /// <paramref name="grade"/> (condition estimating on): an image that is the game's card back (a duplex
+    /// scan's reverse) comes back as <see cref="ScanMatchDto.IsCardBack"/> without being matched, for the
+    /// client to pair with its front and grade (<see cref="Grade"/>).</summary>
     [HttpPost("match")]
     [RequestSizeLimit(MaxFileSize)]
     [RequirePermission(Permissions.ScanView, Permissions.IntakeQuote)]
     public async Task<ActionResult<ScanMatchDto>> Match(
         IFormFile image, [FromForm] string game, [FromForm] bool isFoil, [FromForm] string[]? set,
         CancellationToken ct, [FromForm] string? language = null, [FromForm] string? scanner = null,
-        [FromForm] int? locationId = null)
+        [FromForm] int? locationId = null, [FromForm] bool grade = false)
     {
         if (image is null || image.Length == 0)
             return BadRequest(new { error = "No image provided" });
@@ -111,6 +116,15 @@ public sealed class CardScanController(
             .Where(s => !string.IsNullOrWhiteSpace(s))
             .Select(s => s.Trim())
             .ToArray();
+        // A duplex back isn't a card to match: hand it back marked, so the client pairs it with its front.
+        if (grade && grading is not null && grading.IsCardBack(bytes, parsedGame))
+        {
+            var back = new ScanMatchDto { Game = parsedGame.ToString(), IsCardBack = true };
+            if (NeedsServerPreview(image.ContentType, image.FileName))
+                back = back with { ScanPreviewDataUri = WebScanMatchingService.RenderPreviewDataUri(bytes) };
+            return Ok(back);
+        }
+
         var normalized = normalizer.Normalize(bytes, parsedGame, scanner, locationId);
         var result = await matcher.MatchAsync(normalized.Image, parsedGame, isFoil, setCodes, CardLanguages.Normalize(language), ct);
         result = result with { Scanner = normalized.ToDto() };
@@ -126,6 +140,55 @@ public sealed class CardScanController(
         if (NeedsServerPreview(image.ContentType, image.FileName))
             result = result with { ScanPreviewDataUri = WebScanMatchingService.RenderPreviewDataUri(bytes) };
         return Ok(result);
+    }
+
+    /// <summary>Estimate the condition of a scanned card from its front, as uploaded (never normalized: that
+    /// paints over cut-off edges), and its duplex <paramref name="back"/> when there is one.
+    /// <paramref name="gameCardId"/> is the printing it was matched (or corrected) to: its art is the clean
+    /// surface reference. <paramref name="scanner"/> / <paramref name="locationId"/> as for <see cref="Match"/>
+    /// (<c>reference</c> = a webcam / photo capture, whose estimate is never trusted highly).</summary>
+    [HttpPost("grade")]
+    [RequestSizeLimit(2 * MaxFileSize)]
+    [RequirePermission(Permissions.ScanView, Permissions.IntakeQuote)]
+    public async Task<ActionResult<ConditionEstimateDto>> Grade(
+        IFormFile front, [FromForm] string game, CancellationToken ct, IFormFile? back = null,
+        [FromForm] string? gameCardId = null, [FromForm] bool isFoil = false, [FromForm] string? scanner = null,
+        [FromForm] int? locationId = null)
+    {
+        if (grading is null)
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { error = "Condition grading is not available" });
+        if (LocationsController.ParseGame(game) is not { } parsedGame)
+            return BadRequest(new { error = $"Unknown game '{game}'" });
+        foreach (var file in new[] { front, back })
+        {
+            if (file is null) continue;
+            if (file.Length == 0) return BadRequest(new { error = "No image provided" });
+            if (!IsAcceptedImage(file.ContentType, file.FileName))
+                return BadRequest(new { error = "Only JPEG, PNG and TIFF images are accepted" });
+            if (file.Length > MaxFileSize)
+                return BadRequest(new { error = "Image exceeds 30 MB limit" });
+        }
+        if (front is null) return BadRequest(new { error = "No image provided" });
+
+        var frontBytes = await ReadAllAsync(front, ct);
+        var backBytes = back is null ? null : await ReadAllAsync(back, ct);
+        try
+        {
+            return Ok(await grading.GradeAsync(frontBytes, backBytes, parsedGame, gameCardId?.Trim(), isFoil, scanner,
+                locationId, ct));
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            logger.LogInformation(ex, "Condition grading failed for an uploaded {Game} scan", parsedGame);
+            return BadRequest(new { error = "The image could not be read" });
+        }
+    }
+
+    private static async Task<byte[]> ReadAllAsync(IFormFile file, CancellationToken ct)
+    {
+        using var ms = new MemoryStream();
+        await file.CopyToAsync(ms, ct);
+        return ms.ToArray();
     }
 
     /// <summary>Catalog search for the correction screen (read-only, scoped to one game). Beyond the
