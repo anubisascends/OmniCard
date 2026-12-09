@@ -39,6 +39,13 @@ public static class RarityScale
                 ["common"] = "C", ["uncommon"] = "UC", ["rare"] = "R", ["super rare"] = "SR", ["secret rare"] = "SEC",
                 ["secret"] = "SEC", ["leader"] = "L", ["promo"] = "P", ["treasure rare"] = "TR",
             }),
+        // "Special" (starter-deck printings) is off the ladder.
+        [CardGame.StarWarsUnlimited] = new(
+            ["Common", "Uncommon", "Rare", "Legendary"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["c"] = "Common", ["u"] = "Uncommon", ["r"] = "Rare", ["l"] = "Legendary", ["s"] = "Special",
+            }),
         [CardGame.Riftbound] = new(
             ["Common", "Uncommon", "Rare", "Epic", "Showcase"],
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)),

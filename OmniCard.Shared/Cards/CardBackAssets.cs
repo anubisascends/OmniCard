@@ -21,6 +21,7 @@ public static class CardBackAssets
         CardGame.FinalFantasy => "fftcg",
         CardGame.Cyberpunk => "cyberpunk",
         CardGame.Lorcana => "lorcana",
+        CardGame.StarWarsUnlimited => "swu",
         _ => "mtg",
     };
 

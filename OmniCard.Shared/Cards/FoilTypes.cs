@@ -33,6 +33,10 @@ public static class FoilTypes
     // Lorcana's foil is Cold Foil; Enchanted (and some promos) are full holofoil.
     private static readonly IReadOnlyList<string> Lorcana = ["Cold Foil", "Holofoil", "Other"];
 
+    // Star Wars: Unlimited sells its foil variants (Hyperspace Foil, Prestige Foil) as their own products.
+    private static readonly IReadOnlyList<string> StarWarsUnlimited =
+        ["Foil", "Hyperspace Foil", "Prestige Foil", "Serialized", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -47,6 +51,7 @@ public static class FoilTypes
         CardGame.OnePiece => OnePiece,
         CardGame.Cyberpunk => Cyberpunk,
         CardGame.Lorcana => Lorcana,
+        CardGame.StarWarsUnlimited => StarWarsUnlimited,
         _ => ["Foil"],
     };
 

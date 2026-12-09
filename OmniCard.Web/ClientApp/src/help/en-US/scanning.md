@@ -113,6 +113,9 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > [!NOTE]
 > On Disney Lorcana cards, OmniCard reads the line under the artist's name in the bottom-left corner, for example *54/204 • EN • 1*: the card number, the language and the set number (*1* is The First Chapter). The set number matters because every set reuses the same card numbers. The language on the line becomes the copy's language, so a French card is added as French even if **Card language** is set to English.
 
+> [!NOTE]
+> Star Wars: Unlimited cards are matched by their artwork only, so a Hyperspace or Showcase printing with the same art as the regular card can come up as the wrong one: check those and correct them with **Search catalog**. Leaders and bases are landscape cards. If your scanner takes them in sideways, OmniCard turns the picture to find them.
+
 The colored chip on each row tells you how sure the match is:
 
 | Chip | Meaning |

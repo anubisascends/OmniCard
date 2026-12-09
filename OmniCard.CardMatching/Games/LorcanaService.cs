@@ -1,6 +1,3 @@
-using System.Net;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OmniCard.Shared.Cards;
@@ -17,7 +14,7 @@ namespace OmniCard.CardMatching.Games;
 /// bottom-left line (<c>OcrMatchingService.ReadLorcanaCodeAsync</c>): the number is stored as TCGplayer has it
 /// ("54/204"), but every 204-card set repeats it, so the printed set number — which is TCGplayer's set
 /// abbreviation and so the catalog set code — picks the row (<see cref="NarrowOcrCandidates"/>).</summary>
-public sealed partial class LorcanaService : TcgCsvGameService<LorcanaDbContext>
+public sealed class LorcanaService : TcgCsvGameService<LorcanaDbContext>
 {
     public LorcanaService(IHttpClientFactory httpClientFactory, IDbContextFactory<LorcanaDbContext> dbContextFactory,
         IPerceptualHashService hashService, IDataPathService dataPathService, ILogger<LorcanaService> logger)
@@ -84,30 +81,8 @@ public sealed partial class LorcanaService : TcgCsvGameService<LorcanaDbContext>
     protected override void MapExtendedData(TcgCsvProduct product, TcgCsvCard card)
     {
         base.MapExtendedData(product, card);
-        // TCGplayer's rules and flavor text carry HTML (<strong>Rush</strong> <em>(…)</em>). Keep plain text so
-        // o:rush matches and the card details read cleanly.
-        var changed = false;
-        foreach (var e in product.ExtendedData)
-        {
-            var plain = PlainText(e.Value);
-            if (plain == e.Value) continue;
-            e.Value = plain;
-            changed = true;
-        }
-        if (changed) card.ExtendedDataJson = JsonSerializer.Serialize(product.ExtendedData, TcgCsvJsonOptions);
-    }
-
-    [GeneratedRegex(@"<br\s*/?>", RegexOptions.IgnoreCase)]
-    private static partial Regex LineBreak();
-
-    [GeneratedRegex(@"<[^>]+>")]
-    private static partial Regex Tag();
-
-    internal static string PlainText(string value)
-    {
-        if (!value.Contains('<') && !value.Contains('&')) return value;
-        var text = Tag().Replace(LineBreak().Replace(value, "\n"), "");
-        return WebUtility.HtmlDecode(text).Trim();
+        // TCGplayer's rules and flavor text carry HTML (<strong>Rush</strong> <em>(…)</em>).
+        StripExtendedDataHtml(product, card);
     }
 
     /// <summary>The OCR'd number ("54/204") is shared by every set of that size, so keep the rows of the

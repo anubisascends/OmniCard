@@ -201,6 +201,14 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         list.Add(Def(CardGame.Lorcana, "lorcana.infinity", "Infinity Constructed", sort++, 60, null, 4));
         list.Add(Def(CardGame.Lorcana, "lorcana.sealed", "Sealed", sort++, 40, null, null));
 
+        // --- Star Wars: Unlimited (a Leader + a Base + the deck; copies count by full name) ---
+        // The Leader(s) are tagged "commander"; the Base counts toward the size, hence 50 + 2 = 52, Twin Suns
+        // 80 + 3 = 83, Limited 30 + 2 = 32. Variants ("… (Hyperspace)") count apart, as with Lorcana.
+        sort = 0;
+        list.Add(Def(CardGame.StarWarsUnlimited, "swu.premier", "Premier", sort++, 52, null, 3, commanderSlots: 1));
+        list.Add(Def(CardGame.StarWarsUnlimited, "swu.twinsuns", "Twin Suns", sort++, 83, null, 1, singleton: true, commanderSlots: 2));
+        list.Add(Def(CardGame.StarWarsUnlimited, "swu.limited", "Limited", sort++, 32, null, null, commanderSlots: 1));
+
         return list;
     }
 }

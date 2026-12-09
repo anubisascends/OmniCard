@@ -146,6 +146,24 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         card.CardType = Val("CardType") ?? Val("Card Type") ?? "";
     }
 
+    /// <summary>Rewrites the product's extendedData values to plain text (<see cref="PlainText"/>) and re-serializes
+    /// <c>ExtendedDataJson</c> when anything changed. For games whose rules text TCGplayer marks up in HTML.</summary>
+    protected static void StripExtendedDataHtml(TcgCsvProduct product, TcgCsvCard card)
+    {
+        var changed = false;
+        foreach (var e in product.ExtendedData)
+        {
+            var plain = PlainText(e.Value);
+            if (plain == e.Value) continue;
+            e.Value = plain;
+            changed = true;
+        }
+        if (changed) card.ExtendedDataJson = JsonSerializer.Serialize(product.ExtendedData, TcgCsvJsonOptions);
+    }
+
+    /// <summary>A TCGplayer attribute value without its HTML markup and entities.</summary>
+    internal static string PlainText(string value) => TcgCsvText.PlainText(value);
+
     // TCGCSV product images default to _200w; upgrade for usable perceptual hashing.
     protected virtual string? UpgradeImageUrl(string? url)
         => url is null ? null : url.Replace("_200w.", "_400w.");

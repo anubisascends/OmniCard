@@ -9,5 +9,6 @@ public enum CardGame
     YuGiOh,
     FinalFantasy,
     Cyberpunk,
-    Lorcana
+    Lorcana,
+    StarWarsUnlimited
 }

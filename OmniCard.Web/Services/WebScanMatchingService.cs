@@ -359,6 +359,10 @@ public sealed class WebScanMatchingService : IScanMatcher
                         return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter,
                             code.Number, code.Number is null ? 0 : LorcanaReadConfidence, current, code.SetCode);
                     }
+                case CardGame.StarWarsUnlimited:
+                    // No collector-line read yet: the image decides. Landscape Leaders and Bases are fed sideways.
+                    return await RefineLandscapeAsync(imageBytes, gameService, setFilter, current,
+                        m => StarWarsUnlimitedService.IsLandscape(m.Source as TcgCsvCard));
                 default: // MTG
                     {
                         // Ground truth: bottom-left (set, collector) uniquely identifies a Scryfall printing.
@@ -572,6 +576,36 @@ public sealed class WebScanMatchingService : IScanMatcher
         return current;
     }
 
+    /// <summary>
+    /// Image-only match of a landscape card fed sideways (a Star Wars: Unlimited Leader or Base): the scan arrives
+    /// portrait-framed with the card turned 90°, so its 0° hash is nothing like the catalog's landscape art. Tries
+    /// both quarter turns and keeps the most confident hit that <paramref name="isLandscape"/> accepts — a portrait
+    /// card must never be matched from a rotated scan. Used only when the 0° match is missing or weak (&lt; 50), as
+    /// for Riftbound Battlefields (<see cref="RefineRiftboundAsync"/>).
+    /// </summary>
+    private async Task<CardMatch?> RefineLandscapeAsync(
+        byte[] imageBytes, ICardGameService gameService, IReadOnlySet<string>? setFilter, CardMatch? current,
+        Func<CardMatch, bool> isLandscape)
+    {
+        if (current is not null && (current.Confidence ?? 0) >= 50) return current;
+
+        CardMatch? best = null;
+        foreach (var rot in (int[])[90, 270])
+        {
+            var rotHash = _hashService.ComputeHash(new MemoryStream(RotateImage(imageBytes, rot)));
+            var art = await FindMatchAsync(() => gameService.FindClosestMatch(rotHash, null, null, setFilter, null, scanEdgeHash: null));
+            if (art is not null && isLandscape(art) && (best is null || (art.Confidence ?? 0) > (best.Confidence ?? 0)))
+                best = art;
+        }
+        if (best is null || (current is not null && (best.Confidence ?? 0) <= (current.Confidence ?? 0)))
+            return current;
+
+        _logger.LogInformation(
+            "{Game} scan matched by rotated landscape artwork (\"{Name}\" {Set} #{Num}, conf {Conf:F0}) — card fed sideways",
+            gameService.Game, best.Name, best.SetCode, best.CollectorNumber, best.Confidence ?? 0);
+        return best;
+    }
+
     /// <summary>Render a downscaled JPEG <c>data:</c> URI so the SPA can preview an uploaded scan whose
     /// own format a browser can't display in an <c>&lt;img&gt;</c> (TIFF). Returns null on failure —
     /// the caller falls back to a placeholder; matching itself is unaffected.</summary>
@@ -716,7 +750,7 @@ public sealed class WebScanMatchingService : IScanMatcher
 
     private static bool IsEdgeHashGame(CardGame game) =>
         game is CardGame.OnePiece or CardGame.Riftbound or CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy
-            or CardGame.Cyberpunk or CardGame.Lorcana;
+            or CardGame.Cyberpunk or CardGame.Lorcana or CardGame.StarWarsUnlimited;
 
     /// <summary>Lazily loads the MTG set-symbol hashes into the OCR service (needed for symbol
     /// detection). Cheap no-op after the first call.</summary>
