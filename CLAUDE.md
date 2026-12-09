@@ -22,6 +22,13 @@ dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --db "%LOCALAPPDATA%\Om
 # Run the SPA dev server (Vite, HMR, proxies /api → :5000) — separate terminal
 cd OmniCard.Web/ClientApp && npm install && npm run dev   # http://localhost:5173
 
+# Run as OmniCard Personal (single user, SQLite files under <dir>/db, no SQL Server)
+dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db "<dir>"
+
+# A store model change needs a migration for BOTH providers (StoreMigrationsTests enforces it)
+dotnet ef migrations add <Name> -p OmniCard.Web -s OmniCard.Web                                # SQL Server
+dotnet ef migrations add <Name> -p OmniCard.Migrations.Sqlite -s OmniCard.Migrations.Sqlite    # SQLite
+
 # Build the SPA into wwwroot/app (required before publish / prod-ish serving at :5000/app)
 cd OmniCard.Web/ClientApp && npm run build
 
@@ -53,6 +60,7 @@ Dependencies flow downward; `OmniCard.Shared` is the common core everything refe
 ```
 OmniCard.Shared/       Interfaces (I*Service) and models shared across every project — no implementation logic
 OmniCard.Data/         EF Core DbContexts — per-game catalog contexts + the unified OmniCardDbContext (multi-provider: SQLite + SQL Server)
+OmniCard.Migrations.Sqlite/ EF migrations of OmniCardDbContext on SQLite (OmniCard Personal); SQL Server's are in OmniCard.Web/Migrations
 OmniCard.Imaging/      Perceptual hashing (pHash, foil-aware edge hash), OCR, image I/O (ImageOps, GdiPlusResampler)
 OmniCard.CardMatching/ Per-game ICardGameService implementations (Scryfall, OPTCG, Riftbound, TCGCSV-backed games)
 OmniCard.Collection/   Business logic: collection queries, CSV import/export, decklists, inventory, sales/fulfillment
@@ -70,9 +78,12 @@ tools/ebay-broker/     Cloudflare Worker holding the eBay CertId: token proxy + 
 ### DI composition root
 `OmniCard.Web/Program.cs` builds the app: services registered `Singleton` (game services, caches, one `IDbContextFactory<T>` per DB) and the API controllers under `Api/`. On startup it `Migrate()`s the unified `OmniCardDbContext` (SQL Server) and `EnsureCreated()`s the per-game catalog DBs, then serves the SPA at `/app`. Read `Program.cs` before touching startup/DI/serving behavior.
 
-### Databases (all SQL Server)
+### Editions: Server and Personal
+One web app, two editions (`AppEdition`, `--edition` / `Edition` setting, Server when unset): **OmniCard Server** (SQL Server, many users) and **OmniCard Personal** (one user on one PC, SQLite files under `{dataDir}/db`: `omnicard.db` + `catalog-<game>.db`; default data dir `%LOCALAPPDATA%\OmniCard Personal`, which also holds its own `appsettings.json` — it never reads Server's `%LOCALAPPDATA%\OmniCard`). **`StoreDb` (`OmniCard.Web/Data`) is the one place that picks the provider** — build contexts and connection strings through it (or `SqliteStore`/`SqlServerDb` below it), never with `UseSqlServer`/`UseSqlite` directly. Catalogs are listed once in `CatalogDatabases` (game, DB suffix, context type). **SQLite parity** (`SqliteParity`, applied by every context's `OnConfiguring`/`ConfigureConventions`, SQLite only): text columns are `COLLATE NOCASE`, `decimal` is stored as `REAL` (so prices sort/compare/sum in SQL), `instr` (EF's `Contains`) is replaced by a case-insensitive one, and every text `??` in a query is `COLLATE NOCASE` (SQLite drops a column's collation on `COALESCE`). Known gap: a unique index treats NULLs as distinct on SQLite, so nullable-column uniqueness (e.g. game-less location names) relies on the service checks. **A store model change needs a migration in both `OmniCard.Web/Migrations` and `OmniCard.Migrations.Sqlite`** (`StoreMigrationsTests`); **a new catalog column goes through `CatalogSchema.AddColumnIfMissing`** (both providers). Plan: `docs/superpowers/plans/2026-12-09-personal-edition.md`.
+
+### Databases (SQL Server for Server; SQLite for Personal)
 - **Unified store** — `OmniCardDbContext` (`OmniCard.Data/OmniCardDbContext.cs`): the game-agnostic store for `Product`/`InventoryLot`/`Listing`/`Order`/`Customer`/`StorageContainer`/`CardList`/`Trade` etc. On SQL Server it carries shadow `rowversion` concurrency tokens (see `ConcurrencyTrackedEntities`); EF **migrations** live in `OmniCard.Web/Migrations`. `ConcurrencyExceptionFilter` maps `DbUpdateConcurrencyException` → HTTP 409. **Gotcha:** the desktop services' detached `Update()` fails the rowversion check on SQL Server — web edits **load-then-patch** through the DB factory (see `WebBinderCardService`, and the load-patch update paths in `CustomersController`/`InventoryController`).
-- **Per-game catalogs** — one SQL Server DB per game (`OmniCard_Scryfall`, `OmniCard_Optcg`, …), via `SqlServerDb.CatalogConnectionString`. They're disposable reference caches (refresh wipes + reloads), so they use `EnsureCreated`, not migrations. `ulong` hashes map to `decimal(20,0)` (matching is done in memory, so no perf cost). The DbContexts are **multi-provider**: SQLite-specific schema code (`PRAGMA user_version`, `ALTER TABLE`, file-path bootstrap) is guarded by `Database.IsSqlite()` and no-ops on SQL Server.
+- **Per-game catalogs** — one SQL Server DB per game (`OmniCard_Scryfall`, `OmniCard_Optcg`, …), via `StoreDb.CatalogConnectionString` (Personal: one SQLite file per game). They're disposable reference caches (refresh wipes + reloads), so they use `EnsureCreated`, not migrations. `ulong` hashes map to `decimal(20,0)` (matching is done in memory, so no perf cost). The DbContexts are **multi-provider**: SQLite-specific schema code (`PRAGMA user_version`, `ALTER TABLE`, file-path bootstrap) is guarded by `Database.IsSqlite()` and no-ops on SQL Server.
 - **Config:** `ConnectionStrings:OmniCard` (base; per-game DBs swap the database name), `DataDirectory`/`--db` (holds `scans/`, `card-images/`, `symbols/`, `dataprotection-keys/`), `Auth:Passphrase` (site gate), `eBay` section.
 
 ### Sites (major physical locations)

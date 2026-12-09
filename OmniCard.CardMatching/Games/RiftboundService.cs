@@ -55,8 +55,8 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         {
             if (dbPath is not null)
             {
-                var dataSource = dbPath.Replace("Data Source=", "");
-                var dir = Path.GetDirectoryName(dataSource.Replace(";Mode=ReadOnly", ""));
+                var dataSource = OmniCard.Data.SqliteParity.DataSourceOf(dbPath);
+                var dir = Path.GetDirectoryName(dataSource);
                 if (dir is not null && dir.Length > 0)
                     Directory.CreateDirectory(dir);
             }

@@ -14,12 +14,21 @@ public class ScryfallDbContext : DbContext
 
     public ScryfallDbContext(DbContextOptions<ScryfallDbContext> options) : base(options) { }
 
-    /// <summary>Adds columns introduced after an existing SQL Server catalog was first created (EnsureCreated
-    /// never alters one). Idempotent; no-op on SQLite, whose catalog file is created fresh.</summary>
+    /// <summary>Adds columns introduced after an existing catalog was first created (EnsureCreated never
+    /// alters one). Idempotent, on SQL Server and SQLite.</summary>
     public void ApplySchemaUpgrades()
     {
-        CatalogSchema.AddSqlServerColumnIfMissing(this, "Cards", "TcgLowPrice", "decimal(18,2) NULL");
-        CatalogSchema.AddSqlServerColumnIfMissing(this, "Cards", "TcgFoilLowPrice", "decimal(18,2) NULL");
+        CatalogSchema.AddColumnIfMissing(this, "Cards", "TcgLowPrice", "decimal(18,2) NULL", "REAL NULL");
+        CatalogSchema.AddColumnIfMissing(this, "Cards", "TcgFoilLowPrice", "decimal(18,2) NULL", "REAL NULL");
+    }
+
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        SqliteParity.OnConfiguring(optionsBuilder);
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        if (Database.IsSqlite())
+            SqliteParity.ConfigureConventions(configurationBuilder);
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)

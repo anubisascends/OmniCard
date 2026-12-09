@@ -107,14 +107,7 @@ return 0;
 static string CatalogConn(string baseConn, string suffix) =>
     new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(baseConn) { InitialCatalog = $"OmniCard_{suffix}" }.ConnectionString;
 
-static void ApplyCatalogSchemaUpgrades(DbContext ctx)
-{
-    switch (ctx)
-    {
-        case OptcgDbContext optcg: optcg.ApplySchemaUpgrades(); break;
-        case TcgCsvDbContext tcgcsv: tcgcsv.ApplySchemaUpgrades(); break;
-    }
-}
+static void ApplyCatalogSchemaUpgrades(DbContext ctx) => CatalogDatabases.ApplySchemaUpgrades(ctx);
 
 // Generic SQLite->SQL Server copy for a catalog context. EnsureCreated builds the target DB + schema
 // (catalogs are disposable caches, no migrations); the copy preserves keys, using IDENTITY_INSERT only

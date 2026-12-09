@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
-using Sdb = OmniCard.Web.Data.SqlServerDb;
 using OmniCard.CardMatching;
 using OmniCard.Collection;
 using OmniCard.Data;
@@ -80,18 +79,23 @@ builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.BrotliCompre
 builder.Services.Configure<Microsoft.AspNetCore.ResponseCompression.GzipCompressionProviderOptions>(
     options => options.Level = System.IO.Compression.CompressionLevel.Optimal);
 
-// Load shared settings from %localappdata%/OmniCard (same as desktop app)
-var sharedSettingsDir = Path.Combine(
-    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-    "OmniCard");
+// Server (SQL Server, many users) or Personal (one user, SQLite files): --edition / "Edition" setting.
+// Read before the shared settings below, which belong to one edition each.
+var edition = OmniCard.Web.Data.AppEdition.From(builder.Configuration);
+builder.Services.AddSingleton(edition);
+
+// Load shared settings from %localappdata%/OmniCard (same as desktop app). Personal has its own folder,
+// %localappdata%/OmniCard Personal, so a PC running a Server never hands Personal its SQL Server settings.
+var sharedSettingsDir = edition.LocalAppDataFolder;
 var sharedAppsettings = Path.Combine(sharedSettingsDir, "appsettings.json");
 if (File.Exists(sharedAppsettings))
     builder.Configuration.AddJsonFile(sharedAppsettings, optional: true, reloadOnChange: true);
 
 // --db command-line argument overrides config; fall back to DataPathService's resolved directory
+// (Personal: its own folder, which holds the databases too).
 var dataDir = builder.Configuration.GetValue<string>("db")
     ?? builder.Configuration.GetValue<string>("DataDirectory")
-    ?? new DataPathService(sharedSettingsDir).DataDirectory;
+    ?? (edition.IsPersonal ? sharedSettingsDir : new DataPathService(sharedSettingsDir).DataDirectory);
 
 if (string.IsNullOrWhiteSpace(dataDir))
 {
@@ -99,10 +103,12 @@ if (string.IsNullOrWhiteSpace(dataDir))
     return 1;
 }
 
-// The unified store (collection / inventory / sales) now lives in SQL Server for multi-user
-// concurrency; the per-game catalog DBs below stay on SQLite (read-mostly reference caches). The
-// connection string comes from ConnectionStrings:OmniCard, falling back to the local dev default.
-var connectionString = OmniCard.Web.Data.SqlServerDb.ConnectionString(builder.Configuration);
+// The store (collection / inventory / sales) and the per-game catalogs: SQL Server for Server (from
+// ConnectionStrings:OmniCard, falling back to the local dev default), SQLite files under {dataDir}/db
+// for Personal. StoreDb is the one place that knows which.
+var storeDb = new OmniCard.Web.Data.StoreDb(edition, builder.Configuration, dataDir);
+builder.Services.AddSingleton(storeDb);
+var storeOptions = storeDb.StoreOptions();
 
 var scansDir = Path.Combine(dataDir, "scans");
 
@@ -128,32 +134,20 @@ builder.Services.AddControllers(options =>
 builder.Services.AddHttpClient();
 builder.Services.AddOpenApi();
 
-// Everything is on SQL Server now — the unified store AND the six per-game catalog DBs (one DB per
-// game, e.g. OmniCard_Scryfall). The catalogs used to be SQLite files owned/refreshed by the desktop;
-// they now live in SQL Server so the web owns them end-to-end (CatalogController refreshes them and
-// the desktop can be retired). Catalog schemas are EnsureCreated at startup (they're disposable
-// reference caches — refresh wipes + reloads — so no migrations). One-time data copy from the old
-// SQLite files: OmniCard.DbMigrator.
-builder.Services.AddDbContextFactory<OmniCardDbContext>(options =>
-    Sdb.Configure(options, connectionString));
-builder.Services.AddDbContextFactory<ScryfallDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Scryfall")));
-builder.Services.AddDbContextFactory<OptcgDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Optcg")));
-builder.Services.AddDbContextFactory<RiftboundDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Riftbound")));
-builder.Services.AddDbContextFactory<PokemonDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Pokemon")));
-builder.Services.AddDbContextFactory<YugiohDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Yugioh")));
-builder.Services.AddDbContextFactory<FinalFantasyDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "FinalFantasy")));
-builder.Services.AddDbContextFactory<CyberpunkDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Cyberpunk")));
-builder.Services.AddDbContextFactory<LorcanaDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "Lorcana")));
-builder.Services.AddDbContextFactory<StarWarsUnlimitedDbContext>(options =>
-    Sdb.ConfigureCatalog(options, Sdb.CatalogConnectionString(builder.Configuration, "StarWarsUnlimited")));
+// The store and one catalog DB per game (SQL Server: OmniCard + OmniCard_<Game>; Personal:
+// {dataDir}/db/omnicard.db + catalog-<game>.db). Catalog schemas are EnsureCreated at startup (they're
+// disposable reference caches — refresh wipes + reloads — so no migrations). One-time data copy from the
+// old desktop SQLite files: OmniCard.DbMigrator.
+builder.Services.AddDbContextFactory<OmniCardDbContext>(storeDb.ConfigureStore);
+builder.Services.AddDbContextFactory<ScryfallDbContext>(storeDb.ConfigureCatalog<ScryfallDbContext>);
+builder.Services.AddDbContextFactory<OptcgDbContext>(storeDb.ConfigureCatalog<OptcgDbContext>);
+builder.Services.AddDbContextFactory<RiftboundDbContext>(storeDb.ConfigureCatalog<RiftboundDbContext>);
+builder.Services.AddDbContextFactory<PokemonDbContext>(storeDb.ConfigureCatalog<PokemonDbContext>);
+builder.Services.AddDbContextFactory<YugiohDbContext>(storeDb.ConfigureCatalog<YugiohDbContext>);
+builder.Services.AddDbContextFactory<FinalFantasyDbContext>(storeDb.ConfigureCatalog<FinalFantasyDbContext>);
+builder.Services.AddDbContextFactory<CyberpunkDbContext>(storeDb.ConfigureCatalog<CyberpunkDbContext>);
+builder.Services.AddDbContextFactory<LorcanaDbContext>(storeDb.ConfigureCatalog<LorcanaDbContext>);
+builder.Services.AddDbContextFactory<StarWarsUnlimitedDbContext>(storeDb.ConfigureCatalog<StarWarsUnlimitedDbContext>);
 
 // Infrastructure services needed by game services
 builder.Services.AddSingleton<IDataPathService>(new WebDataPathService(dataDir));
@@ -250,7 +244,7 @@ builder.Services.AddSingleton<IDecklistPrintExporter, DecklistPrintExporter>();
 // A single writable factory against inventory.db, injected only into the binder-edit services so the
 // read-only invariant holds everywhere else. Editing is gated by a passphrase (Binder:EditPassphrase)
 // held in the session.
-var writableFactory = new WritableOmniCardDbContextFactory(connectionString);
+var writableFactory = new WritableOmniCardDbContextFactory(storeOptions);
 builder.Services.AddSingleton(writableFactory);
 builder.Services.AddSingleton<IStorageContainerService>(_ => new StorageContainerService(writableFactory));
 // Binder section dividers (named bookmarks; BinderEditController divider/*, shown in the binder state).
@@ -413,6 +407,9 @@ builder.Services.AddSingleton(sp => new OmniCard.Web.Services.Search.SavedSearch
 builder.Services.AddSingleton(sp => new DashboardLayoutService(writableFactory, sp.GetRequiredService<TimeProvider>()));
 builder.Services.AddSingleton(_ =>
 {
+    // SQL widgets are T-SQL: Personal (SQLite) offers no SQL targets.
+    if (storeDb.IsSqlite)
+        return new DashboardSqlRunner([]);
     var dashboardConn = builder.Configuration.GetConnectionString("OmniCardDashboard");
     string Readable(string conn) => string.IsNullOrWhiteSpace(dashboardConn)
         ? conn
@@ -425,19 +422,12 @@ builder.Services.AddSingleton(_ =>
         var readable = Readable(conn);
         return new DashboardSqlTarget(key, label, () => new Microsoft.Data.SqlClient.SqlConnection(readable));
     }
-    (CardGame Game, string Suffix)[] catalogs =
-    [
-        (CardGame.Mtg, "Scryfall"), (CardGame.OnePiece, "Optcg"), (CardGame.Riftbound, "Riftbound"),
-        (CardGame.Pokemon, "Pokemon"), (CardGame.YuGiOh, "Yugioh"), (CardGame.FinalFantasy, "FinalFantasy"),
-        (CardGame.Cyberpunk, "Cyberpunk"), (CardGame.Lorcana, "Lorcana"),
-        (CardGame.StarWarsUnlimited, "StarWarsUnlimited"),
-    ];
     return new DashboardSqlRunner(
     [
-        Target(DashboardSqlRunner.MainDatabase, "OmniCard", connectionString),
-        .. catalogs.Select(c => Target(c.Game.ToString(),
+        Target(DashboardSqlRunner.MainDatabase, "OmniCard", storeDb.StoreConnectionString),
+        .. CatalogDatabases.All.Select(c => Target(c.Game.ToString(),
             OmniCard.Web.Api.Mapping.DtoMapping.GameDisplayName(c.Game),
-            Sdb.CatalogConnectionString(builder.Configuration, c.Suffix))),
+            storeDb.CatalogConnectionString(c.Suffix))),
     ]);
 });
 builder.Services.AddSingleton<DashboardDataService>();
@@ -508,8 +498,11 @@ var app = builder.Build();
 // Scryfall language) before any request reads CardLanguages — the settings service loads them.
 app.Services.GetRequiredService<ICatalogLanguageSettingsService>();
 
-// Apply any pending SQL Server migrations to the unified store on startup (creates the DB on first
-// run). The catalog SQLite DBs are unaffected.
+// Personal: create {dataDir}/db and put every SQLite file in write-ahead-log mode before first use.
+storeDb.PrepareFiles();
+
+// Apply any pending migrations to the store on startup (creates the DB on first run): SQL Server's from
+// OmniCard.Web/Migrations, SQLite's from OmniCard.Migrations.Sqlite.
 using (var scope = app.Services.CreateScope())
 {
     var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<OmniCardDbContext>>();
@@ -531,7 +524,7 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<IDeckTypeService>().EnsureSeeded();
 }
 
-// Ensure the per-game catalog SQL Server databases + schemas exist (one DB per game). EnsureCreated
+// Ensure the per-game catalog databases + schemas exist (one DB per game). EnsureCreated
 // creates the DB and tables on first run and is a no-op once they exist; catalogs are disposable
 // reference caches so they use EnsureCreated rather than migrations. Data is copied in from the old
 // SQLite files by OmniCard.DbMigrator, and refreshed in-place by CatalogController.
@@ -544,13 +537,7 @@ using (var scope = app.Services.CreateScope())
             using var ctx = scope.ServiceProvider.GetRequiredService<IDbContextFactory<TContext>>().CreateDbContext();
             ctx.Database.EnsureCreated();
             // EnsureCreated never alters an existing DB — add columns introduced since (e.g. Lang).
-            switch (ctx)
-            {
-                case ScryfallDbContext scryfall: scryfall.ApplySchemaUpgrades(); break;
-                case OptcgDbContext optcg: optcg.ApplySchemaUpgrades(); break;
-                case RiftboundDbContext riftbound: riftbound.ApplySchemaUpgrades(); break;
-                case TcgCsvDbContext tcgcsv: tcgcsv.ApplySchemaUpgrades(); break;
-            }
+            CatalogDatabases.ApplySchemaUpgrades(ctx);
         }
         catch (Exception ex)
         {

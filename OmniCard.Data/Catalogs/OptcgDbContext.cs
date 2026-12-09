@@ -12,6 +12,16 @@ public class OptcgDbContext : DbContext
 
     public OptcgDbContext(DbContextOptions<OptcgDbContext> options) : base(options) { }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        SqliteParity.OnConfiguring(optionsBuilder);
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Case-insensitive text + sortable prices on SQLite, as on SQL Server (see SqliteParity).
+        if (Database.IsSqlite())
+            SqliteParity.ConfigureConventions(configurationBuilder);
+    }
+
     // Identifies data sourced from api.poneglyph.one. A stored user_version below
     // this value means the DB still holds old-API data and must be wiped.
     public const int PoneglyphSchemaVersion = 1;

@@ -35,6 +35,7 @@ WORKDIR /src
 COPY Directory.Build.props ./
 COPY OmniCard.Shared/OmniCard.Shared.csproj OmniCard.Shared/
 COPY OmniCard.Data/OmniCard.Data.csproj OmniCard.Data/
+COPY OmniCard.Migrations.Sqlite/OmniCard.Migrations.Sqlite.csproj OmniCard.Migrations.Sqlite/
 COPY OmniCard.Imaging/OmniCard.Imaging.csproj OmniCard.Imaging/
 COPY OmniCard.CardMatching/OmniCard.CardMatching.csproj OmniCard.CardMatching/
 COPY OmniCard.Collection/OmniCard.Collection.csproj OmniCard.Collection/
