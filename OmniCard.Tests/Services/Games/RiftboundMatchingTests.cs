@@ -223,6 +223,97 @@ public class RiftboundMatchingTests : IDisposable
         Assert.Equal(100, match.Confidence);
     }
 
+    private void AddCards(params RiftboundCard[] cards)
+    {
+        using var ctx = _factory.CreateDbContext();
+        foreach (var c in cards)
+        {
+            c.SetName = c.SetId;
+            c.Rarity = "Common";
+            c.CardImageUri = "u";
+            ctx.Cards.Add(c);
+        }
+        ctx.SaveChanges();
+    }
+
+    [Theory]
+    [InlineData("UNL-T03", "UNL", "t03")]
+    [InlineData("UNL-T3", "UNL", "t03")]
+    public void ParsesOcrTokenNumber(string read, string set, string token)
+    {
+        Assert.True(RiftboundService.TryParseOcrTokenNumber(read, out var s, out var t));
+        Assert.Equal(set, s);
+        Assert.Equal(token, t);
+        Assert.False(RiftboundService.TryParseOcrTokenNumber("UNL-3", out _, out _));
+    }
+
+    [Fact]
+    public void Ocr_TokenRead_FindsTheToken_NotTheCardWithItsBareNumber()
+    {
+        // TCGCSV stores the Brush token battlefield ("UNL • T03", back T04) as UNL 3, the same number as a
+        // regular card; the printed "T03" picks the token by its Riftbound id.
+        AddCards(
+            new RiftboundCard { Id = "unl3", RiftboundId = "unl-003-219", SetId = "UNL", CollectorNumber = 3, Name = "Regular Three", ImageHash = 0 },
+            new RiftboundCard { Id = "brush", RiftboundId = "unl-t03-/ t04", SetId = "UNL", CollectorNumber = 3, Name = "Brush // Buff", CardType = "Battlefield", Supertype = "Token" });
+
+        var token = _svc.FindClosestMatch(0, ocrResult: new OcrMatchResult { CollectorNumber = "UNL-T03", CollectorNumberConfidence = 0.95 });
+        Assert.Equal("brush", token?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", _svc.LastMatchDiagnostics?.DecisionPhase);
+
+        var regular = _svc.FindClosestMatch(0, ocrResult: new OcrMatchResult { CollectorNumber = "UNL-3", CollectorNumberConfidence = 0.95 });
+        Assert.Equal("unl3", regular?.GameSpecificId);
+    }
+
+    [Fact]
+    public void Ocr_UnknownSetCode_SnapsToTheSetOneLetterOff()
+    {
+        AddCards(new RiftboundCard { Id = "market", RiftboundId = "rad-158-167", SetId = "RAD", CollectorNumber = 158, Name = "Black Market" });
+
+        var match = _svc.FindClosestMatch(0x1234UL, ocrResult: new OcrMatchResult { CollectorNumber = "RAO-158", CollectorNumberConfidence = 0.9 });
+
+        Assert.Equal("market", match?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", _svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public void Ocr_ReadNamingNothing_IsNotReportedAsAnOcrMatch()
+    {
+        // Noise read off a card held the wrong way round: the lookup falls through to the image, and the
+        // diagnostics say so, so the caller doesn't take the image match as the read's answer.
+        var match = _svc.FindClosestMatch(0x00FF00FF00FF00FFUL, ocrResult: new OcrMatchResult { CollectorNumber = "ET-41", CollectorNumberConfidence = 0.9 });
+
+        Assert.Equal("solo", match?.GameSpecificId);
+        Assert.NotEqual("OcrCollectorNumber", _svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public void LandscapeMatch_SearchesOnlyBattlefields_RankedBySummedDistanceOverTrims()
+    {
+        // The scan at three trims, each 2 bits off "steady" (in different bits).
+        IReadOnlyList<IReadOnlyList<ulong>> scan = [[0xFFFF0003UL, 0xFFFF000CUL, 0xFFFF0030UL]];
+        AddCards(
+            // A portrait card identical to one trim: never a candidate for a sideways scan.
+            new RiftboundCard { Id = "portrait", SetId = "UNL", CollectorNumber = 50, Name = "Unit", ImageHash = 0xFFFF0003UL },
+            // Exact at one trim (a chance near-hash), 4 bits off the others: summed 8.
+            new RiftboundCard { Id = "chance", SetId = "UNL", CollectorNumber = 210, Name = "Chance", Orientation = "landscape", ImageHash = 0xFFFF0003UL },
+            // 2 bits off every trim: summed 6.
+            new RiftboundCard { Id = "steady", SetId = "UNL", CollectorNumber = 211, Name = "Steady", Orientation = "landscape", ImageHash = 0xFFFF0000UL });
+
+        var match = _svc.FindClosestLandscapeMatch(scan);
+
+        Assert.Equal("steady", match?.GameSpecificId);
+        // Confidence comes from the best trim (2 bits off): (1 - 2/14) * 100.
+        Assert.Equal((1 - 2.0 / 14) * 100, match!.Confidence!.Value, 3);
+    }
+
+    [Fact]
+    public void LandscapeMatch_NothingClose_ReturnsNull()
+    {
+        AddCards(new RiftboundCard { Id = "bf", SetId = "UNL", CollectorNumber = 210, Name = "Far", Orientation = "landscape", ImageHash = 0UL });
+
+        Assert.Null(_svc.FindClosestLandscapeMatch([[0xFFFFFFFFFFFFFFFFUL]]));
+    }
+
     private class NullFactory : IHttpClientFactory
     { public HttpClient CreateClient(string name) => new(); }
     private class Factory(DbContextOptions<RiftboundDbContext> o) : IDbContextFactory<RiftboundDbContext>

@@ -413,7 +413,7 @@ The saved list belongs to this browser on this device only. It isn't kept in a p
 
 - **Magic: The Gathering — The List.** When a scanned card is a reprint from *The List*, OmniCard matches it to that cheaper printing and shows a **The List** chip. If it shows **The List?** instead, the reprint was detected but its printing wasn't found in the catalog, so the printing and price shown may be the more expensive original. Check it before adding.
 - **Yu-Gi-Oh! editions.** When the scan shows *1st Edition* or *Limited Edition* text, that edition appears as a chip in the detail panel for reference.
-- **Riftbound Battlefields.** Landscape Battlefield cards can be scanned sideways; OmniCard turns them the right way automatically.
+- **Riftbound Battlefields.** Landscape Battlefield cards can be scanned sideways, either way round; OmniCard turns them the right way automatically and reads the line in the bottom-left corner, for example *RAD • 158/167 • EN*. Token battlefields such as Brush print *UNL • T03* instead, and are found by that line. If the line can't be read, the Battlefield is found by its artwork, but a reprint with the same art (an Origins Battlefield and its promo) can't be told apart that way, so check the set.
 - **Language detection.** With **Card language** set to **Auto (detect)**, the printed language is read from Magic: The Gathering and Yu-Gi-Oh! cards.
 
 ## Tips and troubleshooting

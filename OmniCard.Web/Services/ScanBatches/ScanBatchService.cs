@@ -10,6 +10,15 @@ namespace OmniCard.Web.Services.ScanBatches;
 
 public enum ScanBatchErrorKind { NotFound, Conflict, Forbidden, BadRequest }
 
+/// <summary>Which cards <see cref="ScanBatchService.RematchBatch"/> matches again.</summary>
+public enum ScanBatchRematchScope
+{
+    /// <summary>Cards nobody has confirmed or corrected (and errors); the reviewer's work stays.</summary>
+    Unreviewed,
+    /// <summary>Every card; confirmations and corrections are dropped.</summary>
+    All,
+}
+
 /// <summary>A batch rule was broken; the controller maps <see cref="Kind"/> to an HTTP status.
 /// <see cref="ClaimedBy"/> names the current reviewer on claim conflicts.</summary>
 public sealed class ScanBatchException(ScanBatchErrorKind kind, string message, string? claimedBy = null)
@@ -283,6 +292,57 @@ public sealed class ScanBatchService(
                 .ExecuteUpdate(u => u
                     .SetProperty(b => b.Status, ScanBatchStatus.Matching)
                     .SetProperty(b => b.ReadyUtc, (DateTime?)null));
+    }
+
+    /// <summary>
+    /// Run a whole batch through matching again: after the matching has improved, a batch scanned
+    /// earlier picks up the better results without being scanned again. <see cref="ScanBatchRematchScope.Unreviewed"/>
+    /// re-queues the cards nobody has confirmed or corrected (errors included) and leaves the reviewer's
+    /// work alone; <see cref="ScanBatchRematchScope.All"/> re-queues every card and drops the corrections
+    /// and confirmations too. Works on a batch nobody is reviewing (it stays unclaimed) or on your own; a
+    /// batch someone else holds is theirs to change. Cards still waiting to be matched are left in the
+    /// queue. Returns how many cards were queued; a Ready batch goes back to Matching.
+    /// </summary>
+    public int RematchBatch(int id, int userId, ScanBatchRematchScope scope)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var batch = ctx.ScanBatches.AsNoTracking().FirstOrDefault(b => b.Id == id) ?? throw NotFound();
+        if (!batch.IsOpen)
+            throw new ScanBatchException(ScanBatchErrorKind.Conflict, "This batch is already closed.");
+        if (batch.Status is ScanBatchStatus.Uploading or ScanBatchStatus.Collecting or ScanBatchStatus.Starting)
+            throw new ScanBatchException(ScanBatchErrorKind.Conflict, "This batch hasn't finished coming in yet.");
+        if (batch.ClaimedByUserId is { } owner && owner != userId)
+            throw new ScanBatchException(ScanBatchErrorKind.Conflict,
+                $"This batch is being reviewed by {batch.ClaimedByName}.", batch.ClaimedByName);
+
+        var items = ctx.ScanBatchItems.Where(i => i.ScanBatchId == id && i.State == ScanBatchItemState.Open
+                                                  && i.Status != ScanBatchItemStatus.Pending);
+        if (scope == ScanBatchRematchScope.Unreviewed)
+            items = items.Where(i => !i.Verified && i.OverrideJson == null);
+        var count = scope == ScanBatchRematchScope.All
+            ? items.ExecuteUpdate(u => u
+                .SetProperty(i => i.Status, ScanBatchItemStatus.Pending)
+                .SetProperty(i => i.MatchJson, (string?)null)
+                .SetProperty(i => i.Error, (string?)null)
+                .SetProperty(i => i.Include, false)
+                .SetProperty(i => i.Verified, false)
+                .SetProperty(i => i.OverrideJson, (string?)null))
+            : items.ExecuteUpdate(u => u
+                .SetProperty(i => i.Status, ScanBatchItemStatus.Pending)
+                .SetProperty(i => i.MatchJson, (string?)null)
+                .SetProperty(i => i.Error, (string?)null)
+                .SetProperty(i => i.Include, false));
+        if (count > 0)
+        {
+            ctx.ScanBatches
+                .Where(b => b.Id == id && b.Status == ScanBatchStatus.Ready)
+                .ExecuteUpdate(u => u
+                    .SetProperty(b => b.Status, ScanBatchStatus.Matching)
+                    .SetProperty(b => b.ReadyUtc, (DateTime?)null));
+            logger.LogInformation("Queued {Count} card(s) of scan batch {Batch} to be matched again ({Scope})",
+                count, batch.Name, scope);
+        }
+        return count;
     }
 
     /// <summary>Write the listed items into <paramref name="containerId"/> from the server's saved copy.

@@ -57,8 +57,18 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
     // differently, so we pick a region by the scanned card's aspect ratio.
     internal static readonly (double X, double Y, double W, double H) RiftboundPortraitRegion =
         (0.02, 0.945, 0.40, 0.05);
-    internal static readonly (double X, double Y, double W, double H) RiftboundLandscapeRegion =
-        (0.02, 0.93, 0.30, 0.06);
+    // Landscape cards (Battlefields, turned upright) are read from several overlapping bands: the line sits
+    // at ~0.92 of the height on an fi-8170 scan fed sideways (the scanner bed's margin lifts it), lower on a
+    // full-bleed image. Each band is read raw and binarized and the parsed reads vote
+    // (see ReadRiftboundLandscape); a single band missed the line on ~95% of real sideways scans.
+    internal static readonly (double X, double Y, double W, double H)[] RiftboundLandscapeRegions =
+    [
+        (0.03, 0.910, 0.25, 0.050),
+        (0.03, 0.900, 0.25, 0.060),
+        (0.03, 0.915, 0.25, 0.045),
+        (0.03, 0.925, 0.25, 0.050),
+        (0.03, 0.940, 0.25, 0.050),
+    ];
 
     // Restrict OCR to characters that appear in a Riftbound collector line.
     private const string RiftboundWhitelist = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789•·./- ";
@@ -67,6 +77,11 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
     // matched only to anchor the pattern and is discarded.
     private static readonly System.Text.RegularExpressions.Regex RiftboundPattern =
         new(@"([A-Za-z]{2,4})\s*[•·.\-]{0,2}\s*(\d{1,3})\s*/\s*\d{1,3}",
+            System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    // A token prints no total: "{SET} • T{nn}" (e.g. "UNL • T03", the Brush token battlefield).
+    private static readonly System.Text.RegularExpressions.Regex RiftboundTokenPattern =
+        new(@"\b([A-Za-z]{2,4})\s*[•·.\-]{0,2}\s*T\s*([0-9O]{1,2})\b",
             System.Text.RegularExpressions.RegexOptions.Compiled);
 
     // MTG bottom-left corner (modern frame, 2015+): two small lines that read as
@@ -500,19 +515,75 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         return reads;
     }
 
-    // Extracts "{SET}-{collector}" from an OCR'd Riftbound collector line, or false if no match.
+    // Extracts "{SET}-{collector}" from an OCR'd Riftbound collector line, or false if no match. A token's
+    // line ("UNL • T03") comes out as "UNL-T03" (see RiftboundService.TryParseOcrCollectorNumber).
     internal static bool TryExtractRiftboundNumber(string ocrText, out string? formatted)
     {
         formatted = null;
         if (string.IsNullOrWhiteSpace(ocrText)) return false;
         var m = RiftboundPattern.Match(ocrText);
-        if (!m.Success) return false;
-        formatted = $"{m.Groups[1].Value.ToUpperInvariant()}-{m.Groups[2].Value}";
+        if (m.Success)
+        {
+            formatted = $"{m.Groups[1].Value.ToUpperInvariant()}-{m.Groups[2].Value}";
+            return true;
+        }
+        var t = RiftboundTokenPattern.Match(ocrText);
+        if (!t.Success) return false;
+        var tokenNumber = t.Groups[2].Value.Replace('O', '0').PadLeft(2, '0');
+        if (tokenNumber == "00") return false;   // tokens count from T01; "T00" is noise read upside down
+        formatted = $"{t.Groups[1].Value.ToUpperInvariant()}-T{tokenNumber}";
         return true;
     }
 
     public Task<(string? CollectorNumber, double Confidence)> DetectRiftboundCollectorNumberAsync(byte[] imageData)
         => Task.Run(() => DetectRiftboundCollectorNumber(imageData));
+
+    // Reported confidence of a landscape read: agreed on by several crops (strong enough to lift the set
+    // filter, see WebScanMatchingService.EffectiveFilter), or a lone / contested one.
+    private const double RiftboundAgreedConfidence = 0.95;
+    private const double RiftboundSingleConfidence = 0.9;
+
+    /// <summary>Reads a landscape (Battlefield, turned upright) card's collector line from
+    /// <see cref="RiftboundLandscapeRegions"/>, each band raw and binarized (the white-on-black text reads
+    /// better one way or the other card to card); the parsed reads vote. Also returns the raw reads, for
+    /// diagnostics and tests.</summary>
+    internal (string? CollectorNumber, double Confidence, List<string> Reads) ReadRiftboundLandscape(SKBitmap bitmap)
+    {
+        var reads = new List<string>();
+        var votes = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var band = 0; band < RiftboundLandscapeRegions.Length; band++)
+        {
+            // Two reads agreeing and nothing else read: done (the usual case, after one band). Nothing
+            // parsed after three bands: this isn't a Battlefield the right way up (a portrait card turned
+            // sideways while its line is hunted for), so don't spend the remaining passes.
+            if (votes.Count == 1 && votes.Values.First() >= 2) break;
+            if (band == 3 && votes.Count == 0) break;
+            var region = RiftboundLandscapeRegions[band];
+            var rect = ToPixelRect(region, bitmap.Width, bitmap.Height);
+            if (rect.Width < 10 || rect.Height < 5) continue;
+            var (raw, _) = OcrCroppedRegion(bitmap, rect, PageSegMode.SingleLine, RiftboundWhitelist);
+            using var crop = ImageOps.Crop(bitmap, rect);
+            using var binary = BinarizeOtsu(crop, CollectorBinarizeTargetWidth);
+            var (bin, _) = RunOcr(binary, PageSegMode.SingleLine, RiftboundWhitelist);
+            foreach (var text in (string[])[raw, bin])
+            {
+                reads.Add(text);
+                if (TryExtractRiftboundNumber(text, out var formatted))
+                    votes[formatted!] = votes.GetValueOrDefault(formatted!) + 1;
+            }
+        }
+        if (votes.Count == 0) return (null, 0, reads);
+        var ranked = votes.OrderByDescending(v => v.Value).ToList();
+        var agreed = ranked[0].Value >= 2 && (ranked.Count == 1 || ranked[0].Value >= 2 * ranked[1].Value);
+        return (ranked[0].Key, agreed ? RiftboundAgreedConfidence : RiftboundSingleConfidence, reads);
+    }
+
+    /// <summary>Landscape read of an encoded image, for diagnostics and tests.</summary>
+    internal (string? CollectorNumber, double Confidence, List<string> Reads) ReadRiftboundLandscape(byte[] imageData)
+    {
+        using var bitmap = ImageOps.Decode(imageData);
+        return ReadRiftboundLandscape(bitmap);
+    }
 
     private (string? CollectorNumber, double Confidence) DetectRiftboundCollectorNumber(byte[] imageData)
     {
@@ -521,7 +592,15 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         {
             using var bitmap = ImageOps.Decode(imageData);
             // Landscape cards (Battlefields) are wider than tall; portrait cards ~0.72 ratio.
-            var region = bitmap.Width > bitmap.Height ? RiftboundLandscapeRegion : RiftboundPortraitRegion;
+            if (bitmap.Width > bitmap.Height)
+            {
+                var (number, conf, reads) = ReadRiftboundLandscape(bitmap);
+                if (number is not null)
+                    _logger.LogInformation("Riftbound landscape collector detected: {Number} (conf {Conf:F2}, reads: {Reads})",
+                        number, conf, string.Join(" | ", reads));
+                return (number, conf);
+            }
+            var region = RiftboundPortraitRegion;
             var rect = ToPixelRect(region, bitmap.Width, bitmap.Height);
             if (rect.Width < 10 || rect.Height < 5) return (null, 0);
 

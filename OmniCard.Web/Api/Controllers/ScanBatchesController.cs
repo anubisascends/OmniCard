@@ -163,6 +163,14 @@ public sealed class ScanBatchesController(
     public IActionResult Rematch(int id, [FromBody] ScanBatchItemIdsRequest request) =>
         RunVoid(() => batches.Rematch(id, UserId ?? 0, request.ItemIds, request.Scanner));
 
+    /// <summary>Match the whole batch again with the current matching (after it has improved). Allowed on a
+    /// batch nobody is reviewing, which stays unclaimed, or on your own.</summary>
+    [HttpPost("{id:int}/rematch")]
+    [RequirePermission(Permissions.ScanView)]
+    public ActionResult<ScanBatchRematchResultDto> RematchBatch(int id, [FromBody] ScanBatchRematchRequest? request) =>
+        Run(() => new ScanBatchRematchResultDto(batches.RematchBatch(id, UserId ?? 0,
+            request?.All == true ? ScanBatchRematchScope.All : ScanBatchRematchScope.Unreviewed)));
+
     [HttpPost("{id:int}/commit")]
     [RequirePermission(Permissions.ScanCommit)]
     [RequireSiteAccess(SiteAccessLevel.Write, Location = "ContainerId")]
