@@ -1458,6 +1458,9 @@ public sealed record CatalogScheduleResponse(
     string TimeZone,
     bool CanEdit);
 
+/// <summary>One game's catalog: <see cref="SetCount"/> 0 = no card data downloaded yet.</summary>
+public sealed record CatalogGameSummaryDto(string Game, string DisplayName, int SetCount);
+
 public sealed record CatalogStatusDto(CatalogJobDto? Running, IReadOnlyList<CatalogJobDto> Recent);
 
 public sealed record CatalogRefreshRequest
@@ -2154,8 +2157,11 @@ public sealed record ScannerProfileSaveRequest(
 /// Current authentication state for the SPA. <see cref="AuthRequired"/> is always true now (the app
 /// uses per-user accounts) but is kept so older clients that branch on it keep working. When
 /// <see cref="Authenticated"/>, <see cref="Username"/>/<see cref="IsAdmin"/> describe the signed-in user.
+/// <see cref="Edition"/> is <c>Server</c> or <c>Personal</c> (one user, no sign-in: <see cref="AuthRequired"/>
+/// false; the permissions leave out the features Personal doesn't offer).
 /// </summary>
-public sealed record AuthStatusDto(bool AuthRequired, bool Authenticated, string? Username = null, bool IsAdmin = false, IReadOnlyList<string>? Permissions = null);
+public sealed record AuthStatusDto(bool AuthRequired, bool Authenticated, string? Username = null, bool IsAdmin = false,
+    IReadOnlyList<string>? Permissions = null, string Edition = "Server");
 
 /// <summary>Password sign-in. <see cref="Username"/> accepts the username or the account's email.</summary>
 public sealed record LoginRequest
@@ -3166,3 +3172,10 @@ public sealed record DashboardSqlSchemaDto(List<DashboardSqlTableDto> Tables);
 public sealed record DashboardSqlTableDto(string Name, List<DashboardSqlColumnDto> Columns);
 
 public sealed record DashboardSqlColumnDto(string Name, string Type);
+
+/// <summary>One OmniCard Personal backup (Settings ▸ Backup). <see cref="Kind"/>: <c>Manual</c>, <c>Daily</c>
+/// or <c>Safety</c> (taken before a database update or a restore).</summary>
+public sealed record BackupDto(string Name, DateTime CreatedUtc, long SizeBytes, string Kind);
+
+/// <summary>Settings ▸ Backup: the backups, newest first, and when the next daily one is due.</summary>
+public sealed record BackupListDto(IReadOnlyList<BackupDto> Backups, DateTime? LastDailyUtc, string Folder);

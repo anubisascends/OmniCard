@@ -80,6 +80,13 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         return await db.Users.AsNoTracking().OrderBy(u => u.Id).ToListAsync();
     }
 
+    /// <summary>The built-in system account (the seeded Admin) — OmniCard Personal's owner.</summary>
+    public async Task<User?> FindSystemUserAsync()
+    {
+        using var db = factory.CreateDbContext();
+        return await db.Users.AsNoTracking().Where(u => u.IsSystem).OrderBy(u => u.Id).FirstOrDefaultAsync();
+    }
+
     public async Task<User?> FindByIdAsync(int id)
     {
         using var db = factory.CreateDbContext();

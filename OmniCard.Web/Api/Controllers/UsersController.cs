@@ -13,6 +13,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// "require password reset" issue a one-time setup key the user redeems at sign-in. Self-service password
 /// change lives on <see cref="AuthController"/> so any signed-in user can reach it.
 /// </summary>
+[ServerEditionOnly]
 [ApiAuth(RequireAdmin = true)]
 public sealed class UsersController(UserService users, PermissionService permissions,
     SiteAccessService siteAccess, SiteService sites, SavedViewService savedViews) : ApiControllerBase

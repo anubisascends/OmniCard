@@ -370,7 +370,18 @@ builder.Services.AddSingleton(sp => new UserPreferenceService(writableFactory, s
 // Resolves + caches each user's effective permission set from live DB state (singleton so the cache
 // is shared). RequirePermissionAttribute reads it per request; user/role edits invalidate it, so
 // permission changes apply immediately without a re-login.
-builder.Services.AddSingleton(new PermissionService(writableFactory));
+// Personal leaves out the permissions of the features it doesn't offer (kiosk, intake, SQL widgets).
+builder.Services.AddSingleton(new PermissionService(writableFactory, edition.IsPersonal ? edition.Offers : null));
+// Personal: no sign-in — requests from the owner's browser on this PC are signed in as the owner. Its data
+// is backed up to {dataDir}/backups: daily, before a database update, and on request (Settings ▸ Backup).
+if (edition.IsPersonal)
+{
+    builder.Services.AddSingleton<PersonalEditionMiddleware>();
+    builder.Services.AddSingleton(sp => new OmniCard.Web.Services.Backup.PersonalBackupService(storeDb, dataDir,
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<OmniCard.Web.Services.Backup.PersonalBackupService>>()));
+    builder.Services.AddHostedService<OmniCard.Web.Services.Backup.PersonalBackupHostedService>();
+}
 // Sites (major physical locations holding many storage locations): per-user site visibility, cached
 // like permissions and invalidated on any site/grant/user/role edit. RequestSiteAccess is the
 // per-request view the controllers + [RequireSiteAccess] consult; SiteService is the admin CRUD.
@@ -494,6 +505,11 @@ builder.Services.AddSession(options =>
 
 var app = builder.Build();
 
+// Personal: restore a backup (--restore <zip>, or one picked in Settings ▸ Backup, which restarts the app)
+// before anything reads a settings file or opens a database.
+var personalBackups = edition.IsPersonal ? app.Services.GetRequiredService<OmniCard.Web.Services.Backup.PersonalBackupService>() : null;
+var restoredBackup = personalBackups?.RestoreIfRequested(builder.Configuration.GetValue<string>("restore"));
+
 // Register card languages a catalog source was found to serve beyond the built-in list (e.g. a new
 // Scryfall language) before any request reads CardLanguages — the settings service loads them.
 app.Services.GetRequiredService<ICatalogLanguageSettingsService>();
@@ -507,6 +523,9 @@ using (var scope = app.Services.CreateScope())
 {
     var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<OmniCardDbContext>>();
     using var db = factory.CreateDbContext();
+    // Personal: back the data up before a new version changes the database.
+    if (personalBackups is not null && db.Database.GetAppliedMigrations().Any() && db.Database.GetPendingMigrations().Any())
+        personalBackups.Create(OmniCard.Web.Services.Backup.BackupKind.Safety);
     db.Database.Migrate();
 }
 
@@ -555,6 +574,14 @@ using (var scope = app.Services.CreateScope())
     EnsureCatalog<StarWarsUnlimitedDbContext>();
 }
 
+// Personal: a restored backup's match corrections go back into the catalogs, now that they exist.
+if (personalBackups is not null)
+{
+    var corrections = personalBackups.ApplyRestoredCorrections();
+    if (restoredBackup is not null)
+        app.Logger.LogWarning("Restored backup {Backup}; {Corrections} match correction(s) merged.", restoredBackup, corrections);
+}
+
 // One-time rewrite of MTG Product.CardType to the full catalog type line, so t:vampire/t:legendary
 // (which need the subtypes/supertypes the old collapsed bucket dropped) match owned cards. Guarded by a
 // MigrationState marker and no-ops until the Scryfall catalog has data — so it runs after the catalog
@@ -588,6 +615,12 @@ using (var scope = app.Services.CreateScope())
         app.Logger.LogWarning(ex, "Failed to apply pending trades at startup.");
     }
 }
+
+// Personal: refuse anything that isn't the owner's browser on this PC before serving a single byte (see
+// PersonalEditionMiddleware); after authentication below, sign the request in as the owner.
+PersonalEditionMiddleware? personal = edition.IsPersonal ? app.Services.GetRequiredService<PersonalEditionMiddleware>() : null;
+if (personal is not null)
+    app.Use((context, next) => personal.Guard(context, () => next(context)));
 
 // Long-lived streams (SignalR, MCP's streamable HTTP) stay uncompressed so their messages aren't held
 // in a compression buffer.
@@ -631,6 +664,8 @@ app.UseStaticFiles(new StaticFileOptions
 }
 app.UseSession();
 app.UseAuthentication();
+if (personal is not null)
+    app.Use((context, next) => personal.SignIn(context, () => next(context)));
 app.UseAuthorization();
 
 // Serve scan images from the data directory
@@ -725,4 +760,5 @@ app.Lifetime.ApplicationStarted.Register(() => _ = Task.Run(async () =>
 }));
 
 app.Run();
-return 0;
+// Personal stops itself with PersonalBackupService.RestartExitCode to restore a backup.
+return Environment.ExitCode;

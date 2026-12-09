@@ -36,6 +36,15 @@ public sealed class RequirePermissionAttribute(params string[] anyOf) : Attribut
             return;
         }
 
+        // A feature this edition doesn't have (OmniCard Personal: kiosk, intake, SQL widgets) isn't there
+        // at all, rather than forbidden.
+        var edition = context.HttpContext.RequestServices.GetService<OmniCard.Web.Data.AppEdition>();
+        if (edition is not null && !AnyOf.Any(edition.Offers))
+        {
+            context.Result = new NotFoundObjectResult(new { error = "Not available in this edition." });
+            return;
+        }
+
         var permissions = context.HttpContext.RequestServices.GetRequiredService<PermissionService>();
         foreach (var permission in AnyOf)
             if (await permissions.HasPermissionAsync(userId.Value, permission))

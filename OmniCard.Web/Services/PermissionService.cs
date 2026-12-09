@@ -16,8 +16,11 @@ namespace OmniCard.Web.Services;
 /// <para>Results are cached per user id and invalidated on any change: <see cref="Invalidate"/> after
 /// a user edit, <see cref="InvalidateAll"/> after a role edit (roles are shared, so a role change can
 /// affect many users; role edits are rare admin actions, so clearing the whole cache is cheap enough).</para>
+///
+/// <para><paramref name="offered"/> drops the permissions of features the running edition doesn't have
+/// (OmniCard Personal: <see cref="Data.AppEdition.ServerOnlyPermissions"/>), for admins too.</para>
 /// </summary>
-public sealed class PermissionService(IDbContextFactory<OmniCardDbContext> factory)
+public sealed class PermissionService(IDbContextFactory<OmniCardDbContext> factory, Func<string, bool>? offered = null)
 {
     private readonly ConcurrentDictionary<int, IReadOnlySet<string>> _cache = new();
 
@@ -27,6 +30,8 @@ public sealed class PermissionService(IDbContextFactory<OmniCardDbContext> facto
         if (_cache.TryGetValue(userId, out var cached))
             return cached;
         var resolved = await ResolveAsync(userId);
+        if (offered is not null && resolved.Any(p => !offered(p)))
+            resolved = resolved.Where(offered).ToHashSet(StringComparer.Ordinal);
         _cache[userId] = resolved;
         return resolved;
     }

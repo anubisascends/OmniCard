@@ -47,6 +47,7 @@ import { api } from '../api/client';
 import { useGame } from '../context/GameContext';
 import { useSite } from '../context/SiteContext';
 import { usePermissions } from '../context/usePermissions';
+import { useEdition } from '../context/useEdition';
 import { SelectField } from './SelectField';
 
 const DRAWER_WIDTH = 200;
@@ -102,6 +103,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const gamesQuery = useQuery({ queryKey: ['games'], queryFn: api.games });
   const authQuery = useQuery({ queryKey: ['auth-status'], queryFn: api.authStatus });
   const { canAny, isAdmin } = usePermissions();
+  const { isPersonal } = useEdition();
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
   const isPhone = useMediaQuery(theme.breakpoints.down('sm'));
@@ -240,52 +242,57 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </SelectField>
 
-          <IconButton
-            color="inherit"
-            aria-label={t('nav.account')}
-            onClick={(e) => setAccountAnchor(e.currentTarget)}
-            sx={{ ml: 0.5 }}
-          >
-            <AccountCircleIcon />
-          </IconButton>
-          <Menu
-            anchorEl={accountAnchor}
-            open={Boolean(accountAnchor)}
-            onClose={() => setAccountAnchor(null)}
-          >
-            {username && (
-              <MenuItem disabled sx={{ opacity: '1 !important' }}>
-                <Typography variant="body2" color="text.secondary">
-                  {t('nav.signedInAs')} <strong>{username}</strong>
-                </Typography>
-              </MenuItem>
-            )}
-            {username && <Divider />}
-            <MenuItem component={RouterLink} to="/account" onClick={() => setAccountAnchor(null)}>
-              <ListItemIcon>
-                <ManageAccountsIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>{t('nav.myAccount')}</ListItemText>
-            </MenuItem>
-            {isAdmin && (
-              <MenuItem
-                component={RouterLink}
-                to="/settings?tab=users"
-                onClick={() => setAccountAnchor(null)}
+          {/* Personal has one user and no sign-in: no account menu. */}
+          {!isPersonal && (
+            <>
+              <IconButton
+                color="inherit"
+                aria-label={t('nav.account')}
+                onClick={(e) => setAccountAnchor(e.currentTarget)}
+                sx={{ ml: 0.5 }}
               >
-                <ListItemIcon>
-                  <AdminPanelSettingsIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText>{t('nav.manageUsers')}</ListItemText>
-              </MenuItem>
-            )}
-            <MenuItem disabled={logout.isPending} onClick={() => logout.mutate()}>
-              <ListItemIcon>
-                <LogoutIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>{t('nav.signOut')}</ListItemText>
-            </MenuItem>
-          </Menu>
+                <AccountCircleIcon />
+              </IconButton>
+              <Menu
+                anchorEl={accountAnchor}
+                open={Boolean(accountAnchor)}
+                onClose={() => setAccountAnchor(null)}
+              >
+                {username && (
+                  <MenuItem disabled sx={{ opacity: '1 !important' }}>
+                    <Typography variant="body2" color="text.secondary">
+                      {t('nav.signedInAs')} <strong>{username}</strong>
+                    </Typography>
+                  </MenuItem>
+                )}
+                {username && <Divider />}
+                <MenuItem component={RouterLink} to="/account" onClick={() => setAccountAnchor(null)}>
+                  <ListItemIcon>
+                    <ManageAccountsIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>{t('nav.myAccount')}</ListItemText>
+                </MenuItem>
+                {isAdmin && (
+                  <MenuItem
+                    component={RouterLink}
+                    to="/settings?tab=users"
+                    onClick={() => setAccountAnchor(null)}
+                  >
+                    <ListItemIcon>
+                      <AdminPanelSettingsIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>{t('nav.manageUsers')}</ListItemText>
+                  </MenuItem>
+                )}
+                <MenuItem disabled={logout.isPending} onClick={() => logout.mutate()}>
+                  <ListItemIcon>
+                    <LogoutIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>{t('nav.signOut')}</ListItemText>
+                </MenuItem>
+              </Menu>
+            </>
+          )}
         </Toolbar>
       </AppBar>
 

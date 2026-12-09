@@ -39,8 +39,8 @@ public static class AppAuthGate
         return int.TryParse(raw, out var id) ? id : null;
     }
 
-    /// <summary>Issue the auth cookie for <paramref name="user"/>. Persistent when <paramref name="rememberMe"/>.</summary>
-    public static Task SignInAsync(HttpContext ctx, User user, bool rememberMe)
+    /// <summary>The identity the app carries for <paramref name="user"/> (id, name, admin flag).</summary>
+    public static ClaimsPrincipal CreatePrincipal(User user)
     {
         var claims = new List<Claim>
         {
@@ -48,7 +48,13 @@ public static class AppAuthGate
             new(ClaimTypes.Name, user.Username),
             new(IsAdminClaim, (user.IsAdmin || user.IsSystem) ? "true" : "false"),
         };
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme));
+        return new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme));
+    }
+
+    /// <summary>Issue the auth cookie for <paramref name="user"/>. Persistent when <paramref name="rememberMe"/>.</summary>
+    public static Task SignInAsync(HttpContext ctx, User user, bool rememberMe)
+    {
+        var principal = CreatePrincipal(user);
         var props = new AuthenticationProperties
         {
             IsPersistent = rememberMe,

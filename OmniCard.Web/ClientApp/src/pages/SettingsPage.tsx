@@ -56,6 +56,8 @@ import { SetCodesCard } from '../components/settings/SetCodesCard';
 import { EbayConnectDialog } from '../components/settings/EbayConnectDialog';
 import { PermissionChecklist } from '../components/settings/PermissionChecklist';
 import { usePermissions } from '../context/usePermissions';
+import { useEdition } from '../context/useEdition';
+import { BackupCard } from '../components/settings/BackupCard';
 import { currencySymbol } from '../lib/scanBadges';
 import { generateSetupKey, isValidSetupKey, SETUP_KEY_MAX, SETUP_KEY_MIN } from '../lib/setupKeys';
 import { ENGLISH, languageName } from '../lib/cardLanguages';
@@ -1807,7 +1809,8 @@ function ReceiptSettingsCard() {
 
 // `show` decides tab visibility from the signed-in user's access. The Administration hub itself is
 // always reachable so everyone can read Components; your own email/password live on the Account page.
-type TabGate = { isAdmin: boolean; can: (perm: string) => boolean };
+// OmniCard Personal has one user and one site, and no kiosk or intake: those tabs are Server-only.
+type TabGate = { isAdmin: boolean; isPersonal: boolean; can: (perm: string) => boolean };
 const TABS: {
   key: string;
   labelKey: string;
@@ -1860,11 +1863,12 @@ const TABS: {
     ),
     show: (g) => g.can('ebay.view'),
   },
-  { key: 'roles', labelKey: 'settings.tabs.roles', render: () => <RolesCard />, show: (g) => g.isAdmin },
-  { key: 'sites', labelKey: 'settings.tabs.sites', render: () => <SitesCard />, show: (g) => g.isAdmin },
-  { key: 'kiosk', labelKey: 'settings.tabs.kiosk', render: () => <KioskSettingsCard />, show: (g) => g.isAdmin },
-  { key: 'intake', labelKey: 'settings.tabs.intake', render: () => <IntakeSettingsCard />, show: (g) => g.isAdmin },
-  { key: 'users', labelKey: 'settings.tabs.users', render: () => <ManageUsersCard />, show: (g) => g.isAdmin },
+  { key: 'roles', labelKey: 'settings.tabs.roles', render: () => <RolesCard />, show: (g) => g.isAdmin && !g.isPersonal },
+  { key: 'sites', labelKey: 'settings.tabs.sites', render: () => <SitesCard />, show: (g) => g.isAdmin && !g.isPersonal },
+  { key: 'kiosk', labelKey: 'settings.tabs.kiosk', render: () => <KioskSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
+  { key: 'intake', labelKey: 'settings.tabs.intake', render: () => <IntakeSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
+  { key: 'users', labelKey: 'settings.tabs.users', render: () => <ManageUsersCard />, show: (g) => g.isAdmin && !g.isPersonal },
+  { key: 'backup', labelKey: 'settings.tabs.backup', render: () => <BackupCard />, show: (g) => g.isPersonal },
   { key: 'reset', labelKey: 'settings.tabs.reset', render: () => <ResetCollectionCard />, show: (g) => g.isAdmin },
   { key: 'components', labelKey: 'settings.tabs.components', render: () => <ComponentsCard />, show: () => true },
 ];
@@ -1872,9 +1876,10 @@ const TABS: {
 export function SettingsPage() {
   const { t } = useTranslation();
   const { isAdmin, can } = usePermissions();
+  const { isPersonal } = useEdition();
   const [params, setParams] = useSearchParams();
   const requested = params.get('tab');
-  const tabs = TABS.filter((tab) => tab.show({ isAdmin, can }));
+  const tabs = TABS.filter((tab) => tab.show({ isAdmin, isPersonal, can }));
   const active = Math.max(
     0,
     tabs.findIndex((tab) => tab.key === requested),

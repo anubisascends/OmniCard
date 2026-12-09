@@ -131,7 +131,44 @@ index is relied on without a service check.
   what breaks. *Done by hand (above); an automated host-level smoke test moves to Phase 2 with the
   auto sign-in it needs.*
 
-### Phase 2: Personal behaviour
+### Phase 2: Personal behaviour (built 2026-12-09, branch `feat/personal-edition`)
+
+**Built:**
+- `PersonalEditionMiddleware`: `Guard` (before static files) refuses a non-loopback peer, a non-loopback
+  `Host` (DNS rebinding), a foreign `Origin` (own origin, `Personal:AllowedOrigins`, Vite's
+  `http://localhost:5173` in Development) and cross-site/same-site writes by `Sec-Fetch-Site`; `SignIn`
+  (after `UseAuthentication`) sets the seeded system Admin as `context.User` per request. No cookie is
+  issued, so there is no session to steal.
+- Edition gating: `AppEdition.ServerOnlyPermissions` (dashboard.sql, kiosk, intake, store credit) are
+  dropped from everyone's effective set by `PermissionService` (admins too); `RequirePermission` 404s an
+  endpoint whose permissions the edition doesn't offer; `[ServerEditionOnly]` (authorization filter,
+  first in line) on Users, Roles, Kiosk*, Intake and the Sites admin actions (`GET /api/sites` stays).
+  `AuthStatusDto.Edition`; SPA `useEdition()`, `usePermissions` no longer treats admin as all-powerful in
+  Personal, the account menu is hidden, Settings hides Roles/Sites/Kiosk/Intake/Users.
+- Backups: `PersonalBackupService` (zip = `VACUUM INTO` store snapshot + per-game corrections JSON +
+  settings files + `branding/` + manifest; Manual kept, Daily/Safety keep 14), `PersonalBackupHostedService`
+  (daily), a Safety backup before pending migrations, restore at startup (`--restore <zip>` or
+  `restore-pending.json` from `POST /api/backups/{name}/restore`, which stops the app with exit code 75 for
+  the Phase 3 launcher to restart). `BackupsController` (`[PersonalEditionOnly]`, admin) + Settings ▸ Backup
+  (`BackupCard`: list, back up now, download, delete, add a file, restore + reload when back).
+- First run: `GET /api/catalog/summary` (sets per game); `PersonalWelcome` (in `App`) shows while every
+  game has 0 sets and preference `personal.welcome` isn't done: pick games, "keep up to date" (daily
+  06:00, all days), saves the catalog schedule and runs it now; progress from `catalog-status`.
+- Help topic `omnicard-personal` (Getting started group).
+- Tests: `PersonalEditionHostTests` (real host via `WebApplicationFactory`), `PersonalEditionMiddlewareTests`,
+  `PersonalBackupServiceTests`; fast suite 3207/3207.
+
+**Verified live** (empty folder, `--edition personal`): status reports Personal + authenticated, server-only
+routes 404, a foreign Origin 403s, the welcome's schedule-and-run downloaded Cyberpunk (2 jobs, 0 failed),
+backup → add a location → restore: the app exited 75, the restart restored it (location gone, Safety
+backup made, catalog kept).
+
+**Not done / changed from the plan:** settings come from `{dataDir}/appsettings.json` (as Server's do from
+its own folder) rather than a `personal.json`; the owner keeps the seeded "Admin" name; `/account` is no
+longer linked but still reachable by URL (harmless: there is no sign-in); "Import a CSV" next step not
+added to the welcome. Tray backup/restore items arrive with the launcher (Phase 3).
+
+**Original plan:**
 
 - **Auto sign-in:** middleware that, in Personal, signs an unauthenticated **loopback** request in as the
   owner (the seeded Admin, renamed "Owner") with the normal cookie, so every `[ApiAuth]` check works
@@ -250,7 +287,7 @@ Help topic "Move to OmniCard Server" on both editions; README ▸ "Upgrading fro
 - A new data-directory settings file must be registered in `DataDirectoryFiles` with its transfer rule.
 - A new entity that stores a user id must be in the import's user re-pointing list.
 - A new feature that only makes sense with several users/sites is marked `[ServerEditionOnly]` and
-  hidden through `useEdition()`.
+  hidden through `useEdition()` (added to CLAUDE.md with Phase 2).
 
 ## Answered (2026-12-09)
 

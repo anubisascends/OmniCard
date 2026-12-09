@@ -1,3 +1,4 @@
+using OmniCard.Web.Api.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using OmniCard.Api.Contracts;
@@ -14,6 +15,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// <c>enroll</c> and <c>unenroll</c> are reachable without it; everything else needs an enrolled,
 /// unrevoked device and acts only on that device's own customer session.
 /// </summary>
+[ServerEditionOnly]
 [ApiController]
 [Route("api/kiosk")]
 public sealed class KioskController(KioskService kiosk, IKioskSettingsService settings, UserService users, BuyListService buyList) : ControllerBase

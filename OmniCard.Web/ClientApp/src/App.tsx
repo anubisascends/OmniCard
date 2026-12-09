@@ -4,6 +4,7 @@ import { LinearProgress } from '@mui/material';
 import { useTranslation } from 'react-i18next';
 import { AppShell } from './components/AppShell';
 import { RequirePermission } from './components/RequirePermission';
+import { PersonalWelcome } from './components/PersonalWelcome';
 import { DashboardPage } from './pages/DashboardPage';
 import { CollectionPage } from './pages/CollectionPage';
 import { LocationsPage } from './pages/LocationsPage';
@@ -35,6 +36,8 @@ export function App() {
   const { t } = useTranslation();
   return (
     <AppShell>
+      {/* OmniCard Personal's first run: offers to download card data while there is none. */}
+      <PersonalWelcome />
       <Routes>
         <Route path="/" element={<RequirePermission anyOf={['dashboard.view']}><DashboardPage /></RequirePermission>} />
         <Route path="/scan" element={<RequirePermission anyOf={['scan.view']}><ScanPage /></RequirePermission>} />

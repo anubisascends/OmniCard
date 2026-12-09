@@ -695,8 +695,11 @@ export interface AuthStatusDto {
   authenticated: boolean;
   username?: string | null;
   isAdmin?: boolean;
-  /** Effective permission keys for the signed-in user (admins hold every key). */
+  /** Effective permission keys for the signed-in user (admins hold every key, except in Personal, where
+   *  the features it doesn't offer are left out). */
   permissions?: string[] | null;
+  /** `Server` (SQL Server, many users) or `Personal` (one user on one PC, no sign-in). */
+  edition?: 'Server' | 'Personal';
 }
 
 export interface UserDto {
@@ -2640,4 +2643,25 @@ export interface StoreCreditEntryDto {
 export interface StoreCreditDto {
   balance: number;
   entries: StoreCreditEntryDto[];
+}
+
+/** One game's catalog: `setCount` 0 = no card data downloaded yet. */
+export interface CatalogGameSummaryDto {
+  game: string;
+  displayName: string;
+  setCount: number;
+}
+
+/** One OmniCard Personal backup. `kind`: Manual, Daily, or Safety (before a database update or a restore). */
+export interface BackupDto {
+  name: string;
+  createdUtc: string;
+  sizeBytes: number;
+  kind: 'Manual' | 'Daily' | 'Safety';
+}
+
+export interface BackupListDto {
+  backups: BackupDto[];
+  lastDailyUtc?: string | null;
+  folder: string;
 }

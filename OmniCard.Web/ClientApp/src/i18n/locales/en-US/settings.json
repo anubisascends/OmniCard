@@ -18,7 +18,8 @@
       "reset": "Reset Collection",
       "components": "Components",
       "kiosk": "Kiosk",
-      "intake": "Intake"
+      "intake": "Intake",
+      "backup": "Backup"
     },
     "roles": {
       "title": "Roles",
@@ -510,6 +511,51 @@
       "failed": "The reset failed. Nothing was changed.",
       "previewFailed": "Couldn't load the reset preview.",
       "nothingToRemove": "There's nothing to remove: the collection is already empty."
+    },
+    "backup": {
+      "title": "Backups",
+      "description": "OmniCard Personal backs up your collection once a day and before every update or restore, keeping the last 14 of each. Backups you make with \"Back up now\" are kept until you delete them. Card catalogs aren't backed up: they download again. Copy a backup somewhere safe (another drive or cloud storage) so you still have it if this PC fails.",
+      "folder": "Folder: {{folder}}",
+      "lastDaily": "Last daily backup: {{when}}",
+      "noDailyYet": "No daily backup yet",
+      "backUpNow": "Back up now",
+      "upload": "Add a backup file…",
+      "created": "Backed up to {{name}}.",
+      "uploaded": "Added {{name}}. Restore it from the list.",
+      "none": "No backups yet.",
+      "colCreated": "Made",
+      "colKind": "Kind",
+      "colSize": "Size",
+      "download": "Download",
+      "restore": "Restore",
+      "kind": {
+        "Manual": "Manual",
+        "Daily": "Daily",
+        "Safety": "Safety"
+      },
+      "kindHint": {
+        "Manual": "Made with Back up now; kept until you delete it.",
+        "Daily": "Made automatically once a day; the last 14 are kept.",
+        "Safety": "Made automatically before an update or a restore; the last 14 are kept."
+      },
+      "restoreTitle": "Restore this backup?",
+      "restoreConfirm": "Your collection goes back to how it was on {{when}}. Anything changed since then is lost, though OmniCard first backs up how things are now. OmniCard closes and starts again to restore it.",
+      "restoreAndRestart": "Restore and restart",
+      "restarting": "OmniCard is restoring the backup and starting again. This page reloads when it's back. If it doesn't come back on its own, start OmniCard Personal again.",
+      "deleteTitle": "Delete this backup?",
+      "deleteConfirm": "The backup made on {{when}} is deleted for good."
+    },
+    "welcome": {
+      "title": "Welcome to OmniCard Personal",
+      "intro": "To scan and look up cards, OmniCard needs the card data of the games you collect. Pick them and OmniCard downloads their cards, images for scanning, and prices.",
+      "pickGames": "Games you collect",
+      "keepUpdated": "Keep card data and prices up to date (every day at {{time}})",
+      "later": "You can change the games and the schedule any time in Administration ▸ Catalog Data. A first download can take a while: Magic: The Gathering is the largest.",
+      "download": "Download",
+      "skip": "Skip for now",
+      "downloading": "Downloading card data. It carries on in the background, so you can start using OmniCard now.",
+      "continueHint": "Progress is shown in Administration ▸ Catalog Data.",
+      "continue": "Continue"
     }
   }
 }

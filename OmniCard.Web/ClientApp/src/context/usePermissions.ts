@@ -14,9 +14,11 @@ export function usePermissions() {
   const set = new Set(permissions);
 
   // Admins hold every permission (the server also returns the full set for them, but short-circuit
-  // here so gating works even before that payload arrives).
-  const can = (permission: string) => isAdmin || set.has(permission);
-  const canAny = (...perms: string[]) => isAdmin || perms.some((p) => set.has(p));
+  // here so gating works even before that payload arrives). In Personal the owner is an admin, but the
+  // server leaves out the features Personal doesn't offer, so its list is the answer.
+  const isPersonal = authQuery.data?.edition === 'Personal';
+  const can = (permission: string) => (isAdmin && !isPersonal) || set.has(permission);
+  const canAny = (...perms: string[]) => (isAdmin && !isPersonal) || perms.some((p) => set.has(p));
 
   return { isAdmin, permissions, can, canAny, isLoading: authQuery.isLoading };
 }

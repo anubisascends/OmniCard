@@ -26,6 +26,9 @@ import type {
   ListExportScope,
   CatalogLanguagesDto,
   CatalogScheduleDto,
+  BackupDto,
+  BackupListDto,
+  CatalogGameSummaryDto,
   CatalogScheduleResponse,
   CatalogStatusDto,
   FulfillListRequest,
@@ -1232,6 +1235,22 @@ export const api = {
     }),
   /** Admin only: run the saved schedule's games + updates now. */
   catalogRunSchedule: () => request<void>('/api/catalog/schedule/run', { method: 'POST' }),
+  /** Per game: how many sets its catalog holds (0 = no card data yet). The Personal welcome uses it. */
+  catalogSummary: () => request<CatalogGameSummaryDto[]>('/api/catalog/summary'),
+
+  // OmniCard Personal backups (Settings ▸ Backup)
+  backups: () => request<BackupListDto>('/api/backups'),
+  backupCreate: () => request<BackupDto>('/api/backups', { method: 'POST' }),
+  backupDelete: (name: string) => request<void>(`/api/backups/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  backupDownloadUrl: (name: string) => `/api/backups/${encodeURIComponent(name)}/download`,
+  backupUpload: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return postForm<BackupDto>('/api/backups/upload', form);
+  },
+  /** OmniCard stops and restores the backup when it starts again. */
+  backupRestore: (name: string) =>
+    request<{ restarting: boolean }>(`/api/backups/${encodeURIComponent(name)}/restore`, { method: 'POST' }),
 
   // eBay
   ebayStatus: () => request<EbayStatusDto>('/api/ebay/status'),

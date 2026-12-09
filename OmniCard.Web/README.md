@@ -168,6 +168,27 @@ http://localhost:5000/app/.
 > Gotcha: `dotnet run` spawns `OmniCard.Web.exe`, which lingers and locks the DLLs. Run
 > `taskkill /F /IM OmniCard.Web.exe` before rebuilding.
 
+### OmniCard Personal (single user, no SQL Server)
+
+The same app runs as **OmniCard Personal** with `--edition personal` (or `"Edition": "Personal"`):
+
+```bash
+dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db "<data folder>"
+```
+
+- Data lives in SQLite files under `<data folder>/db` (`omnicard.db` + `catalog-<game>.db`); the default
+  data folder is `%LOCALAPPDATA%\OmniCard Personal`, which holds its own `appsettings.json` (Personal never
+  reads Server's `%LOCALAPPDATA%\OmniCard`). No connection string is needed.
+- No sign-in: only requests from this PC (loopback address, loopback `Host`, the app's own `Origin`) are
+  answered, each as the owner. With the Vite dev server, `http://localhost:5173` is allowed in
+  Development; other origins go in `Personal:AllowedOrigins`.
+- Users, roles, sites admin, the kiosk, intake/store credit and SQL dashboard widgets are Server-only
+  (404 in Personal).
+- Backups go to `<data folder>/backups` (daily, before every migration, and on demand from
+  Settings ▸ Backup). Restoring from Settings stops the app with exit code **75**; the restore is applied
+  at the next start. `--restore <zip>` restores a backup file at startup.
+- An empty install shows a welcome screen that downloads the chosen games' catalogs.
+
 ## Publish & IIS
 
 ```bash
