@@ -1417,6 +1417,13 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ itemIds, scanner: scanner ?? null }),
     }),
+  /** Match the whole batch again (after matching improved): the cards nobody confirmed or corrected, or
+   * with `all` every card (dropping confirmations and corrections). Needs the batch unclaimed or yours. */
+  scanBatchRematchAll: (id: number, all: boolean) =>
+    request<{ queued: number }>(`/api/scan/batches/${id}/rematch`, {
+      method: 'POST',
+      body: JSON.stringify({ all }),
+    }),
   scanBatchCommit: (id: number, containerId: number, itemIds: number[], lane: string | null = null) =>
     request<ScanBatchCommitResultDto>(`/api/scan/batches/${id}/commit`, {
       method: 'POST',

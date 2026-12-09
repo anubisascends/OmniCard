@@ -85,6 +85,7 @@ import { ScanSessionStore } from '../lib/scanSessionStore';
 import { BatchItemStore } from '../lib/batchItemStore';
 import { usePermissions } from '../context/usePermissions';
 import { ScanBatchesPanel, invalidateScanBatches } from '../components/ScanBatchesPanel';
+import { RematchBatchDialog } from '../components/RematchBatchDialog';
 import { ScanZipUploadDialog } from '../components/ScanZipUploadDialog';
 import { ScanValidationBar, type ScanValidationResult } from '../components/ScanValidationBar';
 import { BuyListHitChip, buyListFrameSx } from '../components/BuyListBadge';
@@ -3015,6 +3016,46 @@ export function ScanPage({
     },
   });
 
+  // Match the whole batch again (after matching improved). Pending edits are saved first so the server
+  // decides "unreviewed" on what the reviewer sees; the local copies of the queued cards are reset the
+  // same way the server resets them, so a dropped correction isn't saved back.
+  const [confirmRematchBatch, setConfirmRematchBatch] = useState(false);
+  const [rematchNotice, setRematchNotice] = useState<string | null>(null);
+  const rematchBatch = useMutation({
+    mutationFn: async (all: boolean) => {
+      if (batchStore) await batchStore.sync(itemsRef.current);
+      return { all, ...(await api.scanBatchRematchAll(batchId!, all)) };
+    },
+    onSuccess: ({ all, queued }) => {
+      setConfirmRematchBatch(false);
+      const name = batch?.data.summary.name ?? '';
+      setRematchNotice(
+        queued > 0
+          ? t('scan.batches.rematchQueued', { count: queued, name })
+          : t('scan.batches.rematchNothing', { name }),
+      );
+      setItems((prev) =>
+        prev.map((it) =>
+          it.batchItemId != null && it.status !== 'matching' && (all || (!it.verified && !it.override))
+            ? {
+                ...it,
+                status: 'matching' as const,
+                error: undefined,
+                match: undefined,
+                include: false,
+                ...(all ? { verified: false, override: undefined } : {}),
+              }
+            : it,
+        ),
+      );
+      batch?.onChanged();
+    },
+    onError: (e) => {
+      setConfirmRematchBatch(false);
+      if (batch && e instanceof ApiError && e.status === 409) batch.onClaimLost();
+    },
+  });
+
   const restoredStillPresent = useMemo(
     () => items.filter((it) => restoredKeys.has(it.key)).length,
     [items, restoredKeys],
@@ -3448,7 +3489,29 @@ export function ScanPage({
                 {t('scan.batches.retryErrors', { count: errorItemIds.length })}
               </Button>
             )}
+            {!readOnly && items.length > 0 && (
+              <Button
+                variant="outlined"
+                startIcon={<ReplayIcon />}
+                disabled={rematchBatch.isPending}
+                onClick={() => setConfirmRematchBatch(true)}
+              >
+                {t('scan.batches.rematch')}
+              </Button>
+            )}
           </Stack>
+          {rematchNotice && (
+            <Alert severity="success" onClose={() => setRematchNotice(null)} sx={{ mt: 1.5 }}>
+              {rematchNotice}
+            </Alert>
+          )}
+          <RematchBatchDialog
+            open={confirmRematchBatch}
+            batchName={batch.data.summary.name}
+            busy={rematchBatch.isPending}
+            onClose={() => setConfirmRematchBatch(false)}
+            onConfirm={(all) => rematchBatch.mutate(all)}
+          />
         </Paper>
       ) : (
         <Paper variant="outlined" sx={{ p: 2 }}>

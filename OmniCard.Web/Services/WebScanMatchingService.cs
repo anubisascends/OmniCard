@@ -516,65 +516,75 @@ public sealed class WebScanMatchingService : IScanMatcher
     /// Resolve a Riftbound scan OCR-first: read the printed set code + collector number across
     /// orientations and match the exact printing. This is what recognizes and auto-rotates landscape
     /// Battlefield cards (fed sideways) without any UI — the orientation under which the collector line
-    /// reads is the card's true rotation. Falls back to <paramref name="current"/> (the pHash guess)
-    /// only when the line can't be read in any orientation.
+    /// reads is the card's true rotation. A read counts only when it names a catalog printing (the
+    /// service's OCR phase decided): a sideways or upside-down crop can read as noise, and the lookup
+    /// would otherwise fall through to a plain image match at the wrong rotation. When no orientation's
+    /// line resolves, the image decides: the 0° match (<paramref name="current"/>) or, if the sideways
+    /// landscape art is closer, a Battlefield.
     /// </summary>
     private async Task<CardMatch?> RefineRiftboundAsync(
         byte[] imageBytes, ICardGameService gameService, ulong hash, ulong? edgeHash,
         IReadOnlySet<string>? setFilter, CardMatch? current)
     {
-        // Best landscape-artwork match found across rotated orientations, used as the Battlefield
-        // fallback when OCR can't read the (small, often holofoil) collector line at any rotation.
-        CardMatch? bestLandscapeArt = null;
-
         foreach (var (rot, label) in RiftboundOrientations)
         {
             var atZero = rot == 0;
             var bytes = atZero ? imageBytes : RotateImage(imageBytes, rot);
-            var rotHash = atZero ? hash : _hashService.ComputeHash(new MemoryStream(bytes));
 
             // OCR is the source of truth: feed the printed collector number to Phase 0 (exact
-            // set+number lookup, confidence 100). A confident read wins outright, in any orientation.
+            // set+number lookup, confidence 100). A read that resolves wins outright, in any orientation.
             var (cn, conf) = await _ocrService.DetectRiftboundCollectorNumberAsync(bytes);
-            if (cn is not null && conf >= 0.5)
-            {
-                var ocr = new OcrMatchResult { CollectorNumber = cn, CollectorNumberConfidence = conf };
-                // A very confident printed collector-line read overrides the set filter (see EffectiveFilter).
-                var match = await FindMatchAsync(() => gameService.FindClosestMatch(rotHash, null, ocr, EffectiveFilter(setFilter, conf), null, scanEdgeHash: atZero ? edgeHash : null));
-                if (match is not null)
-                {
-                    if (!atZero)
-                        _logger.LogInformation(
-                            "Riftbound scan matched after {Rot} rotation (\"{Name}\" {Set} #{Num}) — landscape Battlefield card fed sideways",
-                            label, match.Name, match.SetCode, match.CollectorNumber);
-                    return match;
-                }
-            }
+            if (cn is null || conf < 0.5) continue;
 
-            // Battlefield artwork fallback: if the collector line is unreadable, still try to match the
-            // landscape ART once rotated upright. Only rotated orientations (0° is the step-5 `current`),
-            // and only ACCEPT a landscape/Battlefield card — a portrait card must never be matched from a
-            // rotated scan. pHash distance is minimized at the card's true orientation, so keeping the
-            // highest-confidence landscape hit picks the correct rotation (incl. a 180°-flipped feed).
+            var rotHash = atZero ? hash : _hashService.ComputeHash(new MemoryStream(bytes));
+            var ocr = new OcrMatchResult { CollectorNumber = cn, CollectorNumberConfidence = conf };
+            // A very confident printed collector-line read overrides the set filter (see EffectiveFilter).
+            var (match, fromRead) = await RunGatedAsync(() =>
+            {
+                var m = gameService.FindClosestMatch(rotHash, null, ocr, EffectiveFilter(setFilter, conf), null, scanEdgeHash: atZero ? edgeHash : null);
+                return (m, gameService.LastMatchDiagnostics?.DecisionPhase == OcrCollectorNumberPhase);
+            });
+            if (!fromRead || match is null) continue;
+
             if (!atZero)
-            {
-                var art = await FindMatchAsync(() => gameService.FindClosestMatch(rotHash, null, null, setFilter, null, scanEdgeHash: null));
-                if (art is not null
-                    && (art.Source as RiftboundCard)?.Orientation == "landscape"
-                    && (bestLandscapeArt is null || (art.Confidence ?? 0) > (bestLandscapeArt.Confidence ?? 0)))
-                    bestLandscapeArt = art;
-            }
+                _logger.LogInformation(
+                    "Riftbound scan matched after {Rot} rotation (\"{Name}\" {Set} #{Num}) — landscape Battlefield card fed sideways",
+                    label, match.Name, match.SetCode, match.CollectorNumber);
+            return match;
         }
 
-        // Trust a strong existing portrait match; otherwise fall back to the best rotated Battlefield art.
-        if (bestLandscapeArt is not null && (current is null || (current.Confidence ?? 0) < 50))
-        {
-            _logger.LogInformation(
-                "Riftbound scan matched by rotated Battlefield artwork (\"{Name}\" {Set} #{Num}, conf {Conf:F0}) — collector line unreadable",
-                bestLandscapeArt.Name, bestLandscapeArt.SetCode, bestLandscapeArt.CollectorNumber, bestLandscapeArt.Confidence ?? 0);
-            return bestLandscapeArt;
-        }
-        return current;
+        return gameService is RiftboundService riftbound
+            ? await RefineRiftboundLandscapeArtAsync(imageBytes, riftbound, setFilter, current)
+            : current;
+    }
+
+    /// <summary>
+    /// Battlefield artwork fallback, for a scan whose collector line can't be read at any rotation: the scan
+    /// turned a quarter each way (a Battlefield is fed sideways) and hashed at the same border trims as the
+    /// upright match (<see cref="CropFractions"/>), matched against the landscape printings only
+    /// (<see cref="RiftboundService.FindClosestLandscapeMatch"/>). It replaces the 0° match when it is at
+    /// least as close: a portrait card's art turned sideways is nothing like any Battlefield, while the 0°
+    /// match of a sideways scan is the nearest of ~20× more portrait cards, so an equal distance there is
+    /// chance.
+    /// </summary>
+    private async Task<CardMatch?> RefineRiftboundLandscapeArtAsync(
+        byte[] imageBytes, RiftboundService riftbound, IReadOnlySet<string>? setFilter, CardMatch? current)
+    {
+        var orientations = new List<IReadOnlyList<ulong>>();
+        using (var decoded = OmniCard.Imaging.ImageOps.Decode(imageBytes))
+            foreach (var rot in (int[])[90, 270])
+            {
+                using var turned = OmniCard.Imaging.ImageOps.Rotate(decoded, rot);
+                orientations.Add(ComputeHashCandidates(turned).Select(c => c.Hash).ToList());
+            }
+        var art = await FindMatchAsync(() => riftbound.FindClosestLandscapeMatch(orientations, setFilter));
+        if (art is null || (current is not null && (art.Confidence ?? 0) < (current.Confidence ?? 0)))
+            return current;
+
+        _logger.LogInformation(
+            "Riftbound scan matched by rotated Battlefield artwork (\"{Name}\" {Set} #{Num}, conf {Conf:F0}) — collector line unreadable",
+            art.Name, art.SetCode, art.CollectorNumber, art.Confidence ?? 0);
+        return art;
     }
 
     // Star Wars: Unlimited orientations to read the code line in: upright, then a quarter turn each way (a
