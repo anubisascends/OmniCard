@@ -1,5 +1,7 @@
 # OmniCard
 
+> ☕ **[Buy me a coffee](https://buymeacoffee.com/1vxuf7tzpm)**: entirely optional. OmniCard is free and every feature stays free. Only chip in if you actually use OmniCard *and* find it helpful.
+
 A web app for scanning and managing trading card collections. Upload card images (or snap them with your phone) and OmniCard identifies them via perceptual hashing + OCR, then tracks them across storage locations, sealed-product inventory, and sales/fulfillment — all from any device on your network.
 
 Supports **Magic: The Gathering** (Scryfall), **One Piece TCG**, **Riftbound**, **Pokémon**, **Yu-Gi-Oh!**, **Final Fantasy TCG**, **Cyberpunk TCG**, **Disney Lorcana**, and **Star Wars: Unlimited** (every game but MTG via TCGCSV).

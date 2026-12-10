@@ -9,6 +9,13 @@ You don't have to pay for anything to use OmniCard. The free version includes no
 - You can report bugs on the [Issues](https://github.com/anubisascends/OmniCard/issues) page on GitHub, but nobody is obliged to reply or to fix them by any date.
 - For common problems, start with [Troubleshooting](help:troubleshooting).
 
+## Buy me a coffee
+
+If you use OmniCard and it helps you, you can say thanks with a small tip on the author's [Buy me a coffee](https://buymeacoffee.com/1vxuf7tzpm) page.
+
+> [!NOTE]
+> This is entirely optional. Only give if you actually use OmniCard and find it helpful. A tip doesn't unlock anything or buy support, and OmniCard works the same either way.
+
 ## Paid support
 
 If you need more than that, you can buy paid support from the author. It can include:
