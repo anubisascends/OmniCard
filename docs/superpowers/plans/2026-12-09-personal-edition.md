@@ -255,7 +255,48 @@ relies on the web app's Safety backup before pending migrations.
 - README: a "Which download do I want?" table at the top; Personal install/uninstall/data location.
   `THIRD-PARTY-NOTICES.txt` + Admin Components tab: Velopack.
 
-### Phase 4: upgrade path (Personal → Server)
+### Phase 4: upgrade path (Personal → Server) (built 2026-12-09, branch `feat/personal-edition`)
+
+**Built:**
+- `OmniCard.Data/Transfer`: `TransferPackage` (format 1: manifest + `db/omnicard.db` + `corrections/<suffix>.json`
+  + `settings/` + `files/<folder>/…`, SHA-256 per entry), `TransferPackageWriter` (VACUUM INTO snapshot, row counts,
+  pictures stored uncompressed), `TransferPackageReader` (checks format, presence, sizes and hashes; only
+  manifest entries are read; picture names must stay inside `DataDirectoryFiles.CarriedFolders`),
+  `DataDirectoryFiles` (every settings file → Carry / MachineLocal / Never; picture folders `scans`,
+  `scan-batches`, `trades`, `branding`), `TransferColumns` (user-id columns re-pointed, full-path columns moved),
+  `TransferTargetContext` + `StoreCopier` (ids kept; SQL Server NOCHECK + IDENTITY_INSERT inside the
+  transaction, SQLite `foreign_keys` pragma; constraints checked before commit), `TransferImporter`
+  (`FindBlockingData` precheck → extract + SQLite-migrate the snapshot, refusing unknown (newer) migrations →
+  pictures → every table in **one transaction** (seed rows Sites/DeckTypes/MigrationState replaced; Users, Roles,
+  SiteAccessGrants not copied; the importing user's clashing preferences replaced) → corrections merged per
+  catalog → settings written where missing → report). `SqliteSnapshot` (shared with backups).
+- Personal: `TransferExportService` + `TransferExportController` (`/api/transfer/export`: start in the background,
+  status/progress, download, delete; newest 3 kept in `{dataDir}/transfer`); Settings ▸ **Move to OmniCard
+  Server** (`TransferCard`); tray item **Create transfer file** (waits, then opens Explorer on the file).
+- Server: `TransferImportService` + `TransferImportController` (`/api/transfer/import`, admins, `[ServerEditionOnly]`):
+  precheck, 16 MB resumable pieces up to 32 GB into `{dataDir}/transfer-uploads/{id}`, background import as the
+  uploading admin, package deleted afterwards, report kept; an import interrupted by a restart is marked failed
+  (says whether the collection got in). Permission + site-access caches invalidated. Settings ▸ **Import from
+  OmniCard Personal**; a brand-new server's Dashboard offers it (`TransferOffer`, "Start fresh" = preference
+  `transfer.offer`).
+- `OmniCard.DbMigrator import-package <file> --data <dir> [--connection] [--user]` (the old positional copy stays,
+  also as `import-legacy`); references `OmniCard.Migrations.Sqlite`.
+- Help topic `move-to-server` (+ Administration tab table, Personal topic), README ▸ Upgrading from OmniCard
+  Personal, CLAUDE.md rules.
+- Tests: `TransferImporterTests` (round trip keeping ids, user re-pointing, path moving, files/settings/corrections,
+  non-empty server refused and untouched, newer migration refused, newer format refused, damaged file refused
+  before the database copy, unsafe picture names, model guards: every `*UserId` column listed, no shadow
+  properties), `DataDirectoryFilesTests` (scans the code for data-directory `*.json` names; 18 found),
+  `TransferExportServiceTests`.
+
+**Changed from the plan:** settings files the server already has are kept and listed (no per-file merge); the
+precheck allows users, roles, user preferences and a fresh server's seed rows (anything else blocks, including an
+admin's saved views made before importing); `card-images/` is never carried (no option); the import doesn't queue
+catalog downloads, the report links to Catalog data; the SQL Server leg was verified live rather than by a LocalDB
+test.
+
+**Original plan:**
+
 
 **Package (`.omnicard`, a zip)**
 - `manifest.json`: package format version, app version, last applied SQLite migration id, created at,

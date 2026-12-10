@@ -58,6 +58,7 @@ import { PermissionChecklist } from '../components/settings/PermissionChecklist'
 import { usePermissions } from '../context/usePermissions';
 import { useEdition } from '../context/useEdition';
 import { BackupCard } from '../components/settings/BackupCard';
+import { TransferCard } from '../components/settings/TransferCard';
 import { currencySymbol } from '../lib/scanBadges';
 import { generateSetupKey, isValidSetupKey, SETUP_KEY_MAX, SETUP_KEY_MIN } from '../lib/setupKeys';
 import { ENGLISH, languageName } from '../lib/cardLanguages';
@@ -1869,6 +1870,13 @@ const TABS: {
   { key: 'intake', labelKey: 'settings.tabs.intake', render: () => <IntakeSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'users', labelKey: 'settings.tabs.users', render: () => <ManageUsersCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'backup', labelKey: 'settings.tabs.backup', render: () => <BackupCard />, show: (g) => g.isPersonal },
+  { key: 'transfer', labelKey: 'settings.tabs.moveToServer', render: () => <TransferCard />, show: (g) => g.isPersonal },
+  {
+    key: 'import-personal',
+    labelKey: 'settings.tabs.importPersonal',
+    render: () => <TransferCard />,
+    show: (g) => g.isAdmin && !g.isPersonal,
+  },
   { key: 'reset', labelKey: 'settings.tabs.reset', render: () => <ResetCollectionCard />, show: (g) => g.isAdmin },
   { key: 'components', labelKey: 'settings.tabs.components', render: () => <ComponentsCard />, show: () => true },
 ];

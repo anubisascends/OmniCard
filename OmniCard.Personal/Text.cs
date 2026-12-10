@@ -12,6 +12,7 @@ internal static class Text
 
     public const string MenuOpen = "Open OmniCard";
     public const string MenuBackUp = "Back up now";
+    public const string MenuTransfer = "Create transfer file (move to OmniCard Server)";
     public const string MenuDataFolder = "Open data folder";
     public const string MenuCheckUpdates = "Check for updates";
     public const string MenuRestartToUpdate = "Restart to update to {0}";
@@ -22,6 +23,10 @@ internal static class Text
     public const string BackedUp = "Backed up to {0}.";
     public const string BackUpFailed = "The backup failed: {0}";
     public const string NotReadyForBackup = "OmniCard isn't running yet, so there is nothing to back up.";
+
+    public const string TransferStarted = "Creating a transfer file of your collection. You'll be told when it's ready.";
+    public const string TransferDone = "Transfer file {0} is ready. Import it on OmniCard Server (Settings ▸ Import from OmniCard Personal).";
+    public const string TransferFailed = "The transfer file couldn't be created: {0}";
 
     public const string UpToDate = "You have the latest version ({0}).";
     public const string UpdateDownloading = "Downloading version {0}…";

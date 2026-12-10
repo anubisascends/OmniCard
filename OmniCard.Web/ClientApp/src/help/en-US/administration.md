@@ -24,6 +24,9 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Kiosk** | The customer kiosk: what customers can browse, and the kiosk devices | Administrators only |
 | **Intake** | Buying singles: cash and trade percentages, condition, bulk, rounding, intake location, customer view | Administrators only |
 | **Users** | Every account: add, edit, require password resets, delete | Administrators only |
+| **Backup** | Back up and restore your collection | OmniCard Personal only |
+| **Move to OmniCard Server** | Make a transfer file to [move to OmniCard Server](help:move-to-server) | OmniCard Personal only |
+| **Import from OmniCard Personal** | Import a transfer file into a new, empty server ([Move to OmniCard Server](help:move-to-server)) | Administrators only (OmniCard Server) |
 | **Reset Collection** | Remove the whole collection to start over, keeping sales data | Administrators only |
 | **Components** | Software versions and licenses | Everyone |
 

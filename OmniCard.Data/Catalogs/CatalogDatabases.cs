@@ -27,6 +27,17 @@ public static class CatalogDatabases
         All.SingleOrDefault(c => c.ContextType == typeof(TContext))
         ?? throw new InvalidOperationException($"{typeof(TContext).Name} is not a catalog context.");
 
+    /// <summary>Creates <paramref name="catalog"/>'s context with the provider <paramref name="configure"/>
+    /// sets up (its type is only known at run time).</summary>
+    public static Microsoft.EntityFrameworkCore.DbContext CreateContext(CatalogDatabase catalog,
+        Action<Microsoft.EntityFrameworkCore.DbContextOptionsBuilder> configure)
+    {
+        var builderType = typeof(Microsoft.EntityFrameworkCore.DbContextOptionsBuilder<>).MakeGenericType(catalog.ContextType);
+        var builder = (Microsoft.EntityFrameworkCore.DbContextOptionsBuilder)Activator.CreateInstance(builderType)!;
+        configure(builder);
+        return (Microsoft.EntityFrameworkCore.DbContext)Activator.CreateInstance(catalog.ContextType, builder.Options)!;
+    }
+
     /// <summary>Applies the additive column upgrades of a catalog context (EnsureCreated never alters an
     /// existing database).</summary>
     public static void ApplySchemaUpgrades(Microsoft.EntityFrameworkCore.DbContext context)

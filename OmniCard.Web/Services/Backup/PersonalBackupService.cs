@@ -81,9 +81,9 @@ public sealed partial class PersonalBackupService(StoreDb storeDb, string dataDi
                 if (File.Exists(storePath))
                 {
                     var snapshot = Path.Combine(work, SqliteStore.StoreFileName);
-                    Snapshot(storePath, snapshot);
+                    SqliteSnapshot.Create(storePath, snapshot);
                     zip.CreateEntryFromFile(snapshot, $"db/{SqliteStore.StoreFileName}");
-                    migration = LastMigration(snapshot);
+                    migration = SqliteSnapshot.LastMigration(snapshot);
                 }
 
                 foreach (var catalog in CatalogDatabases.All)
@@ -270,32 +270,6 @@ public sealed partial class PersonalBackupService(StoreDb storeDb, string dataDi
             System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal);
         var kind = Enum.Parse<BackupKind>(match.Groups[2].Value, ignoreCase: true);
         return new BackupInfo(Path.GetFileName(path), created, new FileInfo(path).Length, kind);
-    }
-
-    private static void Snapshot(string source, string target)
-    {
-        using var connection = new SqliteConnection(SqliteStore.ConnectionString(source));
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "VACUUM INTO $target";
-        command.Parameters.AddWithValue("$target", target);
-        command.ExecuteNonQuery();
-    }
-
-    private static string? LastMigration(string database)
-    {
-        using var connection = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = database, Pooling = false }.ToString());
-        connection.Open();
-        using var command = connection.CreateCommand();
-        command.CommandText = "SELECT MigrationId FROM __EFMigrationsHistory ORDER BY MigrationId DESC LIMIT 1";
-        try
-        {
-            return command.ExecuteScalar() as string;
-        }
-        catch (SqliteException)
-        {
-            return null;
-        }
     }
 
     private List<HashCorrection> ReadCorrections(CatalogDatabase catalog)

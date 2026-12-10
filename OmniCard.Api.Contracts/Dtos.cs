@@ -3179,3 +3179,65 @@ public sealed record BackupDto(string Name, DateTime CreatedUtc, long SizeBytes,
 
 /// <summary>Settings ▸ Backup: the backups, newest first, and when the next daily one is due.</summary>
 public sealed record BackupListDto(IReadOnlyList<BackupDto> Backups, DateTime? LastDailyUtc, string Folder);
+
+// --- Moving from OmniCard Personal to OmniCard Server (transfer files) ---
+
+/// <summary>How far a transfer file being written or imported has got: the step
+/// (<c>checking</c>, <c>database</c>, <c>files</c>, <c>corrections</c>, <c>settings</c>, <c>done</c>) and the
+/// fraction done (0..1).</summary>
+public sealed record TransferProgressDto(string Step, double Fraction);
+
+/// <summary>A transfer file written by OmniCard Personal.</summary>
+public sealed record TransferFileDto(string Name, DateTime CreatedUtc, long SizeBytes);
+
+/// <summary>Personal's Settings ▸ Move to OmniCard Server: the transfer file being written (State
+/// <c>Idle</c>, <c>Running</c>, <c>Done</c> or <c>Failed</c>) and the ones already written, newest first.</summary>
+public sealed record TransferExportStatusDto(
+    string State,
+    TransferProgressDto? Progress,
+    string? Error,
+    IReadOnlyList<TransferFileDto> Files,
+    string Folder);
+
+/// <summary>Opens the upload of a transfer file to the server.</summary>
+public sealed record TransferImportStartRequest(string FileName, long Size);
+
+/// <summary>One table of an import: rows the file said it had, rows copied, and whether it is one the
+/// server keeps its own of (users, roles).</summary>
+public sealed record TransferTableResultDto(string Table, long Expected, long Copied, bool Skipped);
+
+/// <summary>What an import did.</summary>
+public sealed record TransferImportReportDto(
+    string AppVersion,
+    string MachineName,
+    DateTime CreatedUtc,
+    IReadOnlyList<TransferTableResultDto> Tables,
+    int FilesCopied,
+    int FilesKept,
+    IReadOnlyList<string> SettingsWritten,
+    IReadOnlyList<string> SettingsKept,
+    IReadOnlyDictionary<string, int> Corrections,
+    IReadOnlyList<string> Games,
+    IReadOnlyList<string> Warnings);
+
+/// <summary>An import on the server: State <c>Receiving</c> (pieces arriving), <c>Importing</c>, <c>Done</c>
+/// or <c>Failed</c>.</summary>
+public sealed record TransferImportDto(
+    string Id,
+    string FileName,
+    long Size,
+    long Received,
+    string State,
+    TransferProgressDto? Progress,
+    string? Error,
+    DateTime CreatedUtc,
+    TransferImportReportDto? Report);
+
+/// <summary>Server's Settings ▸ Import from OmniCard Personal: whether this server can take one (it has no
+/// collection yet; otherwise what's in the way), the upload limits, and the latest import.</summary>
+public sealed record TransferImportStatusDto(
+    bool CanImport,
+    IReadOnlyList<string> Blocking,
+    long MaxBytes,
+    int ChunkSize,
+    TransferImportDto? Latest);

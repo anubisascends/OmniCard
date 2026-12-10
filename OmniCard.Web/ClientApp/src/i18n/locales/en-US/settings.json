@@ -19,7 +19,9 @@
       "components": "Components",
       "kiosk": "Kiosk",
       "intake": "Intake",
-      "backup": "Backup"
+      "backup": "Backup",
+      "moveToServer": "Move to OmniCard Server",
+      "importPersonal": "Import from OmniCard Personal"
     },
     "roles": {
       "title": "Roles",
@@ -556,6 +558,55 @@
       "downloading": "Downloading card data. It carries on in the background, so you can start using OmniCard now.",
       "continueHint": "Progress is shown in Administration ▸ Catalog Data.",
       "continue": "Continue"
+    },
+    "transfer": {
+      "step": {
+        "checking": "Checking the file",
+        "database": "Copying the collection",
+        "files": "Copying pictures",
+        "corrections": "Adding match corrections",
+        "settings": "Copying settings",
+        "done": "Finished"
+      },
+      "personal": {
+        "title": "Move to OmniCard Server",
+        "description": "Outgrown OmniCard Personal? Create a transfer file and import it on OmniCard Server (Settings ▸ Import from OmniCard Personal) to carry on there with everything you have.",
+        "carried": "Carried: your whole collection (cards, locations, binders, decks, lists, trades, sealed products, sales and orders), match corrections, scan and trade pictures, and your settings.",
+        "notCarried": "Not carried: card catalogs and cached card art (the server downloads them again), watched scan folders (paths on this PC), and the eBay connection (connect eBay again on the server).",
+        "emptyServer": "The server must not have a collection yet: the import fills a new, empty OmniCard Server.",
+        "folder": "Transfer files are saved in {{folder}} (the newest three are kept).",
+        "create": "Create transfer file",
+        "done": "Transfer file {{name}} is ready. Download it, or copy it from the folder above to the server.",
+        "none": "No transfer files yet.",
+        "colCreated": "Created",
+        "colSize": "Size",
+        "download": "Download",
+        "deleteTitle": "Delete transfer file?",
+        "deleteConfirm": "Delete the transfer file created {{when}}? Your collection isn't affected."
+      },
+      "server": {
+        "title": "Import from OmniCard Personal",
+        "description": "Moving up from OmniCard Personal? In OmniCard Personal, open Settings ▸ Move to OmniCard Server and create a transfer file, then import it here. The import fills this server with the Personal collection, keeping everything as it was. It only works on a server that has no collection yet. Your users and roles stay as they are; what the Personal owner had (saved views, searches, dashboard, preferences) becomes yours.",
+        "notEmpty": "This server already has a collection, so a transfer file can't be imported into it. Import into a new, empty OmniCard Server. Found: {{tables}}.",
+        "choose": "Choose transfer file",
+        "tooLarge": "That file is larger than {{max}}. Import it on the server with the DbMigrator's import-package command instead.",
+        "import": "Import",
+        "stop": "Stop",
+        "uploading": "Uploading {{sent}} of {{total}}",
+        "paused": "The upload stopped: {{error}}. Choose the same file and resume to carry on from where it got to.",
+        "resume": "Resume",
+        "importing": "Importing {{name}}…",
+        "done": "Imported the collection from {{machine}} (transfer file of {{when}}): {{rows}} rows and {{files}} pictures.",
+        "downloadCatalogs": "Download the card data for {{games}} so the cards show their details and prices.",
+        "openCatalog": "Open Catalog data",
+        "reconnectEbay": "If you sold on eBay from OmniCard Personal, connect eBay again in Settings ▸ eBay.",
+        "settingsKept": "This server already had its own {{files}}, so those were kept."
+      },
+      "offer": {
+        "text": "This server has no collection yet. Moving up from OmniCard Personal? Import your transfer file to bring everything across.",
+        "import": "Import from OmniCard Personal",
+        "startFresh": "Start fresh"
+      }
     }
   }
 }

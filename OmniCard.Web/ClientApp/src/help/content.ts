@@ -18,7 +18,7 @@ const imageFiles = import.meta.glob('./images/*.{png,jpg,jpeg,webp,gif}', {
 
 /** Sidebar grouping + reading order. `key` resolves against `help.groups.*`. */
 export const HELP_GROUPS: { key: string; topics: string[] }[] = [
-  { key: 'start', topics: ['getting-started', 'omnicard-personal', 'mobile', 'dashboard'] },
+  { key: 'start', topics: ['getting-started', 'omnicard-personal', 'move-to-server', 'mobile', 'dashboard'] },
   { key: 'scanning', topics: ['scanning', 'scan-batches', 'location-audit'] },
   { key: 'collection', topics: ['collection', 'saved-views', 'search-syntax', 'tag-rules', 'sets'] },
   { key: 'organizing', topics: ['locations', 'binders', 'deck-boxes', 'labels'] },

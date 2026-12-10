@@ -381,6 +381,10 @@ if (edition.IsPersonal)
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<OmniCard.Web.Services.Backup.PersonalBackupService>>()));
     builder.Services.AddHostedService<OmniCard.Web.Services.Backup.PersonalBackupHostedService>();
+    // Settings ▸ Move to OmniCard Server: transfer files written to {dataDir}/transfer.
+    builder.Services.AddSingleton(sp => new OmniCard.Web.Services.Transfer.TransferExportService(dataDir,
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<OmniCard.Web.Services.Transfer.TransferExportService>>()));
     // Started by the tray launcher (OmniCard.Personal.exe): stop when it closes our standard input.
     if (builder.Configuration.GetValue<bool>(PersonalLauncherLink.ConfigKey))
         builder.Services.AddHostedService<PersonalLauncherLink>();
@@ -391,6 +395,13 @@ if (edition.IsPersonal)
 builder.Services.AddHttpContextAccessor();
 var siteAccessService = new SiteAccessService(writableFactory);
 builder.Services.AddSingleton(siteAccessService);
+// Settings ▸ Import from OmniCard Personal: a transfer file uploaded in pieces to {dataDir}/transfer-uploads
+// and imported into a server that has no collection yet.
+if (!edition.IsPersonal)
+    builder.Services.AddSingleton(sp => new OmniCard.Web.Services.Transfer.TransferImportService(storeDb, dataDir,
+        sp.GetRequiredService<PermissionService>(), siteAccessService,
+        sp.GetRequiredService<TimeProvider>(),
+        sp.GetRequiredService<ILogger<OmniCard.Web.Services.Transfer.TransferImportService>>()));
 // Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations) to the target site.
 builder.Services.AddSingleton(sp => new SiteService(writableFactory, siteAccessService,
     sp.GetRequiredService<OmniCard.Shared.BuyList.IBuyListSettingsService>(),

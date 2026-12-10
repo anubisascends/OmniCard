@@ -31,6 +31,7 @@ import type { DashboardLayoutDto, DashboardWidgetDto } from '../api/types';
 import { WidgetCard, DRAG_HANDLE_CLASS } from '../components/dashboard/WidgetCard';
 import { WidgetEditorDialog } from '../components/dashboard/WidgetEditorDialog';
 import { AddWidgetDialog } from '../components/dashboard/AddWidgetDialog';
+import { TransferOffer } from '../components/TransferOffer';
 import {
   DASHBOARD_COLUMNS,
   GRID_GAP,
@@ -195,6 +196,7 @@ export function DashboardPage() {
 
   return (
     <Stack spacing={{ xs: 2, sm: 3 }}>
+      <TransferOffer />
       <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
         <Typography variant="h4">{t('dashboard.title')}</Typography>
         {!editing && (state.source === 'personal' || state.canEditDefault) && (

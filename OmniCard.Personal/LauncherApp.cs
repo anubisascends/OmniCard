@@ -30,6 +30,7 @@ internal sealed class LauncherApp : IDisposable
     private bool _ready;
     private bool _openWhenReady;
     private bool _quitting;
+    private volatile bool _transferring;
     private int _starts;
 
     public LauncherApp(LauncherPaths paths, bool openBrowserWhenReady)
@@ -68,6 +69,7 @@ internal sealed class LauncherApp : IDisposable
         new(Text.MenuOpen, Open),
         TrayMenuItem.Separator,
         new(Text.MenuBackUp, () => _ = BackUpAsync(), Enabled: _ready),
+        new(Text.MenuTransfer, () => _ = CreateTransferFileAsync(), Enabled: _ready && !_transferring),
         new(Text.MenuDataFolder, OpenDataFolder),
         TrayMenuItem.Separator,
         _updater.ReadyVersion is { } version
@@ -238,6 +240,64 @@ internal sealed class LauncherApp : IDisposable
             failed = true;
         }
         _tray.Post(() => _tray.ShowNotification(Text.AppName, message, failed));
+    }
+
+    /// <summary>Tray ▸ Create transfer file: has the web app write one (Settings ▸ Move to OmniCard Server
+    /// does the same), waits for it, then shows it in Explorer.</summary>
+    private async Task CreateTransferFileAsync()
+    {
+        var server = _server;
+        if (server is null || !_ready || _transferring)
+            return;
+        _transferring = true;
+        string message;
+        var failed = false;
+        string? file = null;
+        try
+        {
+            _tray.Post(() => _tray.ShowNotification(Text.AppName, Text.TransferStarted));
+            // No Origin header: the web app takes a request without one from this PC as its own.
+            using (var start = await _http.PostAsync($"{server.BaseUrl}/api/transfer/export", content: null, _lifetime.Token))
+                await EnsureOk(start);
+            while (true)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2), _lifetime.Token);
+                using var response = await _http.GetAsync($"{server.BaseUrl}/api/transfer/export", _lifetime.Token);
+                var body = await EnsureOk(response);
+                using var json = JsonDocument.Parse(body);
+                var state = json.RootElement.GetProperty("state").GetString();
+                if (state == "Running")
+                    continue;
+                if (state != "Done")
+                    throw new HttpRequestException(json.RootElement.TryGetProperty("error", out var error) ? error.GetString() : state);
+                var name = json.RootElement.GetProperty("files")[0].GetProperty("name").GetString();
+                var folder = json.RootElement.GetProperty("folder").GetString();
+                file = name is null || folder is null ? null : Path.Combine(folder, name);
+                message = string.Format(Text.TransferDone, name);
+                break;
+            }
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or KeyNotFoundException or TaskCanceledException
+                                       or IndexOutOfRangeException or InvalidOperationException)
+        {
+            message = string.Format(Text.TransferFailed, ex.Message);
+            failed = true;
+        }
+        finally
+        {
+            _transferring = false;
+        }
+        _tray.Post(() => _tray.ShowNotification(Text.AppName, message, failed));
+        if (file is not null && File.Exists(file))
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{file}\"") { UseShellExecute = false })?.Dispose();
+    }
+
+    private async Task<string> EnsureOk(HttpResponseMessage response)
+    {
+        var body = await response.Content.ReadAsStringAsync(_lifetime.Token);
+        if (!response.IsSuccessStatusCode)
+            throw new HttpRequestException(string.IsNullOrWhiteSpace(body) ? response.ReasonPhrase : body);
+        return body;
     }
 
     private async Task CheckForUpdatesAsync(bool manual)

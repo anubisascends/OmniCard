@@ -18,7 +18,8 @@ same app:
 | `OmniCard-Web-v{VERSION}-win-x64.zip` | **OmniCard Server**: a shop or group, several users, phones on the network, sites, kiosk, intake. | SQL Server 2019+, the ASP.NET Core 10 runtime, IIS or a Windows service (see below). |
 
 Personal leaves out users/roles, sites, the kiosk, intake/store credit and SQL dashboard widgets, and only
-answers on the PC it runs on. See [OmniCard Personal](#omnicard-personal-single-user-no-sql-server).
+answers on the PC it runs on. See [OmniCard Personal](#omnicard-personal-single-user-no-sql-server). A Personal
+collection moves to a new OmniCard Server with a transfer file: see [Upgrading from OmniCard Personal](#upgrading-from-omnicard-personal).
 
 ## Architecture
 
@@ -209,7 +210,8 @@ the `publish-personal` job in `release.yml`):
 - `OmniCard.Personal.exe` is a small tray launcher (NativeAOT, plain Win32, no runtime files) next to a
   **self-contained** `OmniCard.Web.exe`. It starts the web app on `http://localhost:47180` (the port is
   remembered in `<data folder>\launcher.json`; another free port if it's taken), opens the browser, and
-  offers Open OmniCard / Back up now / Open data folder / Check for updates / Start with Windows / Quit.
+  offers Open OmniCard / Back up now / Create transfer file / Open data folder / Check for updates /
+  Start with Windows / Quit.
   The web app runs inside a job object, so it never outlives the launcher; Quit stops it cleanly through
   its standard input (`--Personal:Launcher=true`, `PersonalLauncherLink`). Exit code 75 (restore) makes the
   launcher start it again.
@@ -224,6 +226,39 @@ the `publish-personal` job in `release.yml`):
 - Build it locally: `./OmniCard.Personal/publish-personal.ps1 [-Version x.y.z] [-Pack]` (needs the Visual
   Studio C++ build tools for NativeAOT, and `vpk` for `-Pack`). `--app-dir <folder>` and `--db <folder>` let
   a development launcher run another build or data folder; `--background` starts it in the tray only.
+
+### Upgrading from OmniCard Personal
+
+A Personal collection moves to a **new, empty** OmniCard Server through a transfer file (`.omnicard`):
+
+1. In OmniCard Personal: Settings ▸ **Move to OmniCard Server** ▸ *Create transfer file* (or the tray's
+   *Create transfer file*). It is written to `<data folder>\transfer` (newest three kept).
+2. On the server, as an admin: Settings ▸ **Import from OmniCard Personal** (a brand-new server also offers it
+   on the Dashboard). The file uploads in 16 MB resumable pieces (up to 32 GB) to
+   `<DataDirectory>/transfer-uploads`, then imports in the background; the report says what came across.
+3. Download the catalogs of the imported games (Settings ▸ Catalog data) and connect eBay again.
+
+Or headless, on the server (any size; start OmniCard Server once first so its database exists):
+
+```bash
+dotnet OmniCard.DbMigrator.dll import-package "<file.omnicard>" --data "<server DataDirectory>" \
+  [--connection "<ConnectionStrings:OmniCard>"] [--user <name>]
+```
+
+What happens (`OmniCard.Data/Transfer`, shared by both):
+
+- The file is a zip of a `VACUUM INTO` snapshot of the store, each game's match corrections, the settings
+  files marked *carry* in `DataDirectoryFiles` and the picture folders (`scans`, `scan-batches`, `trades`,
+  `branding`), with a manifest of row counts and SHA-256 per entry (checked on import). Catalogs, cached
+  card art, watched-folder settings, the catalog schedule, `appsettings.json` and `dataprotection-keys`
+  (so the eBay connection) stay behind.
+- The import refuses a server that already has a collection (anything but users, roles, user preferences
+  and a fresh server's seed rows) and a file from a newer OmniCard; an older file's database is brought up
+  to date with the SQLite migrations first. Pictures are copied (existing files kept), then **every table is
+  copied in one transaction keeping its ids** (`IDENTITY_INSERT`, constraints checked at the end), so a
+  failure leaves nothing. The server keeps its own users and roles; whatever the Personal owner had (views,
+  searches, dashboards, preferences) becomes the importing admin's. Corrections are merged into the
+  catalogs; carried settings files are written only where the server has none.
 
 ## Publish & IIS
 

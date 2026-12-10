@@ -32,6 +32,7 @@ While OmniCard is running, its icon sits in the notification area of the taskbar
 
 - **Open OmniCard**
 - **Back up now**: makes a backup straight away (see [Backups](#backups)).
+- **Create transfer file**: packs your collection to [move to OmniCard Server](help:move-to-server).
 - **Open data folder**: shows where your collection is kept.
 - **Check for updates**
 - **Start with Windows**: starts OmniCard in the background when you sign in to Windows, so it's ready when you open it.
@@ -91,3 +92,7 @@ Manage them in [Administration](/settings?tab=backup) ▸ **Backup**. A backup h
 OmniCard backs up how things are now, closes, and restores the backup as it starts again. The page reloads when it's back. Anything you changed after the backup was made is lost, except in the Safety backup made just before the restore.
 
 To restore a backup file from somewhere else, such as one you downloaded, choose **Add a backup file…** first. It then appears in the list.
+
+## Moving to OmniCard Server
+
+Outgrown one PC? [Move to OmniCard Server](help:move-to-server) explains how to take your whole collection across with a transfer file.

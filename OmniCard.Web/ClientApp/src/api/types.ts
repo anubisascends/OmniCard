@@ -2665,3 +2665,72 @@ export interface BackupListDto {
   lastDailyUtc?: string | null;
   folder: string;
 }
+
+/** How far a transfer file being written or imported has got (`step`: checking, database, files,
+ * corrections, settings, done; `fraction` 0..1). */
+export interface TransferProgressDto {
+  step: string;
+  fraction: number;
+}
+
+export interface TransferFileDto {
+  name: string;
+  createdUtc: string;
+  sizeBytes: number;
+}
+
+/** Personal ▸ Move to OmniCard Server. `state`: Idle, Running, Done, Failed. */
+export interface TransferExportStatusDto {
+  state: 'Idle' | 'Running' | 'Done' | 'Failed';
+  progress?: TransferProgressDto | null;
+  error?: string | null;
+  files: TransferFileDto[];
+  folder: string;
+}
+
+export interface TransferImportStartRequest {
+  fileName: string;
+  size: number;
+}
+
+export interface TransferTableResultDto {
+  table: string;
+  expected: number;
+  copied: number;
+  skipped: boolean;
+}
+
+export interface TransferImportReportDto {
+  appVersion: string;
+  machineName: string;
+  createdUtc: string;
+  tables: TransferTableResultDto[];
+  filesCopied: number;
+  filesKept: number;
+  settingsWritten: string[];
+  settingsKept: string[];
+  corrections: Record<string, number>;
+  games: string[];
+  warnings: string[];
+}
+
+export interface TransferImportDto {
+  id: string;
+  fileName: string;
+  size: number;
+  received: number;
+  state: 'Receiving' | 'Importing' | 'Done' | 'Failed';
+  progress?: TransferProgressDto | null;
+  error?: string | null;
+  createdUtc: string;
+  report?: TransferImportReportDto | null;
+}
+
+/** Server ▸ Import from OmniCard Personal: whether this server can take a transfer file and the latest import. */
+export interface TransferImportStatusDto {
+  canImport: boolean;
+  blocking: string[];
+  maxBytes: number;
+  chunkSize: number;
+  latest?: TransferImportDto | null;
+}
