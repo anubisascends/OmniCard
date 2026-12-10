@@ -292,6 +292,102 @@ public sealed class ScanBatchServiceTests : IDisposable
         Assert.Null(dto.Match);
     }
 
+    /// <summary>A Ready batch of three: c1 untouched, c2 confirmed, c3 corrected by Alice, who then lets it go.</summary>
+    private (int Batch, List<int> Items) SeedReviewed()
+    {
+        var (id, items) = Seed(cardIds: ["c1", "c2", "c3"]);
+        _svc.Claim(id, Alice, "alice", false);
+        _svc.SaveItems(id, Alice,
+        [
+            new ScanBatchItemEdit { Id = items[1], Include = true, Verified = true },
+            new ScanBatchItemEdit { Id = items[2], Include = true, Override = new ScanSearchResultDto("fixed", "Shock", "m10", "M10", "150", "common", null) },
+        ]);
+        _svc.Release(id, Alice, isAdmin: false);
+        return (id, items);
+    }
+
+    [Fact]
+    public void RematchBatch_Unreviewed_QueuesOnlyCardsNobodyConfirmedOrCorrected_WithoutClaiming()
+    {
+        var (id, items) = SeedReviewed();
+
+        Assert.Equal(1, _svc.RematchBatch(id, Bob, ScanBatchRematchScope.Unreviewed));
+
+        var batch = Batch(id);
+        Assert.Equal(ScanBatchStatus.Matching, batch.Status);
+        Assert.Null(batch.ClaimedByUserId);   // a rerun from the list leaves the batch for anyone to open
+        var dto = _svc.Get(id, Bob).Items.ToDictionary(i => i.Id);
+        Assert.Equal("Pending", dto[items[0]].Status);
+        Assert.Null(dto[items[0]].Match);
+        Assert.True(dto[items[1]].Verified);
+        Assert.Equal("Bolt", dto[items[1]].Match!.Name);
+        Assert.Equal("Shock", dto[items[2]].Override!.Name);
+        Assert.Equal("Matched", dto[items[2]].Status);
+    }
+
+    [Fact]
+    public void RematchBatch_All_QueuesEveryCard_AndDropsConfirmationsAndCorrections()
+    {
+        var (id, items) = SeedReviewed();
+
+        Assert.Equal(3, _svc.RematchBatch(id, Bob, ScanBatchRematchScope.All));
+
+        Assert.All(_svc.Get(id, Bob).Items, i =>
+        {
+            Assert.Equal("Pending", i.Status);
+            Assert.False(i.Verified);
+            Assert.False(i.Include);
+            Assert.Null(i.Override);
+        });
+    }
+
+    [Fact]
+    public void RematchBatch_IncludesErrors_LeavesPendingAndCommittedAlone()
+    {
+        var (id, items) = Seed(cardIds: ["c1", "c2", "c3"]);
+        _svc.Claim(id, Alice, "alice", false);
+        _svc.Commit(id, Alice, _location, [items[2]]);
+        using (var db = _f.Db())
+        {
+            var error = db.ScanBatchItems.Single(i => i.Id == items[0]);
+            error.Status = ScanBatchItemStatus.Error;
+            error.MatchJson = null;
+            error.Error = "decode failed";
+            db.ScanBatchItems.Single(i => i.Id == items[1]).Status = ScanBatchItemStatus.Pending;
+            db.SaveChanges();
+        }
+
+        Assert.Equal(1, _svc.RematchBatch(id, Alice, ScanBatchRematchScope.All));
+
+        var dto = _svc.Get(id, Alice).Items.Single(i => i.Id == items[0]);
+        Assert.Equal("Pending", dto.Status);
+        Assert.Null(dto.Error);
+        using var check = _f.Db();
+        Assert.Equal(ScanBatchItemState.Committed, check.ScanBatchItems.Single(i => i.Id == items[2]).State);
+    }
+
+    [Fact]
+    public void RematchBatch_BeingReviewedBySomeoneElse_Conflicts()
+    {
+        var (id, _) = Seed();
+        _svc.Claim(id, Alice, "alice", false);
+
+        var ex = Throws(() => _svc.RematchBatch(id, Bob, ScanBatchRematchScope.Unreviewed));
+        Assert.Equal(ScanBatchErrorKind.Conflict, ex.Kind);
+        Assert.Equal("alice", ex.ClaimedBy);
+        Assert.Equal(2, _svc.RematchBatch(id, Alice, ScanBatchRematchScope.Unreviewed));
+    }
+
+    [Theory]
+    [InlineData(ScanBatchStatus.Committed)]
+    [InlineData(ScanBatchStatus.Collecting)]
+    [InlineData(ScanBatchStatus.Uploading)]
+    public void RematchBatch_ClosedOrNotYetIn_Conflicts(ScanBatchStatus status)
+    {
+        var (id, _) = Seed(status);
+        Assert.Equal(ScanBatchErrorKind.Conflict, Throws(() => _svc.RematchBatch(id, Alice, ScanBatchRematchScope.All)).Kind);
+    }
+
     [Fact]
     public void Rematch_AsAnotherScanner_SwitchesOnlyThoseItems()
     {

@@ -134,6 +134,17 @@ You can add confirmed cards from a batch even while the rest is still matching; 
 
 If some cards couldn't be matched because of an error, a **Retry N errors** button appears in the batch's settings bar. Click it to match those cards again.
 
+### Match a batch again
+
+When OmniCard's card matching has improved since a batch was scanned (after an update), you can run the batch through it again instead of scanning the cards again. Click **Match again** in the batch's settings bar, or on the batch in the **Scan batches** panel. You don't have to open the batch first. In the panel it's offered on **Ready** and **Matching** batches that nobody else is reviewing.
+
+The **Match “name” again?** window asks what to match:
+
+- By default, only the cards nobody has confirmed or corrected are matched again, along with any errors. Cards you've already confirmed or corrected keep your review.
+- Tick **Also match cards already confirmed or corrected** to match every card again. Their confirmations and corrections are dropped.
+
+Click **Match again** to start. The batch shows as **Matching** until the new results are in, and a message says how many cards are being matched again.
+
 ### Removing cards
 
 Click **Remove** on a card to take it out of the batch. To remove several at once, check them and click **Delete** in the list header, then confirm. Their stored images are deleted from the server. The original files stay in the **_processed** subfolder (unless **Delete originals when a batch is closed** is on, in which case they're deleted when the batch closes).

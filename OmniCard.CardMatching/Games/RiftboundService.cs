@@ -99,6 +99,7 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         var oldContext = _readContext;
         _readContext = _dbContextFactory.CreateDbContext();
         _hashCache = null;
+        _landscapeHashCache = null;
         _edgeHashCache = null;
         _hashSetLookup = null;
         _correctionsCache = null;
@@ -172,6 +173,7 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         var oldContext = _readContext;
         _readContext = _dbContextFactory.CreateDbContext();
         _hashCache = null;
+        _landscapeHashCache = null;
         _edgeHashCache = null;
         _hashSetLookup = null;
         oldContext.Dispose();
@@ -291,14 +293,15 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         var collectorNumber = int.TryParse(
             System.Text.RegularExpressions.Regex.Match(printed, @"\d+(?=\D*$)").Value, out var cn) ? cn : 0;
 
-        // "Champion Unit" / "Signature Spell" → type Unit/Spell + supertype; "Unit;Token" → Unit + Token.
+        // "Champion Unit" / "Signature Spell" → type Unit/Spell + supertype; "Unit;Token" → Unit + Token;
+        // "Battlefield;Token" (a token battlefield such as Brush) → Battlefield + Token, so it is landscape.
         var typeParts = (Val("Card Type") ?? "")
             .Split([';', ' '], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         var (cardType, supertype) = typeParts.Length switch
         {
             0 => ("", (string?)null),
             1 => (typeParts[0], null),
-            _ => typeParts[0] is "Unit" or "Spell" or "Gear" or "Legend"
+            _ => typeParts[0] is "Unit" or "Spell" or "Gear" or "Legend" or "Battlefield"
                 ? (typeParts[0], typeParts[1])
                 : (typeParts[1], typeParts[0]),
         };
@@ -514,6 +517,7 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         var oldContext = _readContext;
         _readContext = _dbContextFactory.CreateDbContext();
         _hashCache = null;
+        _landscapeHashCache = null;
         _edgeHashCache = null;
         _hashSetLookup = null;
         oldContext.Dispose();
@@ -551,6 +555,54 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         return int.TryParse(ocr[(dash + 1)..], out number);
     }
 
+    // Parses a token's OCR read "{SET}-T{nn}" (e.g. "UNL-T03", printed "UNL • T03"). Tokens print no total
+    // and are stored with only the bare number ("Brush // Buff": UNL 3), which collides with UNL #3, so a
+    // token is found by its Riftbound id ("unl-t03-/ t04": front T03, back T04) instead.
+    internal static bool TryParseOcrTokenNumber(string? ocr, out string setId, out string token)
+    {
+        setId = ""; token = "";
+        if (string.IsNullOrWhiteSpace(ocr)) return false;
+        var m = System.Text.RegularExpressions.Regex.Match(ocr, @"^([A-Za-z]{2,4})-T(\d{1,2})$");
+        if (!m.Success) return false;
+        setId = m.Groups[1].Value.ToUpperInvariant();
+        token = "t" + m.Groups[2].Value.PadLeft(2, '0');
+        return true;
+    }
+
+    /// <summary>The printings an OCR read names: a token by its id, any other card by set + number
+    /// (never a token, whose stored number is just its T-number). A set code nothing carries is snapped to
+    /// the known set codes one letter off that hold that number ("RAO" → RAD), the image choosing.</summary>
+    private List<RiftboundCard> OcrCandidates(string read)
+    {
+        if (TryParseOcrTokenNumber(read, out var tokenSet, out var token))
+        {
+            var id = $"{tokenSet}-{token}".ToLowerInvariant();
+            var idPrefix = id + "-";
+            return _readContext.Cards.AsNoTracking()
+                .Where(c => c.SetId == tokenSet && (c.RiftboundId == id || c.RiftboundId.StartsWith(idPrefix)))
+                .ToList();
+        }
+        if (!TryParseOcrCollectorNumber(read, out var set, out var number)) return [];
+
+        List<RiftboundCard> InSets(IReadOnlyCollection<string> sets)
+        {
+            var rows = _readContext.Cards.AsNoTracking()
+                .Where(c => sets.Contains(c.SetId) && c.CollectorNumber == number).ToList();
+            return rows.Where(c => !IsTokenId(c)).ToList();
+        }
+
+        var exact = InSets([set]);
+        if (exact.Count > 0) return exact;
+        var known = _readContext.Cards.AsNoTracking().Select(c => c.SetId).Distinct().ToList();
+        if (known.Contains(set, StringComparer.OrdinalIgnoreCase)) return [];
+        var near = known.Where(k => k.Length == set.Length && k.Zip(set).Count(p => p.First != p.Second) == 1).ToList();
+        return near.Count == 0 ? [] : InSets(near);
+    }
+
+    private static bool IsTokenId(RiftboundCard c) =>
+        c.RiftboundId.StartsWith(c.SetId + "-t", StringComparison.OrdinalIgnoreCase)
+        && c.RiftboundId.Length > c.SetId.Length + 2 && char.IsAsciiDigit(c.RiftboundId[c.SetId.Length + 2]);
+
     private RiftboundCard? LookupById(string id)
         => _readContext.Cards.AsNoTracking().FirstOrDefault(c => c.Id == id);
 
@@ -560,12 +612,9 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
 
         // Phase 0: OCR collector-number lookup. Set+number can map to multiple printings
         // (alt arts share a collector number) — disambiguate the candidate set by pHash.
-        if (ocrResult?.CollectorNumber is not null && ocrResult.CollectorNumberConfidence >= 0.5
-            && TryParseOcrCollectorNumber(ocrResult.CollectorNumber, out var ocrSet, out var ocrNum))
+        if (ocrResult?.CollectorNumber is not null && ocrResult.CollectorNumberConfidence >= 0.5)
         {
-            var candidates = _readContext.Cards.AsNoTracking()
-                .Where(c => c.SetId == ocrSet && c.CollectorNumber == ocrNum)
-                .ToList();
+            var candidates = OcrCandidates(ocrResult.CollectorNumber);
 
             if (setFilter is not null)
                 candidates = candidates.Where(c => setFilter.Contains(c.SetId)).ToList();
@@ -724,6 +773,47 @@ public sealed class RiftboundService : ICardGameService, ILowPriceSource, IGameF
         LastMatchDiagnostics.PHashDistance = bestDist;
         var confidence = Math.Max(0, 1.0 - (double)bestDist / maxDistance) * 100;
         return ToMatch(bestCard, confidence);
+    }
+
+    private List<(string Id, ulong Hash, string SetId)>? _landscapeHashCache;
+
+    /// <summary>
+    /// Image-only match among the landscape printings (Battlefields), for a scan turned upright from a
+    /// sideways feed. Each entry of <paramref name="orientations"/> is the scan at one turn, hashed at a few
+    /// border trims. A card is ranked by its summed distance over one orientation's trims, so a chance
+    /// near-hash at a single framing (measured: 6 bits off a wrong Battlefield at one trim, 14+ at the
+    /// others) can't beat the card that is close at every framing; the confidence is its best trim's.
+    /// Searching only landscape cards keeps a portrait card's chance near-hash from winning. Null when
+    /// nothing is within <paramref name="maxDistance"/>.
+    /// </summary>
+    public CardMatch? FindClosestLandscapeMatch(IReadOnlyList<IReadOnlyList<ulong>> orientations, IReadOnlySet<string>? setFilter = null, int maxDistance = 14)
+    {
+        _landscapeHashCache ??= _readContext.Cards.AsNoTracking()
+            .Where(c => c.Orientation == "landscape" && c.ImageHash != null)
+            .Select(c => new { c.Id, Hash = c.ImageHash!.Value, c.SetId })
+            .AsEnumerable().Select(c => (c.Id, c.Hash, c.SetId)).ToList();
+
+        string? bestId = null;
+        var (bestSum, bestMin) = (int.MaxValue, int.MaxValue);
+        foreach (var (id, hash, setId) in _landscapeHashCache)
+        {
+            if (setFilter is not null && !setFilter.Contains(setId)) continue;
+            foreach (var trims in orientations)
+            {
+                if (trims.Count == 0) continue;
+                int sum = 0, min = int.MaxValue;
+                foreach (var scan in trims)
+                {
+                    var dist = PerceptualHashService.HammingDistance(scan, hash);
+                    sum += dist;
+                    min = Math.Min(min, dist);
+                }
+                if (sum < bestSum || (sum == bestSum && min < bestMin)) (bestSum, bestMin, bestId) = (sum, min, id);
+            }
+        }
+        if (bestId is null || bestMin > maxDistance) return null;
+        var card = LookupById(bestId);
+        return card is null ? null : ToMatch(card, Math.Max(0, 1.0 - (double)bestMin / maxDistance) * 100);
     }
 
     // === Query surface ===

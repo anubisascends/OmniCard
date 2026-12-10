@@ -1923,6 +1923,15 @@ public sealed record ScanBatchRunRequest
 
 public sealed record ScanBatchRunResultDto(int Started);
 
+/// <summary>Match a whole batch again. <see cref="All"/> false: only the cards nobody has confirmed or
+/// corrected; true: every card, dropping confirmations and corrections.</summary>
+public sealed record ScanBatchRematchRequest
+{
+    public bool All { get; init; }
+}
+
+public sealed record ScanBatchRematchResultDto(int Queued);
+
 /// <summary>The reviewer's edits to one batch item. Match results are never written from here.</summary>
 public sealed record ScanBatchItemEdit
 {

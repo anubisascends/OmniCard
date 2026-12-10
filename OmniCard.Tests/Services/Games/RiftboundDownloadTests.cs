@@ -263,6 +263,28 @@ public class RiftboundDownloadTests : IDisposable
         Assert.Equal(riftboundId, card.RiftboundId);
     }
 
+    [Theory]
+    [InlineData("Battlefield;Token", "Battlefield", "Token", "landscape")]   // the Brush token battlefield
+    [InlineData("Token;Battlefield", "Battlefield", "Token", "landscape")]
+    [InlineData("Unit;Token", "Unit", "Token", "portrait")]
+    [InlineData("Champion Unit", "Unit", "Champion", "portrait")]
+    public void MapTcgCsvProduct_SplitsTypeAndSupertype(string cardType, string type, string supertype, string orientation)
+    {
+        var card = RiftboundService.MapTcgCsvProduct(new TcgCsvProduct
+        {
+            ProductId = 1, Name = "X",
+            ExtendedData =
+            [
+                new TcgCsvExtendedData { Name = "Number", Value = "T03/T04" },
+                new TcgCsvExtendedData { Name = "Card Type", Value = cardType },
+            ],
+        }, "UNL", "Unleashed");
+
+        Assert.Equal(type, card!.CardType);
+        Assert.Equal(supertype, card.Supertype);
+        Assert.Equal(orientation, card.Orientation);
+    }
+
     // === Prices (TCGCSV) ===
 
     // TCGCSV: one group (24344). Prices cover:

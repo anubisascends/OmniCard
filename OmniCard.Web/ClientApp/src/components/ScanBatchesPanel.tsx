@@ -25,10 +25,12 @@ import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
+import ReplayIcon from '@mui/icons-material/Replay';
 import { api } from '../api/client';
 import type { ScanBatchSummaryDto } from '../api/types';
 import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
+import { RematchBatchDialog } from './RematchBatchDialog';
 
 const isOpenStatus = (b: ScanBatchSummaryDto) => b.status !== 'Committed' && b.status !== 'Discarded';
 /** Still waiting to start: its files are in the watched folder, untouched, and there's nothing to review yet. */
@@ -60,10 +62,11 @@ export function invalidateScanBatches(qc: QueryClient) {
 
 /**
  * The Scan page's list of background batches from the watched scan folders: each batch's progress,
- * who is reviewing it, and Open / Release / Discard / Run. Opening claims the batch and goes to its
+ * who is reviewing it, and Open / Release / Match again / Discard / Run. Opening claims the batch and goes to its
  * review page. A batch that hasn't started shows its file count and, with automatic processing on, a
  * countdown to when it starts by itself; Run starts it now — the only way it starts when automatic
- * processing is off. Hidden when there are no batches.
+ * processing is off. Match again runs a batch nobody else is reviewing through the current matching
+ * (after it improved) without opening it. Hidden when there are no batches.
  */
 export function ScanBatchesPanel() {
   const { t } = useTranslation();
@@ -73,6 +76,8 @@ export function ScanBatchesPanel() {
   const { can, isAdmin } = usePermissions();
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState<ScanBatchSummaryDto | null>(null);
+  const [confirmRematch, setConfirmRematch] = useState<ScanBatchSummaryDto | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
   const toggleExpanded = () =>
     setExpanded((v) => {
@@ -121,6 +126,26 @@ export function ScanBatchesPanel() {
     onMutate: () => setError(null),
     onSuccess: () => invalidateScanBatches(qc),
     onError,
+  });
+  const rematch = useMutation({
+    mutationFn: ({ batch, all }: { batch: ScanBatchSummaryDto; all: boolean }) => api.scanBatchRematchAll(batch.id, all),
+    onMutate: () => {
+      setError(null);
+      setNotice(null);
+    },
+    onSuccess: ({ queued }, { batch }) => {
+      setConfirmRematch(null);
+      setNotice(
+        queued > 0
+          ? t('scan.batches.rematchQueued', { count: queued, name: batch.name })
+          : t('scan.batches.rematchNothing', { name: batch.name }),
+      );
+      invalidateScanBatches(qc);
+    },
+    onError: (e) => {
+      setConfirmRematch(null);
+      onError(e);
+    },
   });
   const discard = useMutation({
     mutationFn: (id: number) => api.scanBatchDiscard(id),
@@ -203,6 +228,11 @@ export function ScanBatchesPanel() {
       {error && (
         <Alert severity="error" onClose={() => setError(null)} sx={{ mt: 1 }}>
           {error}
+        </Alert>
+      )}
+      {notice && (
+        <Alert severity="success" onClose={() => setNotice(null)} sx={{ mt: 1 }}>
+          {notice}
         </Alert>
       )}
       <Collapse in={expanded}>
@@ -301,6 +331,16 @@ export function ScanBatchesPanel() {
                       {t('scan.batches.release')}
                     </Button>
                   )}
+                  {open && !claimedByOther && (b.status === 'Ready' || b.status === 'Matching') && (
+                    <Button
+                      size="small"
+                      startIcon={<ReplayIcon />}
+                      disabled={rematch.isPending}
+                      onClick={() => setConfirmRematch(b)}
+                    >
+                      {t('scan.batches.rematch')}
+                    </Button>
+                  )}
                   {open && can('scan.commit') && (!claimedByOther || isAdmin) && (
                     <Button size="small" color="error" onClick={() => setConfirmDiscard(b)}>
                       {t('scan.batches.discard')}
@@ -312,6 +352,14 @@ export function ScanBatchesPanel() {
           })}
         </Stack>
       </Collapse>
+
+      <RematchBatchDialog
+        open={!!confirmRematch}
+        batchName={confirmRematch?.name ?? ''}
+        busy={rematch.isPending}
+        onClose={() => setConfirmRematch(null)}
+        onConfirm={(all) => confirmRematch && rematch.mutate({ batch: confirmRematch, all })}
+      />
 
       <Dialog open={!!confirmDiscard} onClose={() => setConfirmDiscard(null)}>
         <DialogTitle>{t('scan.batches.discardTitle')}</DialogTitle>
