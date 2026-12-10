@@ -376,3 +376,5 @@ FodyWeavers.xsd
 
 # Docker Compose secrets (see .env.example)
 .env
+# Personal edition backup services (not VS conversion backups)
+!OmniCard.Web/Services/Backup/

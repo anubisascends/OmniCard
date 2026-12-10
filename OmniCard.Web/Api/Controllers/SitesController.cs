@@ -32,6 +32,7 @@ public sealed class SitesController(
 
     [HttpPost]
     [ApiAuth(RequireAdmin = true)]
+    [ServerEditionOnly]
     public ActionResult<SiteDto> Create([FromBody] SaveSiteRequest req)
     {
         try
@@ -47,6 +48,7 @@ public sealed class SitesController(
 
     [HttpPut("{id:int}")]
     [ApiAuth(RequireAdmin = true)]
+    [ServerEditionOnly]
     public ActionResult<SiteDto> Update(int id, [FromBody] SaveSiteRequest req)
     {
         try
@@ -66,6 +68,7 @@ public sealed class SitesController(
     /// location with the same name and game as one of the moving locations.</summary>
     [HttpDelete("{id:int}")]
     [ApiAuth(RequireAdmin = true)]
+    [ServerEditionOnly]
     public IActionResult Delete(int id, [FromQuery] int? moveToSiteId = null)
     {
         try
@@ -87,6 +90,7 @@ public sealed class SitesController(
     /// <summary>The users and roles granted access to a site.</summary>
     [HttpGet("{id:int}/grants")]
     [ApiAuth(RequireAdmin = true)]
+    [ServerEditionOnly]
     public ActionResult<IReadOnlyList<SiteGrantDto>> Grants(int id)
     {
         if (sites.Get(id) is null) return NotFound(new { error = "Site not found." });
@@ -98,6 +102,7 @@ public sealed class SitesController(
     /// <summary>Replace a site's whole access list. Takes effect on each affected user's next request.</summary>
     [HttpPut("{id:int}/grants")]
     [ApiAuth(RequireAdmin = true)]
+    [ServerEditionOnly]
     public IActionResult SetGrants(int id, [FromBody] SetSiteGrantsRequest req)
     {
         var parsed = new List<(SitePrincipalType, int, SiteAccessLevel)>();

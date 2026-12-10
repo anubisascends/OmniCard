@@ -3,6 +3,7 @@ using OmniCard.Api.Contracts;
 using OmniCard.Shared.Settings;
 using OmniCard.Web.Services;
 using OmniCard.Web.Api.Infrastructure;
+using OmniCard.Web.Data;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -12,7 +13,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/[controller]")]
-public sealed class AuthController(UserService users, PermissionService permissions) : ControllerBase
+public sealed class AuthController(UserService users, PermissionService permissions, AppEdition edition) : ControllerBase
 {
     [HttpGet("status")]
     public async Task<ActionResult<AuthStatusDto>> Status()
@@ -25,11 +26,13 @@ public sealed class AuthController(UserService users, PermissionService permissi
             ? (await permissions.GetEffectiveAsync(id)).OrderBy(p => p).ToList()
             : [];
         return new AuthStatusDto(
-            AuthRequired: true,
+            // Personal signs every request on this PC in as its owner (PersonalEditionMiddleware).
+            AuthRequired: !edition.IsPersonal,
             Authenticated: authed,
             Username: AppAuthGate.CurrentUsername(HttpContext),
             IsAdmin: AppAuthGate.IsAdmin(HttpContext),
-            Permissions: perms);
+            Permissions: perms,
+            Edition: edition.Edition.ToString());
     }
 
     /// <summary>Sign-in step 1: given the username or email, say whether to ask for the password or for
@@ -93,14 +96,14 @@ public sealed class AuthController(UserService users, PermissionService permissi
     {
         await AppAuthGate.SignInAsync(HttpContext, user, rememberMe);
         var perms = (await permissions.GetEffectiveAsync(user.Id)).OrderBy(p => p).ToList();
-        return new AuthStatusDto(true, true, user.Username, user.IsAdmin || user.IsSystem, perms);
+        return new AuthStatusDto(!edition.IsPersonal, true, user.Username, user.IsAdmin || user.IsSystem, perms, edition.Edition.ToString());
     }
 
     [HttpPost("logout")]
     public async Task<ActionResult<AuthStatusDto>> Logout()
     {
         await AppAuthGate.SignOutAsync(HttpContext);
-        return new AuthStatusDto(true, false);
+        return new AuthStatusDto(!edition.IsPersonal, false, Edition: edition.Edition.ToString());
     }
 
     /// <summary>Self-service password change for the signed-in user (requires the current password).</summary>

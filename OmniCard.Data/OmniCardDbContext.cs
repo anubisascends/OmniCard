@@ -71,6 +71,17 @@ public class OmniCardDbContext : DbContext
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        SqliteParity.OnConfiguring(optionsBuilder);
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // SQLite (OmniCard Personal, and the test suite) is made to behave like SQL Server where the app
+        // relies on it. See SqliteParity.
+        if (Database.IsSqlite())
+            SqliteParity.ConfigureConventions(configurationBuilder);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Product>(e =>

@@ -15,6 +15,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// location of a copy in a site the user can't read is left out, and working a list needs write access to
 /// its kiosk's site.
 /// </summary>
+[ServerEditionOnly]
 [ApiController]
 [ApiAuth]
 [Route("api/kiosk-queue")]

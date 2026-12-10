@@ -73,3 +73,65 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           gh release upload ${{ github.event.release.tag_name }} "OmniCard-Web-v${{ steps.version.outputs.VERSION }}-win-x64.zip"
+
+  # --- OmniCard Personal: the single-user Windows app (self-contained web app + NativeAOT tray launcher),
+  #     packed by Velopack into a per-user installer, a portable zip, and the update packages + feed
+  #     (releases.win.json) that installed copies update from. Built by OmniCard.Personal/publish-personal.ps1.
+  #     The Server zip above is unchanged. ---
+  publish-personal:
+    needs: ci
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Extract version from tag
+        id: version
+        shell: bash
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+
+      - name: Install SPA dependencies
+        working-directory: OmniCard.Web/ClientApp
+        run: npm ci
+
+      # Keep in step with the Velopack package version in OmniCard.Personal.csproj.
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      # The previous release's full package lets vpk build a small delta update. The first Personal
+      # release has none, so this may find nothing.
+      - name: Download previous Personal release
+        continue-on-error: true
+        run: >
+          vpk download github --repoUrl https://github.com/${{ github.repository }}
+          --token ${{ secrets.GITHUB_TOKEN }} --outputDir artifacts/personal/releases
+
+      - name: Build and pack OmniCard Personal
+        shell: pwsh
+        run: ./OmniCard.Personal/publish-personal.ps1 -Version ${{ steps.version.outputs.VERSION }} -Pack
+
+      - name: Upload to release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ steps.version.outputs.VERSION }}"
+          cd artifacts/personal
+          # What people download, plus what installed copies update from (the feed and this version's packages).
+          gh release upload ${{ github.event.release.tag_name }} --clobber \
+            "OmniCard-Personal-v${VERSION}-win-x64-Setup.exe" \
+            "OmniCard-Personal-v${VERSION}-win-x64-portable.zip" \
+            releases/releases.win.json \
+            releases/OmniCardPersonal-${VERSION}-*.nupkg

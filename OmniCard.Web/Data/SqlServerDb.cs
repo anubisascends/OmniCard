@@ -4,10 +4,10 @@ using OmniCard.Data;
 namespace OmniCard.Web.Data;
 
 /// <summary>
-/// Central place for the SQL Server connection used by the web app's unified store
-/// (<see cref="OmniCardDbContext"/>). The per-game catalog DBs stay on SQLite; only this one moved to
-/// SQL Server for multi-user concurrency. Migrations for this context live in the OmniCard.Web
-/// assembly (the desktop app keeps using SQLite + EnsureCreated and is unaffected).
+/// The SQL Server side of <see cref="StoreDb"/> (OmniCard Server): the store (<see cref="OmniCardDbContext"/>,
+/// migrations in the OmniCard.Web assembly) and one database per game catalog. OmniCard Personal uses
+/// SQLite instead (<see cref="OmniCard.Data.SqliteStore"/>); go through <see cref="StoreDb"/> rather than
+/// calling this directly.
 /// </summary>
 public static class SqlServerDb
 {

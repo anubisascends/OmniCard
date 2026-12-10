@@ -86,6 +86,7 @@
     <ProjectReference Include="..\OmniCard.Audit\OmniCard.Audit.csproj" />
     <ProjectReference Include="..\OmniCard.eBay\OmniCard.eBay.csproj" />
     <ProjectReference Include="..\OmniCard.Api.Contracts\OmniCard.Api.Contracts.csproj" />
+    <ProjectReference Include="..\OmniCard.Migrations.Sqlite\OmniCard.Migrations.Sqlite.csproj" />
   </ItemGroup>
 
 </Project>

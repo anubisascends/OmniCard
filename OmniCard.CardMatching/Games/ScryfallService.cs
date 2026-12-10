@@ -113,7 +113,7 @@ public sealed class ScryfallService : IScryfallService, ICardGameService, ILowPr
         {
             if (dbPath is not null)
             {
-                var dataSource = dbPath.Replace("Data Source=", "");
+                var dataSource = OmniCard.Data.SqliteParity.DataSourceOf(dbPath);
                 var dir = Path.GetDirectoryName(dataSource);
                 if (dir is not null && dir.Length > 0)
                     Directory.CreateDirectory(dir);

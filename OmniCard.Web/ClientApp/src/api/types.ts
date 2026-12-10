@@ -695,8 +695,11 @@ export interface AuthStatusDto {
   authenticated: boolean;
   username?: string | null;
   isAdmin?: boolean;
-  /** Effective permission keys for the signed-in user (admins hold every key). */
+  /** Effective permission keys for the signed-in user (admins hold every key, except in Personal, where
+   *  the features it doesn't offer are left out). */
   permissions?: string[] | null;
+  /** `Server` (SQL Server, many users) or `Personal` (one user on one PC, no sign-in). */
+  edition?: 'Server' | 'Personal';
 }
 
 export interface UserDto {
@@ -2640,4 +2643,94 @@ export interface StoreCreditEntryDto {
 export interface StoreCreditDto {
   balance: number;
   entries: StoreCreditEntryDto[];
+}
+
+/** One game's catalog: `setCount` 0 = no card data downloaded yet. */
+export interface CatalogGameSummaryDto {
+  game: string;
+  displayName: string;
+  setCount: number;
+}
+
+/** One OmniCard Personal backup. `kind`: Manual, Daily, or Safety (before a database update or a restore). */
+export interface BackupDto {
+  name: string;
+  createdUtc: string;
+  sizeBytes: number;
+  kind: 'Manual' | 'Daily' | 'Safety';
+}
+
+export interface BackupListDto {
+  backups: BackupDto[];
+  lastDailyUtc?: string | null;
+  folder: string;
+}
+
+/** How far a transfer file being written or imported has got (`step`: checking, database, files,
+ * corrections, settings, done; `fraction` 0..1). */
+export interface TransferProgressDto {
+  step: string;
+  fraction: number;
+}
+
+export interface TransferFileDto {
+  name: string;
+  createdUtc: string;
+  sizeBytes: number;
+}
+
+/** Personal ▸ Move to OmniCard Server. `state`: Idle, Running, Done, Failed. */
+export interface TransferExportStatusDto {
+  state: 'Idle' | 'Running' | 'Done' | 'Failed';
+  progress?: TransferProgressDto | null;
+  error?: string | null;
+  files: TransferFileDto[];
+  folder: string;
+}
+
+export interface TransferImportStartRequest {
+  fileName: string;
+  size: number;
+}
+
+export interface TransferTableResultDto {
+  table: string;
+  expected: number;
+  copied: number;
+  skipped: boolean;
+}
+
+export interface TransferImportReportDto {
+  appVersion: string;
+  machineName: string;
+  createdUtc: string;
+  tables: TransferTableResultDto[];
+  filesCopied: number;
+  filesKept: number;
+  settingsWritten: string[];
+  settingsKept: string[];
+  corrections: Record<string, number>;
+  games: string[];
+  warnings: string[];
+}
+
+export interface TransferImportDto {
+  id: string;
+  fileName: string;
+  size: number;
+  received: number;
+  state: 'Receiving' | 'Importing' | 'Done' | 'Failed';
+  progress?: TransferProgressDto | null;
+  error?: string | null;
+  createdUtc: string;
+  report?: TransferImportReportDto | null;
+}
+
+/** Server ▸ Import from OmniCard Personal: whether this server can take a transfer file and the latest import. */
+export interface TransferImportStatusDto {
+  canImport: boolean;
+  blocking: string[];
+  maxBytes: number;
+  chunkSize: number;
+  latest?: TransferImportDto | null;
 }

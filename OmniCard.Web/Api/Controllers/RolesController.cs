@@ -13,6 +13,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// (Administrator/Viewer/Staff) can't be deleted. Any change invalidates the permission cache so it
 /// takes effect on affected users' next request.
 /// </summary>
+[ServerEditionOnly]
 [ApiAuth(RequireAdmin = true)]
 public sealed class RolesController(UserService users, PermissionService permissions, SiteService sites) : ApiControllerBase
 {

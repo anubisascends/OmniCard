@@ -14,6 +14,16 @@ public abstract class TcgCsvDbContext : DbContext
 
     protected TcgCsvDbContext(DbContextOptions options) : base(options) { }
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        SqliteParity.OnConfiguring(optionsBuilder);
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Case-insensitive text + sortable prices on SQLite, as on SQL Server (see SqliteParity).
+        if (Database.IsSqlite())
+            SqliteParity.ConfigureConventions(configurationBuilder);
+    }
+
     // Bump when the on-disk schema/data source changes incompatibly; a stored user_version
     // below this triggers a wipe-and-redownload in TcgCsvGameService.
     public const int TcgCsvSchemaVersion = 1;

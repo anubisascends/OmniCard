@@ -26,6 +26,9 @@ import type {
   ListExportScope,
   CatalogLanguagesDto,
   CatalogScheduleDto,
+  BackupDto,
+  BackupListDto,
+  CatalogGameSummaryDto,
   CatalogScheduleResponse,
   CatalogStatusDto,
   FulfillListRequest,
@@ -119,6 +122,10 @@ import type {
   ScanBatchUploadItem,
   ScanBatchUploadStartRequest,
   ScanZipUploadDto,
+  TransferExportStatusDto,
+  TransferImportDto,
+  TransferImportStartRequest,
+  TransferImportStatusDto,
   ScanZipUploadLimitsDto,
   ScanZipUploadStartRequest,
   ScanBatchSummaryDto,
@@ -1232,6 +1239,55 @@ export const api = {
     }),
   /** Admin only: run the saved schedule's games + updates now. */
   catalogRunSchedule: () => request<void>('/api/catalog/schedule/run', { method: 'POST' }),
+  /** Per game: how many sets its catalog holds (0 = no card data yet). The Personal welcome uses it. */
+  catalogSummary: () => request<CatalogGameSummaryDto[]>('/api/catalog/summary'),
+
+  // OmniCard Personal backups (Settings ▸ Backup)
+  backups: () => request<BackupListDto>('/api/backups'),
+  backupCreate: () => request<BackupDto>('/api/backups', { method: 'POST' }),
+  backupDelete: (name: string) => request<void>(`/api/backups/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  backupDownloadUrl: (name: string) => `/api/backups/${encodeURIComponent(name)}/download`,
+  backupUpload: (file: File) => {
+    const form = new FormData();
+    form.append('file', file);
+    return postForm<BackupDto>('/api/backups/upload', form);
+  },
+  /** OmniCard stops and restores the backup when it starts again. */
+  backupRestore: (name: string) =>
+    request<{ restarting: boolean }>(`/api/backups/${encodeURIComponent(name)}/restore`, { method: 'POST' }),
+
+  // Moving to OmniCard Server: Personal writes transfer files; Server imports one (uploaded in pieces like a
+  // scan zip: each says where it starts, a 409 carries `received`, where to carry on from).
+  transferExport: () => request<TransferExportStatusDto>('/api/transfer/export'),
+  transferExportStart: () => request<TransferExportStatusDto>('/api/transfer/export', { method: 'POST' }),
+  transferExportDelete: (name: string) =>
+    request<void>(`/api/transfer/export/${encodeURIComponent(name)}`, { method: 'DELETE' }),
+  transferExportDownloadUrl: (name: string) => `/api/transfer/export/${encodeURIComponent(name)}/download`,
+  transferImportStatus: () => request<TransferImportStatusDto>('/api/transfer/import'),
+  transferImport: (id: string) => request<TransferImportDto>(`/api/transfer/import/${encodeURIComponent(id)}`),
+  transferImportStart: (req: TransferImportStartRequest) =>
+    request<TransferImportDto>('/api/transfer/import', { method: 'POST', body: JSON.stringify(req) }),
+  transferImportPiece: async (id: string, offset: number, piece: Blob, signal?: AbortSignal): Promise<number> => {
+    const res = await fetch(`/api/transfer/import/${encodeURIComponent(id)}${qs({ offset })}`, {
+      method: 'PUT',
+      body: piece,
+      headers: { 'Content-Type': 'application/octet-stream' },
+      credentials: 'same-origin',
+      signal,
+    });
+    let body: { received?: number; error?: string } | undefined;
+    try {
+      body = await res.json();
+    } catch {
+      /* non-JSON answer (a proxy's error page) */
+    }
+    if (!res.ok) throw new ApiError(res.status, body?.error || res.statusText || `HTTP ${res.status}`, body);
+    return body?.received ?? offset + piece.size;
+  },
+  transferImportFinish: (id: string) =>
+    request<TransferImportDto>(`/api/transfer/import/${encodeURIComponent(id)}/finish`, { method: 'POST' }),
+  transferImportCancel: (id: string) =>
+    request<void>(`/api/transfer/import/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // eBay
   ebayStatus: () => request<EbayStatusDto>('/api/ebay/status'),

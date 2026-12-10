@@ -15,6 +15,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// quote, buy them into the admin's intake location (paying cash or store credit), and review the
 /// history. Settings ▸ Intake (PUT) is admin-only.
 /// </summary>
+[ServerEditionOnly]
 public sealed class IntakeController(
     IntakeService intake,
     IIntakeSettingsService settings,

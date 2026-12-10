@@ -1,6 +1,7 @@
 <Solution>
   <Project Path="OmniCard.Shared/OmniCard.Shared.csproj" />
   <Project Path="OmniCard.Data/OmniCard.Data.csproj" />
+  <Project Path="OmniCard.Migrations.Sqlite/OmniCard.Migrations.Sqlite.csproj" />
   <Project Path="OmniCard.Imaging/OmniCard.Imaging.csproj" />
   <Project Path="OmniCard.CardMatching/OmniCard.CardMatching.csproj" />
   <Project Path="OmniCard.Collection/OmniCard.Collection.csproj" />
@@ -10,4 +11,5 @@
   <Project Path="OmniCard.Api.Contracts/OmniCard.Api.Contracts.csproj" />
   <Project Path="OmniCard.DbMigrator/OmniCard.DbMigrator.csproj" />
   <Project Path="OmniCard.Web/OmniCard.Web.csproj" />
+  <Project Path="OmniCard.Personal/OmniCard.Personal.csproj" />
 </Solution>

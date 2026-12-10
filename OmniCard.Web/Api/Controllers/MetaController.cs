@@ -132,6 +132,9 @@ public sealed class MetaController(IEnumerable<ICardGameService> gameServices) :
             new("Frontend", "TypeScript", "5.6.3", "Apache-2.0", "https://www.typescriptlang.org", apache2),
             new("Frontend", "Vite", "5.4.10", "MIT", "https://vitejs.dev", mit),
 
+            // ── OmniCard Personal (the single-user download) ────────────────────
+            new("OmniCard Personal", "Velopack (installer & updates)", "1.2.161", "MIT", "https://velopack.io", mit),
+
             // ── Build tooling ───────────────────────────────────────────────────
             new("Build tooling", "MinVer", "7.0.0", "MIT", "https://github.com/adamralph/minver", mit),
 

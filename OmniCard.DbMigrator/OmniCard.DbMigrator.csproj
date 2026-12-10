@@ -14,6 +14,8 @@
   <ItemGroup>
     <ProjectReference Include="..\OmniCard.Shared\OmniCard.Shared.csproj" />
     <ProjectReference Include="..\OmniCard.Data\OmniCard.Data.csproj" />
+    <!-- import-package brings a transfer file's SQLite store up to date with these migrations. -->
+    <ProjectReference Include="..\OmniCard.Migrations.Sqlite\OmniCard.Migrations.Sqlite.csproj" />
   </ItemGroup>
 
 </Project>

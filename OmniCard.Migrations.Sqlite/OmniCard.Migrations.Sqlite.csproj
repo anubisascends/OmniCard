@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- EF Core migrations of the store (OmniCardDbContext) on SQLite, used by OmniCard Personal. The SQL
+       Server migrations live in OmniCard.Web/Migrations; a model change needs one in each (see
+       StoreMigrationsTests). Add one with:
+         dotnet ef migrations add <Name> -p OmniCard.Migrations.Sqlite -s OmniCard.Migrations.Sqlite -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Generated migration code. -->
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\OmniCard.Data\OmniCard.Data.csproj" />
+  </ItemGroup>
+</Project>

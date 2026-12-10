@@ -9,6 +9,7 @@ namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>Settings ▸ Kiosk (admin only): what customers can browse, the idle timeout, and the enrolled
 /// kiosk devices (revoke / delete).</summary>
+[ServerEditionOnly]
 [ApiController]
 [ApiAuth(RequireAdmin = true)]
 [Route("api/kiosk-settings")]

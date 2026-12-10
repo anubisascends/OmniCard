@@ -6,6 +6,21 @@ the collection, manage locations and binders, scan cards with a phone camera (ma
 server-side), track sealed inventory, run the sales/orders workflow, and list on eBay. This is the
 whole app — the original WPF desktop app has been retired.
 
+## Which download do I want?
+
+Each [GitHub release](https://github.com/anubisascends/OmniCard/releases) carries two editions of the
+same app:
+
+| Download | For | Needs |
+| --- | --- | --- |
+| `OmniCard-Personal-v{VERSION}-win-x64-Setup.exe` | One person on one Windows PC. Installs per user (no admin rights), keeps the collection in files on that PC, updates itself. | Windows 10/11 x64. Nothing else. |
+| `OmniCard-Personal-v{VERSION}-win-x64-portable.zip` | The same, without installing: unzip and run `OmniCard.Personal.exe`. | Windows 10/11 x64. |
+| `OmniCard-Web-v{VERSION}-win-x64.zip` | **OmniCard Server**: a shop or group, several users, phones on the network, sites, kiosk, intake. | SQL Server 2019+, the ASP.NET Core 10 runtime, IIS or a Windows service (see below). |
+
+Personal leaves out users/roles, sites, the kiosk, intake/store credit and SQL dashboard widgets, and only
+answers on the PC it runs on. See [OmniCard Personal](#omnicard-personal-single-user-no-sql-server). A Personal
+collection moves to a new OmniCard Server with a transfer file: see [Upgrading from OmniCard Personal](#upgrading-from-omnicard-personal).
+
 ## Architecture
 
 - **SPA** — `ClientApp/` (React + TS + Vite + MUI). Built to `wwwroot/app/` and served at **`/app`**
@@ -167,6 +182,83 @@ http://localhost:5000/app/.
 
 > Gotcha: `dotnet run` spawns `OmniCard.Web.exe`, which lingers and locks the DLLs. Run
 > `taskkill /F /IM OmniCard.Web.exe` before rebuilding.
+
+### OmniCard Personal (single user, no SQL Server)
+
+The same app runs as **OmniCard Personal** with `--edition personal` (or `"Edition": "Personal"`):
+
+```bash
+dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db "<data folder>"
+```
+
+- Data lives in SQLite files under `<data folder>/db` (`omnicard.db` + `catalog-<game>.db`); the default
+  data folder is `%LOCALAPPDATA%\OmniCard Personal`, which holds its own `appsettings.json` (Personal never
+  reads Server's `%LOCALAPPDATA%\OmniCard`). No connection string is needed.
+- No sign-in: only requests from this PC (loopback address, loopback `Host`, the app's own `Origin`) are
+  answered, each as the owner. With the Vite dev server, `http://localhost:5173` is allowed in
+  Development; other origins go in `Personal:AllowedOrigins`.
+- Users, roles, sites admin, the kiosk, intake/store credit and SQL dashboard widgets are Server-only
+  (404 in Personal).
+- Backups go to `<data folder>/backups` (daily, before every migration, and on demand from
+  Settings ▸ Backup). Restoring from Settings stops the app with exit code **75**; the restore is applied
+  at the next start. `--restore <zip>` restores a backup file at startup.
+- An empty install shows a welcome screen that downloads the chosen games' catalogs.
+
+**The download** (`OmniCard.Personal/`, built by `OmniCard.Personal/publish-personal.ps1`, released by
+the `publish-personal` job in `release.yml`):
+
+- `OmniCard.Personal.exe` is a small tray launcher (NativeAOT, plain Win32, no runtime files) next to a
+  **self-contained** `OmniCard.Web.exe`. It starts the web app on `http://localhost:47180` (the port is
+  remembered in `<data folder>\launcher.json`; another free port if it's taken), opens the browser, and
+  offers Open OmniCard / Back up now / Create transfer file / Open data folder / Check for updates /
+  Start with Windows / Quit.
+  The web app runs inside a job object, so it never outlives the launcher; Quit stops it cleanly through
+  its standard input (`--Personal:Launcher=true`, `PersonalLauncherLink`). Exit code 75 (restore) makes the
+  launcher start it again.
+- Its console output goes to `<data folder>\logs\server-console.log` (start-up failures), the full log to
+  `<data folder>\logs\omnicard-*.log`.
+- **Velopack** installs it per user under `%LOCALAPPDATA%\OmniCardPersonal` with Start-menu and desktop
+  shortcuts, and updates it from the GitHub releases (`releases.win.json` + `.nupkg` assets): checked a
+  minute after start and daily, downloaded in the background, installed on Quit (or *Restart to update*).
+  Uninstalling (Windows Settings ▸ Apps) removes the program but **keeps the data folder**.
+- The installer isn't code-signed yet, so Windows SmartScreen warns on first run (*More info* ▸
+  *Run anyway*).
+- Build it locally: `./OmniCard.Personal/publish-personal.ps1 [-Version x.y.z] [-Pack]` (needs the Visual
+  Studio C++ build tools for NativeAOT, and `vpk` for `-Pack`). `--app-dir <folder>` and `--db <folder>` let
+  a development launcher run another build or data folder; `--background` starts it in the tray only.
+
+### Upgrading from OmniCard Personal
+
+A Personal collection moves to a **new, empty** OmniCard Server through a transfer file (`.omnicard`):
+
+1. In OmniCard Personal: Settings ▸ **Move to OmniCard Server** ▸ *Create transfer file* (or the tray's
+   *Create transfer file*). It is written to `<data folder>\transfer` (newest three kept).
+2. On the server, as an admin: Settings ▸ **Import from OmniCard Personal** (a brand-new server also offers it
+   on the Dashboard). The file uploads in 16 MB resumable pieces (up to 32 GB) to
+   `<DataDirectory>/transfer-uploads`, then imports in the background; the report says what came across.
+3. Download the catalogs of the imported games (Settings ▸ Catalog data) and connect eBay again.
+
+Or headless, on the server (any size; start OmniCard Server once first so its database exists):
+
+```bash
+dotnet OmniCard.DbMigrator.dll import-package "<file.omnicard>" --data "<server DataDirectory>" \
+  [--connection "<ConnectionStrings:OmniCard>"] [--user <name>]
+```
+
+What happens (`OmniCard.Data/Transfer`, shared by both):
+
+- The file is a zip of a `VACUUM INTO` snapshot of the store, each game's match corrections, the settings
+  files marked *carry* in `DataDirectoryFiles` and the picture folders (`scans`, `scan-batches`, `trades`,
+  `branding`), with a manifest of row counts and SHA-256 per entry (checked on import). Catalogs, cached
+  card art, watched-folder settings, the catalog schedule, `appsettings.json` and `dataprotection-keys`
+  (so the eBay connection) stay behind.
+- The import refuses a server that already has a collection (anything but users, roles, user preferences
+  and a fresh server's seed rows) and a file from a newer OmniCard; an older file's database is brought up
+  to date with the SQLite migrations first. Pictures are copied (existing files kept), then **every table is
+  copied in one transaction keeping its ids** (`IDENTITY_INSERT`, constraints checked at the end), so a
+  failure leaves nothing. The server keeps its own users and roles; whatever the Personal owner had (views,
+  searches, dashboards, preferences) becomes the importing admin's. Corrections are merged into the
+  catalogs; carried settings files are written only where the server has none.
 
 ## Publish & IIS
 

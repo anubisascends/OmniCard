@@ -140,6 +140,22 @@ public sealed class CatalogController(
         languages.GetLanguages(game),
         CardLanguages.ForGame(game));
 
+    /// <summary>How much card data each game's catalog holds (its number of sets): the first-run screen
+    /// offers the download when no game has any.</summary>
+    [HttpGet("summary")]
+    [RequirePermission(Permissions.CatalogView)]
+    public IReadOnlyList<CatalogGameSummaryDto> Summary() =>
+        gameServices
+            .OrderBy(s => (int)s.Game)
+            .Select(s =>
+            {
+                int sets;
+                try { sets = s.GetAvailableSets().Count; }
+                catch (Exception) { sets = 0; } // a catalog never set up reads as empty
+                return new CatalogGameSummaryDto(DtoMapping.GameId(s.Game), DtoMapping.GameDisplayName(s.Game), sets);
+            })
+            .ToList();
+
     [HttpGet("status")]
     [RequirePermission(Permissions.CatalogView)]
     public ActionResult<CatalogStatusDto> Status()
