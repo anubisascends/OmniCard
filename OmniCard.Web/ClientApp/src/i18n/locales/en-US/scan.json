@@ -325,6 +325,7 @@
       "runNow": "Run now",
       "runAll_one": "Run {{count}} batch",
       "runAll_other": "Run {{count}} batches",
+      "clearCompleted": "Clear completed ({{count}})",
       "runHint": "Automatic processing is off. Files stay untouched in the scan folder until you press Run.",
       "runBatch": "Run batch",
       "awaitingRunNotice": "This batch hasn't started yet. Its files stay untouched in the scan folder until you press Run.",

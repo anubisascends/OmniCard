@@ -59,7 +59,7 @@ public sealed class ScanBatchService(
         var batches = ctx.ScanBatches.AsNoTracking()
             .Where(b => b.Status != ScanBatchStatus.Uploading
                         && ((b.Status != ScanBatchStatus.Committed && b.Status != ScanBatchStatus.Discarded)
-                            || b.ClosedUtc >= closedSince))
+                            || (b.ClosedUtc >= closedSince && b.ClearedUtc == null)))
             .OrderByDescending(b => b.Id)
             .ToList();
         var counts = ItemCounts(ctx, batches.Select(b => b.Id).ToList());
@@ -82,6 +82,23 @@ public sealed class ScanBatchService(
         if (started > 0)
             logger.LogInformation("Started {Count} scan batch(es) on request", started);
         return started;
+    }
+
+    /// <summary>Take every committed/discarded batch off the list now instead of after
+    /// <see cref="ClosedVisibleFor"/> (the Scan page's Clear completed). Open batches are untouched. The
+    /// rows and images stay until the retention purge, so duplicate detection still sees them. Returns
+    /// how many were cleared.</summary>
+    public int ClearClosed()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var now = Now;
+        var cleared = ctx.ScanBatches
+            .Where(b => (b.Status == ScanBatchStatus.Committed || b.Status == ScanBatchStatus.Discarded)
+                        && b.ClearedUtc == null)
+            .ExecuteUpdate(u => u.SetProperty(b => b.ClearedUtc, now));
+        if (cleared > 0)
+            logger.LogInformation("Cleared {Count} completed scan batch(es) from the list", cleared);
+        return cleared;
     }
 
     /// <summary>Open batches nobody has claimed — the Scan nav badge.</summary>

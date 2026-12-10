@@ -21,6 +21,7 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
+import ClearAllIcon from '@mui/icons-material/ClearAll';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import FolderOpenIcon from '@mui/icons-material/FolderOpen';
@@ -127,6 +128,12 @@ export function ScanBatchesPanel() {
     onSuccess: () => invalidateScanBatches(qc),
     onError,
   });
+  const clearCompleted = useMutation({
+    mutationFn: () => api.scanBatchClearCompleted(),
+    onMutate: () => setError(null),
+    onSuccess: () => invalidateScanBatches(qc),
+    onError,
+  });
   const rematch = useMutation({
     mutationFn: ({ batch, all }: { batch: ScanBatchSummaryDto; all: boolean }) => api.scanBatchRematchAll(batch.id, all),
     onMutate: () => {
@@ -179,6 +186,7 @@ export function ScanBatchesPanel() {
     (b) => (b.status === 'Collecting' && !b.awaitingRun) || b.status === 'Starting' || b.status === 'Matching',
   ).length;
   const awaitingRun = batches.filter((b) => b.awaitingRun);
+  const completedCount = batches.filter((b) => !isOpenStatus(b)).length;
 
   return (
     <Paper variant="outlined" sx={{ p: 2 }}>
@@ -203,6 +211,19 @@ export function ScanBatchesPanel() {
           />
         )}
         <Box sx={{ flexGrow: 1 }} />
+        {completedCount > 0 && (
+          <Button
+            size="small"
+            startIcon={<ClearAllIcon />}
+            disabled={clearCompleted.isPending}
+            onClick={(e) => {
+              e.stopPropagation(); // the header row toggles the panel
+              clearCompleted.mutate();
+            }}
+          >
+            {t('scan.batches.clearCompleted', { count: completedCount })}
+          </Button>
+        )}
         {awaitingRun.length > 0 && (
           <Button
             size="small"

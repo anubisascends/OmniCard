@@ -1923,6 +1923,9 @@ public sealed record ScanBatchRunRequest
 
 public sealed record ScanBatchRunResultDto(int Started);
 
+/// <summary>How many committed/discarded batches Clear completed took off the list.</summary>
+public sealed record ScanBatchClearResultDto(int Cleared);
+
 /// <summary>Match a whole batch again. <see cref="All"/> false: only the cards nobody has confirmed or
 /// corrected; true: every card, dropping confirmations and corrections.</summary>
 public sealed record ScanBatchRematchRequest

@@ -40,6 +40,13 @@ public sealed class ScanBatchesController(
     public ActionResult<ScanBatchRunResultDto> RunBatches([FromBody] ScanBatchRunRequest? request) =>
         new ScanBatchRunResultDto(batches.Run(request?.BatchIds ?? []));
 
+    /// <summary>Take every committed/discarded batch off the list (the Scan page's Clear completed). Only
+    /// hides them; open batches are untouched.</summary>
+    [HttpPost("clear-completed")]
+    [RequirePermission(Permissions.ScanView)]
+    public ActionResult<ScanBatchClearResultDto> ClearCompleted() =>
+        new ScanBatchClearResultDto(batches.ClearClosed());
+
     /// <summary>Start saving the Scan page's scans as a batch. It stays hidden and claimed by the caller
     /// until <see cref="FinishUpload"/> releases it.</summary>
     [HttpPost("upload")]

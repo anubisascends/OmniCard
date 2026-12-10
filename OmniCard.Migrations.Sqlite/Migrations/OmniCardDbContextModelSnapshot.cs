@@ -1379,6 +1379,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<DateTime?>("ClaimedUtc")
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("ClearedUtc")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime?>("ClosedUtc")
                         .HasColumnType("TEXT");
 

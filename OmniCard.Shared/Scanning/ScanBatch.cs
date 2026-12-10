@@ -53,6 +53,11 @@ public class ScanBatch
     /// <summary>When the batch was committed or discarded — the retention anchor.</summary>
     public DateTime? ClosedUtc { get; set; }
 
+    /// <summary>When a closed batch was cleared from the Scan page's list (Clear completed). It is only
+    /// hidden: its rows stay until the retention purge, so later scans are still checked against its
+    /// images for duplicates.</summary>
+    public DateTime? ClearedUtc { get; set; }
+
     // Match settings (snapshot of the folder configuration)
     public bool IsFoil { get; set; }
     public string? Condition { get; set; }

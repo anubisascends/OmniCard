@@ -439,6 +439,31 @@ public sealed class ScanBatchServiceTests : IDisposable
     }
 
     [Fact]
+    public void ClearClosed_HidesCommittedAndDiscarded_KeepsOpenAndRows()
+    {
+        var (open, _) = Seed();
+        var (committed, _) = Seed(ScanBatchStatus.Committed);
+        var (discarded, _) = Seed();
+        using (var db = _f.Db())
+        {
+            db.ScanBatches.Single(b => b.Id == committed).ClosedUtc = _f.Clock.GetUtcNow().UtcDateTime;
+            db.SaveChanges();
+        }
+        _svc.Claim(discarded, Alice, "alice", false);
+        _svc.Discard(discarded, Alice, false);
+        Assert.Equal(3, _svc.List(Alice).Count);
+
+        Assert.Equal(2, _svc.ClearClosed());
+
+        Assert.Equal(open, Assert.Single(_svc.List(Bob)).Id);
+        Assert.Equal(0, _svc.ClearClosed());
+        // Only hidden: the rows stay for duplicate detection until the retention purge.
+        using var check = _f.Db();
+        Assert.Equal(3, check.ScanBatches.Count());
+        Assert.NotEmpty(check.ScanBatchItems.Where(i => i.ScanBatchId == committed));
+    }
+
+    [Fact]
     public void PurgeExpired_RemovesOnlyOldClosedBatches()
     {
         var (old, _) = Seed();

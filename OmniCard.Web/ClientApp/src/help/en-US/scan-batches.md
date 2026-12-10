@@ -153,6 +153,8 @@ Click **Remove** on a card to take it out of the batch. To remove several at onc
 
 Once every card in a batch has been added or removed, the batch closes and you return to the Scan page. It shows as **Committed** (or **Discarded** if nothing was added) in the panel for a day, then disappears from the list.
 
+To tidy the list sooner, click **Clear completed** at the top of the **Scan batches** panel. Every **Committed** and **Discarded** batch is taken off the list at once, for everyone. Open batches stay where they are. Clearing only hides the batches. OmniCard still checks new scans against their images for duplicates.
+
 ## Run batches yourself
 
 By default a batch starts on its own once its files stop changing. If an administrator turns off **Process batches automatically**, each batch waits with the status **Waiting to run**, and its files stay untouched in the scan folder for as long as it waits. Let your scanner software finish its run, then click **Run** in the **Scan batches** panel.

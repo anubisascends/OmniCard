@@ -1356,6 +1356,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<DateTime?>("ClaimedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<DateTime?>("ClearedUtc")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("ClosedUtc")
                         .HasColumnType("datetime2");
 

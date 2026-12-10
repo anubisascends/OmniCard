@@ -1455,6 +1455,9 @@ export const api = {
   /** Start waiting (Collecting) batches now — the listed ones, or all when none are given. */
   scanBatchRun: (batchIds: number[] = []) =>
     request<{ started: number }>('/api/scan/batches/run', { method: 'POST', body: JSON.stringify({ batchIds }) }),
+  /** Take every committed/discarded batch off the list (they're only hidden; open batches stay). */
+  scanBatchClearCompleted: () =>
+    request<{ cleared: number }>('/api/scan/batches/clear-completed', { method: 'POST' }),
   scanBatchClaim: (id: number, force = false) =>
     request<ScanBatchSummaryDto>(`/api/scan/batches/${id}/claim${qs({ force: force || undefined })}`, {
       method: 'POST',
