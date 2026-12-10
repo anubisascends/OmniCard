@@ -190,7 +190,48 @@ added to the welcome. Tray backup/restore items arrive with the launcher (Phase 
   menu). This is also the first half of the transfer package (Phase 4).
 - Help topic "OmniCard Personal" (what it is, where the data lives, backups, what's Server-only).
 
-### Phase 3: launcher, packaging, release
+### Phase 3: launcher, packaging, release (built 2026-12-09, branch `feat/personal-edition`)
+
+**Built:**
+- `OmniCard.Personal` (net10.0 WinExe, **NativeAOT**, plain Win32 through `LibraryImport` instead of
+  WinForms): one 8 MB exe with no runtime files, so it shares a folder with the self-contained web app
+  without either overwriting the other's DLLs (WinForms would have added the ~60 MB desktop runtime and
+  clashing framework files). `TrayIcon` (message-only window, `Shell_NotifyIcon`, popup menu, re-adds on
+  `TaskbarCreated`), `ServerProcess` (child in a kill-on-close job object; console → `logs/server-console.log`;
+  readiness = `/api/auth/status`; stop = `stop` + close stdin, kill after 30 s), `PortChooser` (remembered
+  port in `launcher.json`, default 47180, checks IPv4 + IPv6 loopback because Kestrel's `localhost` binds
+  both), `StartWithWindows` (HKCU Run, `--background`; removed by Velopack's uninstall hook), `Updater`
+  (Velopack `GithubSource`, check 1 min after start + daily, download in background, install on Quit or
+  "Restart to update"), single instance per data folder (mutex + an event that opens the browser).
+  Retry/Cancel dialog with the log folder when the server exits unexpectedly; exit 75 restarts it.
+- Web: `PersonalLauncherLink` (`--Personal:Launcher=true`) stops the app when stdin says `stop` or closes.
+- `OmniCard.Personal/publish-personal.ps1`: SPA, web app self-contained win-x64, launcher AOT into one
+  `app` folder; drops PDBs, `web.config`, `install-service.ps1`, Tesseract's x86 DLLs; `-Pack` runs `vpk pack`
+  (packId `OmniCardPersonal`, fixed forever) and names the downloads. 241 MB folder → 132 MB Setup /
+  125 MB portable zip.
+- `release.yml` job `publish-personal` (needs `ci`): `vpk download github` (previous release, for deltas;
+  allowed to fail), the script with `-Pack`, uploads Setup, portable zip, `releases.win.json` and this
+  version's nupkgs. The Server job is unchanged.
+- THIRD-PARTY-NOTICES + Components tab: Velopack 1.2.161 (MIT). README: "Which download do I want?"
+  table + packaging notes. Help topic: install, tray icon, updates, uninstall. CLAUDE.md.
+- Tests: `LauncherTests` (port choice, the web app's command line, settings round trip, instance name,
+  launcher ↔ web constants: restart exit code and default data folder); fast suite 3215/3215.
+
+**Verified live** (published `app` folder, scratch data folder, `--background`): the launcher started the
+web app on 47180 and saved the port; a second launch handed over and exited; a restore through the API
+exited 75 and the launcher restarted the server (new PID, Safety backup made); killing the launcher took the
+server down (job object); `stop` on stdin stopped the web app cleanly (exit 0). `vpk pack` produced the
+Setup, portable zip, full nupkg and `releases.win.json`.
+
+**Not verified:** clicking the tray menu and its notifications, running the Setup (installs into the
+real profile), an actual update (needs two published releases), the release job itself, and the
+Ubuntu leg of CI building the new project (it should only warn NETSDK1074 about the icon).
+
+**Changed from the plan:** the Server's in-app update check from the desktop days isn't wired into the web
+app, so there was nothing to make edition-aware. The "take a backup before installing an update" step
+relies on the web app's Safety backup before pending migrations.
+
+**Original plan:**
 
 - **`OmniCard.Personal`** (net10.0-windows, WinExe, WinForms `NotifyIcon`):
   - single instance (named mutex; a second launch just opens the browser),

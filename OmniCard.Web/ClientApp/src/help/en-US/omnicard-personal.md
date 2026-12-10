@@ -13,6 +13,41 @@ OmniCard Personal has the same collection, scanning, locations, binders, deck bo
 
 OmniCard Personal only answers on this PC. Other computers and phones on your network can't open it.
 
+When something goes wrong, the details are in the `logs` folder of your data folder.
+
+## Install it
+
+1. Download `OmniCard-Personal-…-Setup.exe` from the [OmniCard releases](https://github.com/anubisascends/OmniCard/releases) page.
+2. Run it. It installs for your Windows account only, so it doesn't ask for an administrator.
+3. OmniCard starts and opens in your browser.
+
+> [!NOTE]
+> The installer isn't signed yet, so Windows may say it "protected your PC". Choose **More info**, then **Run anyway**.
+
+Prefer not to install? Download the `…-portable.zip` instead, unzip it anywhere and run `OmniCard.Personal.exe`.
+
+## The OmniCard icon
+
+While OmniCard is running, its icon sits in the notification area of the taskbar (you may need the **^** arrow to see it). Click it to open OmniCard in your browser. Right-click it for:
+
+- **Open OmniCard**
+- **Back up now**: makes a backup straight away (see [Backups](#backups)).
+- **Open data folder**: shows where your collection is kept.
+- **Check for updates**
+- **Start with Windows**: starts OmniCard in the background when you sign in to Windows, so it's ready when you open it.
+- **Quit**: stops OmniCard. Your browser tab stops working until you start it again.
+
+Starting OmniCard again while it's running just opens it in your browser.
+
+> [!TIP]
+> In Edge or Chrome, use the browser's **Install** option (in the address bar or the menu) to give OmniCard its own window and a Start menu entry.
+
+## Updates
+
+OmniCard checks for a new version shortly after it starts and once a day after that, and downloads it in the background. When it's ready, a notification says so. The update installs the next time you quit OmniCard, or straight away if you choose **Restart to update** from the icon's menu. Your collection is backed up before an update changes it.
+
+To remove OmniCard, use **Apps** in Windows Settings. Your data folder is kept, so reinstalling picks up where you left off; delete the folder yourself if you want it gone.
+
 ## First start
 
 The first time you open OmniCard Personal, it has no card data yet, so it offers to download it:

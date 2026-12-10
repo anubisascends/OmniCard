@@ -11,4 +11,5 @@
   <Project Path="OmniCard.Api.Contracts/OmniCard.Api.Contracts.csproj" />
   <Project Path="OmniCard.DbMigrator/OmniCard.DbMigrator.csproj" />
   <Project Path="OmniCard.Web/OmniCard.Web.csproj" />
+  <Project Path="OmniCard.Personal/OmniCard.Personal.csproj" />
 </Solution>

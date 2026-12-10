@@ -280,6 +280,17 @@ air-datepicker 3.6.0 — MIT — Timofey Marochkin
 signature_pad 5.1.4 — MIT — Szymon Nowak
 
 --------------------------------------------------------------------------------
+Velopack 1.2.161 — MIT License (OmniCard Personal only)
+--------------------------------------------------------------------------------
+Homepage:    https://velopack.io  (https://github.com/velopack/velopack)
+License:     MIT License
+Installer, updater and update library of the OmniCard Personal download: the
+OmniCard.Personal launcher references the Velopack NuGet package, and the
+installer / Update.exe in the Setup and portable zip are built by its vpk tool.
+Not part of the OmniCard Server download.
+Copyright (c) 2024 Velopack Ltd. and contributors.
+
+--------------------------------------------------------------------------------
 MinVer 7.0.0 — MIT License (build-time tool, NOT distributed)
 --------------------------------------------------------------------------------
 Homepage:    https://github.com/adamralph/minver

@@ -381,6 +381,9 @@ if (edition.IsPersonal)
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<OmniCard.Web.Services.Backup.PersonalBackupService>>()));
     builder.Services.AddHostedService<OmniCard.Web.Services.Backup.PersonalBackupHostedService>();
+    // Started by the tray launcher (OmniCard.Personal.exe): stop when it closes our standard input.
+    if (builder.Configuration.GetValue<bool>(PersonalLauncherLink.ConfigKey))
+        builder.Services.AddHostedService<PersonalLauncherLink>();
 }
 // Sites (major physical locations holding many storage locations): per-user site visibility, cached
 // like permissions and invalidated on any site/grant/user/role edit. RequestSiteAccess is the

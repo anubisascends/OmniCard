@@ -6,6 +6,20 @@ the collection, manage locations and binders, scan cards with a phone camera (ma
 server-side), track sealed inventory, run the sales/orders workflow, and list on eBay. This is the
 whole app — the original WPF desktop app has been retired.
 
+## Which download do I want?
+
+Each [GitHub release](https://github.com/anubisascends/OmniCard/releases) carries two editions of the
+same app:
+
+| Download | For | Needs |
+| --- | --- | --- |
+| `OmniCard-Personal-v{VERSION}-win-x64-Setup.exe` | One person on one Windows PC. Installs per user (no admin rights), keeps the collection in files on that PC, updates itself. | Windows 10/11 x64. Nothing else. |
+| `OmniCard-Personal-v{VERSION}-win-x64-portable.zip` | The same, without installing: unzip and run `OmniCard.Personal.exe`. | Windows 10/11 x64. |
+| `OmniCard-Web-v{VERSION}-win-x64.zip` | **OmniCard Server**: a shop or group, several users, phones on the network, sites, kiosk, intake. | SQL Server 2019+, the ASP.NET Core 10 runtime, IIS or a Windows service (see below). |
+
+Personal leaves out users/roles, sites, the kiosk, intake/store credit and SQL dashboard widgets, and only
+answers on the PC it runs on. See [OmniCard Personal](#omnicard-personal-single-user-no-sql-server).
+
 ## Architecture
 
 - **SPA** — `ClientApp/` (React + TS + Vite + MUI). Built to `wwwroot/app/` and served at **`/app`**
@@ -188,6 +202,28 @@ dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db
   Settings ▸ Backup). Restoring from Settings stops the app with exit code **75**; the restore is applied
   at the next start. `--restore <zip>` restores a backup file at startup.
 - An empty install shows a welcome screen that downloads the chosen games' catalogs.
+
+**The download** (`OmniCard.Personal/`, built by `OmniCard.Personal/publish-personal.ps1`, released by
+the `publish-personal` job in `release.yml`):
+
+- `OmniCard.Personal.exe` is a small tray launcher (NativeAOT, plain Win32, no runtime files) next to a
+  **self-contained** `OmniCard.Web.exe`. It starts the web app on `http://localhost:47180` (the port is
+  remembered in `<data folder>\launcher.json`; another free port if it's taken), opens the browser, and
+  offers Open OmniCard / Back up now / Open data folder / Check for updates / Start with Windows / Quit.
+  The web app runs inside a job object, so it never outlives the launcher; Quit stops it cleanly through
+  its standard input (`--Personal:Launcher=true`, `PersonalLauncherLink`). Exit code 75 (restore) makes the
+  launcher start it again.
+- Its console output goes to `<data folder>\logs\server-console.log` (start-up failures), the full log to
+  `<data folder>\logs\omnicard-*.log`.
+- **Velopack** installs it per user under `%LOCALAPPDATA%\OmniCardPersonal` with Start-menu and desktop
+  shortcuts, and updates it from the GitHub releases (`releases.win.json` + `.nupkg` assets): checked a
+  minute after start and daily, downloaded in the background, installed on Quit (or *Restart to update*).
+  Uninstalling (Windows Settings ▸ Apps) removes the program but **keeps the data folder**.
+- The installer isn't code-signed yet, so Windows SmartScreen warns on first run (*More info* ▸
+  *Run anyway*).
+- Build it locally: `./OmniCard.Personal/publish-personal.ps1 [-Version x.y.z] [-Pack]` (needs the Visual
+  Studio C++ build tools for NativeAOT, and `vpk` for `-Pack`). `--app-dir <folder>` and `--db <folder>` let
+  a development launcher run another build or data folder; `--background` starts it in the tray only.
 
 ## Publish & IIS
 

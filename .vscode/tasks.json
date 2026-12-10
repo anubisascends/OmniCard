@@ -47,6 +47,33 @@
                 "kind": "build",
                 "isDefault": false
             }
+        },
+        {
+            // Builds OmniCard Personal (SPA + self-contained web app + NativeAOT launcher) into
+            // artifacts/personal/app and starts OmniCard.Personal.exe from there. Runs
+            // .vscode/publish-personal.ps1, which stops a copy still running from that folder first.
+            // Uses the normal Personal data folder (%LOCALAPPDATA%\OmniCard Personal).
+            "label": "Publish Personal",
+            "type": "process",
+            "command": "powershell.exe",
+            "args": [
+                "-NoProfile",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-File",
+                "${workspaceFolder}/.vscode/publish-personal.ps1"
+            ],
+            "problemMatcher": [],
+            "presentation": {
+                "reveal": "always",
+                "focus": true,
+                "panel": "dedicated",
+                "clear": true
+            },
+            "group": {
+                "kind": "build",
+                "isDefault": false
+            }
         }
     ]
 }
