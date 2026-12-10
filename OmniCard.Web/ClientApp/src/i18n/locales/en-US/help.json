@@ -15,6 +15,12 @@
     "next": "Next",
     "screenshotComingSoon": "Screenshot coming soon",
     "enlargeImage": "Click to enlarge",
+    "coffee": {
+      "prompt": "Find OmniCard helpful?",
+      "link": "Buy me a coffee",
+      "optional": "(entirely optional).",
+      "more": "Learn more"
+    },
     "callout": {
       "tip": "Tip",
       "note": "Note",

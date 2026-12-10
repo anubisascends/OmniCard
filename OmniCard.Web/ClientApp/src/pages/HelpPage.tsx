@@ -21,9 +21,33 @@ import {
 import SearchIcon from '@mui/icons-material/Search';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import LocalCafeOutlinedIcon from '@mui/icons-material/LocalCafeOutlined';
 import { useTranslation } from 'react-i18next';
 import { getHelpTopics, HELP_GROUPS, searchHelp, type HelpTopic } from '../help/content';
 import { HelpMarkdown, parseBlocks } from '../help/HelpMarkdown';
+
+/** The author's tip page: optional, voluntary support (see the Getting support topic). */
+const BUY_ME_A_COFFEE_URL = 'https://buymeacoffee.com/1vxuf7tzpm';
+
+/** A quiet "buy me a coffee" line: visible on the Help home and the topic sidebar, never a banner or popup. */
+function CoffeeLink({ sx }: { sx?: object }) {
+  const { t } = useTranslation();
+  return (
+    <Stack direction="row" spacing={0.75} alignItems="center" sx={sx}>
+      <LocalCafeOutlinedIcon fontSize="small" color="action" />
+      <Typography variant="body2" color="text.secondary">
+        {t('help.coffee.prompt')}{' '}
+        <Link href={BUY_ME_A_COFFEE_URL} target="_blank" rel="noopener noreferrer" underline="hover">
+          {t('help.coffee.link')}
+        </Link>{' '}
+        {t('help.coffee.optional')}{' '}
+        <Link component={RouterLink} to="/help/support#buy-me-a-coffee" underline="hover" color="text.secondary">
+          {t('help.coffee.more')}
+        </Link>
+      </Typography>
+    </Stack>
+  );
+}
 
 /** In-app help: `/help` is the topic index (+ search), `/help/:topicId` renders one topic. */
 export function HelpPage() {
@@ -108,6 +132,7 @@ function HelpHome({
           {t('help.title')}
         </Typography>
         <Typography color="text.secondary">{t('help.subtitle')}</Typography>
+        <CoffeeLink sx={{ mt: 1 }} />
       </Box>
       <Box sx={{ maxWidth: 560 }}>
         <SearchField query={query} setQuery={setQuery} autoFocus />
@@ -235,6 +260,7 @@ function TopicNav({
           </Typography>
         )}
       </List>
+      <CoffeeLink sx={{ px: 1.5, py: 1, borderTop: 1, borderColor: 'divider', alignItems: 'flex-start' }} />
     </Paper>
   );
 }
