@@ -101,6 +101,7 @@ public sealed class PriceSheetService(
         CardGame.Cyberpunk => "Cyberpunk TCG",
         CardGame.Lorcana => "Disney Lorcana",
         CardGame.StarWarsUnlimited => "Star Wars: Unlimited",
+        CardGame.UnionArena => "Union Arena",
         _ => game.ToString(),
     };
 }

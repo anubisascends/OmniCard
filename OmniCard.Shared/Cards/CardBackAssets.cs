@@ -22,6 +22,7 @@ public static class CardBackAssets
         CardGame.Cyberpunk => "cyberpunk",
         CardGame.Lorcana => "lorcana",
         CardGame.StarWarsUnlimited => "swu",
+        CardGame.UnionArena => "unionarena",
         _ => "mtg",
     };
 

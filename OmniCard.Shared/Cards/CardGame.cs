@@ -10,5 +10,6 @@ public enum CardGame
     FinalFantasy,
     Cyberpunk,
     Lorcana,
-    StarWarsUnlimited
+    StarWarsUnlimited,
+    UnionArena
 }

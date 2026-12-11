@@ -1,7 +1,7 @@
 using OmniCard.Shared.Cards;
 namespace OmniCard.Shared.Games;
 
-// Shared persistence entity for all TCGCSV-backed games (Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Lorcana, Star Wars: Unlimited).
+// Shared persistence entity for all TCGCSV-backed games (Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Lorcana, Star Wars: Unlimited, Union Arena).
 // One row per printing (per TCGplayer productId). Populated by TcgCsvGameService subclasses.
 public class TcgCsvCard
 {

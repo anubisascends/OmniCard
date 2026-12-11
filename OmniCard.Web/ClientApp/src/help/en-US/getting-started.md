@@ -26,6 +26,7 @@ OmniCard supports these games:
 | Cyberpunk TCG | English catalog from TCGplayer |
 | Disney Lorcana | English catalog from TCGplayer |
 | Star Wars: Unlimited | English catalog from TCGplayer |
+| Union Arena | English catalog from TCGplayer |
 
 ## Sign in
 

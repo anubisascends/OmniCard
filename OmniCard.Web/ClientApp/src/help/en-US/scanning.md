@@ -116,6 +116,9 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > [!NOTE]
 > On Star Wars: Unlimited cards, OmniCard reads the line in the bottom-right corner, for example *TWI • EN 080/257*: the set code, the language and the card number. The language on the line becomes the copy's language. Leaders and bases are landscape cards; if your scanner takes them in sideways or a card goes in upside down, OmniCard turns the picture to read the line. A leader scanned on its unit side has no such line, so it's found by its artwork. Tokens aren't in the TCGplayer catalog for every set and may come up as **No match**.
 
+> [!NOTE]
+> Union Arena cards are matched by their artwork only. A parallel (R★, SR★★ and so on) shares its card number with the regular printing and often looks much like it, so check parallels and correct them with **Search catalog**.
+
 The colored chip on each row tells you how sure the match is:
 
 | Chip | Meaning |

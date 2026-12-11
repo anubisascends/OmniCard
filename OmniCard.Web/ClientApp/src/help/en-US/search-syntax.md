@@ -406,7 +406,27 @@ Aspects also go by their colors: `c:blue` Vigilance, `c:green` Command, `c:red` 
 
 Set codes are the codes printed on the cards, so `set:sor` finds Spark of Rebellion. Hyperspace, Showcase and other variants are separate printings with their own numbers.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana and Star Wars: Unlimited, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Union Arena
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| color | `colour`, `c` | `c:purple` | Color: Blue, Green, Purple, Red or Yellow. Shorthands: `b` (or `u`), `g`, `p`, `r`, `y`. |
+| series | `title` | `series:bleach` | The series the card comes from, for example BLEACH or Jujutsu Kaisen. |
+| energy | `need` | `energy<=2` | Energy needed to play the card. Supports < >. |
+| ap | `apcost` | `ap=2` | Action points it costs to play. Supports < >. |
+| bp | `power`, `pow` | `bp>=3500` | Battle points. A card printed *3000+* counts as 3000. Supports < >. |
+| generates | `gen` | `gen:pp` | The energy the card generates, as printed (P, YY, G+ and so on). |
+| affinity | `affinities`, `trait`, `traits` | `affinity:"phantom troupe"` | Affinity, for example Stern Ritters or Survey Corps. |
+| trigger | `trig` | `trigger:raid` | Trigger: Draw, Active, Get, Raid, Color, Special or Final, or words in its text. |
+| text | `o`, `oracle` | `o:step` | Rules text. |
+
+- **Rarity** follows C, U, R, SR, UR, with each parallel just above its base rarity: `r>=sr` finds Super Rares, their parallels and Ultra Rares. TCGplayer writes the parallel stars as `*`, so `r=sr**` finds only SR★★ cards. Action Point (`AP`), Special (`SP`) and Precious Booster (`PcC`, `PcR` and so on) rarities are outside that order; find them with `r:ap` and the like.
+- **Card types** are Character, Event, Site and Action Point: `t:site`.
+- **Card numbers** leave out the product code in front: a card printed *UE01BT/BLC-1-001* has the number `BLC-1-001`, so `cn:blc-1-001` finds the regular card, its parallels and its promo reprints.
+
+Set codes are TCGplayer's product codes, so `set=ue01bt` finds the BLEACH booster. Release event cards have their own code ending in `_RE` (`set=ue01bt_re`), and `set:ue01bt` finds both, because `set:` also matches the set name.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited and Union Arena, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -435,6 +455,7 @@ Select a single game for the full set of short forms.
 | `c:r ram<=2 trait:merc` | Red Mercs with RAM 2 or less (Cyberpunk TCG). |
 | `ink:amethyst class:villain cost<=4` | Amethyst villains costing 4 or less (Disney Lorcana). |
 | `aspect:villainy arena:space cost<=3` | Villainy space units costing 3 or less (Star Wars: Unlimited). |
+| `series:"jujutsu kaisen" c:purple trigger:raid` | Purple Jujutsu Kaisen cards with a Raid trigger (Union Arena). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting

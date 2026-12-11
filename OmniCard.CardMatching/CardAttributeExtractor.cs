@@ -21,6 +21,7 @@ public static class CardAttributeExtractor
             CardGame.Cyberpunk => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
             CardGame.Lorcana => TcgCsvAttribute(match.Source as TcgCsvCard, "InkType"),
             CardGame.StarWarsUnlimited => TcgCsvAttribute(match.Source as TcgCsvCard, "Aspect"),
+            CardGame.UnionArena => TcgCsvAttribute(match.Source as TcgCsvCard, "ActivationEnergy"),
             _ => null
         };
     }
@@ -51,6 +52,7 @@ public static class CardAttributeExtractor
             CardGame.Cyberpunk => (match.Source as TcgCsvCard)?.CardType,
             CardGame.Lorcana => (match.Source as TcgCsvCard)?.CardType,
             CardGame.StarWarsUnlimited => (match.Source as TcgCsvCard)?.CardType,
+            CardGame.UnionArena => (match.Source as TcgCsvCard)?.CardType,
             _ => null
         };
     }
