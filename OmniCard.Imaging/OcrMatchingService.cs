@@ -1091,6 +1091,12 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
             if (bitmap.Width > bitmap.Height) return ([], 0);
 
             var rect = ToPixelRect(MtgCollectorRegion, bitmap.Width, bitmap.Height);
+            // The List (plst) prints its Planeswalker glyph right against both lines ("[glyph]110/269 U",
+            // "[glyph]AKH • EN"), and the OCR reads it as part of them: "110" → "7", "2XM" → "VXM". With
+            // the glyph there, start the block just right of it.
+            var (listPeak, glyphRight) = FindListSymbol(bitmap);
+            if (listPeak >= MtgListSymbolMinCorrelation && glyphRight is { } right && right > rect.X && right < rect.Right - 10)
+                rect = new Rectangle(right, rect.Y, rect.Right - right, rect.Height);
             if (rect.Width < 10 || rect.Height < 5) return ([], 0);
 
             // Read the two-line block with three preprocessing passes: plain crop → Otsu binarization →
@@ -1204,21 +1210,36 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         try
         {
             using var bitmap = ImageOps.Decode(imageData);
-            // Portrait card scans only — the glyph position is defined for upright cards.
-            if (bitmap.Width > bitmap.Height) return -1;
-
-            var rect = ToPixelRect(MtgListSymbolSearchRegion, bitmap.Width, bitmap.Height);
-            // The crop is resized up to the window raster regardless, so only reject degenerate crops.
-            if (rect.Width < 8 || rect.Height < 8) return -1;
-
-            var window = GrayResize(bitmap, rect, ListWindowW, ListWindowH);
-            return MaxNcc(window, ListWindowW, ListWindowH, _listTemplate, _listTemplateNorm, ListTemplateW, ListTemplateH);
+            return FindListSymbol(bitmap).Peak;
         }
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "MTG List symbol detection failed");
             return -1;
         }
+    }
+
+    // Where the glyph ends, as a fraction of the template's width: the reference crops (Assets/) hold the
+    // glyph at ~55–85% of their width, with the collector line starting just past the crop.
+    private const double ListGlyphRightFraction = 0.9;
+
+    // Peak NCC of the glyph template in the bottom-left search window, and the image x just right of the
+    // glyph at that peak (where the collector line starts). (-1, null) when the template is missing or the
+    // bitmap isn't a usable portrait crop.
+    private (double Peak, int? GlyphRight) FindListSymbol(SKBitmap bitmap)
+    {
+        if (_listTemplate is null) return (-1, null);
+        // Portrait card scans only — the glyph position is defined for upright cards.
+        if (bitmap.Width > bitmap.Height) return (-1, null);
+
+        var rect = ToPixelRect(MtgListSymbolSearchRegion, bitmap.Width, bitmap.Height);
+        // The crop is resized up to the window raster regardless, so only reject degenerate crops.
+        if (rect.Width < 8 || rect.Height < 8) return (-1, null);
+
+        var window = GrayResize(bitmap, rect, ListWindowW, ListWindowH);
+        var (peak, ox) = MaxNcc(window, ListWindowW, ListWindowH, _listTemplate, _listTemplateNorm, ListTemplateW, ListTemplateH);
+        var right = rect.X + (int)Math.Round((ox + ListTemplateW * ListGlyphRightFraction) * rect.Width / (double)ListWindowW);
+        return (peak, right);
     }
 
     // Crop `rect`, resize to w×h, return row-major luminance in [0,255].
@@ -1235,11 +1256,13 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
 
     // Slide a zero-mean template over the window and return the highest Pearson correlation (ZNCC) over
     // all offsets. Template is pre-zero-meaned with L2 norm `tNorm`; each candidate patch is zero-meaned
-    // per position (so the score is invariant to the local border's brightness and contrast).
-    private static double MaxNcc(float[] win, int ww, int wh, float[] tmpl, double tNorm, int tw, int th)
+    // per position (so the score is invariant to the local border's brightness and contrast). Also returns
+    // the x offset (in window raster pixels) of the best position.
+    private static (double Peak, int X) MaxNcc(float[] win, int ww, int wh, float[] tmpl, double tNorm, int tw, int th)
     {
-        if (tNorm <= 0) return -1;
+        if (tNorm <= 0) return (-1, 0);
         double best = -1;
+        int bestX = 0;
         int n = tw * th;
         for (int oy = 0; oy <= wh - th; oy++)
         {
@@ -1267,10 +1290,10 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
                 }
                 if (energy <= 0) continue;
                 double ncc = num / (Math.Sqrt(energy) * tNorm);
-                if (ncc > best) best = ncc;
+                if (ncc > best) { best = ncc; bestX = ox; }
             }
         }
-        return best;
+        return (best, bestX);
     }
 
     // Builds the zero-mean glyph template from the embedded reference crops. Each crop is grayscaled,

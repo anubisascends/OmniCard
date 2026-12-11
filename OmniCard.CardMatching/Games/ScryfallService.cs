@@ -20,7 +20,7 @@ using OmniCard.Data.Catalogs;
 
 namespace OmniCard.CardMatching.Games;
 
-public sealed class ScryfallService : IScryfallService, ICardGameService, ILowPriceSource, IGameFieldResolver, IDisposable, ICatalogLanguageAware
+public sealed class ScryfallService : IScryfallService, ICardGameService, ILowPriceSource, IGameFieldResolver, IDisposable, ICatalogLanguageAware, IListReprintResolver
 {
     // MTG exposes the full Scryfall vocabulary (see MtgSearchSchema). The catalog search
     // (SearchCards) understands every field; owned-collection search resolves the catalog-only fields
@@ -807,6 +807,117 @@ public sealed class ScryfallService : IScryfallService, ICardGameService, ILowPr
     /// <summary>Whether the user has confirmed a card for exactly this scan hash (Phase 1 of
     /// <see cref="FindClosestMatch"/>). Such a match is ground truth and must not be second-guessed.</summary>
     public bool HasExactCorrection(ulong scanHash) => _correctionsCache?.Any(c => c.ScanHash == scanHash) == true;
+
+    // ── The List (plst) ────────────────────────────────────────────────────────────────────────────────
+    // A List card reprints the original card (art, frame, set code and number) plus a glyph. Measured on a
+    // real 156-card batch (fi-8170): among plst rows the nearest art crop was the right card for 75 of the
+    // 77 cards whose collector line named them, even with no margin over the next card (the whole-card
+    // pHash settles ties), while the whole-card pHash alone ranked the right card as low as 23rd — List
+    // frames look alike, the art is what differs. The two art misses were dark art, which the collector
+    // line names instead. A read is checked against the image because a misread digit names another List
+    // card: right reads sat within 18 bits by art or 14 by pHash; the glyph-garbled misreads were 20–30
+    // bits away by pHash.
+    internal const int ListReadMaxDistance = 16;
+    internal const int ListArtMaxDistance = 14;
+
+    private List<(Guid Id, string Name, string CollectorNumber, ulong Hash, ulong? ArtHash)>? _listReprintCache;
+
+    private List<(Guid Id, string Name, string CollectorNumber, ulong Hash, ulong? ArtHash)> ListReprintRows() =>
+        _listReprintCache ??= _readContext.Cards.AsNoTracking()
+            .Where(c => c.SetCode == "plst" && c.ImageHash != null)
+            .Select(c => new { c.Id, c.Name, c.CollectorNumber, c.ImageHash, c.ArtHash })
+            .AsEnumerable()
+            .Select(c => (c.Id, c.Name, c.CollectorNumber, c.ImageHash!.Value, c.ArtHash))
+            .ToList();
+
+    private static Func<ulong?, int> ArtDistanceTo(ulong[]? artHashes)
+    {
+        var scanArt = artHashes?.Where(h => h != 0).ToArray() ?? [];
+        return art => art is null || scanArt.Length == 0 ? int.MaxValue
+            : scanArt.Min(h => PerceptualHashService.HammingDistance(h, art.Value));
+    }
+
+    /// <summary>
+    /// Identifies a The List (plst) reprint — the scan showed the List glyph. plst rows are keyed by the
+    /// original printing ("{SET}-{number}"), which the card prints, so an OCR read whose plst row looks like
+    /// the scan wins; otherwise the plst row whose art is nearest the scan's, when it is near enough. This
+    /// deliberately skips <see cref="FindClosestMatch"/>: there a learned correction for another List card
+    /// with a similar frame beats the right card, and the plst set penalty skews every distance. Only a
+    /// correction of this exact scan counts. Null when nothing in plst is a clear match — the caller then
+    /// identifies the original printing and maps it with <see cref="FindListVersionOf"/>.
+    /// </summary>
+    public CardMatch? FindListReprint(ulong imageHash, ulong[]? artHashes, IReadOnlyList<MtgPrintedIdentity> reads,
+        IReadOnlyCollection<ulong>? otherImageHashes = null)
+    {
+        var rows = ListReprintRows();
+        if (rows.Count == 0) return null;
+
+        var exact = _correctionsCache?.FirstOrDefault(c => c.ScanHash == imageHash);
+        if (exact?.CorrectCardId is { } correctedId && Guid.TryParse(correctedId, out var correctedGuid)
+            && rows.Any(r => r.Id == correctedGuid))
+            return ListMatch(correctedGuid, "ExactCorrection", 100);
+
+        var artDistance = ArtDistanceTo(artHashes);
+        // The scan's other framings (edge trims) too: the right printing can sit nearer one of them.
+        var scanHashes = (otherImageHashes ?? []).Append(imageHash).Distinct().ToArray();
+        int PHashDistance(ulong hash) => scanHashes.Min(h => PerceptualHashService.HammingDistance(h, hash));
+        foreach (var read in reads)
+        {
+            var key = $"{read.SetCode.Trim().ToUpperInvariant()}-{NormalizeCollectorNumber(read.CollectorNumber)}";
+            var hit = rows.Where(r => string.Equals(r.CollectorNumber, key, StringComparison.OrdinalIgnoreCase))
+                .OrderBy(r => artDistance(r.ArtHash)).FirstOrDefault();
+            if (hit.Id == Guid.Empty) continue;
+            var (art, pHash) = (artDistance(hit.ArtHash), PHashDistance(hit.Hash));
+            if (art <= ListReadMaxDistance || pHash <= ListReadMaxDistance)
+            {
+                _logger.LogInformation("The List: read {Key} → \"{Name}\" (art {Art}, pHash {PHash})", key, hit.Name, art, pHash);
+                return ListMatch(hit.Id, "OcrSetCollector", 100);
+            }
+            _logger.LogInformation("The List: read {Key} names \"{Name}\", which doesn't look like the scan (art {Art}, pHash {PHash}) — ignoring the read",
+                key, hit.Name, art, pHash);
+        }
+
+        if (artHashes is null) return null;
+        var best = rows
+            .Select(r => (Row: r, Art: artDistance(r.ArtHash), PHash: PerceptualHashService.HammingDistance(imageHash, r.Hash)))
+            .OrderBy(r => r.Art).ThenBy(r => r.PHash)
+            .First();
+        if (best.Art > ListArtMaxDistance)
+        {
+            _logger.LogInformation("The List: no plst art near the scan (nearest \"{Name}\" {Key} at {Art})",
+                best.Row.Name, best.Row.CollectorNumber, best.Art);
+            return null;
+        }
+        _logger.LogInformation("The List: art match \"{Name}\" {Key} (art {Art}, pHash {PHash})",
+            best.Row.Name, best.Row.CollectorNumber, best.Art, best.PHash);
+        return ListMatch(best.Row.Id, "ListArt", Math.Max(0, 1.0 - best.Art / 20.0) * 100);
+    }
+
+    /// <summary>
+    /// The plst printing of an original printing the scan was identified as (by title, collector line, …)
+    /// when <see cref="FindListReprint"/> couldn't tell from the image: the row keyed by its set + number,
+    /// else the same card taken from another printing, nearest in art. Null when plst doesn't have it.
+    /// </summary>
+    public CardMatch? FindListVersionOf(CardMatch original, ulong[]? artHashes)
+    {
+        if (string.Equals(original.SetCode, "plst", StringComparison.OrdinalIgnoreCase)) return original;
+        var rows = ListReprintRows();
+        var key = $"{original.SetCode.ToUpperInvariant()}-{NormalizeCollectorNumber(original.CollectorNumber)}";
+        var artDistance = ArtDistanceTo(artHashes);
+        var hit = rows.Where(r => string.Equals(r.CollectorNumber, key, StringComparison.OrdinalIgnoreCase)).ToList() is { Count: > 0 } byKey
+            ? byKey
+            : rows.Where(r => string.Equals(r.Name, original.Name, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (hit.Count == 0) return null;
+        var row = hit.OrderBy(r => artDistance(r.ArtHash)).First();
+        _logger.LogInformation("The List: {Set} #{Number} \"{Name}\" → plst {Key}", original.SetCode, original.CollectorNumber, original.Name, row.CollectorNumber);
+        return ListMatch(row.Id, "ListOfOriginal", original.Confidence ?? 0);
+    }
+
+    private CardMatch? ListMatch(Guid id, string phase, double confidence)
+    {
+        _lastMatchDiagnostics = new MatchDiagnostics { ActiveSets = ["plst"], SetFilterActive = true, DecisionPhase = phase };
+        return LookupCard(id, confidence);
+    }
 
     /// <summary>Result of <see cref="ResolveOldFramePrinting"/>: the chosen printing, or a request to re-run
     /// with the scan's text box read because the remaining candidates differ only in flavor text.</summary>
@@ -1697,6 +1808,7 @@ public sealed class ScryfallService : IScryfallService, ICardGameService, ILowPr
             _readContext = _dbContextFactory.CreateDbContext();
             _hashCache = null;
             _artHashCache = null;
+            _listReprintCache = null;
             _nameIndex = null;
             _hashSetLookup = null;
             _hashCollectorNumberLookup = null;
@@ -2113,6 +2225,7 @@ public sealed class ScryfallService : IScryfallService, ICardGameService, ILowPr
         _readContext = _dbContextFactory.CreateDbContext();
         _hashCache = null;
         _artHashCache = null;
+        _listReprintCache = null;
         _nameIndex = null;
         _hashSetLookup = null;
         _hashCollectorNumberLookup = null;
