@@ -1481,6 +1481,24 @@ export interface ScanBatchUploadItem {
 }
 
 /** A saved batch, released for review: `items` scans, `duplicates` exact copies set aside. */
+/** What a scan batch's diagnostics file holds: only the problem cards, and/or a fresh match trace (slow). */
+export interface ScanBatchDiagnosticsRequest {
+  problemsOnly: boolean;
+  includeTrace: boolean;
+}
+
+/** A scan batch diagnostics file being prepared (`Running`), ready (`Done`) or `Failed`. */
+export interface ScanBatchDiagnosticsJobDto {
+  id: string;
+  batchId: number;
+  status: 'Running' | 'Done' | 'Failed';
+  done: number;
+  total: number;
+  fileName: string;
+  sizeBytes: number | null;
+  error: string | null;
+}
+
 export interface ScanBatchUploadFinishedDto {
   id: number;
   name: string;
