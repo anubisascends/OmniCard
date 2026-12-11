@@ -119,6 +119,8 @@ import type {
   ScanBatchDto,
   ScanBatchItemEdit,
   ScanBatchUploadFinishedDto,
+  ScanBatchDiagnosticsJobDto,
+  ScanBatchDiagnosticsRequest,
   ScanBatchUploadItem,
   ScanBatchUploadStartRequest,
   ScanZipUploadDto,
@@ -1489,6 +1491,16 @@ export const api = {
       body: JSON.stringify({ containerId, itemIds, lane }),
     }),
   scanBatchDiscard: (id: number) => request<void>(`/api/scan/batches/${id}/discard`, { method: 'POST' }),
+  /** Start preparing a batch's diagnostics file (scans, matches, corrections) to send to the developer. */
+  scanBatchDiagnosticsStart: (id: number, req: ScanBatchDiagnosticsRequest) =>
+    request<ScanBatchDiagnosticsJobDto>(`/api/scan/batches/${id}/diagnostics`, {
+      method: 'POST',
+      body: JSON.stringify(req),
+    }),
+  scanBatchDiagnostics: (jobId: string) =>
+    request<ScanBatchDiagnosticsJobDto>(`/api/scan/batches/diagnostics/${encodeURIComponent(jobId)}`),
+  scanBatchDiagnosticsDownloadUrl: (jobId: string) =>
+    `/api/scan/batches/diagnostics/${encodeURIComponent(jobId)}/download`,
   // Save the Scan page's scans as a batch: start (hidden, claimed by you), one upload per image, then
   // finish (released for anyone to review) — or cancel to throw a half-sent one away.
   scanBatchUploadStart: (req: ScanBatchUploadStartRequest) =>

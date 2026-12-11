@@ -20,7 +20,8 @@ namespace OmniCard.Web.Api.Controllers;
 [ApiAuth]
 [Route("api/scan/batches")]
 public sealed class ScanBatchesController(
-    ScanBatchService batches, ScanBatchUploadService uploads, RequestSiteAccess siteAccess) : ControllerBase
+    ScanBatchService batches, ScanBatchUploadService uploads, ScanBatchDiagnosticsService diagnostics,
+    RequestSiteAccess siteAccess) : ControllerBase
 {
     private int? UserId => AppAuthGate.CurrentUserId(HttpContext);
     private bool IsAdmin => AppAuthGate.IsAdmin(HttpContext);
@@ -201,6 +202,32 @@ public sealed class ScanBatchesController(
     [RequirePermission(Permissions.ScanCommit)]
     public IActionResult Discard(int id) =>
         RunVoid(() => batches.Discard(id, UserId ?? 0, IsAdmin));
+
+    /// <summary>Start preparing the batch's diagnostics file (scans, matches, corrections, optionally a fresh
+    /// match trace) for sending to whoever improves the matching. Poll <see cref="DiagnosticsStatus"/>, then
+    /// download it.</summary>
+    [HttpPost("{id:int}/diagnostics")]
+    [RequirePermission(Permissions.ScanView)]
+    public ActionResult<ScanBatchDiagnosticsJobDto> StartDiagnostics(int id, [FromBody] ScanBatchDiagnosticsRequest? request)
+    {
+        if (UserId is not { } userId)
+            return Unauthorized();
+        return Run(() => diagnostics.Start(id, userId, request ?? new ScanBatchDiagnosticsRequest()));
+    }
+
+    [HttpGet("diagnostics/{jobId}")]
+    [RequirePermission(Permissions.ScanView)]
+    public ActionResult<ScanBatchDiagnosticsJobDto> DiagnosticsStatus(string jobId) =>
+        diagnostics.Get(jobId, UserId ?? 0, IsAdmin) is { } job ? job : NotFound();
+
+    [HttpGet("diagnostics/{jobId}/download")]
+    [RequirePermission(Permissions.ScanView)]
+    public IActionResult DownloadDiagnostics(string jobId)
+    {
+        if (diagnostics.File(jobId, UserId ?? 0, IsAdmin) is not { } file)
+            return NotFound();
+        return PhysicalFile(file.Path, "application/zip", file.FileName);
+    }
 
     private ActionResult Run<T>(Func<T> action)
     {

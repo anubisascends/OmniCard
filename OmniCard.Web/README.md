@@ -720,6 +720,17 @@ which defaults to the zip's name); a single folder wrapping everything is looked
 - API: `GET /api/scan/batches/zip` (your uploads), `GET /limits`, `POST` (start), `PUT /{id}?offset=`,
   `POST /{id}/finish`, `GET /{id}`, `DELETE /{id}`.
 
+#### Diagnostics file
+
+**Diagnostics** on a batch (Scan batches panel or the batch page, `scan.view`) writes one zip for sending to
+the developer: the stored scans, the normalized image the matcher read, catalog art of the matched and
+corrected cards, `items.json`/`items.csv` (stored match, correction, outcome, copy edits), `manifest.json`
+(version, OS, the batch's match settings and scanner profiles) and a `report.html`. Optionally it matches every
+image again and records the matcher's log for each, debug lines included (a `MatchTrace` logger provider that
+only writes while a capture is active, so console and file logging are unchanged). Prices, notes and tags are
+left out. Written in the background to `{DataDirectory}\scan-diagnostics\` and deleted after a day. API:
+`POST /api/scan/batches/{id}/diagnostics`, `GET /api/scan/batches/diagnostics/{job}`, `GET …/{job}/download`.
+
 ### Keep the app running (IIS)
 
 Folders are only watched — and scheduled catalog updates only run — while the app is running. By default IIS stops an idle app and starts it on the

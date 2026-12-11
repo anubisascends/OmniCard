@@ -1935,6 +1935,29 @@ public sealed record ScanBatchRematchRequest
 
 public sealed record ScanBatchRematchResultDto(int Queued);
 
+/// <summary>What to put in a scan batch's diagnostics file. <see cref="ProblemsOnly"/> keeps only the cards
+/// that were corrected, edited, unmatched or failed; <see cref="IncludeTrace"/> matches each image again
+/// and records the matcher's log for it (slow: about as long as matching the batch).</summary>
+public sealed record ScanBatchDiagnosticsRequest
+{
+    public bool ProblemsOnly { get; init; }
+    public bool IncludeTrace { get; init; }
+}
+
+/// <summary>A scan batch diagnostics file being prepared (or ready). <see cref="Status"/> is Running, Done
+/// or Failed; <see cref="Done"/> of <see cref="Total"/> cards are written so far.</summary>
+public sealed record ScanBatchDiagnosticsJobDto
+{
+    public string Id { get; init; } = "";
+    public int BatchId { get; init; }
+    public string Status { get; init; } = "";
+    public int Done { get; init; }
+    public int Total { get; init; }
+    public string FileName { get; init; } = "";
+    public long? SizeBytes { get; init; }
+    public string? Error { get; init; }
+}
+
 /// <summary>The reviewer's edits to one batch item. Match results are never written from here.</summary>
 public sealed record ScanBatchItemEdit
 {

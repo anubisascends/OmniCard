@@ -15,13 +15,16 @@ import {
   DialogTitle,
   Link,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
+import BugReportIcon from '@mui/icons-material/BugReport';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import { api } from '../api/client';
 import type { ScanBatchDuplicateRunDto } from '../api/types';
 import { usePermissions } from '../context/usePermissions';
 import { BatchStatusChip, invalidateScanBatches } from '../components/ScanBatchesPanel';
+import { ScanBatchDiagnosticsDialog } from '../components/ScanBatchDiagnosticsDialog';
 import { ScanPage } from './ScanPage';
 
 /**
@@ -39,6 +42,7 @@ export function ScanBatchPage() {
   const { isAdmin, can } = usePermissions();
   const [notice, setNotice] = useState<{ severity: 'error' | 'warning'; text: string } | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [diagnosticsOpen, setDiagnosticsOpen] = useState(false);
 
   const batchQuery = useQuery({
     queryKey: ['scan-batch', id],
@@ -114,6 +118,11 @@ export function ScanBatchPage() {
         <Typography variant="h4">{t('scan.batches.title', { name: summary.name })}</Typography>
         <BatchStatusChip batch={summary} />
         <Stack direction="row" spacing={1} sx={{ ml: 'auto' }}>
+          <Tooltip title={t('scan.batches.diagnosticsTooltip')}>
+            <Button startIcon={<BugReportIcon />} onClick={() => setDiagnosticsOpen(true)}>
+              {t('scan.batches.diagnosticsButton')}
+            </Button>
+          </Tooltip>
           {summary.claimedByMe && !closed && (
             <Button disabled={release.isPending} onClick={() => release.mutate()}>
               {t('scan.batches.release')}
@@ -200,6 +209,13 @@ export function ScanBatchPage() {
             navigate('/scan');
           },
         }}
+      />
+
+      <ScanBatchDiagnosticsDialog
+        open={diagnosticsOpen}
+        batchId={id}
+        batchName={summary.name}
+        onClose={() => setDiagnosticsOpen(false)}
       />
 
       <Dialog open={confirmDiscard} onClose={() => setConfirmDiscard(false)}>

@@ -19,8 +19,10 @@ import {
   LinearProgress,
   Paper,
   Stack,
+  Tooltip,
   Typography,
 } from '@mui/material';
+import BugReportIcon from '@mui/icons-material/BugReport';
 import ClearAllIcon from '@mui/icons-material/ClearAll';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -32,6 +34,7 @@ import type { ScanBatchSummaryDto } from '../api/types';
 import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
 import { RematchBatchDialog } from './RematchBatchDialog';
+import { ScanBatchDiagnosticsDialog } from './ScanBatchDiagnosticsDialog';
 
 const isOpenStatus = (b: ScanBatchSummaryDto) => b.status !== 'Committed' && b.status !== 'Discarded';
 /** Still waiting to start: its files are in the watched folder, untouched, and there's nothing to review yet. */
@@ -78,6 +81,7 @@ export function ScanBatchesPanel() {
   const [error, setError] = useState<string | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState<ScanBatchSummaryDto | null>(null);
   const [confirmRematch, setConfirmRematch] = useState<ScanBatchSummaryDto | null>(null);
+  const [diagnosticsFor, setDiagnosticsFor] = useState<ScanBatchSummaryDto | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(loadExpanded);
   const toggleExpanded = () =>
@@ -362,6 +366,13 @@ export function ScanBatchesPanel() {
                       {t('scan.batches.rematch')}
                     </Button>
                   )}
+                  {!waiting && b.total + b.committed > 0 && (
+                    <Tooltip title={t('scan.batches.diagnosticsTooltip')}>
+                      <Button size="small" startIcon={<BugReportIcon />} onClick={() => setDiagnosticsFor(b)}>
+                        {t('scan.batches.diagnosticsButton')}
+                      </Button>
+                    </Tooltip>
+                  )}
                   {open && can('scan.commit') && (!claimedByOther || isAdmin) && (
                     <Button size="small" color="error" onClick={() => setConfirmDiscard(b)}>
                       {t('scan.batches.discard')}
@@ -380,6 +391,13 @@ export function ScanBatchesPanel() {
         busy={rematch.isPending}
         onClose={() => setConfirmRematch(null)}
         onConfirm={(all) => confirmRematch && rematch.mutate({ batch: confirmRematch, all })}
+      />
+
+      <ScanBatchDiagnosticsDialog
+        open={!!diagnosticsFor}
+        batchId={diagnosticsFor?.id ?? null}
+        batchName={diagnosticsFor?.name ?? ''}
+        onClose={() => setDiagnosticsFor(null)}
       />
 
       <Dialog open={!!confirmDiscard} onClose={() => setConfirmDiscard(null)}>

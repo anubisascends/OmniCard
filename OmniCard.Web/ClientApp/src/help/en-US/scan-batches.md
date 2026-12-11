@@ -197,6 +197,20 @@ The reviewer or an administrator can discard a batch. A batch nobody is reviewin
 > [!WARNING]
 > Discarding can't be undone from within OmniCard.
 
+## Send a diagnostics file
+
+When a batch matched badly, you can save it as one file and send it to the developer, who can then look at exactly what happened and test the matching against your scans. Click **Diagnostics** on the batch in the **Scan batches** panel, or at the top of the batch page. It works on open batches and on **Committed** batches that are still in the list, so you can review and add a batch first and send it afterwards. Your corrections are what show the developer which matches were wrong.
+
+In the **Diagnostics file** window:
+
+- Tick **Only cards that were corrected, edited, unmatched or failed** to leave out the cards that matched correctly and keep the file small.
+- Tick **Match every card again and include the matcher's log** to also record how each card is read today, step by step. This takes about as long as matching the batch did.
+
+Click **Create file**. The window shows its progress, and your browser downloads the zip file when it's ready. Click **Download** to download it again. The file holds the batch's scans, what each card was matched as, the corrections made during review and the batch's scan settings. Prices, notes and tags aren't included. The file stays on the server for a day.
+
+> [!NOTE]
+> Files can be large: they hold every original scan. A discarded batch's scans are deleted, so there's nothing left to send for it.
+
 ## Tips and troubleshooting
 
 - **A batch never appears.** Ask an administrator to check that **Watch folders** is on, the game's folder is **Active**, and its status chip reads **Found**. Files must be JPEG, PNG or TIFF images.

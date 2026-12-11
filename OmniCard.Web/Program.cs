@@ -128,6 +128,10 @@ if (builder.Configuration.GetValue<bool>("Logging:File:Enabled"))
     builder.Logging.AddSerilog(fileLogger, dispose: true);
 }
 
+// The scan diagnostics trace: hands the log lines of one re-match (debug included) to its capture and
+// writes nothing anywhere else. Debug only for OmniCard's own code; it's disabled outside a capture.
+OmniCard.Web.Services.ScanBatches.MatchTraceLoggingExtensions.AddMatchTrace(builder.Logging);
+
 builder.Services.AddSignalR();
 builder.Services.AddControllers(options =>
     options.Filters.Add<ConcurrencyExceptionFilter>());
@@ -345,6 +349,19 @@ builder.Services.AddSingleton(sp => new OmniCard.Web.Services.ScanBatches.ScanBa
     sp.GetRequiredService<OmniCard.Web.Services.ScanBatches.ScanBatchStorage>(),
     sp.GetRequiredService<TimeProvider>(),
     sp.GetRequiredService<ILogger<OmniCard.Web.Services.ScanBatches.ScanBatchUploadService>>()));
+// Scan ▸ Diagnostics: a batch's scans, matches and corrections (and optionally a fresh match trace) as
+// one zip to send to whoever improves the matching. Written under {data}/scan-diagnostics, kept a day.
+builder.Services.AddSingleton(sp => new OmniCard.Web.Services.ScanBatches.ScanBatchDiagnosticsService(
+    writableFactory,
+    sp.GetRequiredService<OmniCard.Web.Services.ScanBatches.ScanBatchStorage>(),
+    Path.Combine(sp.GetRequiredService<IDataPathService>().DataDirectory, OmniCard.Web.Services.ScanBatches.ScanBatchDiagnosticsService.FolderName),
+    sp.GetRequiredService<IScanMatcher>(),
+    sp.GetRequiredService<TimeProvider>(),
+    sp.GetRequiredService<ILogger<OmniCard.Web.Services.ScanBatches.ScanBatchDiagnosticsService>>(),
+    sp.GetRequiredService<IScanNormalizer>(),
+    sp.GetRequiredService<IScannerCalibrationSettingsService>(),
+    sp.GetRequiredService<CardImageCacheService>(),
+    edition.Edition.ToString()));
 // Scan ▸ Upload zip: a zip arrives in pieces under {data}/scan-uploads and unpacks into batches.
 builder.Services.AddSingleton(sp => new OmniCard.Web.Services.ScanBatches.ScanZipUploadService(
     writableFactory,
