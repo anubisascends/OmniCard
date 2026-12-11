@@ -2733,9 +2733,13 @@ export function ScanPage({
     [batchId],
   );
   const batchItems = batch?.data.items;
+  // Scans removed here: a refresh of the batch that left before the server deleted them mustn't bring
+  // them back into the list.
+  const removedBatchKeys = useRef(new Set<string>());
   useEffect(() => {
     if (!batchStore || !batchItems) return;
-    const merged = mergeBatchItems(itemsRef.current, batchItems, readOnly);
+    const server = batchItems.filter((dto) => !removedBatchKeys.current.has(batchItemKey(dto.id)));
+    const merged = mergeBatchItems(itemsRef.current, server, readOnly);
     batchStore.prime(merged.fresh);
     setItems(merged.items);
   }, [batchItems, batchStore, readOnly]);
@@ -2915,10 +2919,20 @@ export function ScanPage({
 
   /** Remove scans from the list — and, for a batch, from the server (deleting their stored images). */
   const removeItems = (shouldRemove: (it: ScanItem) => boolean | undefined) => {
+    // Removing the selected card selects the card shown above it (below, if it was the top one), so
+    // the review carries on in place: the list isn't scrolled back to the first card.
+    const visible = visibleItems;
+    const selectedIdx = visible.findIndex((it) => it.key === selectedKey);
+    if (selectedIdx !== -1 && shouldRemove(visible[selectedIdx])) {
+      const survivor =
+        visible.slice(0, selectedIdx).reverse().find((it) => !shouldRemove(it)) ??
+        visible.slice(selectedIdx + 1).find((it) => !shouldRemove(it));
+      if (survivor) setSelectedKey(survivor.key);
+    }
     if (batch && batchId != null) {
-      const ids = itemsRef.current
-        .filter((it) => shouldRemove(it) && it.batchItemId != null)
-        .map((it) => it.batchItemId!);
+      const removed = itemsRef.current.filter((it) => shouldRemove(it) && it.batchItemId != null);
+      removed.forEach((it) => removedBatchKeys.current.add(it.key));
+      const ids = removed.map((it) => it.batchItemId!);
       if (ids.length > 0)
         void api
           .scanBatchRemove(batchId, ids)
