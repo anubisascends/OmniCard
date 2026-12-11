@@ -166,11 +166,18 @@ public sealed class WebScanMatchingService : IScanMatcher
         // 6. OCR refinement — for MTG the printed (set, collector) is ground truth and overrides even
         //    a confident pHash guess; the other games use the collector number to pin the printing.
         var languageEvidence = new LanguageEvidence();
-        match = await RefineWithOcrAsync(imageBytes, game, gameService, hash, artHashes, edgeHash, detectedSets, setFilter, match, isListReprint, languageEvidence);
+        match = await RefineWithOcrAsync(imageBytes, game, gameService, hash, artHashes, edgeHash, detectedSets, setFilter, match, isListReprint, languageEvidence,
+            hashCandidates.Select(c => c.Hash).ToList());
 
         // 7. If still nothing, retry rotated 180° (cards are often fed upside down).
         if (match is null)
             (match, hash) = await RetryRotatedAsync(imageBytes, game, gameService, isFoil, setFilter, hash, languageEvidence);
+
+        // 7b. A List card the image couldn't place within plst (no clean read, no near art — old frames,
+        //     dark art) was identified as its original printing above; the List copy of that printing is
+        //     the card.
+        if (isListReprint && match is not null && gameService is IListReprintResolver listService)
+            match = await RunGatedAsync(() => listService.FindListVersionOf(match, artHashes)) ?? match;
 
         // 8. Language: printed marker > session choice > the matched row's own language. Remaps the match
         //    to the same printing in that language when the catalog holds it (downloaded languages).
@@ -306,7 +313,8 @@ public sealed class WebScanMatchingService : IScanMatcher
     private async Task<CardMatch?> RefineWithOcrAsync(
         byte[] imageBytes, CardGame game, ICardGameService gameService, ulong hash,
         ulong[]? artHashes, ulong? edgeHash, IReadOnlySet<string>? detectedSets,
-        IReadOnlySet<string>? setFilter, CardMatch? current, bool isListReprint = false, LanguageEvidence? languageEvidence = null)
+        IReadOnlySet<string>? setFilter, CardMatch? current, bool isListReprint = false, LanguageEvidence? languageEvidence = null,
+        IReadOnlyList<ulong>? allHashes = null)
     {
         languageEvidence ??= new LanguageEvidence();
         try
@@ -382,19 +390,16 @@ public sealed class WebScanMatchingService : IScanMatcher
 
                         // The List (plst) reprint: the glyph tells us this is really a plst printing (a
                         // distinct, cheaper card) even though it prints the *original* set's code/collector.
-                        // Identify it hard-constrained to plst: pass the OCR-derived plst key
-                        // ("{ORIGINALSET}-{collector}") so an exact (set, collector) hit wins when the
-                        // collector line read cleanly, and fall through to pHash/art matching within plst
-                        // (which shares the original's art) when it didn't — the List frame makes the
-                        // collector-line OCR unreliable, so the image is the sturdier signal. Only when
-                        // nothing in plst matches do we fall back to the original printing (flagged upstream).
-                        if (isListReprint)
+                        // plst rows are keyed "{ORIGINALSET}-{collector}", so a read whose printing looks like
+                        // the scan names it; otherwise the nearest plst art does (ScryfallService.FindListReprint
+                        // — the general pHash search ranks List cards badly: their frames look alike, and a
+                        // learned correction for a similar-looking List card would win). When nothing in plst
+                        // is a clear match the original printing is identified below and step 7b maps it to
+                        // its List copy; only a card plst doesn't hold stays the original (flagged upstream).
+                        if (isListReprint && gameService is IListReprintResolver listService)
                         {
-                            OcrMatchResult? plstOcr = ocrSet is not null && ocrNumber is not null && conf >= 0.5
-                                ? new OcrMatchResult { SetCode = "plst", CollectorNumber = $"{ocrSet.ToUpperInvariant()}-{ocrNumber.TrimStart('0')}", CollectorNumberConfidence = conf }
-                                : null;
-                            var plstFilter = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "plst" };
-                            var plstMatch = await FindMatchAsync(() => gameService.FindClosestMatch(hash, artHashes, plstOcr, plstFilter, detectedSets, scanEdgeHash: edgeHash));
+                            var listReads = conf >= 0.5 ? reads : [];
+                            var plstMatch = await RunGatedAsync(() => listService.FindListReprint(hash, artHashes, listReads, allHashes));
                             if (plstMatch is not null)
                                 return plstMatch;
                             _logger.LogInformation("List glyph detected but no plst match found — falling back to the original printing");
