@@ -46,6 +46,15 @@ public static class RarityScale
             {
                 ["c"] = "Common", ["u"] = "Uncommon", ["r"] = "Rare", ["l"] = "Legendary", ["s"] = "Special",
             }),
+        // Each star parallel (TCGplayer's "R*", printed R★) ranks just above its base rarity, so r>=sr finds the
+        // SR parallels too. AP (action point), SP and the Precious Booster "Pc…" rarities are off the ladder.
+        [CardGame.UnionArena] = new(
+            ["C", "C*", "C**", "U", "U*", "U**", "U***", "R", "R*", "R**", "SR", "SR*", "SR**", "SR***", "UR"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["common"] = "C", ["uncommon"] = "U", ["rare"] = "R", ["super rare"] = "SR", ["ultra rare"] = "UR",
+                ["special"] = "SP", ["action point"] = "AP",
+            }),
         [CardGame.Riftbound] = new(
             ["Common", "Uncommon", "Rare", "Epic", "Showcase"],
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)),

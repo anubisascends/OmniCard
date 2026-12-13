@@ -152,6 +152,7 @@ builder.Services.AddDbContextFactory<FinalFantasyDbContext>(storeDb.ConfigureCat
 builder.Services.AddDbContextFactory<CyberpunkDbContext>(storeDb.ConfigureCatalog<CyberpunkDbContext>);
 builder.Services.AddDbContextFactory<LorcanaDbContext>(storeDb.ConfigureCatalog<LorcanaDbContext>);
 builder.Services.AddDbContextFactory<StarWarsUnlimitedDbContext>(storeDb.ConfigureCatalog<StarWarsUnlimitedDbContext>);
+builder.Services.AddDbContextFactory<UnionArenaDbContext>(storeDb.ConfigureCatalog<UnionArenaDbContext>);
 
 // Infrastructure services needed by game services
 builder.Services.AddSingleton<IDataPathService>(new WebDataPathService(dataDir));
@@ -182,6 +183,8 @@ builder.Services.AddSingleton<LorcanaService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<LorcanaService>());
 builder.Services.AddSingleton<StarWarsUnlimitedService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<StarWarsUnlimitedService>());
+builder.Services.AddSingleton<UnionArenaService>();
+builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<UnionArenaService>());
 
 // Card & decklist services
 builder.Services.AddSingleton<ICardService, WebCardService>();
@@ -603,6 +606,7 @@ using (var scope = app.Services.CreateScope())
     EnsureCatalog<CyberpunkDbContext>();
     EnsureCatalog<LorcanaDbContext>();
     EnsureCatalog<StarWarsUnlimitedDbContext>();
+    EnsureCatalog<UnionArenaDbContext>();
 }
 
 // Personal: a restored backup's match corrections go back into the catalogs, now that they exist.

@@ -37,6 +37,11 @@ public static class FoilTypes
     private static readonly IReadOnlyList<string> StarWarsUnlimited =
         ["Foil", "Hyperspace Foil", "Prestige Foil", "Serialized", "Other"];
 
+    // Union Arena's star parallels (R★, SR★★ …) and gold/box-topper foils are their own products; a plain
+    // card's foil printing is "Foil".
+    private static readonly IReadOnlyList<string> UnionArena =
+        ["Foil", "Gold Foil", "Box Topper Foil", "Serial Numbered", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -52,6 +57,7 @@ public static class FoilTypes
         CardGame.Cyberpunk => Cyberpunk,
         CardGame.Lorcana => Lorcana,
         CardGame.StarWarsUnlimited => StarWarsUnlimited,
+        CardGame.UnionArena => UnionArena,
         _ => ["Foil"],
     };
 

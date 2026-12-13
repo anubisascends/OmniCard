@@ -370,6 +370,10 @@ public sealed class WebScanMatchingService : IScanMatcher
                         return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter,
                             code.Number, code.Number is null ? 0 : LorcanaReadConfidence, current, code.SetCode);
                     }
+                case CardGame.UnionArena:
+                    // No code-line read yet: the image decides (the printed "UE01BT/BLC-1-001" needs sample
+                    // scans to tune a reader against).
+                    return current;
                 case CardGame.StarWarsUnlimited:
                     return await RefineStarWarsUnlimitedAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
                 default: // MTG
@@ -835,7 +839,7 @@ public sealed class WebScanMatchingService : IScanMatcher
 
     private static bool IsEdgeHashGame(CardGame game) =>
         game is CardGame.OnePiece or CardGame.Riftbound or CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy
-            or CardGame.Cyberpunk or CardGame.Lorcana or CardGame.StarWarsUnlimited;
+            or CardGame.Cyberpunk or CardGame.Lorcana or CardGame.StarWarsUnlimited or CardGame.UnionArena;
 
     /// <summary>Lazily loads the MTG set-symbol hashes into the OCR service (needed for symbol
     /// detection). Cheap no-op after the first call.</summary>

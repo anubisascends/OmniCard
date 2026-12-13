@@ -209,6 +209,12 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         list.Add(Def(CardGame.StarWarsUnlimited, "swu.twinsuns", "Twin Suns", sort++, 83, null, 1, singleton: true, commanderSlots: 2));
         list.Add(Def(CardGame.StarWarsUnlimited, "swu.limited", "Limited", sort++, 32, null, null, commanderSlots: 1));
 
+        // --- Union Arena (exactly 50 cards, max 4 per card number; the 3 Action Point cards sit outside it) ---
+        // Copies count by card number ("BLC-1-001"), so star parallels and promo reprints share the limit.
+        // The cap of 4 cards each with the Special and Final triggers is not checked.
+        sort = 0;
+        list.Add(Def(CardGame.UnionArena, "unionarena.standard", "Standard", sort++, 50, 50, 4, copiesByNumber: true));
+
         return list;
     }
 }

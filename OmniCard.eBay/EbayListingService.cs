@@ -471,6 +471,7 @@ public class EbayListingService : IEbayListingService
         CardGame.Cyberpunk => "Cyberpunk TCG",
         CardGame.Lorcana => "Disney Lorcana",
         CardGame.StarWarsUnlimited => "Star Wars: Unlimited",
+        CardGame.UnionArena => "Union Arena",
         _ => "Magic: The Gathering",
     };
 
