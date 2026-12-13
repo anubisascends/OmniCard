@@ -106,6 +106,7 @@ jobs:
     if: needs.check.outputs.should_build == 'true'
     uses: ./.github/workflows/ci.yml
 
+  # --- Server: framework-dependent win-x64 zip for IIS or a Windows service (same flags as the tagged Release). ---
   publish:
     needs: [check, ci]
     if: needs.check.outputs.should_build == 'true'
@@ -134,7 +135,6 @@ jobs:
           npm ci
           npm run build
 
-      # --- Web app: framework-dependent win-x64 package for IIS or a Windows service (same flags as the tagged Release). ---
       - name: Publish web app
         run: >
           dotnet publish OmniCard.Web/OmniCard.Web.csproj -c Release -r win-x64
@@ -150,27 +150,97 @@ jobs:
           rm -f publish-web/*.pdb
           cd publish-web
           7z a -tzip "$ROOT/$ARTIFACT" ./*
-          cd "$ROOT"
-          echo "ARTIFACT=$ARTIFACT" >> "$GITHUB_ENV"
 
-      # Roll the nightly forward: delete the previous nightly release+tag (so only the newest
-      # remains), then create a fresh prerelease under the new SemVer tag targeting this build's
-      # SHA. Storing the SHA as the target is what the `check` job reads next time.
+      - name: Keep the web zip for the release job
+        uses: actions/upload-artifact@v6
+        with:
+          name: nightly-web
+          path: OmniCard-Web-v${{ needs.check.outputs.version }}-win-x64.zip
+          retention-days: 1
+
+  # --- OmniCard Personal: the same build as the tagged Release's publish-personal job (self-contained web
+  #     app + NativeAOT tray launcher, packed by Velopack). Only the installer and portable zip are attached:
+  #     installed copies update from stable releases only (Updater asks GitHub without prereleases), so a
+  #     nightly feed would never be read, and a nightly install moves on to the next stable release. ---
+  publish-personal:
+    needs: [check, ci]
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
+      - name: Install SPA dependencies
+        working-directory: OmniCard.Web/ClientApp
+        run: npm ci
+
+      # Keep in step with the Velopack package version in OmniCard.Personal.csproj (and release.yml).
+      - name: Install Velopack CLI
+        run: dotnet tool install -g vpk --version 1.2.161
+
+      - name: Build and pack OmniCard Personal
+        shell: pwsh
+        run: ./OmniCard.Personal/publish-personal.ps1 -Version ${{ needs.check.outputs.version }} -Pack
+
+      - name: Keep the Personal downloads for the release job
+        uses: actions/upload-artifact@v6
+        with:
+          name: nightly-personal
+          path: |
+            artifacts/personal/OmniCard-Personal-v${{ needs.check.outputs.version }}-win-x64-Setup.exe
+            artifacts/personal/OmniCard-Personal-v${{ needs.check.outputs.version }}-win-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 1
+
+  # Roll the nightly forward once every package is built, so a release never goes out missing one:
+  # delete the previous nightly release+tag (so only the newest remains), then create a fresh prerelease
+  # under the new SemVer tag targeting this build's SHA. Storing the SHA as the target is what the `check`
+  # job reads next time.
+  release:
+    needs: [check, publish, publish-personal]
+    if: needs.check.outputs.should_build == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Collect the packages
+        uses: actions/download-artifact@v7
+        with:
+          pattern: nightly-*
+          merge-multiple: true
+          path: dist
+
       - name: Publish nightly release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
+          ls -l dist
           PREV="${{ needs.check.outputs.prev_nightly_tag }}"
           if [ -n "$PREV" ]; then
             gh release delete "$PREV" --cleanup-tag --yes || true
           fi
-          gh release create "${{ needs.check.outputs.tag }}" "$ARTIFACT" \
+          gh release create "${{ needs.check.outputs.tag }}" dist/* \
             --target "${{ needs.check.outputs.sha }}" \
             --prerelease \
             --title "Nightly Build (${{ needs.check.outputs.date }})" \
             --notes "Automated nightly build from master @ \`${{ needs.check.outputs.short_sha }}\`.
 
           Version: \`${{ needs.check.outputs.version }}\`
+
+          - **OmniCard Server:** \`OmniCard-Web-v${{ needs.check.outputs.version }}-win-x64.zip\`
+          - **OmniCard Personal:** \`-Setup.exe\` (installer) or \`-portable.zip\`. A nightly install doesn't update to later nightlies; it updates to the next stable release.
 
           > Prerelease — built automatically whenever \`master\` moves. Not a stable release."
