@@ -62,6 +62,9 @@ public static class ReceiptHtmlRenderer
 
         sb.Append("<hr>");
 
+        if (!string.IsNullOrWhiteSpace(doc.Title))
+            sb.Append($"<div class=\"c b name\">{Enc(doc.Title)}</div>");
+
         // Order info
         if (!string.IsNullOrWhiteSpace(doc.OrderNumber))
             sb.Append($"<div class=\"b\">Order: {Enc(doc.OrderNumber)}</div>");
@@ -89,6 +92,9 @@ public static class ReceiptHtmlRenderer
             sb.Append($"<div>{Enc(doc.CustomerName)}</div>");
             AppendBlockLines(sb, doc.CustomerAddressBlock, null);
         }
+
+        if (!string.IsNullOrWhiteSpace(doc.ReturnReason))
+            sb.Append($"<div>Reason: {Enc(doc.ReturnReason)}</div>");
 
         sb.Append("<hr>");
 

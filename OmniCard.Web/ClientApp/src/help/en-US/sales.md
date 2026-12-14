@@ -225,7 +225,7 @@ Once an order is past **Packed**, its details panel is locked. A message says th
 To correct a mistake, drag the order back to **Created** or **Packed**, make your changes, then move it forward again. Shipping it again doesn't sell its cards a second time: only lines you added while it was back are sold.
 
 > [!NOTE]
-> Moving a shipped order back doesn't return its cards to your collection, and its shipped lines can't be removed.
+> Moving a shipped order back doesn't return its cards to your collection, and its shipped lines can't be removed. When a buyer sends cards back, take a return instead (see [Returns and refunds](#returns-and-refunds)).
 
 ### Record payments
 
@@ -241,6 +241,17 @@ A payment can't be more than what's still to pay. **Store credit** comes off the
 While the order is in **Created** or **Packed**, click the trash button on a payment to take it off. Store credit or gift card money goes back where it came from. Payments for a shipped or completed order stay. Marketplace orders (TCGplayer, eBay) are paid on the marketplace, and [counter sales](help:counter) take their payments when they're rung up, so neither has this section.
 
 Payments print on the receipt, with a **Balance due** line while the order isn't fully paid.
+
+### Returns and refunds
+
+On OmniCard Server, a **Shipped** or **Completed** order has a **Return** button (**Return or void** on a counter sale). It opens the return dialog:
+
+1. Type how many copies of each item come back.
+2. Leave **Back into stock** ticked and pick where they go in **Put back into**. It starts at the location they were sold from, else the site's intake location. Untick it for copies that are damaged or never came back: only the money comes back for those.
+3. Under **Refund**, pick how the money goes back and how much. It starts at what those copies paid, including their tax and discount, and can't be more. For a marketplace order, record the refund you gave on the marketplace (for example as **Other**), or set the amount to 0 if there was none.
+4. Click **Take return**.
+
+The order lists each return with what came back, where it went and the refund, and the lines show how many copies were returned. A return has its own receipt: click the receipt button on it. The order's receipt shows the total **Refunded**. Lines with returned copies can't be edited any more. For counter sales, voids and the permission they need, see [Counter](help:counter#returns-and-voids).
 
 ### Delete an order
 

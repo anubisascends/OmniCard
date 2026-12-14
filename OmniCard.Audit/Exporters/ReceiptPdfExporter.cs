@@ -38,6 +38,9 @@ public sealed class ReceiptPdfExporter : IReceiptPdfExporter
 
                     col.Item().PaddingVertical(4).LineHorizontal(0.5f);
 
+                    if (!string.IsNullOrWhiteSpace(doc.Title))
+                        col.Item().AlignCenter().Text(doc.Title).Bold().FontSize((float)doc.FontPointSize + 3);
+
                     // Order info
                     if (!string.IsNullOrWhiteSpace(doc.OrderNumber))
                         col.Item().Text($"Order: {doc.OrderNumber}").Bold();
@@ -64,6 +67,9 @@ public sealed class ReceiptPdfExporter : IReceiptPdfExporter
                         if (!string.IsNullOrWhiteSpace(doc.CustomerAddressBlock))
                             col.Item().Text(doc.CustomerAddressBlock);
                     }
+
+                    if (!string.IsNullOrWhiteSpace(doc.ReturnReason))
+                        col.Item().Text($"Reason: {doc.ReturnReason}");
 
                     col.Item().PaddingVertical(4).LineHorizontal(0.5f);
 

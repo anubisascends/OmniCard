@@ -9,6 +9,14 @@ public static class ReceiptTotals
 {
     public static IEnumerable<(string Label, string Amount, bool Bold)> Rows(ReceiptDocument doc)
     {
+        if (doc.IsReturn)
+        {
+            yield return ("Refund", Money(doc.GrandTotal), true);
+            foreach (var payment in doc.Payments)
+                yield return (string.IsNullOrWhiteSpace(payment.Reference) ? $"To {payment.Tender}" : $"To {payment.Tender} ({payment.Reference})",
+                    Money(payment.Amount), false);
+            yield break;
+        }
         yield return ("Items", Money(doc.ItemsTotal), false);
         if (doc.DiscountTotal != 0m)
             yield return ("Discount", "-" + Money(doc.DiscountTotal), false);
@@ -24,6 +32,8 @@ public static class ReceiptTotals
                 Money(payment.Amount), false);
         if (doc.Change != 0m)
             yield return ("Change", Money(doc.Change), false);
+        if (doc.RefundedTotal != 0m)
+            yield return ("Refunded", "-" + Money(doc.RefundedTotal), false);
         if (doc.BalanceDue > 0m)
             yield return ("Balance due", Money(doc.BalanceDue), true);
     }

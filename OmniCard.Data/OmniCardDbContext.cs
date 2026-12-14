@@ -68,6 +68,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<OrderPayment> OrderPayments => Set<OrderPayment>();
     public DbSet<GiftCard> GiftCards => Set<GiftCard>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
+    public DbSet<OrderReturn> OrderReturns => Set<OrderReturn>();
+    public DbSet<OrderReturnLine> OrderReturnLines => Set<OrderReturnLine>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
@@ -426,6 +428,7 @@ public class OmniCardDbContext : DbContext
             // Lines from before taxes count as taxable. The sentinel is true (the property's own default), so EF
             // leaves an untouched line to the store default and always writes a false.
             e.Property(l => l.Taxable).HasDefaultValue(true).HasSentinel(true);
+            e.Property(l => l.SectionSnapshot).HasMaxLength(100);
         });
 
         // Tenders on an order (counter sales): append-only, a refund is a negative payment.
@@ -440,6 +443,30 @@ public class OmniCardDbContext : DbContext
             e.Property(p => p.CreatedByName).HasMaxLength(256);
             e.HasIndex(p => p.OrderId);
             e.HasOne<Order>().WithMany().HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(p => p.ReturnId);
+        });
+
+        // Returns of shipped/completed orders: the lines that came back and the refund (as negative payments).
+        modelBuilder.Entity<OrderReturn>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.CreatedByName).HasMaxLength(256);
+            e.Property(r => r.Reason).HasMaxLength(OrderReturn.MaxReasonLength);
+            e.Property(r => r.RefundTotal).HasPrecision(18, 2);
+            e.Property(r => r.IsVoid).HasDefaultValue(false);
+            e.HasIndex(r => r.OrderId);
+            e.HasOne<Order>().WithMany().HasForeignKey(r => r.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.ReturnId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OrderReturnLine>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.Refund).HasPrecision(18, 2);
+            e.Property(l => l.LocationName).HasMaxLength(400);
+            e.HasIndex(l => l.OrderLineId);
         });
 
         // Gift cards: a number + an append-only ledger (the balance is the sum), like store credit.

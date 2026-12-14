@@ -69,6 +69,8 @@ Click **Complete sale** when nothing is left to pay. If a price or an item chang
 
 After the sale, the page shows the change due. Click **Print receipt** for a receipt with each item, the discounts, the tax, how the customer paid and the change.
 
+If something was rung up wrong, click **Return or void** on the same banner (see [Returns and voids](#returns-and-voids)).
+
 ## Gift cards
 
 ### Sell a gift card
@@ -83,6 +85,26 @@ The gift card is a line in the sale. It's never taxed or discounted, and it's lo
 
 Click **Gift card balance**, type or scan the number, and click **Check**. You see the balance and every time the card was loaded or used. Administrators can also correct the balance (with a reason) or turn a card off: a disabled card can't be used or topped up.
 
+## Returns and voids
+
+Open the sale from the [Sales](help:sales) page's **Orders** board and click **Return or void**. Right after a sale, the **Return or void** button on the Counter page's banner opens the same dialog.
+
+### Void a sale
+
+A sale made today, with nothing returned yet, can be voided in one step: click **Void sale** and confirm. Every copy goes back into stock and every payment goes back the way it was paid: cash and card are refunded, store credit goes back to the customer, and gift card payments go back onto the card. A gift card the sale loaded is unloaded again, so a sale whose new gift card has already been spent can't be voided. A return receipt opens for printing.
+
+### Take a return
+
+1. Under **What's coming back**, type how many copies of each item come back in **Return** (or click **Everything**).
+2. Leave **Back into stock** ticked and check **Put back into**: it starts at the location the copies were sold from, else the site's intake location. In a box with lanes they go back into the lane they came from, or the first lane that takes them. Untick **Back into stock** for a copy that is damaged, kept by the customer or never came back: then only the money comes back.
+3. Optionally type a **Reason**.
+4. Under **Refund**, pick where the money goes in **Refund to**: **Cash**, **Card**, **Store credit** (the customer's balance; not for walk-in sales), **Gift card** (type or scan its number) or **Other**. The amount starts at what those copies paid, including their tax and their share of any discount. You can give back less (a restocking fee, for example), never more. Click **Split the refund** to give it back in more than one way.
+5. Click **Take return**. A return receipt opens for printing.
+
+Copies that come back are part of your stock again at what they cost you. Your realized profit loses the refunded money, and the cost of copies that went back into stock. A copy that wasn't restocked still counts as sold at its cost.
+
+The order then lists its **Returns**: what came back, where it went, and how much was refunded and how. Click the receipt button on a return to print its receipt again. Gift cards can't be returned.
+
 ## Counter sales on the Sales page
 
 A completed counter sale appears on the **Orders** board of the [Sales](help:sales) page as a **Completed** order. Click it to see who rang it up, its totals and how it was paid, and to print the receipt again. Sales still in progress or parked only show on the Counter page.
@@ -94,4 +116,4 @@ Administrators set the counter up on the **Administration** page, **Counter** ta
 - **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed.
 - **Singles' shelf price by condition**: the percentage of the market price an unlisted single sells for, per condition.
 
-Roles get three permissions under **Sales · Counter**: **Ring up sales**, **Give discounts** and **Change prices**. See [Administration](help:administration#the-permissions).
+Roles get four permissions under **Sales · Counter**: **Ring up sales**, **Give discounts**, **Change prices** and **Void sales and refund counter returns**. Without the last one, a user who can change orders can take copies back from a counter sale but can't give money back. See [Administration](help:administration#the-permissions).

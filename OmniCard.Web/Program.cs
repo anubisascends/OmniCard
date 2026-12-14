@@ -451,6 +451,7 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CounterSettingsService
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.OrderPaymentService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.ReturnService>();
 // Intake (/intake): buying singles over the counter — scan, quote cash/trade from the catalog price with
 // the admin's percentages (intake-settings.json), then buy into the intake location; customers' store
 // credit ledger. Singletons so the credit ledger's write lock is shared.

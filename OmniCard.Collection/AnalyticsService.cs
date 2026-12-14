@@ -114,12 +114,19 @@ public class AnalyticsService : IAnalyticsService
         {
             var site = siteOfLot.TryGetValue(lotGroup.Key, out var lotSite) ? lotSite : Site.DefaultSiteId;
             if (siteIds is not null && !siteIds.Contains(site)) continue;
-            var sells = lotGroup.Where(m => m.Type == MovementType.Sell
-                && (!since.HasValue || m.Timestamp >= since.Value)).ToList();
-            if (sells.Count == 0) continue; // unsold lot, or no sales within the period: excluded
+            // Sales, and money given back on them, within the period. A Return also takes its copies off the sold
+            // count (they're back in stock); a Refund only takes the money (the copies stayed gone, so their cost
+            // is still realized). A return in a later period than its sale shows there as a negative.
+            var inPeriod = lotGroup.Where(m => !since.HasValue || m.Timestamp >= since.Value).ToList();
+            var sells = inPeriod.Where(m => m.Type == MovementType.Sell).ToList();
+            var returns = inPeriod.Where(m => m.Type == MovementType.Return).ToList();
+            var refunds = inPeriod.Where(m => m.Type == MovementType.Refund).ToList();
+            if (sells.Count == 0 && returns.Count == 0 && refunds.Count == 0)
+                continue; // unsold lot, or no sales within the period: excluded
 
-            var quantity = sells.Sum(m => m.Quantity);
-            var proceeds = sells.Sum(m => m.Quantity * (m.UnitValue ?? 0m));
+            static decimal Value(IEnumerable<InventoryMovement> ms) => ms.Sum(m => m.Quantity * (m.UnitValue ?? 0m));
+            var quantity = sells.Sum(m => m.Quantity) - returns.Sum(m => m.Quantity);
+            var proceeds = Value(sells) - Value(returns) - Value(refunds);
 
             // Prorate cost to the sold quantity: a partially-sold lot (e.g. qty-2 lot, 1 unit
             // sold) must only realize the cost of the units actually sold, not the whole lot's

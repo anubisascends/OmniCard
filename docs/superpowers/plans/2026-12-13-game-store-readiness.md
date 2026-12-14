@@ -308,6 +308,16 @@ delete refused, history link, Start a sale).
 
 #### 1e. Returns, refunds and voids
 
+**Status (2026-12-14): built (uncommitted).** `ReturnService` + `OrderReturnsController` (Server-only), `OrderReturn` /
+`OrderReturnLine` + `OrderPayment.ReturnId` + `OrderLine.LocationIdSnapshot`/`SectionSnapshot` (migration
+`AddOrderReturns`, both providers), `MovementType.Return` (restocked) and `Refund` (money only, cost stays realized),
+`GetRealized` nets both. Refund default = the copies' share of the line's net + its tax share (cents add up per line);
+capped by what the lines paid and by payments less refunds. Void = same-day counter sale, nothing returned yet, every
+payment back to its tender, gift card loads taken back off. Return receipt (`ReceiptDocument.IsReturn`/`Title`); the
+sale receipt shows **Refunded**. SPA: Return dialog on the order panel, **Return or void** on the Counter banner.
+Permission `sales.counter.refund`. Tests: `ReturnServiceTests` (6); verified live headless (return → credit, receipt,
+void from the banner).
+
 - **Return** (any Completed/Shipped order): pick lines + quantities → restock location (default: the
   copy's last location if it still exists and accepts the game, else the site's intake location) → new
   lot from the line snapshots (condition, language, foil type, cost = `UnitCostSnapshot`), placed through

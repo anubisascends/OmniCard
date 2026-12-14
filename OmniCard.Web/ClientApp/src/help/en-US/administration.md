@@ -132,7 +132,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Customers | View, Create, Edit, Delete, Adjust store credit |
 | Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
-| Sales · Counter | Ring up sales, Give discounts, Change prices ([Counter](help:counter)) |
+| Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns ([Counter](help:counter)) |
 | Intake | Scan and quote, Buy cards, View history |
 | Settings | View, Edit |
 | Deck Types | View, Edit |

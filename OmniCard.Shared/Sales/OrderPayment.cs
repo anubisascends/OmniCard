@@ -30,6 +30,8 @@ public class OrderPayment
     public string? Reference { get; set; }
     /// <summary>The gift card this paid from (<see cref="PaymentTender.GiftCard"/>).</summary>
     public int? GiftCardId { get; set; }
+    /// <summary>The return this refund belongs to (refunds only).</summary>
+    public int? ReturnId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }
     public string CreatedByName { get; set; } = "";

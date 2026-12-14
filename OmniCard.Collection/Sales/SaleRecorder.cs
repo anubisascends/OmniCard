@@ -44,6 +44,8 @@ public sealed class SaleRecorder(IListingService listingService, IEbayListingSer
 
             // Record the sale first (scalar values survive the lot removal below).
             line.StockRecordedAt = now;
+            line.LocationIdSnapshot = lot.LocationId;
+            line.SectionSnapshot = lot.Section;
             ctx.Movements.Add(new InventoryMovement
             {
                 ProductId = lot.ProductId,

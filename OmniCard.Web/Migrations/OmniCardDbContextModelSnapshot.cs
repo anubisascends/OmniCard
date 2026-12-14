@@ -1386,6 +1386,9 @@ namespace OmniCard.Web.Migrations
                         .HasMaxLength(16)
                         .HasColumnType("nvarchar(16)");
 
+                    b.Property<int?>("LocationIdSnapshot")
+                        .HasColumnType("int");
+
                     b.Property<int?>("LotId")
                         .HasColumnType("int");
 
@@ -1409,6 +1412,10 @@ namespace OmniCard.Web.Migrations
                         .IsConcurrencyToken()
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
+
+                    b.Property<string>("SectionSnapshot")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
 
                     b.Property<string>("SetSnapshot")
                         .HasColumnType("nvarchar(max)");
@@ -1472,6 +1479,9 @@ namespace OmniCard.Web.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<int?>("ReturnId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Tender")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1485,7 +1495,91 @@ namespace OmniCard.Web.Migrations
 
                     b.HasIndex("OrderId");
 
+                    b.HasIndex("ReturnId");
+
                     b.ToTable("OrderPayments");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.OrderReturn", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsVoid")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<decimal>("RefundTotal")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("OrderReturns");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.OrderReturnLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("LocationName")
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<int>("OrderLineId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("Refund")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("RestockLotId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("Restocked")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("ReturnId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderLineId");
+
+                    b.HasIndex("ReturnId");
+
+                    b.ToTable("OrderReturnLines");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Sales.StoreCreditEntry", b =>
@@ -2755,6 +2849,24 @@ namespace OmniCard.Web.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Sales.OrderReturn", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sales.Order", null)
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.OrderReturnLine", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sales.OrderReturn", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("ReturnId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Sales.StoreCreditEntry", b =>
                 {
                     b.HasOne("OmniCard.Shared.Sales.Customer", null)
@@ -2882,6 +2994,11 @@ namespace OmniCard.Web.Migrations
                         .HasForeignKey("SavedViewId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.OrderReturn", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Scanning.ScanBatch", b =>

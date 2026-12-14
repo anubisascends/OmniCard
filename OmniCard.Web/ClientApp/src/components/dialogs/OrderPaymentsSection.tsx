@@ -52,9 +52,13 @@ export function OrderPaymentsSection({
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
-  const payments = detail.payments ?? [];
-  const total = orderTotal(detail);
-  const paid = cents(payments.reduce((sum, p) => sum + p.amount, 0));
+  // Refunds (negative payments of a return) show under Returns. A refund comes off both the total and what was
+  // paid, so what's due doesn't move.
+  const all = detail.payments ?? [];
+  const payments = all.filter((p) => p.returnId == null);
+  const refunded = cents((detail.returns ?? []).reduce((sum, r) => sum + r.refundTotal, 0));
+  const total = cents(orderTotal(detail) - refunded);
+  const paid = cents(all.reduce((sum, p) => sum + p.amount, 0));
   const due = cents(total - paid);
 
   const [tender, setTender] = useState<PaymentTender>('Cash');

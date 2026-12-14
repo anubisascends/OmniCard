@@ -46,6 +46,15 @@ public class ReceiptDocument
     public decimal BalanceDue { get; set; }
     public string? CashierName { get; set; }
 
+    // Returns. On a sale's receipt: money given back since (refunds aren't listed as payments).
+    public decimal RefundedTotal { get; set; }
+    /// <summary>A return receipt: the lines are the copies that came back (at their refund), the total is the
+    /// refund and <see cref="Payments"/> are where the money went.</summary>
+    public bool IsReturn { get; set; }
+    /// <summary>Printed under the header, e.g. "RETURN" or "VOID".</summary>
+    public string? Title { get; set; }
+    public string? ReturnReason { get; set; }
+
     // Layout
     public double WidthMm { get; set; }
     public double MarginMm { get; set; }

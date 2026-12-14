@@ -40,7 +40,10 @@ public class ReceiptService(
 
         var itemsTotal = receiptLines.Sum(l => l.LineTotal);
         var counter = order.Channel == SalesChannel.Counter;
-        var payments = orderService.GetPayments(orderId);
+        // Refunds (negative payments of a return) print on the return's own receipt; here only their total.
+        var allPayments = orderService.GetPayments(orderId);
+        var payments = allPayments.Where(p => p.ReturnId is null).ToList();
+        var refunded = -allPayments.Where(p => p.ReturnId is not null).Sum(p => p.Amount);
         var discount = lines.Sum(l => l.DiscountAmount + l.CartDiscountShare);
         var change = payments.Where(p => p.Tendered is not null).Sum(p => p.Tendered!.Value - p.Amount);
 
@@ -97,6 +100,7 @@ public class ReceiptService(
                 Reference = p.Reference,
             }).ToList(),
             Change = change,
+            RefundedTotal = refunded,
             BalanceDue = payments.Count > 0 ? Math.Max(0m, order.GrandTotal(lines) - payments.Sum(p => p.Amount)) : 0m,
             CashierName = order.CashierName,
 

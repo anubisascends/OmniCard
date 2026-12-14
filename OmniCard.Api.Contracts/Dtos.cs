@@ -847,6 +847,8 @@ public sealed record OrderLineDto(
     /// <summary>The line's discount plus its share of a cart discount (counter sales).</summary>
     public decimal Discount { get; init; }
     public bool Taxable { get; init; } = true;
+    /// <summary>Copies of this line that came back.</summary>
+    public int Returned { get; init; }
 }
 
 /// <summary>An order's header (<see cref="Order"/>) plus its line items, for the detail/edit view.</summary>
@@ -854,6 +856,8 @@ public sealed record OrderDetailDto(OrderDto Order, IReadOnlyList<OrderLineDto> 
 {
     /// <summary>How the order was paid (counter sales), oldest first.</summary>
     public IReadOnlyList<OrderPaymentDto> Payments { get; init; } = [];
+    /// <summary>Copies that came back, oldest first.</summary>
+    public IReadOnlyList<OrderReturnDto> Returns { get; init; } = [];
 }
 
 public sealed record CreateOrderRequest
@@ -3497,5 +3501,60 @@ public sealed record CounterSiteTaxDto(
 /// <summary>Administration ▸ Sales ▸ Counter: each site's tax and the shelf price of unlisted singles by condition.</summary>
 public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents);
 
-/// <summary>A payment on an order (for its panel and receipt).</summary>
-public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, decimal? Tendered, string? Reference, DateTime CreatedAt, string CreatedByName);
+/// <summary>A payment on an order (for its panel and receipt). A refund is negative and names its return.</summary>
+public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, decimal? Tendered, string? Reference, DateTime CreatedAt, string CreatedByName)
+{
+    public int? ReturnId { get; init; }
+}
+
+// ── Returns, refunds and voids ──────────────────────────────────────────────────────────────────
+
+/// <summary>One line of an order as the Return dialog sees it.</summary>
+/// <param name="Returnable">Copies that can still come back (sold − already returned); 0 with
+/// <paramref name="NotReturnable"/> saying why when none can.</param>
+/// <param name="RefundSteps">The default refund (tax and discounts included) for 1, 2, … <paramref name="Returnable"/>
+/// copies: entry k−1 is what k copies paid.</param>
+/// <param name="LocationId">Where the copies go back by default: where they were kept, else the site's intake
+/// location (null = nowhere known; the dialog asks).</param>
+public sealed record ReturnLinePreviewDto(
+    int OrderLineId, string Name, string? Set, string? Condition, bool IsFoil, string? Language,
+    int Sold, int Returned, int Returnable, IReadOnlyList<decimal> RefundSteps,
+    int? LocationId, string? LocationName, string? NotReturnable);
+
+/// <param name="MaxRefund">The most that can still be refunded on the order (what was paid, less refunds), or null
+/// when it has no payments on record (a marketplace order: the refund is capped by the lines only).</param>
+/// <param name="CanVoid">A same-day counter sale with nothing returned yet that this user may void.</param>
+/// <param name="CanRefund">Whether this user may give money back on this order.</param>
+/// <param name="CustomerCredit">The customer's store credit (null for the walk-in customer: no credit refunds).</param>
+public sealed record ReturnPreviewDto(
+    int OrderId, IReadOnlyList<ReturnLinePreviewDto> Lines, decimal? MaxRefund, bool CanVoid, bool CanRefund,
+    decimal? CustomerCredit, IReadOnlyList<OrderPaymentDto> Payments);
+
+public sealed record ReturnLineRequest
+{
+    public int OrderLineId { get; init; }
+    public int Quantity { get; init; }
+    /// <summary>Put the copies back into stock (false: damaged, kept by the customer or never sent back).</summary>
+    public bool Restock { get; init; } = true;
+    /// <summary>Where restocked copies go (required when <see cref="Restock"/>).</summary>
+    public int? LocationId { get; init; }
+}
+
+public sealed record ReturnRequest
+{
+    public IReadOnlyList<ReturnLineRequest> Lines { get; init; } = [];
+    /// <summary>Where the money goes back: Cash, Card, StoreCredit, GiftCard (number in Reference) or Other.</summary>
+    public IReadOnlyList<CounterPaymentRequest> Refunds { get; init; } = [];
+    public string? Reason { get; init; }
+}
+
+public sealed record VoidRequest
+{
+    public string? Reason { get; init; }
+}
+
+public sealed record OrderReturnLineDto(int OrderLineId, string Name, int Quantity, decimal Refund, bool Restocked, string? LocationName);
+
+public sealed record OrderReturnDto(
+    int Id, DateTime CreatedAt, string CreatedByName, string? Reason, decimal RefundTotal, bool IsVoid,
+    IReadOnlyList<OrderReturnLineDto> Lines, IReadOnlyList<OrderPaymentDto> Refunds);

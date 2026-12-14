@@ -42,6 +42,7 @@ import { CounterStockSearch } from '../components/counter/CounterStockSearch';
 import { CounterCart } from '../components/counter/CounterCart';
 import { PayDialog } from '../components/counter/PayDialog';
 import { GiftCardLookupDialog, SellGiftCardDialog } from '../components/counter/GiftCardDialogs';
+import { ReturnDialog } from '../components/dialogs/OrderReturns';
 
 /** The cart this browser is working on, per site (a per-browser convenience: carts themselves are on the server). */
 const cartKey = (siteId: number) => `omnicard.counter.cart.${siteId}`;
@@ -89,6 +90,8 @@ export function CounterPage() {
   const [lookupGiftOpen, setLookupGiftOpen] = useState(false);
   const [parkedOpen, setParkedOpen] = useState(false);
   const [done, setDone] = useState<CounterCompleteResultDto | null>(null);
+  const [returnOpen, setReturnOpen] = useState(false);
+  const [returned, setReturned] = useState<{ orderId: number; isVoid: boolean } | null>(null);
 
   const setCartId = (id: number | null) => {
     setCartIdState(id);
@@ -295,6 +298,11 @@ export function CounterPage() {
               >
                 {t('counter.done.receipt')}
               </Button>
+              {can('sales.counter.refund') && (
+                <Button color="inherit" onClick={() => setReturnOpen(true)}>
+                  {t('counter.done.returnOrVoid')}
+                </Button>
+              )}
               <Button color="inherit" onClick={() => setDone(null)}>
                 {t('common.actions.close')}
               </Button>
@@ -311,6 +319,27 @@ export function CounterPage() {
             {done.customerCredit != null && ` · ${t('counter.done.creditLeft', { amount: fmt.money(done.customerCredit) })}`}
           </Typography>
         </Alert>
+      )}
+
+      {returned && (
+        <Alert severity="info" onClose={() => setReturned(null)}>
+          {returned.isVoid
+            ? t('counter.done.voided', { id: returned.orderId })
+            : t('counter.done.returned', { id: returned.orderId })}
+        </Alert>
+      )}
+      {done && (
+        <ReturnDialog
+          open={returnOpen}
+          orderId={done.orderId}
+          onClose={() => setReturnOpen(false)}
+          onDone={(ret) => {
+            setReturnOpen(false);
+            setReturned({ orderId: done.orderId, isVoid: ret.isVoid });
+            setDone(null);
+            window.open(api.orderReturnReceiptUrl(done.orderId, ret.id), '_blank', 'noopener');
+          }}
+        />
       )}
 
       <Box

@@ -251,6 +251,13 @@ public class OrderService(
                     $"Line '{currentLines[id].NameSnapshot}': quantity can't be increased on an existing line — add a new line instead.");
         }
 
+        // A line with copies returned is settled by its returns: editing it would unbalance them.
+        var editedIds = toRemoveIds.Concat(toChangeIds).Distinct().ToList();
+        var returnedIds = ctx.OrderReturnLines.Where(r => editedIds.Contains(r.OrderLineId)).Select(r => r.OrderLineId).ToHashSet();
+        foreach (var id in editedIds.Where(returnedIds.Contains))
+            throw new InvalidOperationException(
+                $"Line '{currentLines[id].NameSnapshot}' has copies returned: it can't be changed or removed.");
+
         var linkedMovements = new Dictionary<int, InventoryMovement>();
         foreach (var id in toRemoveIds.Concat(toChangeIds).Distinct())
         {

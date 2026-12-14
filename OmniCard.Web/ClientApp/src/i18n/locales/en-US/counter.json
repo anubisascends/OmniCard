@@ -93,7 +93,10 @@
       "paid": "Paid {{amount}}",
       "sale": "Sale #{{id}} is complete",
       "creditLeft": "{{amount}} store credit left",
-      "receipt": "Print receipt"
+      "receipt": "Print receipt",
+      "returnOrVoid": "Return or void",
+      "voided": "Sale #{{id}} was voided.",
+      "returned": "Return taken on sale #{{id}}."
     },
     "giftCards": {
       "sell": "Sell a gift card",

@@ -113,6 +113,8 @@ public static class Permissions
     public const string SalesCounterDiscount = "sales.counter.discount";
     /// <summary>Change a price away from the shelf price at the counter.</summary>
     public const string SalesCounterPrice = "sales.counter.price";
+    /// <summary>Void a same-day counter sale, and refund money on any return of a counter sale.</summary>
+    public const string SalesCounterRefund = "sales.counter.refund";
 
     // Intake (buying singles over the counter). Deliberately no "view" action: the Viewer baseline
     // (every *.view) must not be able to quote or see what was paid.
@@ -247,6 +249,7 @@ public static class Permissions
             new(SalesCounterSell, "sell", "Ring up sales"),
             new(SalesCounterDiscount, "discount", "Give discounts"),
             new(SalesCounterPrice, "price", "Change prices"),
+            new(SalesCounterRefund, "refund", "Void sales and refund counter returns"),
         ]),
         new("intake", "Intake",
         [

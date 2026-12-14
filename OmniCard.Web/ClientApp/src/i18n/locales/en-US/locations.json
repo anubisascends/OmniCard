@@ -59,7 +59,9 @@
         "scanBatches_one": "{{countText}} scan batch",
         "scanBatches_other": "{{countText}} scan batches",
         "deckOrigins_one": "{{countText}} deck card's way back",
-        "deckOrigins_other": "{{countText}} deck cards' way back"
+        "deckOrigins_other": "{{countText}} deck cards' way back",
+        "soldFrom_one": "{{countText}} sold card's way back (for returns)",
+        "soldFrom_other": "{{countText}} sold cards' way back (for returns)"
       }
     },
     "lanes": {

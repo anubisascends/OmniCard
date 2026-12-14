@@ -40,6 +40,7 @@ import { useSite } from '../../context/SiteContext';
 import { useEdition } from '../../context/useEdition';
 import { usePermissions } from '../../context/usePermissions';
 import { OrderPaymentsSection } from './OrderPaymentsSection';
+import { OrderReturnsSection, ReturnButton } from './OrderReturns';
 import { useGame } from '../../context/GameContext';
 import { useFormatters } from '../../i18n/format';
 
@@ -271,7 +272,7 @@ function CounterSaleSummary({ detail }: { detail: OrderDetailDto }) {
       {row(t('sales.orderDetail.total'), fmt.money(total), true)}
       {tax > 0 && o.pricesIncludeTax &&
         row(t('sales.orderDetail.includedTax', { label: o.taxLabel || t('sales.orderDetail.tax') }), fmt.money(tax))}
-      {(detail.payments ?? []).map((p) => (
+      {(detail.payments ?? []).filter((p) => p.returnId == null).map((p) => (
         <Stack key={p.id} direction="row" justifyContent="space-between">
           <Typography variant="body2" color="text.secondary">
             {t(`counter.tenders.${p.tender}`)}
@@ -502,7 +503,14 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                         {l.set ? ` · ${l.set}` : ''}
                         {l.condition ? ` · ${l.condition}` : ''}
                       </TableCell>
-                      <TableCell align="right">{l.quantity}</TableCell>
+                      <TableCell align="right">
+                        {l.quantity}
+                        {!!l.returned && (
+                          <Typography variant="caption" color="warning.main" component="div">
+                            {t('sales.orderDetail.returns.lineReturned', { n: fmt.number(l.returned) })}
+                          </Typography>
+                        )}
+                      </TableCell>
                       <TableCell align="right">
                         {fmt.money(l.unitSalePrice)}
                         {!!l.discount && (
@@ -547,6 +555,16 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                   canEdit={can('sales.orders.edit')}
                   onChanged={invalidate}
                 />
+              </>
+            )}
+
+            {/* Shipped / completed orders take returns (OmniCard Server). */}
+            {!isPersonal && (status === 'Shipped' || status === 'Completed') && (
+              <>
+                <OrderReturnsSection orderId={orderId!} detail={detail.data} />
+                {(can('sales.orders.edit') || (isCounter && can('sales.counter.refund'))) && (
+                  <ReturnButton key={orderId} orderId={orderId!} isCounter={isCounter} />
+                )}
               </>
             )}
 

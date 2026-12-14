@@ -42,6 +42,7 @@ public static class TransferColumns
         new(typeof(OrderPayment), nameof(OrderPayment.CreatedByUserId)),
         new(typeof(GiftCard), nameof(GiftCard.CreatedByUserId)),
         new(typeof(GiftCardEntry), nameof(GiftCardEntry.CreatedByUserId)),
+        new(typeof(OrderReturn), nameof(OrderReturn.CreatedByUserId)),
     ];
 
     /// <summary>Columns that may hold a full path into the data folder (older rows; trade photos). A path

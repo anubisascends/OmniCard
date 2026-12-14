@@ -28,6 +28,11 @@ public class OrderLine
     /// <summary>What one copy cost the store (the lot's unit cost when the line was added): returns restock at
     /// it and margin reports read it.</summary>
     public decimal? UnitCostSnapshot { get; set; }
+    /// <summary>Where the copies were kept when they were sold (the lot's location and lane), so a return can put
+    /// them back there by default. No FK: the location may since be gone (the return then offers the intake
+    /// location).</summary>
+    public int? LocationIdSnapshot { get; set; }
+    public string? SectionSnapshot { get; set; }
     /// <summary>A discount on this line, in money, for the whole line (not per copy).</summary>
     public decimal DiscountAmount { get; set; }
     /// <summary>This line's share of the order's cart discount, written when a counter sale completes.</summary>

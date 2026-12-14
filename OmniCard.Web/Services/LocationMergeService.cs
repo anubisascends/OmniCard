@@ -140,6 +140,14 @@ public sealed class LocationMergeService(
             lot.OriginSection = SectionAt(idx);
         }
 
+        // Sold copies that would be returned to one of these locations go back to the merged one, into the right lane.
+        foreach (var line in context.OrderLines.Where(l => l.LocationIdSnapshot != null && ids.Contains(l.LocationIdSnapshot.Value)))
+        {
+            var idx = plan.IndexFor(line.LocationIdSnapshot!.Value, line.SectionSnapshot);
+            line.LocationIdSnapshot = keep.Id;
+            line.SectionSnapshot = SectionAt(idx);
+        }
+
         // Everything else that points at a deleted location.
         foreach (var listing in context.Listings.Where(l => l.OriginalLocationId != null && sourceIds.Contains(l.OriginalLocationId.Value)))
             listing.OriginalLocationId = keep.Id;
@@ -341,6 +349,7 @@ public sealed class LocationMergeService(
         Add("intakes", context.Intakes.Count(i => sourceIds.Contains(i.LocationId)));
         Add("scanBatches", context.ScanBatches.Count(b => b.DefaultContainerId != null && sourceIds.Contains(b.DefaultContainerId.Value)));
         Add("deckOrigins", context.Lots.Count(l => l.OriginLocationId != null && ids.Contains(l.OriginLocationId.Value)));
+        Add("soldFrom", context.OrderLines.Count(l => l.LocationIdSnapshot != null && ids.Contains(l.LocationIdSnapshot.Value)));
         return result;
     }
 

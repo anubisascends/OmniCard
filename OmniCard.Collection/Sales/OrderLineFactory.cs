@@ -19,6 +19,8 @@ public static class OrderLineFactory
         FoilTypeSnapshot = product?.FoilType,
         LanguageSnapshot = lot.Language,
         UnitCostSnapshot = lot.UnitCost,
+        LocationIdSnapshot = lot.LocationId,
+        SectionSnapshot = lot.Section,
         Quantity = quantity,
         UnitSalePrice = unitSalePrice,
     };

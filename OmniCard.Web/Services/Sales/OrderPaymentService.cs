@@ -23,12 +23,14 @@ public sealed class OrderPaymentService(
     /// <summary>Whether <paramref name="order"/> takes payments on its panel.</summary>
     public static bool TakesPayments(Order order) => order.Channel == SalesChannel.Manual && order.Status != OrderStatus.Cancelled;
 
-    /// <summary>What the order comes to and what's been paid so far.</summary>
+    /// <summary>What the order comes to and what's been paid so far, both net of returns: a refund takes its amount
+    /// off the total and (as a negative payment) off what was paid, so what's due doesn't move.</summary>
     public static (decimal Total, decimal Paid) Totals(OmniCardDbContext ctx, Order order)
     {
         var lines = ctx.OrderLines.AsNoTracking().Where(l => l.OrderId == order.Id).ToList();
         var paid = ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == order.Id).Select(p => p.Amount).AsEnumerable().Sum();
-        return (order.GrandTotal(lines), paid);
+        var refunded = ctx.OrderReturns.AsNoTracking().Where(r => r.OrderId == order.Id).Select(r => r.RefundTotal).AsEnumerable().Sum();
+        return (order.GrandTotal(lines) - refunded, paid);
     }
 
     /// <summary>Records a payment; it can't be more than what's still due.</summary>
@@ -124,6 +126,8 @@ public sealed class OrderPaymentService(
                         ?? throw new CheckoutException(404, "Order not found.");
             var payment = ctx.OrderPayments.FirstOrDefault(p => p.Id == paymentId && p.OrderId == orderId)
                           ?? throw new CheckoutException(404, "Payment not found.");
+            if (payment.ReturnId is not null)
+                throw new CheckoutException(409, "A refund can't be taken off.");
             if (order.Channel != SalesChannel.Manual || order.Status is not (OrderStatus.Created or OrderStatus.Packed))
                 throw new CheckoutException(409, "Only a manual order that hasn't shipped can have a payment taken off.");
 

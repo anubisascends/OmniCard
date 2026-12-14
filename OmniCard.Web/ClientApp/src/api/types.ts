@@ -265,7 +265,7 @@ export interface MergeLocationsPreviewDto {
   movedCards: number;
   movedSealedLots: number;
   removed: string[];
-  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins. */
+  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins, soldFrom. */
   repointed: { kind: string; count: number; detail: string | null }[];
 }
 
@@ -2107,6 +2107,8 @@ export interface OrderLineDto {
   stockOut?: boolean;
   /** Counter sales: the line's discount (its own + its share of the cart discount) and whether it was taxed. */
   discount?: number;
+  /** Copies of this line that came back. */
+  returned?: number;
   taxable?: boolean;
 }
 
@@ -2115,6 +2117,74 @@ export interface OrderDetailDto {
   lines: OrderLineDto[];
   /** How a counter sale was paid. */
   payments?: OrderPaymentDto[];
+  /** Copies that came back, oldest first. */
+  returns?: OrderReturnDto[];
+}
+
+// --- Returns, refunds and voids ---
+
+export interface ReturnLinePreviewDto {
+  orderLineId: number;
+  name: string;
+  set?: string | null;
+  condition?: string | null;
+  isFoil: boolean;
+  language?: string | null;
+  sold: number;
+  returned: number;
+  /** Copies that can still come back (0 with notReturnable saying why). */
+  returnable: number;
+  /** The default refund (tax and discounts included) for 1, 2, … returnable copies. */
+  refundSteps: number[];
+  /** Where the copies go back by default (null = nowhere known). */
+  locationId?: number | null;
+  locationName?: string | null;
+  notReturnable?: string | null;
+}
+
+export interface ReturnPreviewDto {
+  orderId: number;
+  lines: ReturnLinePreviewDto[];
+  /** What can still be refunded (paid less refunds); null when the order has no payments on record. */
+  maxRefund?: number | null;
+  canVoid: boolean;
+  canRefund: boolean;
+  /** The customer's store credit; null for the walk-in customer (no credit refunds). */
+  customerCredit?: number | null;
+  payments: OrderPaymentDto[];
+}
+
+export interface ReturnLineRequest {
+  orderLineId: number;
+  quantity: number;
+  restock: boolean;
+  locationId?: number | null;
+}
+
+export interface ReturnRequest {
+  lines: ReturnLineRequest[];
+  refunds: CounterPaymentRequest[];
+  reason?: string | null;
+}
+
+export interface OrderReturnLineDto {
+  orderLineId: number;
+  name: string;
+  quantity: number;
+  refund: number;
+  restocked: boolean;
+  locationName?: string | null;
+}
+
+export interface OrderReturnDto {
+  id: number;
+  createdAt: string;
+  createdByName: string;
+  reason?: string | null;
+  refundTotal: number;
+  isVoid: boolean;
+  lines: OrderReturnLineDto[];
+  refunds: OrderPaymentDto[];
 }
 
 // --- Counter checkout (Sales ▸ Counter) ---
@@ -2129,6 +2199,8 @@ export interface OrderPaymentDto {
   reference?: string | null;
   createdAt: string;
   createdByName: string;
+  /** A refund (negative) names its return. */
+  returnId?: number | null;
 }
 
 /** A copy the counter can ring up: its free copies, shelf price and where it is kept. */

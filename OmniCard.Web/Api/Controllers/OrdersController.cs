@@ -222,10 +222,14 @@ public sealed class OrdersController(
         order.LineItemCount = lines.Sum(l => l.Quantity);
         order.LineTotal = lines.Sum(l => l.UnitSalePrice * l.Quantity);
 
-        return new OrderDetailDto(DtoMapping.ToDto(order), lines.Select(ToLineDto).ToList())
+        using var ctx = dbFactory.CreateDbContext();
+        var returned = ReturnService.ReturnedCopies(ctx, id);
+        return new OrderDetailDto(DtoMapping.ToDto(order),
+            lines.Select(l => ToLineDto(l) with { Returned = returned.GetValueOrDefault(l.Id) }).ToList())
         {
             Payments = orders.GetPayments(id).Select(p => new OrderPaymentDto(
-                p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName)).ToList(),
+                p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName) { ReturnId = p.ReturnId }).ToList(),
+            Returns = ReturnService.ReturnsOf(ctx, id),
         };
     }
 

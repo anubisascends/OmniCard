@@ -56,7 +56,7 @@ public sealed class IntakeService(
         return LocationFor(db, settings, siteId);
     }
 
-    private static int? LocationFor(OmniCardDbContext db, IntakeSettings settings, int siteId)
+    public static int? LocationFor(OmniCardDbContext db, IntakeSettings settings, int siteId)
     {
         bool AtSite(int locationId) => db.StorageContainers.Any(c => c.Id == locationId && c.SiteId == siteId);
         if (settings.SiteLocationIds.TryGetValue(siteId, out var own) && AtSite(own)) return own;

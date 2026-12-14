@@ -1,5 +1,8 @@
 import type {
   OrderPaymentDto,
+  OrderReturnDto,
+  ReturnPreviewDto,
+  ReturnRequest,
   CounterCartDto,
   CounterCartUpdateRequest,
   CounterCompleteResultDto,
@@ -905,6 +908,12 @@ export const api = {
     request<OrderPaymentDto>(`/api/orders/${orderId}/payments`, { method: 'POST', body: JSON.stringify(body) }),
   orderPaymentRemove: (orderId: number, paymentId: number) =>
     request<void>(`/api/orders/${orderId}/payments/${paymentId}`, { method: 'DELETE' }),
+  orderReturnPreview: (orderId: number) => request<ReturnPreviewDto>(`/api/orders/${orderId}/returns/preview`),
+  orderReturn: (orderId: number, body: ReturnRequest) =>
+    request<OrderReturnDto>(`/api/orders/${orderId}/returns`, { method: 'POST', body: JSON.stringify(body) }),
+  orderVoid: (orderId: number, reason: string | null) =>
+    request<OrderReturnDto>(`/api/orders/${orderId}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  orderReturnReceiptUrl: (orderId: number, returnId: number) => `/api/orders/${orderId}/returns/${returnId}/receipt.html`,
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 

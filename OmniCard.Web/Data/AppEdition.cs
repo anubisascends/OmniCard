@@ -34,6 +34,7 @@ public sealed record AppEdition(Edition Edition)
         OmniCard.Shared.Security.Permissions.SalesCounterSell,
         OmniCard.Shared.Security.Permissions.SalesCounterDiscount,
         OmniCard.Shared.Security.Permissions.SalesCounterPrice,
+        OmniCard.Shared.Security.Permissions.SalesCounterRefund,
     };
 
     /// <summary>Whether this edition offers the feature behind <paramref name="permission"/>.</summary>
