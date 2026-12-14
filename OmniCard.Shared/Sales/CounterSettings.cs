@@ -35,6 +35,9 @@ public sealed class CounterSettings
         ["NM"] = 100m, ["LP"] = 90m, ["MP"] = 75m, ["HP"] = 60m, ["DMG"] = 40m,
     };
 
+    /// <summary>Sites whose counter sells only while the register is open (off for every site by default).</summary>
+    public List<int> ShiftRequiredSiteIds { get; set; } = [];
+
     /// <summary>The customer a counter sale is made to when the cashier names nobody (made on first use).</summary>
     public int? WalkInCustomerId { get; set; }
     /// <summary>When the walk-in customer was made: with the id, it tells that customer apart from another one that
@@ -44,6 +47,8 @@ public sealed class CounterSettings
     /// <summary>The percentage of market an unlisted single in <paramref name="condition"/> sells at.</summary>
     public decimal ConditionPercent(string? condition) =>
         condition is not null && ConditionPricePercents.TryGetValue(condition.Trim(), out var pct) ? pct : 100m;
+
+    public bool RequiresShift(int siteId) => ShiftRequiredSiteIds.Contains(siteId);
 
     public SiteTaxSettings TaxFor(int siteId) => SiteTax.GetValueOrDefault(siteId) ?? new SiteTaxSettings { RatePercent = 0m };
 }

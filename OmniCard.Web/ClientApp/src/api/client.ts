@@ -1,4 +1,8 @@
 import type {
+  SalesReportRequest,
+  SalesReportDto,
+  AgingReportDto,
+  SealedStockRowDto,
   PricingRuleDto,
   PricingRuleInput,
   PricingRulePreviewDto,
@@ -21,6 +25,10 @@ import type {
   CounterLineUpdateRequest,
   CounterPaymentRequest,
   CounterSettingsDto,
+  CashMovementDto,
+  CashMovementType,
+  RegisterShiftDto,
+  RegisterShiftReportDto,
   CounterStockDto,
   GiftCardDto,
   SealedCatalogProductDto,
@@ -955,6 +963,13 @@ export const api = {
     request<RepriceRunDto>('/api/pricing/reprice/apply', { method: 'POST', body: JSON.stringify({ items }) }),
   repriceRuns: () => request<RepriceRunDto[]>('/api/pricing/runs'),
   repriceRun: (id: number) => request<RepriceRunDto>(`/api/pricing/runs/${id}`),
+  reportSales: (req: SalesReportRequest) =>
+    request<SalesReportDto>('/api/reports/sales', { method: 'POST', body: JSON.stringify(req) }),
+  reportAging: (siteId?: number, game?: string, take?: number) =>
+    request<AgingReportDto>(`/api/reports/aging${qs({ siteId, game, take })}`),
+  reportSealed: (siteId?: number, game?: string) =>
+    request<SealedStockRowDto[]>(`/api/reports/sealed${qs({ siteId, game })}`),
+  reportJournalUrl: (from: string, to: string, siteId?: number) => `/api/reports/journal.csv${qs({ from, to, siteId })}`,
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 
@@ -1094,6 +1109,19 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ disabled }),
     }),
+  counterShift: (siteId?: number) =>
+    request<RegisterShiftDto | undefined>(`/api/counter/shifts/current${qs({ siteId })}`).then((r) => r ?? null),
+  counterShiftOpen: (siteId: number | undefined, openingFloat: number) =>
+    request<RegisterShiftDto>('/api/counter/shifts/open', { method: 'POST', body: JSON.stringify({ siteId, openingFloat }) }),
+  counterShiftCash: (id: number, type: CashMovementType, amount: number, reason: string | null) =>
+    request<CashMovementDto>(`/api/counter/shifts/${id}/cash`, { method: 'POST', body: JSON.stringify({ type, amount, reason }) }),
+  counterShiftClose: (id: number, countedCash: number, notes: string | null) =>
+    request<RegisterShiftReportDto>(`/api/counter/shifts/${id}/close`, { method: 'POST', body: JSON.stringify({ countedCash, notes }) }),
+  counterShiftReport: (id: number) => request<RegisterShiftReportDto>(`/api/counter/shifts/${id}`),
+  counterShifts: (from: string, to: string, siteId?: number) =>
+    request<RegisterShiftDto[]>(`/api/counter/shifts${qs({ from, to, siteId })}`),
+  counterShiftReportUrl: (id: number) => `/api/counter/shifts/${id}/report.html`,
+  counterShiftReportPdfUrl: (id: number) => `/api/counter/shifts/${id}/report.pdf`,
   counterSettings: () => request<CounterSettingsDto>('/api/counter/settings'),
   counterSettingsUpdate: (body: CounterSettingsDto) =>
     request<CounterSettingsDto>('/api/counter/settings', { method: 'PUT', body: JSON.stringify(body) }),

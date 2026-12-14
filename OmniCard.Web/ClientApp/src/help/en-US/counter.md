@@ -105,6 +105,33 @@ Copies that come back are part of your stock again at what they cost you. Your r
 
 The order then lists its **Returns**: what came back, where it went, and how much was refunded and how. Click the receipt button on a return to print its receipt again. Gift cards can't be returned.
 
+## The register
+
+The register keeps track of the cash drawer. Open it when you start selling, with the cash you start the day with, and close it when you stop, by counting the drawer. Every payment taken at the site while the register is open belongs to it: counter sales, payments on manual orders, and refunds.
+
+A strip at the top of the Counter page shows whether the register is open. Opening and closing it needs the **Open and close the register** permission.
+
+![The register strip on the Counter page](counter-register.png)
+
+1. Click **Open register**, type the **Opening float** (the cash in the drawer to start with) and click **Open register**.
+2. While it's open, the strip shows when it opened, who opened it, the float and the number of sales.
+3. Click **Cash in / out** to record cash that isn't a sale: a **Payout (paid from the drawer)** (say what it was for), a **Drop (to the safe or bank)** or **Paid in (cash added)**.
+4. Click **X report** to print what's been taken so far. The register stays open.
+5. Click **Close register**, count the cash in the drawer, type it in **Cash counted**, add **Notes** if you like, and click **Close register**.
+
+![Closing the register with the cash counted](counter-register-close.png)
+
+You count the drawer blind: the Counter page doesn't show the cash the drawer should hold until the register is closed. (Managers with the **Sales and stock reports** permission see it on the X report and on the Reports page.) Then the page tells you whether the drawer balances, or how much it's over or short, and the **Z report** opens for printing. The Z report lists the shift's sales, discounts, returns, net sales and tax, the payments by kind, and the drawer: the opening float, cash taken, cash refunds, cash paid in, payouts and drops, the cash expected, the cash counted and the difference. It prints on the receipt printer, like a receipt.
+
+![A Z report](counter-z-report.png)
+
+The cash expected is the opening float, plus cash taken (change already given back), minus cash refunds, plus cash paid in, minus payouts and drops. A closed shift keeps its figures. A site has one register: only one shift can be open at a time.
+
+> [!TIP]
+> Managers with the **Sales and stock reports** permission see every shift, with its count, on the [Reports](help:reports#register-shifts) page.
+
+The register is optional. To make a site's counter sell only while its register is open, an administrator ticks **Open register to sell** for the site (see [Set up the counter](#set-up-the-counter)). Then the counter takes no payment, and gives no cash back, while the register is closed.
+
 ## Counter sales on the Sales page
 
 A completed counter sale appears on the **Orders** board of the [Sales](help:sales) page as a **Completed** order. Click it to see who rang it up, its totals and how it was paid, and to print the receipt again. Sales still in progress or parked only show on the Counter page.
@@ -113,7 +140,8 @@ A completed counter sale appears on the **Orders** board of the [Sales](help:sal
 
 Administrators set the counter up on the **Administration** page, **Counter** tab:
 
-- **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed.
+- **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed (**Tax singles**, **Tax sealed**).
+- **Open register to sell**: in the same table, the sites whose counter sells only while the [register](#the-register) is open.
 - **Singles' shelf price by condition**: the percentage of the market price an unlisted single sells for, per condition.
 
-Roles get four permissions under **Sales · Counter**: **Ring up sales**, **Give discounts**, **Change prices** and **Void sales and refund counter returns**. Without the last one, a user who can change orders can take copies back from a counter sale but can't give money back. See [Administration](help:administration#the-permissions).
+Roles get five permissions under **Sales · Counter**: **Ring up sales**, **Give discounts**, **Change prices**, **Void sales and refund counter returns** and **Open and close the register**. Without **Void sales and refund counter returns**, a user who can change orders can take copies back from a counter sale but can't give money back. See [Administration](help:administration#the-permissions).

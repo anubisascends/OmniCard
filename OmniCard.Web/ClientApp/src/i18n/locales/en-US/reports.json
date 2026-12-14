@@ -1,0 +1,158 @@
+{
+  "reports": {
+    "title": "Reports",
+    "intro": "Sales, payments and stock for the site picked in the top bar. Money is before tax; returns count on the day they came back.",
+    "range": {
+      "label": "Dates",
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "thisWeek": "This week",
+      "lastWeek": "Last week",
+      "thisMonth": "This month",
+      "lastMonth": "Last month",
+      "thisYear": "This year",
+      "lastYear": "Last year",
+      "custom": "Custom",
+      "from": "From",
+      "to": "To"
+    },
+    "journal": "Daily journal (CSV)",
+    "journalHint": "One row per sale, return, payment and refund in these dates, for your accountant.",
+    "exportCsv": "Export CSV",
+    "tabs": {
+      "sales": "Sales",
+      "payments": "Payments",
+      "shifts": "Register shifts",
+      "aging": "Stock aging",
+      "sealed": "Sealed stock"
+    },
+    "sales": {
+      "period": "Rows",
+      "periods": {
+        "day": "By day",
+        "week": "By week",
+        "month": "By month",
+        "total": "Whole range"
+      },
+      "breakdown": "Split by",
+      "breakdowns": {
+        "none": "Nothing",
+        "channel": "Channel",
+        "site": "Site",
+        "game": "Game",
+        "category": "Product type",
+        "cashier": "Cashier"
+      },
+      "weekOf": "Week of {{date}}",
+      "total": "Total",
+      "none": "—",
+      "noOrder": "No order",
+      "single": "Singles",
+      "giftCard": "Gift card",
+      "empty": "Nothing was sold in these dates.",
+      "summary": {
+        "netSales": "Net sales",
+        "margin": "Margin",
+        "tax": "Tax collected",
+        "orders": "Orders"
+      },
+      "columns": {
+        "period": "Date",
+        "orders": "Orders",
+        "items": "Items",
+        "gross": "Gross sales",
+        "discounts": "Discounts",
+        "returns": "Returns",
+        "netSales": "Net sales",
+        "tax": "Tax",
+        "cost": "Cost",
+        "margin": "Margin",
+        "marginPercent": "Margin %",
+        "giftCards": "Gift cards sold",
+        "shipping": "Shipping charged",
+        "fees": "Fees",
+        "shippingCost": "Postage",
+        "profit": "Profit"
+      },
+      "help": "Net sales = gross sales − discounts − returns. Margin = net sales − cost. Profit = margin + shipping charged − fees − postage. Gift cards sold aren't sales: they count when they're spent."
+    },
+    "payments": {
+      "empty": "No payments in these dates.",
+      "help": "Money taken and given back by each kind of payment. Cash is what stayed in the drawer (change already taken off).",
+      "columns": {
+        "tender": "Payment",
+        "payments": "Payments",
+        "taken": "Taken",
+        "refunded": "Refunded",
+        "net": "Net"
+      }
+    },
+    "aging": {
+      "help": "Copies in stock that aren't listed for sale, by how long ago they came in. The dates above don't apply.",
+      "buckets": {
+        "0": "0–30 days",
+        "1": "31–90 days",
+        "2": "91–180 days",
+        "3": "181–365 days",
+        "4": "Over a year"
+      },
+      "byAge": "By age",
+      "oldest": "Oldest unlisted copies",
+      "empty": "No unlisted copies in stock.",
+      "columns": {
+        "game": "Game",
+        "age": "Age",
+        "copies": "Copies",
+        "cost": "Cost",
+        "market": "Market",
+        "name": "Name",
+        "set": "Set",
+        "number": "#",
+        "condition": "Cond.",
+        "foil": "Foil",
+        "location": "Location",
+        "site": "Site",
+        "acquired": "Came in",
+        "days": "Days",
+        "unitCost": "Cost each",
+        "unitMarket": "Market each"
+      }
+    },
+    "sealed": {
+      "help": "Sealed products in stock at each site, with copies sold there in the last 30 days. Products that sold out in the last 30 days are listed with 0 copies. The dates above don't apply.",
+      "empty": "No sealed products in stock.",
+      "columns": {
+        "name": "Product",
+        "game": "Game",
+        "set": "Set",
+        "type": "Type",
+        "site": "Site",
+        "copies": "Copies",
+        "cost": "Cost",
+        "shelfPrice": "Shelf price",
+        "market": "Market",
+        "sold30": "Sold (30 days)",
+        "lastSold": "Last sold"
+      }
+    },
+    "shifts": {
+      "help": "Each time a register was opened in these dates: who opened and closed it, and how the drawer counted out.",
+      "empty": "No register was opened in these dates.",
+      "stillOpen": "Still open",
+      "xReport": "X report",
+      "zReport": "Z report",
+      "columns": {
+        "opened": "Opened",
+        "site": "Site",
+        "openedBy": "Opened by",
+        "closed": "Closed",
+        "closedBy": "Closed by",
+        "sales": "Sales",
+        "float": "Float",
+        "expected": "Expected",
+        "counted": "Counted",
+        "overShort": "Over / short"
+      }
+    }
+  }
+}

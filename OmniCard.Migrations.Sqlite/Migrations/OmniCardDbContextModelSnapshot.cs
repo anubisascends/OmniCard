@@ -1184,6 +1184,48 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.ToTable("RepriceRuns");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Sales.CashMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CreatedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int?>("CreatedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("ShiftId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShiftId");
+
+                    b.ToTable("CashMovements");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Sales.Customer", b =>
                 {
                     b.Property<int>("Id")
@@ -1685,6 +1727,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<int?>("ReturnId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("ShiftId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Tender")
                         .IsRequired()
                         .HasMaxLength(16)
@@ -1699,6 +1744,8 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.HasIndex("OrderId");
 
                     b.HasIndex("ReturnId");
+
+                    b.HasIndex("ShiftId");
 
                     b.ToTable("OrderPayments");
                 });
@@ -1782,6 +1829,64 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.HasIndex("ReturnId");
 
                     b.ToTable("OrderReturnLines");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.RegisterShift", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ClosedByName")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int?>("ClosedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("CountedCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<double?>("ExpectedCash")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime>("OpenedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("OpenedByName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int?>("OpenedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("OpeningFloat")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("SiteId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OpenedAt");
+
+                    b.HasIndex("SiteId", "ClosedAt");
+
+                    b.ToTable("RegisterShifts");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Sales.StoreCreditEntry", b =>
@@ -3039,6 +3144,15 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Sales.CashMovement", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sales.RegisterShift", null)
+                        .WithMany("Movements")
+                        .HasForeignKey("ShiftId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Sales.GiftCardEntry", b =>
                 {
                     b.HasOne("OmniCard.Shared.Sales.GiftCard", null)
@@ -3216,6 +3330,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
             modelBuilder.Entity("OmniCard.Shared.Sales.OrderReturn", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Sales.RegisterShift", b =>
+                {
+                    b.Navigation("Movements");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Scanning.ScanBatch", b =>

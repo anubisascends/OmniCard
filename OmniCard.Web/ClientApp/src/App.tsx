@@ -32,6 +32,7 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 // Ship carries the barcode decoder, so it's split out too.
 const ShipPage = lazy(() => import('./pages/ShipPage').then((m) => ({ default: m.ShipPage })));
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 
 export function App() {
   const { t } = useTranslation();
@@ -59,6 +60,7 @@ export function App() {
         <Route path="/intake/history" element={<RequirePermission anyOf={['intake.history']}><IntakeHistoryPage /></RequirePermission>} />
         <Route path="/trades" element={<RequirePermission anyOf={['trades.view']}><TradesPage /></RequirePermission>} />
         <Route path="/ship" element={<RequirePermission anyOf={['sales.orders.ship', 'sales.orders.edit']}><Suspense fallback={<LinearProgress />}><ShipPage /></Suspense></RequirePermission>} />
+        <Route path="/reports" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
         <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']}><CounterPage /></RequirePermission>} />
         <Route path="/sales" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
         {/* Administration is always reachable: it hosts self-service password change + the

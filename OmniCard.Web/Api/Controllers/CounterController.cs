@@ -176,7 +176,8 @@ public sealed class CounterController(
             .Select(site =>
             {
                 var tax = s.TaxFor(site.Id);
-                return new CounterSiteTaxDto(site.Id, site.Name, tax.RatePercent, tax.Label, tax.PricesIncludeTax, tax.TaxSingles, tax.TaxSealed);
+                return new CounterSiteTaxDto(site.Id, site.Name, tax.RatePercent, tax.Label, tax.PricesIncludeTax, tax.TaxSingles, tax.TaxSealed,
+                    s.RequiresShift(site.Id));
             })
             .ToList();
         return new CounterSettingsDto(siteRows, s.ConditionPricePercents);
@@ -202,6 +203,11 @@ public sealed class CounterController(
                     TaxSingles = site.TaxSingles,
                     TaxSealed = site.TaxSealed,
                 };
+            foreach (var site in request.Sites)
+            {
+                s.ShiftRequiredSiteIds.Remove(site.SiteId);
+                if (site.RequireShift) s.ShiftRequiredSiteIds.Add(site.SiteId);
+            }
             foreach (var (condition, pct) in request.ConditionPricePercents ?? new Dictionary<string, decimal>())
                 s.ConditionPricePercents[condition] = pct;
         });

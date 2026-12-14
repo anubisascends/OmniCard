@@ -134,8 +134,9 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
 | Sales · Pricing | Pricing rules and reprice ([Pricing rules](help:pricing-rules)) |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
-| Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns ([Counter](help:counter)) |
+| Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns, Open and close the register ([Counter](help:counter)) |
 | Intake | Scan and quote, Buy cards, View history |
+| Reports | Sales and stock reports ([Reports](help:reports)) |
 | Settings | View, Edit |
 | Deck Types | View, Edit |
 | Catalog Data | View, Refresh |
@@ -187,7 +188,7 @@ Only administrators see this tab. It sets how [intake](help:intake) prices the c
 
 ## Counter
 
-Only administrators see this tab. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, and whether singles and sealed products are taxed. It also sets the percentage of the market price an unlisted single sells for at the counter, per condition.
+Only administrators see this tab. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, whether singles and sealed products are taxed, and whether the site's counter sells only while its register is open (**Open register to sell**). It also sets the percentage of the market price an unlisted single sells for at the counter, per condition.
 
 ## Catalog Data
 

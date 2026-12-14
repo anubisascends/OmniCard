@@ -994,6 +994,25 @@ Inventory previews the changes, then applies the ticked ones:
 - API: `/api/pricing/rules`, `/rules/order`, `/rules/preview`, `/settings`, `/reprice/preview`,
   `/reprice/apply`, `/runs`.
 
+## Reports and register shifts
+
+**Reports** (`/reports`, permission `reports.read` — not a `*.view` permission, so the Viewer role never
+sees costs and margins) reads sales, payments and stock for the top-bar site: net sales before tax, cost,
+margin and profit by day/week/month and by channel/site/game/category/cashier; payments by tender;
+stock aging (30/90/180/365 days); sealed stock; and a **Daily journal** CSV for the accountant. Days split
+at midnight in the server's time zone. A line counts when its stock went out, returns on the day they
+came back, and gift cards sold aren't sales. API: `/api/reports/sales`, `aging`, `sealed`, `journal.csv`.
+
+**Register shifts** (OmniCard Server; permission `sales.counter.shift`): Sales ▸ Counter opens a site's
+register with a cash float, records payouts, drops and cash paid in, and closes it with a blind count of
+the drawer. Every payment taken at the site while it's open (counter sales, manual-order payments,
+refunds) belongs to the shift, so the drawer's expected cash is float + cash taken − cash refunds + paid
+in − payouts − drops. Closing stores the expected and counted cash; the Z report prints on the receipt
+printer (`/api/counter/shifts/{id}/report.html|pdf`, roll width from the Receipts settings). Optional
+per site: **Open register to sell** (`counter-settings.json`) refuses counter payments and cash refunds
+while the register is closed. Shifts are listed on Reports ▸ Register shifts. API: `/api/counter/shifts`
+(`current`, `open`, `{id}/cash`, `{id}/close`, `{id}`).
+
 ## Dashboard widgets
 
 The Dashboard is a grid of widgets each user can arrange: **Customize** → add, drag, resize, edit,
@@ -1398,7 +1417,8 @@ different currency.
 - **Strings:** `ClientApp/src/i18n/locales/en-US/*.json`, one file per feature area (namespace):
   `common` (shared actions/labels/conditions/channels/statuses), `nav`, `auth`, `account`, `dashboard`,
   `collection`, `locations`, `binder`, `sets`, `scan`, `sales`, `inventory`, `importing`, `lists`,
-  `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`. Each file is keyed by its namespace object
+  `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`, `intake`, `buylist`,
+  `counter`, `reports`. Each file is keyed by its namespace object
   and spread into the bundle in `index.ts`.
 - **In-app help:** the **Help** item pinned to the bottom of the sidebar opens `/help`. Topics are
   Markdown files, one per topic per culture, in `ClientApp/src/help/<culture>/<topic-id>.md`; each topic

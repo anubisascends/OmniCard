@@ -47,7 +47,7 @@ public sealed class OrderPaymentService(
         if (reference is { Length: > MaxReferenceLength })
             reference = reference[..MaxReferenceLength];
 
-        return storeCredit.Locked(() => giftCards.Locked(() =>
+        return storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
         {
             using var ctx = dbFactory.CreateDbContext();
             using var tx = ctx.Database.BeginTransaction();
@@ -107,11 +107,13 @@ public sealed class OrderPaymentService(
                 }
             }
 
+            // Taken while the site's register is open: it's in that shift's drawer (cash) and on its report.
+            payment.ShiftId = RegisterShiftService.Stamp(ctx, order.SiteId);
             ctx.OrderPayments.Add(payment);
             ctx.SaveChanges();
             tx.Commit();
             return payment;
-        }));
+        })));
     }
 
     /// <summary>Takes a payment off an order that hasn't shipped, giving back store credit or gift card money.

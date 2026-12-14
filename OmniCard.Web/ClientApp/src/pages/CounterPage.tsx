@@ -43,6 +43,7 @@ import { CounterCart } from '../components/counter/CounterCart';
 import { PayDialog } from '../components/counter/PayDialog';
 import { GiftCardLookupDialog, SellGiftCardDialog } from '../components/counter/GiftCardDialogs';
 import { ReturnDialog } from '../components/dialogs/OrderReturns';
+import { RegisterBar } from '../components/counter/RegisterBar';
 
 /** The cart this browser is working on, per site (a per-browser convenience: carts themselves are on the server). */
 const cartKey = (siteId: number) => `omnicard.counter.cart.${siteId}`;
@@ -241,6 +242,7 @@ export function CounterPage() {
     void qc.invalidateQueries({ queryKey: ['customers'] });
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
+    void qc.invalidateQueries({ queryKey: ['register-shift'] });
   };
 
   if (multiSite && site === undefined) {
@@ -282,6 +284,7 @@ export function CounterPage() {
       </Stack>
 
       {!canWriteSite && <Alert severity="warning">{t('counter.readOnlySite')}</Alert>}
+      <RegisterBar siteId={site} canWriteSite={canWriteSite} />
 
       {done && (
         <Alert

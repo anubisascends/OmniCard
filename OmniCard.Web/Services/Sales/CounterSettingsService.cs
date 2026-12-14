@@ -89,6 +89,9 @@ public sealed class CounterSettingsService
     {
         if (s.SiteTax.Remove(fromSiteId, out var tax))
             s.SiteTax.TryAdd(toSiteId, tax);
+        // A site that had to open its register makes the target need it too.
+        if (s.ShiftRequiredSiteIds.Remove(fromSiteId) && !s.ShiftRequiredSiteIds.Contains(toSiteId))
+            s.ShiftRequiredSiteIds.Add(toSiteId);
     });
 
     internal static void Normalize(CounterSettings s)
@@ -108,6 +111,7 @@ public sealed class CounterSettingsService
             if (tax.Label.Length > SiteTaxSettings.MaxLabelLength) tax.Label = tax.Label[..SiteTaxSettings.MaxLabelLength];
             return tax;
         });
+        s.ShiftRequiredSiteIds = (s.ShiftRequiredSiteIds ?? []).Where(id => id > 0).Distinct().ToList();
         if (s.WalkInCustomerId is <= 0) s.WalkInCustomerId = null;
     }
 }

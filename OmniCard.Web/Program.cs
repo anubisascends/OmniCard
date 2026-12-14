@@ -247,6 +247,7 @@ builder.Services.AddSingleton<IOrderCsvImportService, OrderCsvImportService>();
 builder.Services.AddSingleton<IOrderImportTemplateService, OrderImportTemplateService>();
 builder.Services.AddSingleton<IReceiptService, ReceiptService>();
 builder.Services.AddSingleton<IReceiptPdfExporter, ReceiptPdfExporter>();
+builder.Services.AddSingleton<ISlipPdfExporter, SlipPdfExporter>();
 builder.Services.AddSingleton<ISetChecklistPdfExporter, SetChecklistPdfExporter>();
 builder.Services.AddSingleton<IPriceSheetService, PriceSheetService>();
 builder.Services.AddSingleton<IPriceSheetPdfExporter, PriceSheetPdfExporter>();
@@ -455,6 +456,8 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CounterSettingsService
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingSettingsService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingRuleService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.RepriceService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Reports.SalesReportService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.RegisterShiftService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.OrderPaymentService>();

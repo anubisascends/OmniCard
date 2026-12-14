@@ -135,7 +135,43 @@
       "includedHint": "With \"Prices include tax\" the shelf price is what the customer pays and the receipt shows the tax inside it (as with VAT).",
       "conditionTitle": "Singles' shelf price by condition",
       "conditionIntro": "A single that isn't listed sells at its market price times this percentage for its condition. A listed copy sells at its listed price.",
-      "saved": "Saved"
+      "saved": "Saved",
+      "requireShift": "Open register to sell",
+      "requireShiftHint": "With \"Open register to sell\" the site's counter takes payment, and gives cash back, only while its register is open."
+    },
+    "register": {
+      "closed": "The register is closed. Open it with the cash float to keep track of the drawer.",
+      "closedRequired": "The register is closed. This site sells only while it's open.",
+      "open": "Open register",
+      "openSince": "Register open since {{time}} · {{name}} · float {{float}}",
+      "sales_one": "{{count}} sale",
+      "sales_other": "{{count}} sales",
+      "cash": "Cash in / out",
+      "xReport": "X report",
+      "zReport": "Z report",
+      "close": "Close register",
+      "openTitle": "Open the register",
+      "float": "Opening float",
+      "floatHint": "The cash in the drawer to start with.",
+      "cashTitle": "Cash in or out of the drawer",
+      "cashType": "What",
+      "types": {
+        "Payout": "Payout (paid from the drawer)",
+        "Drop": "Drop (to the safe or bank)",
+        "PaidIn": "Paid in (cash added)"
+      },
+      "amount": "Amount",
+      "reason": "Reason",
+      "reasonRequired": "Say what the payout was for.",
+      "closeTitle": "Close the register",
+      "opened": "Opened",
+      "countHint": "Count the cash in the drawer and enter it. You'll see whether it's over or short once the register is closed.",
+      "counted": "Cash counted",
+      "notes": "Notes",
+      "balanced": "The drawer balances.",
+      "over": "The drawer is {{amount}} over.",
+      "short": "The drawer is {{amount}} short.",
+      "closedSummary": "Expected {{expected}} · counted {{counted}} · net sales {{net}}"
     }
   }
 }

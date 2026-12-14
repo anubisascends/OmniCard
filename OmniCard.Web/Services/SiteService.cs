@@ -89,6 +89,10 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         if (targetId == id || !db.Sites.Any(s => s.Id == targetId))
             throw new InvalidOperationException("Choose another existing site to move this site's locations to.");
 
+        // Its register must be closed (counted) first: the target site may have its own open shift.
+        if (db.RegisterShifts.Any(r => r.SiteId == id && r.ClosedAt == null))
+            throw new InvalidOperationException("This site's register is open. Close it at the counter first.");
+
         var moving = db.StorageContainers.Where(c => c.SiteId == id).ToList();
         foreach (var container in moving)
             container.SiteId = targetId;
@@ -112,6 +116,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // Its pricing rules now price the target site's copies (after the target's own, by position).
         foreach (var rule in db.PricingRules.Where(r => r.SiteId == id))
             rule.SiteId = targetId;
+        // Its closed register shifts are kept for the record, under the target site.
+        foreach (var shift in db.RegisterShifts.Where(r => r.SiteId == id))
+            shift.SiteId = targetId;
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();

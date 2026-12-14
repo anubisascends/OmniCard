@@ -367,7 +367,8 @@ public sealed class CheckoutService(
         CounterCompleteResultDto result;
         lock (_lock)
         {
-            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => CompleteLocked(orderId, request.ExpectedTotal, payments, cashier)));
+            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
+                CompleteLocked(orderId, request.ExpectedTotal, payments, cashier))));
         }
         await _recorder.FinishAsync(sale);
         return result;
@@ -393,6 +394,11 @@ public sealed class CheckoutService(
             .Select(l => l.NameSnapshot).Distinct().ToList();
         if (gone.Count > 0)
             throw new CheckoutException(409, $"No longer in stock: {string.Join(", ", gone)}. Remove them from the cart first.");
+
+        // The payments go into the site's open register shift; a site may sell only while it's open.
+        var shiftId = RegisterShiftService.Stamp(ctx, order.SiteId);
+        if (shiftId is null && settings.Get().RequiresShift(order.SiteId))
+            throw new CheckoutException(409, "Open the register before taking payment.");
 
         var counter = settings.Get();
         var taxRule = TaxRuleFor(ctx, order, counter);
@@ -480,7 +486,7 @@ public sealed class CheckoutService(
             {
                 OrderId = order.Id, Tender = p.Tender, Amount = applied, Tendered = tendered,
                 Reference = giftCard is null ? p.Reference : GiftCards.Masked(giftCard.Code), GiftCardId = giftCard?.Id,
-                CreatedAt = now, CreatedByUserId = cashier.UserId, CreatedByName = cashier.Name,
+                CreatedAt = now, CreatedByUserId = cashier.UserId, CreatedByName = cashier.Name, ShiftId = shiftId,
             });
         }
         rows.Reverse();

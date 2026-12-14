@@ -74,6 +74,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<PricingRule> PricingRules => Set<PricingRule>();
     public DbSet<RepriceRun> RepriceRuns => Set<RepriceRun>();
+    public DbSet<RegisterShift> RegisterShifts => Set<RegisterShift>();
+    public DbSet<CashMovement> CashMovements => Set<CashMovement>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
@@ -448,6 +450,34 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(p => p.OrderId);
             e.HasOne<Order>().WithMany().HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(p => p.ReturnId);
+            e.HasIndex(p => p.ShiftId);
+        });
+
+        // Register shifts (Sales ▸ Counter): one open per site (kept by RegisterShiftService), cash in/out of the drawer.
+        modelBuilder.Entity<RegisterShift>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.OpenedByName).HasMaxLength(256);
+            e.Property(r => r.ClosedByName).HasMaxLength(256);
+            e.Property(r => r.OpeningFloat).HasPrecision(18, 2);
+            e.Property(r => r.CountedCash).HasPrecision(18, 2);
+            e.Property(r => r.ExpectedCash).HasPrecision(18, 2);
+            e.Property(r => r.Notes).HasMaxLength(RegisterShift.MaxNotesLength);
+            e.HasIndex(r => new { r.SiteId, r.ClosedAt });
+            e.HasIndex(r => r.OpenedAt);
+            e.HasMany(r => r.Movements).WithOne().HasForeignKey(m => m.ShiftId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CashMovement>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).ValueGeneratedOnAdd();
+            e.Property(m => m.Type).HasConversion<string>().HasMaxLength(16);
+            e.Property(m => m.Amount).HasPrecision(18, 2);
+            e.Property(m => m.Reason).HasMaxLength(CashMovement.MaxReasonLength);
+            e.Property(m => m.CreatedByName).HasMaxLength(256);
+            e.Ignore(m => m.SignedAmount);
         });
 
         // Price history of held items (written by PriceHistoryService when a price moves): one row per item per day.

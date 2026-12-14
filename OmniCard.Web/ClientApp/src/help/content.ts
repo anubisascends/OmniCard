@@ -23,7 +23,7 @@ export const HELP_GROUPS: { key: string; topics: string[] }[] = [
   { key: 'collection', topics: ['collection', 'saved-views', 'search-syntax', 'tag-rules', 'sets'] },
   { key: 'organizing', topics: ['locations', 'binders', 'deck-boxes', 'labels'] },
   { key: 'lists', topics: ['lists', 'buy-list', 'importing', 'trades'] },
-  { key: 'selling', topics: ['inventory', 'sales', 'pricing-rules', 'counter', 'intake', 'kiosk', 'shipping', 'ebay'] },
+  { key: 'selling', topics: ['inventory', 'sales', 'pricing-rules', 'counter', 'intake', 'kiosk', 'shipping', 'ebay', 'reports'] },
   { key: 'admin', topics: ['account', 'administration', 'troubleshooting', 'support'] },
 ];
 

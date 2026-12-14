@@ -70,6 +70,7 @@ export function CounterSettingsCard() {
               <TableCell align="center">{t('counter.settings.included')}</TableCell>
               <TableCell align="center">{t('counter.settings.taxSingles')}</TableCell>
               <TableCell align="center">{t('counter.settings.taxSealed')}</TableCell>
+              <TableCell align="center">{t('counter.settings.requireShift')}</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -104,12 +105,18 @@ export function CounterSettingsCard() {
                 <TableCell align="center">
                   <Checkbox checked={s.taxSealed} onChange={(e) => setSite(s.siteId, { taxSealed: e.target.checked })} />
                 </TableCell>
+                <TableCell align="center">
+                  <Checkbox checked={s.requireShift} onChange={(e) => setSite(s.siteId, { requireShift: e.target.checked })} />
+                </TableCell>
               </TableRow>
             ))}
           </TableBody>
         </Table>
         <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
           {t('counter.settings.includedHint')}
+        </Typography>
+        <Typography variant="caption" color="text.secondary" component="div">
+          {t('counter.settings.requireShiftHint')}
         </Typography>
       </Paper>
 

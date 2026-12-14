@@ -453,6 +453,32 @@ The fast suite passes (3,498). Checked live on SQL Server (HelpDemo): the migrat
 
 #### 2d. Reports + end of day
 
+**Design decisions (2026-12-14, made by me; the user can overturn them).** Built in two parts: reports first, then register shifts.
+
+Reports:
+- **When something is sold:** when its stock went out: `OrderLine.StockRecordedAt`. A line with no stock counts at its Shipped/Completed order's `CompletedAt ?? ShippedAt`. This is the moment `GetRealized` counts the sale, so the two agree.
+- **Sales without an order** are counted too, as "No order": the old eBay listing sync writes a Sell movement with no order line. Imported orders without lines count their `ImportedProductValue`.
+- **Days** split at midnight in the server's time zone, like the catalog schedule. Weeks start on Monday.
+- **Gift cards sold are not sales** (they're owed to the customer). They get their own column. Spending one is a tender.
+- **Tax:** each line's tax is its share of the order's tax, shared like `ReturnService` does. In prices-include-tax mode, gross and discounts are scaled to net of tax, so gross − discounts − returns = net sales, always before tax.
+- **Returns** count on the day of the return, before tax (the refund minus its tax share). A restocked copy takes its items and cost back off; a money-only refund leaves them counted. A refund on a gift card line comes off gift cards sold.
+- **Cost** is `UnitCostSnapshot`, else the lot's average Acquire cost, else the lot's unit cost (as in `GetRealized`).
+- **Margin** = net sales − cost. **Profit** = margin + shipping charged − fees − shipping cost. Shipping, fees and order counts belong to the order, so in a game or category breakdown they sit under "—".
+- **Payments** are counted on their `CreatedAt`. Refunds are negative payments.
+- **Stock aging:** unlisted copies (lot quantity − its active listings) by days since `AcquisitionDate`, in buckets 0–30, 31–90, 91–180, 181–365 and over 365. Market price is per copy, from the catalog (singles) or `LastMarketPrice` (sealed).
+- **Permission:** `reports.read`, in both editions (not `reports.view`: every `*.view` permission goes to the Viewer role, which must not see costs and margins). Reports follow the top-bar site (`ScopeTo`).
+- **CSV:** each table exports from the browser. The daily journal is a server CSV with one row per sale, return, payment and (later) cash movement.
+
+Shifts:
+- **One register per site:** at most one open shift per site.
+- **Stamping:** every `OrderPayment` (any tender) recorded on an order of a site with an open shift is stamped with that shift: counter sales, manual-order payments, refunds and voids.
+- **Expected cash** = float + the shift's cash payments (cash `Amount` is already net of change) + cash movements (payouts and drops out, float adds in).
+- **Blind count:** closing asks for the counted cash without showing the expected amount. The Z report shows over/short.
+- **New permission** `sales.counter.shift`, Server only.
+- **Require the register** per site (`CounterSettings.ShiftRequiredSiteIds`, off by default): checkout and cash refunds are refused while the site's register is closed. Manual-order payments are only stamped, never refused (they're often paid away from the till).
+- **An open register blocks deleting its site** (the target may have its own open shift); closed shifts move with the site.
+- **X/Z reports** print on the receipt roll through a small generic slip layout (`SlipDocument`) that reuses the receipt's header and paper settings.
+
 - **Reports page** (`/reports`, permission `reports.view`): one query service over orders + lines + payments +
   returns + movements: sales by day/week/month × channel / tender / site / game / category, tax collected,
   discounts, returns/refunds, margin from `UnitCostSnapshot` (fallback as in `GetRealized`), inventory value
@@ -464,6 +490,8 @@ The fast suite passes (3,498). Checked live on SQL Server (HelpDemo): the migrat
   count, cash sales stamped with the shift. **Z report** (HTML + PDF like receipts). `CounterSettings`:
   require an open shift per site (off by default). User-id columns → `TransferColumns.UserIds`.
 - Tests: totals vs hand-built sales, returns netting, shift expected-cash math, Z report rows.
+
+**Status (2026-12-14): 2d built, uncommitted.** Reports: `SalesReportService` + `ReportsController` (`/api/reports/sales|aging|sealed|journal.csv`), SPA `/reports` (Sales, Payments, Register shifts, Stock aging, Sealed stock; CSV per table; daily journal). Shifts: `RegisterShift`/`CashMovement` + `OrderPayment.ShiftId` (migration `AddRegisterShifts`, both providers), `RegisterShiftService` + `RegisterShiftsController` (`/api/counter/shifts`), payments stamped in checkout, manual-order payments and refunds, "Open register to sell" per site, X/Z slip (HTML + PDF), Counter page register strip + dialogs. Tests: `SalesReportServiceTests` (20), `RegisterShiftServiceTests` (9); fast suite 3,527 passed. Live on HelpDemo (SQL Server): migration applied; December report figures match `GetRealized`; shift opened at 150, cash sale 2.19 (5 tendered), payout 3.50, paid in 20 → expected 168.69, counted 168 → short 0.69; require-register 409 checked. The demo's October orders were seeded by hand, so their all-year totals differ from `GetRealized` (one Sell movement at 1.00 for a 1.75 line; one Completed order with stock recorded but no Sell movement): seed data, not a report bug.
 
 #### 2e. Receiving sealed stock
 

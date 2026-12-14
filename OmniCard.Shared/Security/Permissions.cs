@@ -120,6 +120,8 @@ public static class Permissions
     public const string SalesCounterPrice = "sales.counter.price";
     /// <summary>Void a same-day counter sale, and refund money on any return of a counter sale.</summary>
     public const string SalesCounterRefund = "sales.counter.refund";
+    /// <summary>Open and close a site's register shift, and record cash paid in or out of the drawer.</summary>
+    public const string SalesCounterShift = "sales.counter.shift";
 
     // Intake (buying singles over the counter). Deliberately no "view" action: the Viewer baseline
     // (every *.view) must not be able to quote or see what was paid.
@@ -129,6 +131,10 @@ public static class Permissions
     public const string IntakeBuy = "intake.buy";
     /// <summary>Review the intake history (who bought what, from whom, at what price).</summary>
     public const string IntakeHistory = "intake.history";
+
+    // Reports. Deliberately no "view" action: the Viewer baseline (every *.view) must not see costs and margins.
+    /// <summary>Sales, payments, stock aging and sealed stock reports, and the daily journal.</summary>
+    public const string ReportsRead = "reports.read";
 
     // Settings
     public const string SettingsView = "settings.view";
@@ -259,12 +265,17 @@ public static class Permissions
             new(SalesCounterDiscount, "discount", "Give discounts"),
             new(SalesCounterPrice, "price", "Change prices"),
             new(SalesCounterRefund, "refund", "Void sales and refund counter returns"),
+            new(SalesCounterShift, "shift", "Open and close the register"),
         ]),
         new("intake", "Intake",
         [
             new(IntakeQuote, "quote", "Scan and quote"),
             new(IntakeBuy, "buy", "Buy cards"),
             new(IntakeHistory, "history", "View history"),
+        ]),
+        new("reports", "Reports",
+        [
+            new(ReportsRead, "read", "Sales and stock reports"),
         ]),
         new("settings", "Settings",
         [

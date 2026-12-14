@@ -270,7 +270,7 @@ public sealed class ReturnService(
     {
         lock (_lock)
         {
-            return storeCredit.Locked(() => giftCards.Locked(() =>
+            return storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
             {
                 using var ctx = dbFactory.CreateDbContext();
                 using var tx = ctx.Database.BeginTransaction();
@@ -284,7 +284,7 @@ public sealed class ReturnService(
                 {
                     throw new CheckoutException(409, ex.Message);
                 }
-            }));
+            })));
         }
     }
 
@@ -443,6 +443,10 @@ public sealed class ReturnService(
             });
         }
 
+        // Refunds come out of the site's open register shift; cash can't leave a register that must be open.
+        var shiftId = RegisterShiftService.Stamp(ctx, order.SiteId);
+        if (shiftId is null && refunds.Any(r => r.Tender == PaymentTender.Cash) && counterSettings.Get().RequiresShift(order.SiteId))
+            throw new CheckoutException(409, "Open the register before giving cash back.");
         foreach (var refund in refunds)
         {
             var card = cards.GetValueOrDefault(refund);
@@ -457,6 +461,7 @@ public sealed class ReturnService(
                 CreatedAt = now,
                 CreatedByUserId = who.UserId,
                 CreatedByName = who.Name,
+                ShiftId = shiftId,
             });
             var why = isVoid ? $"Sale #{order.Id} voided" : $"Refund on order #{order.Id}";
             if (refund.Tender == PaymentTender.StoreCredit)

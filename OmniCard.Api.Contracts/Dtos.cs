@@ -3506,9 +3506,10 @@ public sealed record GiftCardUpdateRequest
 
 public sealed record CounterCompleteResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal? CustomerCredit);
 
-/// <summary>One site's counter tax.</summary>
+/// <summary>One site's counter tax, and whether its counter sells only while the register is open.</summary>
 public sealed record CounterSiteTaxDto(
-    int SiteId, string SiteName, decimal RatePercent, string Label, bool PricesIncludeTax, bool TaxSingles, bool TaxSealed);
+    int SiteId, string SiteName, decimal RatePercent, string Label, bool PricesIncludeTax, bool TaxSingles, bool TaxSealed,
+    bool RequireShift = false);
 
 /// <summary>Administration ▸ Sales ▸ Counter: each site's tax and the shelf price of unlisted singles by condition.</summary>
 public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents);
@@ -3648,3 +3649,66 @@ public sealed record RepriceRunLineDto(
 public sealed record RepriceRunDto(
     long Id, DateTime At, string? UserName, bool Automatic, int Changed, int Failed, int ManualUpdates,
     IReadOnlyList<RepriceRunLineDto> Lines);
+
+// ── Reports ──────────────────────────────────────────────────────────────────────────────────────────
+
+/// <summary>The sales report: from/to are days in the server's time zone (both included); <see cref="Period"/> is
+/// <c>day</c>, <c>week</c> (from Monday), <c>month</c> or <c>total</c>; <see cref="Breakdown"/> is <c>channel</c>,
+/// <c>site</c>, <c>game</c>, <c>category</c>, <c>cashier</c> or null.</summary>
+public sealed record SalesReportRequest(DateOnly From, DateOnly To, string? Period, string? Breakdown, int? SiteId);
+
+/// <summary>One row of the sales report. <see cref="Period"/> is the first day of the period (null for the whole
+/// range); <see cref="Key"/> is the breakdown's value (null = none / "—"). Money is before tax:
+/// <see cref="NetSales"/> = <see cref="Gross"/> − <see cref="Discounts"/> − <see cref="Returns"/>;
+/// <see cref="Margin"/> = net sales − cost; <see cref="Profit"/> = margin + shipping − fees − shipping cost.
+/// <see cref="MarginPercent"/> is a fraction of net sales.</summary>
+public sealed record SalesReportRowDto(
+    DateOnly? Period, string? Key, int Orders, int Items, decimal Gross, decimal Discounts, decimal Returns,
+    decimal NetSales, decimal Tax, decimal Shipping, decimal Fees, decimal ShippingCost, decimal Cost,
+    decimal Margin, decimal? MarginPercent, decimal Profit, decimal GiftCardsSold);
+
+/// <summary>Money taken by one kind of payment: <see cref="Refunded"/> is a positive amount given back.</summary>
+public sealed record TenderReportRowDto(string Tender, int Payments, decimal Taken, decimal Refunded, decimal Net);
+
+public sealed record SalesReportDto(
+    IReadOnlyList<SalesReportRowDto> Rows, SalesReportRowDto Totals, IReadOnlyList<TenderReportRowDto> Tenders);
+
+/// <summary>Unlisted copies in stock by how long ago they came in. <see cref="Bucket"/> 0..4 = 0–30, 31–90,
+/// 91–180, 181–365, over 365 days.</summary>
+public sealed record AgingRowDto(string Game, int Bucket, int Copies, decimal Cost, decimal Market);
+
+public sealed record AgingItemDto(
+    int LotId, string Game, string Category, string Name, string? SetCode, string? Number, string? Condition, bool Foil,
+    string? Location, string? SiteName, DateTime Acquired, int Days, int Copies, decimal? UnitCost, decimal? UnitMarket);
+
+/// <summary>The stock aging report: totals per game and bucket, and the oldest unlisted copies.</summary>
+public sealed record AgingReportDto(IReadOnlyList<AgingRowDto> Rows, IReadOnlyList<AgingItemDto> Oldest);
+
+/// <summary>A sealed product's stock at one site: <see cref="Sold30"/> = copies sold in the last 30 days there.</summary>
+public sealed record SealedStockRowDto(
+    int ProductId, string Game, string Name, string? SetCode, string Category, string? SiteName, int Copies,
+    decimal Cost, decimal? ShelfPrice, decimal? Market, int Sold30, DateTime? LastSold);
+
+// ── Register shifts (Sales ▸ Counter) ─────────────────────────────────────────────────────────────────
+
+/// <summary>A register shift. <see cref="ExpectedCash"/> is null for a cashier while the shift is open (the drawer
+/// is counted blind); <see cref="OverShort"/> = counted − expected, once closed.</summary>
+public sealed record RegisterShiftDto(
+    int Id, int SiteId, string SiteName, DateTime OpenedAt, string OpenedByName, decimal OpeningFloat,
+    DateTime? ClosedAt, string? ClosedByName, decimal? CountedCash, decimal? ExpectedCash, decimal? OverShort,
+    string? Notes, int Sales);
+
+public sealed record CashMovementDto(int Id, string Type, decimal Amount, string? Reason, DateTime CreatedAt, string CreatedByName);
+
+public sealed record ShiftTenderDto(string Tender, int Count, decimal Taken, decimal Refunded, decimal Net);
+
+/// <summary>A shift's X (open) or Z (closed) report: its counter sales, payments by tender and the drawer's cash.
+/// Cash figures are null when the reader may not see the expected cash.</summary>
+public sealed record RegisterShiftReportDto(
+    RegisterShiftDto Shift, int Items, decimal Gross, decimal Discounts, decimal Returns, decimal NetSales, decimal Tax,
+    decimal GiftCardsSold, IReadOnlyList<ShiftTenderDto> Tenders, IReadOnlyList<CashMovementDto> Movements,
+    decimal? CashSales, decimal? CashRefunds, decimal PaidIn, decimal PaidOut, decimal? ExpectedCash);
+
+public sealed record ShiftOpenRequest(int? SiteId, decimal OpeningFloat);
+public sealed record CashMovementRequest(string Type, decimal Amount, string? Reason);
+public sealed record ShiftCloseRequest(decimal CountedCash, string? Notes);

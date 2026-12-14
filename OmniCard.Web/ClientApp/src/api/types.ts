@@ -2361,6 +2361,8 @@ export interface CounterSiteTaxDto {
   pricesIncludeTax: boolean;
   taxSingles: boolean;
   taxSealed: boolean;
+  /** The site's counter sells only while the register is open. */
+  requireShift: boolean;
 }
 
 export interface CounterSettingsDto {
@@ -3282,4 +3284,155 @@ export interface RepriceRunDto {
   failed: number;
   manualUpdates: number;
   lines: RepriceRunLineDto[];
+}
+
+// ── Reports ──────────────────────────────────────────────────────────────────────────────────────────
+
+export type ReportPeriod = 'day' | 'week' | 'month' | 'total';
+export type ReportBreakdown = 'channel' | 'site' | 'game' | 'category' | 'cashier';
+
+export interface SalesReportRequest {
+  from: string;
+  to: string;
+  period: ReportPeriod;
+  breakdown: ReportBreakdown | null;
+  siteId: number | null;
+}
+
+/** Money before tax: netSales = gross − discounts − returns; marginPercent is a fraction. */
+export interface SalesReportRowDto {
+  period: string | null;
+  key: string | null;
+  orders: number;
+  items: number;
+  gross: number;
+  discounts: number;
+  returns: number;
+  netSales: number;
+  tax: number;
+  shipping: number;
+  fees: number;
+  shippingCost: number;
+  cost: number;
+  margin: number;
+  marginPercent: number | null;
+  profit: number;
+  giftCardsSold: number;
+}
+
+export interface TenderReportRowDto {
+  tender: string;
+  payments: number;
+  taken: number;
+  refunded: number;
+  net: number;
+}
+
+export interface SalesReportDto {
+  rows: SalesReportRowDto[];
+  totals: SalesReportRowDto;
+  tenders: TenderReportRowDto[];
+}
+
+export interface AgingRowDto {
+  game: string;
+  bucket: number;
+  copies: number;
+  cost: number;
+  market: number;
+}
+
+export interface AgingItemDto {
+  lotId: number;
+  game: string;
+  category: string;
+  name: string;
+  setCode: string | null;
+  number: string | null;
+  condition: string | null;
+  foil: boolean;
+  location: string | null;
+  siteName: string | null;
+  acquired: string;
+  days: number;
+  copies: number;
+  unitCost: number | null;
+  unitMarket: number | null;
+}
+
+export interface AgingReportDto {
+  rows: AgingRowDto[];
+  oldest: AgingItemDto[];
+}
+
+export interface SealedStockRowDto {
+  productId: number;
+  game: string;
+  name: string;
+  setCode: string | null;
+  category: string;
+  siteName: string | null;
+  copies: number;
+  cost: number;
+  shelfPrice: number | null;
+  market: number | null;
+  sold30: number;
+  lastSold: string | null;
+}
+
+// ── Register shifts (Sales ▸ Counter) ─────────────────────────────────────────
+
+export interface RegisterShiftDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  openedAt: string;
+  openedByName: string;
+  openingFloat: number;
+  closedAt: string | null;
+  closedByName: string | null;
+  countedCash: number | null;
+  /** Null for a cashier while the shift is open (the drawer is counted blind). */
+  expectedCash: number | null;
+  /** Counted − expected, once closed. */
+  overShort: number | null;
+  notes: string | null;
+  sales: number;
+}
+
+export type CashMovementType = 'PaidIn' | 'Payout' | 'Drop';
+
+export interface CashMovementDto {
+  id: number;
+  type: CashMovementType;
+  amount: number;
+  reason: string | null;
+  createdAt: string;
+  createdByName: string;
+}
+
+export interface ShiftTenderDto {
+  tender: string;
+  count: number;
+  taken: number;
+  refunded: number;
+  net: number;
+}
+
+export interface RegisterShiftReportDto {
+  shift: RegisterShiftDto;
+  items: number;
+  gross: number;
+  discounts: number;
+  returns: number;
+  netSales: number;
+  tax: number;
+  giftCardsSold: number;
+  tenders: ShiftTenderDto[];
+  movements: CashMovementDto[];
+  cashSales: number | null;
+  cashRefunds: number | null;
+  paidIn: number;
+  paidOut: number;
+  expectedCash: number | null;
 }
