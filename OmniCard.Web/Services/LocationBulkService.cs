@@ -254,13 +254,7 @@ public sealed class LocationBulkService(
         var onEbay = ctx.EbayListings.AsNoTracking()
             .Where(e => lotIds.Contains(e.LotId) && e.Status == EbayListingStatus.Active)
             .Select(e => e.LotId).ToHashSet();
-        var ordered = (from line in ctx.OrderLines.AsNoTracking()
-                       join order in ctx.Orders.AsNoTracking() on line.OrderId equals order.Id
-                       where line.LotId != null && lotIds.Contains(line.LotId.Value)
-                             && (order.Status == OrderStatus.Created || order.Status == OrderStatus.Packed)
-                       group line by line.LotId!.Value into g
-                       select new { LotId = g.Key, Qty = g.Sum(l => l.Quantity) })
-            .ToDictionary(x => x.LotId, x => x.Qty);
+        var ordered = OmniCard.Collection.Sales.StockAvailability.CommittedCopies(ctx, lotIds);
         var held = kiosk?.HeldCopies(ctx) ?? [];
         var listRefs = ctx.CardListItems.AsNoTracking()
             .Where(i => i.SourceLotId != null && lotIds.Contains(i.SourceLotId.Value))

@@ -557,6 +557,11 @@ public class ListingServiceTests : IDisposable
         var lotId = SeedLot(_opts).lotId;
         var svc = CreateService();
         svc.ListForSale([lotId], SalesChannel.Manual, 2m, 1);
+        using (var sale = new OmniCardDbContext(_opts))
+        {
+            sale.Lots.Remove(sale.Lots.Single(l => l.Id == lotId));   // the sale took the last copy
+            sale.SaveChanges();
+        }
 
         svc.MarkSold(lotId, orderLineId: 77);
 
@@ -564,6 +569,31 @@ public class ListingServiceTests : IDisposable
         var listing = ctx.Listings.Single(l => l.LotId == lotId);
         Assert.Equal(ListingStatus.Sold, listing.Status);
         Assert.Equal(77, listing.OrderLineId);
+    }
+
+    [Theory]
+    [InlineData(4, 4, 3, 3)]   // whole stack listed, one sold: the listing shrinks to the three left
+    [InlineData(4, 1, 3, 1)]   // one of four listed, an unlisted copy sold: the listing stays as it was
+    [InlineData(4, 2, 1, 1)]   // two listed, three sold: one copy left, so the listing covers one
+    public void MarkSold_CopiesLeft_KeepsTheListingActive_CoveringNoMoreThanAreLeft(
+        int stack, int listed, int left, int expectedListed)
+    {
+        var lotId = SeedLotWithQuantity(_opts, quantity: stack, locationId: 7);
+        var svc = CreateService();
+        svc.ListForSale([lotId], SalesChannel.Manual, 2m, listed);
+        using (var sale = new OmniCardDbContext(_opts))
+        {
+            sale.Lots.Single(l => l.Id == lotId).Quantity = left;
+            sale.SaveChanges();
+        }
+
+        svc.MarkSold(lotId, orderLineId: 77);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        var listing = ctx.Listings.Single(l => l.LotId == lotId);
+        Assert.Equal(ListingStatus.Listed, listing.Status);
+        Assert.Equal(expectedListed, listing.Quantity);
+        Assert.Null(listing.OrderLineId);
     }
 
     [Fact]
@@ -719,6 +749,52 @@ public class ListingServiceTests : IDisposable
         var lotId = SeedLotWithQuantity(_opts, quantity: 4, locationId: 7);
         Assert.Throws<ArgumentOutOfRangeException>(
             () => CreateService().ListForSaleSplitting(lotId, SalesChannel.Manual, 1m, quantity));
+    }
+
+    [Fact]
+    public void ListForSaleSplitting_SealedLot_ListsItsUnits()
+    {
+        int lotId;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var box = new Product { Game = CardGame.Mtg, Category = ProductCategory.Box, Name = "Duskmourn Play Booster Box" };
+            ctx.Products.Add(box);
+            ctx.SaveChanges();
+            var lot = new InventoryLot { ProductId = box.Id, Quantity = 6 };
+            ctx.Lots.Add(lot);
+            ctx.SaveChanges();
+            lotId = lot.Id;
+        }
+
+        var listedLotId = CreateService().ListForSaleSplitting(lotId, SalesChannel.TcgPlayer, 120m, 2);
+
+        using var check = new OmniCardDbContext(_opts);
+        Assert.NotEqual(lotId, listedLotId);
+        Assert.Equal(4, check.Lots.Single(l => l.Id == lotId).Quantity);
+        Assert.Equal(2, check.Listings.Single(l => l.LotId == listedLotId).Quantity);
+    }
+
+    [Fact]
+    public void ListForSaleSplitting_LeavesCopiesOnOpenOrders_Unlisted()
+    {
+        var lotId = SeedLotWithQuantity(_opts, quantity: 4, locationId: 7);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var customer = new Customer { Name = "Ada" };
+            ctx.Customers.Add(customer);
+            ctx.SaveChanges();
+            var order = new Order { CustomerId = customer.Id, Status = OrderStatus.Created };
+            ctx.Orders.Add(order);
+            ctx.SaveChanges();
+            ctx.OrderLines.Add(new OrderLine { OrderId = order.Id, LotId = lotId, Quantity = 3, NameSnapshot = "Sol Ring" });
+            ctx.SaveChanges();
+        }
+
+        Assert.Throws<ArgumentOutOfRangeException>(
+            () => CreateService().ListForSaleSplitting(lotId, SalesChannel.Manual, 1m, 2));
+        Assert.NotEqual(0, CreateService().ListForSaleSplitting(lotId, SalesChannel.Manual, 1m, 1));
+        using var check = new OmniCardDbContext(_opts);
+        Assert.Equal(3, check.Lots.Single(l => l.Id == lotId).Quantity);   // the order's copies stay put
     }
 
     [Fact]

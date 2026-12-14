@@ -116,6 +116,12 @@ public sealed class ListingsController(
                 .Where(c => lotIds.Contains(c.Id))
                 .ToList()
                 .ToDictionary(c => c.Id);
+        var sealedLots = SealedListedCards(ctx, lotIds.Where(id => !cardsByLot.ContainsKey(id)).ToList(),
+            cardQuery, LocationsController.ParseGame(req.Game), siteAccess.Current.ScopeTo(req.SiteId));
+        foreach (var card in sealedLots)
+            cardsByLot[card.Id] = card;
+        var sealedIds = sealedLots.Select(c => c.Id).ToHashSet();
+        var sealedCategory = sealedLots.ToDictionary(c => c.Id, c => c.CardType ?? "Other");
         CollectionQueryBuilder.PopulateSiteNames(ctx, cardsByLot.Values.ToList());
 
         var items = new List<ListingGridItem>();
@@ -127,7 +133,8 @@ public sealed class ListingsController(
             card.StackedIds = [card.Id];
             items.Add(new ListingGridItem(a.Listing, card, a.EbayItemId, a.EbayStatus?.ToString()));
         }
-        MarketPriceHydrator.Populate(cards, items.Select(i => i.Card).ToList());
+        // Singles take the catalog's market price; sealed product keeps its own (set by the sealed catalog).
+        MarketPriceHydrator.Populate(cards, items.Select(i => i.Card).Where(c => !sealedIds.Contains(c.Id)).ToList());
 
         var (total, rows) = ListingGrid.Page(items, groupBy, sort, desc, req.CollapsedByDefault,
             req.Toggled.ToHashSet(), skip, take);
@@ -152,6 +159,7 @@ public sealed class ListingsController(
                 SetCode = c.SetCode,
                 Number = c.Number,
                 Rarity = c.Rarity,
+                Category = sealedIds.Contains(c.Id) ? sealedCategory.GetValueOrDefault(c.Id, "Other") : "Single",
                 Condition = c.Condition,
                 Language = c.Language,
                 IsFoil = c.IsFoil,
@@ -203,6 +211,34 @@ public sealed class ListingsController(
             return NotFound(new { error = ex.Message });
         }
         return NoContent();
+    }
+
+    /// <summary>Listed sealed-product lots (which the collection search never returns) as cards for the Listings
+    /// grid: in <paramref name="siteIds"/>, of <paramref name="game"/>, matching the card part of the search in
+    /// memory. Condition and language are blank; <see cref="CollectionCard.CardType"/> carries the product
+    /// category and <see cref="CollectionCard.MarketPrice"/> the product's market price.</summary>
+    private static List<CollectionCard> SealedListedCards(OmniCardDbContext ctx, List<int> lotIds, string cardQuery,
+        CardGame? game, IReadOnlyCollection<int>? siteIds)
+    {
+        if (lotIds.Count == 0) return [];
+        var rows = (from lot in LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds)
+                    where lotIds.Contains(lot.Id)
+                    join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
+                    where p.Category != ProductCategory.Single && (game == null || p.Game == game)
+                    join c in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals (int?)c.Id into cj
+                    from c in cj.DefaultIfEmpty()
+                    select new { Lot = lot, Product = p, Container = c })
+            .ToList();
+        var cards = rows.Select(r =>
+        {
+            var card = CollectionCardMapper.ToDto(r.Lot, r.Product, r.Product.LastMarketPrice ?? 0m);
+            card.Condition = "";
+            card.Language = "";
+            card.CardType = r.Product.Category.ToString();
+            card.Container = r.Container;
+            return card;
+        }).ToList();
+        return CollectionCardMatcher.Filter(cards, cardQuery);
     }
 
     /// <summary>List a single card lot for sale, splitting the lot when only part of a stack is listed.</summary>
@@ -273,6 +309,13 @@ public sealed class ListingsController(
             return BadRequest(new { error = "Quantity must be positive and price non-negative." });
         if (!ebayAuth.IsConnected)
             return BadRequest(new { error = "Connect to eBay first (Settings ▸ eBay)." });
+        // eBay listings are built for single cards (card-grade descriptor, CCG singles category); sealed
+        // product lists in store or on TCGplayer.
+        using (var lotCtx = dbFactory.CreateDbContext())
+        {
+            if (lotCtx.Lots.AsNoTracking().Any(l => l.Id == req.LotId && l.Product.Category != ProductCategory.Single))
+                return BadRequest(new { error = "Only single cards can be listed on eBay from here." });
+        }
 
         // eBay forbids two identical listings from the same seller (errorId 25002): multiple copies of
         // the same card must be one multi-quantity listing. If an identical item (same product +

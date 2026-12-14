@@ -116,6 +116,13 @@ In the product's details panel, each lot shows its **Qty**, **Cost**, **Location
 - **Move a lot**: click the pencil button and pick a different **Location (optional)**. To clear it, click the **×** at the end of the box. The lot then shows as **— none —**, meaning it isn't stored anywhere in particular.
 - **Delete a lot**: click the trash button and confirm. This removes the lot and its units for good.
 
+## Sell sealed product
+
+- **List a lot for sale**: click the price-tag button (**List for sale**) on a lot. Set how many units to list, the price (it starts at the shelf price, else the market price) and the channel, **Manual** or **TCGplayer**, then click **List for sale**. Listing part of a lot splits the listed units into a lot of their own. A listed lot shows its channel, units and price, and appears on the **Listings** tab of [Sales](help:sales#manage-listings). Sealed product can't be listed on eBay from here.
+- **Sell without listing**: in an order, switch the add search to **In stock** and find the product by name, set or barcode. See [Add cards to an order](help:sales#add-cards-to-an-order). Set **Qty** to sell several units on one line.
+
+When the order ships, the units leave the lot. A listing stays up for the units that are left.
+
 ## Edit or delete a product
 
 At the top of a product's details panel:

@@ -19,24 +19,28 @@ public interface IOrderService
     /// <summary>Creates an order at <paramref name="siteId"/> (default: the default site).</summary>
     Order CreateOrder(int customerId, SalesChannel channel, string? orderNumber, int? siteId = null);
     void UpdateOrder(Order order);
-    /// <summary>Adds one copy of a lot. An order with no lines yet moves to the lot's site (where the
-    /// copies are pulled from).</summary>
-    OrderLine AddLine(int orderId, int lotId, decimal unitSalePrice);
+    /// <summary>Adds <paramref name="quantity"/> copies of a lot as one line (a stack of singles, sealed
+    /// units). An order with no lines yet moves to the lot's site (where the copies are pulled from).
+    /// Availability is the caller's check (<c>SellableStockService</c>).</summary>
+    OrderLine AddLine(int orderId, int lotId, decimal unitSalePrice, int quantity = 1);
 
     /// <summary>Adds one <see cref="OrderLine"/> per lot in a single save — the batch form of
     /// <see cref="AddLine"/>, used when a user bulk-adds identical items (same product/condition/
     /// foil/price) from the grouped picker so N additions cost one DB round trip instead of N.</summary>
     List<OrderLine> AddLines(int orderId, IEnumerable<int> lotIds, decimal unitSalePrice);
+    /// <summary>Removes a line. Throws <see cref="InvalidOperationException"/> when its copies have already left
+    /// inventory (<see cref="OrderLine.StockRecordedAt"/>).</summary>
     void RemoveLine(int orderLineId);
     /// <summary>Applies a status change and, optionally, records the exact customizable lane the
     /// order now occupies (<paramref name="stageKey"/> → <see cref="Order.StageKey"/>; defaults to
     /// the built-in lane for <paramref name="status"/> when omitted). On a transition into Shipped
-    /// it records the sale, marks listings sold, and best-effort auto-ends any active eBay listing
-    /// for the sold lots.</summary>
+    /// it records the sale of every line whose stock hasn't gone out yet (<see cref="OrderLine.StockRecordedAt"/>,
+    /// so shipping again never sells twice), marks listings sold (or shrinks them to the copies left), and
+    /// best-effort auto-ends any active eBay listing for the sold lots.</summary>
     Task SetStatusAsync(int orderId, OrderStatus status, string? stageKey = null);
 
     /// <summary>Deletes a pre-ship order and its lines. Throws if the order is Shipped or
-    /// Completed (its sale is recorded and inventory already removed).</summary>
+    /// Completed, or was shipped before (its sale is recorded and inventory already removed).</summary>
     void DeleteOrder(int orderId);
 
     /// <summary>Applies a fully-audited correction to a Completed order: header fields

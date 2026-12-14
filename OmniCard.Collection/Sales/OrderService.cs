@@ -91,8 +91,10 @@ public class OrderService(
         ctx.SaveChanges();
     }
 
-    public OrderLine AddLine(int orderId, int lotId, decimal unitSalePrice)
+    public OrderLine AddLine(int orderId, int lotId, decimal unitSalePrice, int quantity = 1)
     {
+        if (quantity < 1)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be at least 1.");
         using var ctx = dbContextFactory.CreateDbContext();
         var lot = ctx.Lots.AsNoTracking().FirstOrDefault(l => l.Id == lotId)
                   ?? throw new InvalidOperationException($"Lot {lotId} not found.");
@@ -107,7 +109,7 @@ public class OrderService(
             SetSnapshot = product?.SetName,
             ConditionSnapshot = lot.Condition,
             IsFoilSnapshot = product?.Foil ?? false,
-            Quantity = 1,
+            Quantity = quantity,
             UnitSalePrice = unitSalePrice,
         };
         AdoptSiteOfFirstCopy(ctx, orderId, [lot]);
@@ -170,6 +172,9 @@ public class OrderService(
         using var ctx = dbContextFactory.CreateDbContext();
         var line = ctx.OrderLines.FirstOrDefault(l => l.Id == orderLineId);
         if (line is null) return;
+        if (line.StockRecordedAt is not null)
+            throw new InvalidOperationException(
+                $"'{line.NameSnapshot}' has already left inventory with this order, so it can't be removed.");
         ctx.OrderLines.Remove(line);
         ctx.SaveChanges();
     }
@@ -180,20 +185,25 @@ public class OrderService(
         var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId);
         if (order is null) return;
 
-        var shipping = status == OrderStatus.Shipped && order.Status != OrderStatus.Shipped
-                       && order.Status != OrderStatus.Completed && order.Status != OrderStatus.Cancelled;
+        // Entering Shipped takes out the copies of every line that hasn't gone out yet. A line keeps its
+        // StockRecordedAt, so moving a shipped order back and shipping it again records nothing twice.
+        var shipping = status == OrderStatus.Shipped && order.Status != OrderStatus.Shipped;
 
         order.Status = status;
         order.StageKey = stageKey ?? status.ToString().ToLowerInvariant();
 
-        if (!shipping)
+        var lines = shipping
+            ? ctx.OrderLines.Where(l => l.OrderId == orderId && l.StockRecordedAt == null).ToList()
+            : [];
+        if (shipping)
+            order.ShippedAt = DateTime.UtcNow;
+        if (lines.Count == 0)
         {
             await ctx.SaveChangesAsync();
             return;
         }
 
-        order.ShippedAt = DateTime.UtcNow;
-        var lines = ctx.OrderLines.Where(l => l.OrderId == orderId).ToList();
+        var now = DateTime.UtcNow;
         var lotIds = lines.Where(l => l.LotId is not null).Select(l => l.LotId!.Value).ToList();
 
         // Capture active eBay listings BEFORE the lots are removed — removing a lot
@@ -209,6 +219,7 @@ public class OrderService(
             if (lot is null) continue;
 
             // Record the sale first (scalar values survive the lot removal below).
+            line.StockRecordedAt = now;
             ctx.Movements.Add(new InventoryMovement
             {
                 ProductId = lot.ProductId,
@@ -217,7 +228,7 @@ public class OrderService(
                 Type = MovementType.Sell,
                 Quantity = line.Quantity,
                 UnitValue = line.UnitSalePrice,
-                Timestamp = DateTime.UtcNow,
+                Timestamp = now,
                 Note = order.OrderNumber ?? $"Order {order.Id}",
             });
 
@@ -227,8 +238,9 @@ public class OrderService(
         }
         await ctx.SaveChangesAsync();
 
-        // Mark each sold lot's active listing Sold (separate context inside the service).
-        foreach (var line in lines.Where(l => l.LotId is not null))
+        // Mark each sold lot's active listing Sold, or shrink it to the copies left (separate context inside
+        // the service).
+        foreach (var line in lines.Where(l => l.StockRecordedAt is not null))
             listingService.MarkSold(line.LotId!.Value, line.Id);
 
         // Auto-end any active eBay listing for the sold lots so it can't double-sell.
@@ -259,6 +271,9 @@ public class OrderService(
                 $"Can't delete a {order.Status} order (its sale is recorded and inventory removed).");
 
         var lines = ctx.OrderLines.Where(l => l.OrderId == orderId).ToList();
+        if (lines.Any(l => l.StockRecordedAt is not null))
+            throw new InvalidOperationException(
+                "Can't delete this order: it was shipped before, so its sale is recorded and inventory removed.");
         ctx.OrderLines.RemoveRange(lines);
         ctx.Orders.Remove(order);
         ctx.SaveChanges();
@@ -399,6 +414,7 @@ public class OrderService(
                 IsFoilSnapshot = product?.Foil ?? false,
                 Quantity = 1,
                 UnitSalePrice = added.UnitSalePrice,
+                StockRecordedAt = DateTime.UtcNow,
             };
             ctx.OrderLines.Add(newLine);
             lot.Quantity -= 1;

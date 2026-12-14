@@ -180,15 +180,18 @@ Each lane's dot and the colored stripe on its order cards help you scan the boar
 
 ### Add cards to an order
 
-1. In the order's details panel, type at least two letters in **Add a card (search cards listed for sale)**. You can search by card name, set code or set name, and add a collector number. For example, `sol ring c21`. Only cards listed for sale show up. The rest of your collection doesn't. Results follow the game selector at the top of the app, unless an administrator turned on **Order card search covers all games** (see [Set up the for-sale location](help:sales#set-up-the-for-sale-location)).
-2. Each result shows the card's name, set, collector number and condition, plus a price box that starts at the listed price. Change the price if needed. When a listing has more than one copy, the result shows how many are still available.
-3. Click **+** to add the card. Each click adds one copy.
+1. In the order's details panel, choose what the search offers:
+   - **Listed only** (the default): cards and sealed products listed for sale.
+   - **In stock**: everything you own, listed or not. Listed copies are marked with their channel, and selling one marks its listing sold.
+2. Type at least two letters in the search box. You can search by name, set code or set name, and add a collector number. For example, `sol ring c21`. With **In stock** you can also type or scan a product's barcode (UPC) or the QR code of a [card label](help:labels) to find that copy. Results follow the game selector at the top of the app, unless an administrator turned on **Order card search covers all games** (see [Set up the for-sale location](help:sales#set-up-the-for-sale-location)).
+3. Each result shows the item's name, set, collector number and condition (sealed products show their type instead), plus a price box. The price starts at the listed price. For an unlisted item it starts at the sealed product's shelf price, else the market price. Change it if needed. When more than one copy is free, the result shows how many and a **Qty** box.
+4. Set **Qty** if you're selling several copies, then click **+**. One line holds all the copies.
 
-Copies already on another open order (**Created** or **Packed**) aren't offered, so the same card can't be sold twice. Neither are copies in sites you can only view or can't see.
+Copies already on another open order (**Created** or **Packed**) or held by a customer at the [kiosk](help:kiosk) aren't offered, so the same copy can't be sold twice. Neither are copies in sites you can only view or can't see.
 
-With more than one site, cards at the order's site come first. Cards at other sites are marked *at* the site's name. Tick **Only cards at this order's site** to leave them out. To sell a card that isn't listed yet, list it for sale first (see [List cards for sale](help:sales#list-cards-for-sale)).
+With more than one site, cards at the order's site come first. Cards at other sites are marked *at* the site's name. Tick **Only cards at this order's site** to leave them out.
 
-The **Items** heading shows the number of items and the order total. To remove a card, click the trash button on its line.
+The **Items** heading shows the number of items and the order total. To remove a card, click the trash button on its line. A line whose copies already left your collection (the order was shipped before) can't be removed.
 
 ![An order's details panel](sales-order-detail.png)
 
@@ -205,27 +208,26 @@ To fill in **Tracking** from the label, click **Scan label** (the barcode button
 
 Drag an order's card and drop it on another lane. The move saves right away.
 
-When an order enters a shipped lane for the first time:
+When an order enters a shipped lane:
 
 - The sale is recorded, and the sold copies are removed from your collection.
-- The cards' listings are marked sold.
+- The listings are marked sold. When copies of a listed stack or sealed product are left, the listing stays up for the copies that remain.
 - Any live eBay listing for those cards is ended, so they can't sell twice.
 
-> [!WARNING]
-> Add every card to the order before you move it to **Shipped**. Cards added afterwards aren't removed from your collection automatically.
+Each line is sold only once. Moving an order back and shipping it again sells only the lines added in between.
 
 ### Edit a shipped or completed order
 
 Once an order is past **Packed**, its details panel is locked. A message says that header and line edits are locked until you move the order back to Created or Packed.
 
-To correct a mistake, drag the order back to **Created** or **Packed**, make your changes, then move it forward again.
+To correct a mistake, drag the order back to **Created** or **Packed**, make your changes, then move it forward again. Shipping it again doesn't sell its cards a second time: only lines you added while it was back are sold.
 
-> [!WARNING]
-> Moving a shipped order back doesn't return its cards to your collection, and moving it to **Shipped** again records the sale again. Only do this to fix order details, and check your collection afterwards.
+> [!NOTE]
+> Moving a shipped order back doesn't return its cards to your collection, and its shipped lines can't be removed.
 
 ### Delete an order
 
-While an order is in **Created** or **Packed**, open it and click **Delete order**, then confirm. Shipped and completed orders can't be deleted. Move them to **Cancelled** instead if they didn't go through.
+While an order is in **Created** or **Packed**, open it and click **Delete order**, then confirm. Shipped and completed orders can't be deleted, and neither can an order that was shipped before and moved back. Move them to **Cancelled** instead if they didn't go through.
 
 ## Print a receipt
 
@@ -295,6 +297,6 @@ Customers are also created automatically when you import orders from a CSV file.
 - **"Mark picked" shows an error about the for-sale location.** No for-sale location is set, or the one you chose was deleted. Set one on the **Administration** page, **Sales** tab, or turn off **Move picked cards to the for-sale location**.
 - **I can't edit an order.** It's past **Packed**. See [Edit a shipped or completed order](help:sales#edit-a-shipped-or-completed-order).
 - **A card won't list.** It's already listed. Find it on the **Listings** tab and click **Unlist** first.
-- **My search in "Add a card" finds nothing.** Type at least two letters, and check that the game selector at the top of the app is set to the card's game or **All Games**. Only cards listed for sale are offered: list the card first, and check it isn't already on another open order.
+- **My search for items to add finds nothing.** Type at least two letters, and check that the game selector at the top of the app is set to the item's game or **All Games**. With **Listed only**, only listed items are offered: switch to **In stock** to sell anything you own. Check the copy isn't already on another open order or held at the kiosk.
 
 For more help, see [Troubleshooting](help:troubleshooting).

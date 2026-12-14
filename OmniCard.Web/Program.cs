@@ -442,6 +442,7 @@ builder.Services.AddScoped(sp => new RequestSiteAccess(
 builder.Services.AddSingleton<IKioskSettingsService, KioskSettingsService>();
 builder.Services.AddSingleton<IKioskCardEnricher, KioskCardEnricher>();
 builder.Services.AddSingleton<KioskService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.SellableStockService>();
 // Intake (/intake): buying singles over the counter — scan, quote cash/trade from the catalog price with
 // the admin's percentages (intake-settings.json), then buy into the intake location; customers' store
 // credit ledger. Singletons so the credit ledger's write lock is shared.

@@ -25,6 +25,8 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -57,9 +59,11 @@ interface HeaderForm {
   siteId: number;
 }
 
-/** Add-line search: find a card that's listed for sale (the rest of the collection isn't offered),
- *  set a sale price (defaults to the listed price), add it to the order. Copies at the order's site
- *  come first; copies at other sites are marked with their site, or left out with "Only this site". */
+/** Add-line search: find a copy to sell (singles and sealed product), set a quantity and a sale price
+ *  (defaults to the listed price, else a sealed product's shelf price, else market) and add it to the order.
+ *  "Listed only" (the default) offers copies listed for sale; "In stock" offers every copy, listed ones marked.
+ *  The box also takes a UPC or a scanned card label. Copies at the order's site come first; copies at other
+ *  sites are marked with their site, or left out with "Only this site". */
 function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?: number; onAdded: () => void }) {
   const { t } = useTranslation();
   const { game } = useGame();
@@ -67,19 +71,28 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [onlySite, setOnlySite] = useState(false);
+  const [inStock, setInStock] = useState(false);
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
     const h = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(h);
   }, [q]);
   const search = useQuery({
-    queryKey: ['order-sellable', game, debounced, siteId, onlySite && multiSite],
+    queryKey: ['order-sellable', game, debounced, siteId, onlySite && multiSite, inStock],
     queryFn: () =>
-      api.orderSellable({ game, q: debounced, take: 20, siteId, onlySite: (onlySite && multiSite) || undefined }),
+      api.orderSellable({
+        game,
+        q: debounced,
+        take: 20,
+        siteId,
+        onlySite: (onlySite && multiSite) || undefined,
+        inStock: inStock || undefined,
+      }),
     enabled: debounced.length >= 2,
   });
   const add = useMutation({
-    mutationFn: ({ lotId, price }: { lotId: number; price: number }) => api.orderAddLine(orderId, lotId, price),
+    mutationFn: ({ lotId, price, quantity }: { lotId: number; price: number; quantity: number }) =>
+      api.orderAddLine(orderId, lotId, price, quantity),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['order-sellable'] });
       onAdded();
@@ -88,13 +101,28 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
 
   return (
     <Box>
-      <TextField
-        size="small"
-        fullWidth
-        label={t('sales.orderDetail.addCard')}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <Stack direction="row" spacing={1} alignItems="center">
+        <TextField
+          size="small"
+          fullWidth
+          label={inStock ? t('sales.orderDetail.addInStock') : t('sales.orderDetail.addCard')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={inStock ? 'stock' : 'listed'}
+          onChange={(_, v) => v && setInStock(v === 'stock')}
+        >
+          <ToggleButton value="listed" sx={{ whiteSpace: 'nowrap' }}>
+            {t('sales.orderDetail.listedOnly')}
+          </ToggleButton>
+          <ToggleButton value="stock" sx={{ whiteSpace: 'nowrap' }}>
+            {t('sales.orderDetail.inStock')}
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
       {multiSite && siteId != null && (
         <FormControlLabel
           control={<Checkbox size="small" checked={onlySite} onChange={(e) => setOnlySite(e.target.checked)} />}
@@ -108,13 +136,20 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
       )}
       {search.data && search.data.length === 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          {t('sales.orderDetail.noListedMatches', { q: debounced })}
+          {inStock
+            ? t('sales.orderDetail.noStockMatches', { q: debounced })
+            : t('sales.orderDetail.noListedMatches', { q: debounced })}
         </Typography>
       )}
       {search.data && search.data.length > 0 && (
-        <Stack spacing={0.5} sx={{ mt: 1, maxHeight: 220, overflowY: 'auto' }}>
+        <Stack spacing={0.5} sx={{ mt: 1, maxHeight: 260, overflowY: 'auto' }}>
           {search.data.map((c) => (
-            <AddLineRow key={c.lotId} card={c} onAdd={(price) => add.mutate({ lotId: c.lotId, price })} />
+            <AddLineRow
+              key={c.lotId}
+              card={c}
+              showListing={inStock}
+              onAdd={(price, quantity) => add.mutate({ lotId: c.lotId, price, quantity })}
+            />
           ))}
         </Stack>
       )}
@@ -122,9 +157,19 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
   );
 }
 
-function AddLineRow({ card, onAdd }: { card: SellableListingDto; onAdd: (price: number) => void }) {
+function AddLineRow({
+  card,
+  showListing,
+  onAdd,
+}: {
+  card: SellableListingDto;
+  showListing: boolean;
+  onAdd: (price: number, quantity: number) => void;
+}) {
   const { t } = useTranslation();
-  const [price, setPrice] = useState(card.listedPrice || 0);
+  const [price, setPrice] = useState(card.price ?? card.listedPrice ?? 0);
+  const [quantity, setQuantity] = useState(1);
+  const sealed = card.category != null && card.category !== 'Single';
   const details = [
     card.setCode?.toUpperCase(),
     card.collectorNumber && `#${card.collectorNumber}`,
@@ -133,11 +178,33 @@ function AddLineRow({ card, onAdd }: { card: SellableListingDto; onAdd: (price: 
     card.available > 1 && t('sales.orderDetail.availableCopies', { n: card.available }),
     card.siteName && t('sales.orderDetail.atSite', { site: card.siteName }),
   ].filter(Boolean);
+  const qty = Math.min(Math.max(1, quantity), card.available);
   return (
     <Stack direction="row" spacing={1} alignItems="center">
-      <Typography variant="body2" sx={{ flexGrow: 1 }} noWrap>
+      <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
         {[card.name, ...details].join(' · ')}
       </Typography>
+      {sealed && <Chip size="small" variant="outlined" label={t(`inventory.categories.${card.category}`)} />}
+      {showListing && card.isListed && (
+        <Tooltip title={t('sales.orderDetail.listedHint')}>
+          <Chip
+            size="small"
+            color="info"
+            label={card.channel ? t(`common.channels.${card.channel}`) : t('sales.orderDetail.listed')}
+          />
+        </Tooltip>
+      )}
+      {card.available > 1 && (
+        <TextField
+          size="small"
+          type="number"
+          label={t('sales.listings.qty')}
+          value={quantity}
+          onChange={(e) => setQuantity(Number(e.target.value))}
+          slotProps={{ htmlInput: { min: 1, max: card.available } }}
+          sx={{ width: 72 }}
+        />
+      )}
       <TextField
         size="small"
         type="number"
@@ -145,7 +212,7 @@ function AddLineRow({ card, onAdd }: { card: SellableListingDto; onAdd: (price: 
         onChange={(e) => setPrice(Number(e.target.value))}
         sx={{ width: 90 }}
       />
-      <IconButton size="small" color="primary" onClick={() => onAdd(price)}>
+      <IconButton size="small" color="primary" onClick={() => onAdd(price, qty)}>
         <AddIcon fontSize="small" />
       </IconButton>
     </Stack>
@@ -380,9 +447,19 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                       <TableCell align="right">{fmt.money(l.unitSalePrice)}</TableCell>
                       {editable && (
                         <TableCell align="right">
-                          <IconButton size="small" onClick={() => removeLine.mutate(l.id)}>
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
+                          {l.stockOut ? (
+                            <Tooltip title={t('sales.orderDetail.lineStockOut')}>
+                              <span>
+                                <IconButton size="small" disabled>
+                                  <DeleteIcon fontSize="small" />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          ) : (
+                            <IconButton size="small" onClick={() => removeLine.mutate(l.id)}>
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          )}
                         </TableCell>
                       )}
                     </TableRow>
@@ -390,6 +467,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                 </TableBody>
               </Table>
             )}
+            {removeLine.error && <Alert severity="error">{(removeLine.error as Error).message}</Alert>}
             {editable && <AddLineSearch orderId={orderId!} siteId={detail.data.order.siteId} onAdded={invalidate} />}
 
             <Divider />

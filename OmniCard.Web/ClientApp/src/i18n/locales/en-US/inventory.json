@@ -65,7 +65,9 @@
       "shelfPrice": "Shelf price: {{price}}",
       "linked": "Price from the sealed catalog",
       "linkedUpdated": "Price from the sealed catalog, updated {{date}}",
-      "notLinked": "Not linked to the sealed catalog: the market price is the one you entered."
+      "notLinked": "Not linked to the sealed catalog: the market price is the one you entered.",
+      "listForSale": "List for sale",
+      "listedChip": "{{channel}}: {{count}} at {{price}}"
     },
     "linkToCatalog": "Link to catalog",
     "linked": "Linked to the sealed catalog",

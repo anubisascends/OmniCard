@@ -102,7 +102,9 @@ export function SealedCatalogPicker({
   game: string;
   initialQuery?: string;
   onClose: () => void;
-  onPick: (product: SealedCatalogProductDto) => void;
+  /** `scannedUpc` is the barcode searched for when the pick came from a barcode search (it may differ from
+   *  the catalog product's own UPC, or the catalog may have none). */
+  onPick: (product: SealedCatalogProductDto, scannedUpc?: string) => void;
 }) {
   const { t } = useTranslation();
   const games = useQuery({ queryKey: ['games'], queryFn: api.games, enabled: open });
@@ -147,7 +149,7 @@ export function SealedCatalogPicker({
   const similar = barcode && lookup.data && lookup.data.exact.length === 0 ? lookup.data.similar : [];
 
   const pick = (p: SealedCatalogProductDto) => {
-    onPick(p);
+    onPick(p, barcode ?? undefined);
     onClose();
   };
 

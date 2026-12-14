@@ -4,6 +4,7 @@ using OmniCard.Api.Contracts;
 using OmniCard.Collection.Inventory;
 using OmniCard.Data;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
@@ -48,13 +49,24 @@ public sealed class InventoryController(
             .Where(c => locationIds.Contains(c.Id))
             .ToDictionary(c => c.Id, c => new { c.Name, c.SiteId });
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+        var lotIds = lots.Select(l => l.Id).ToList();
+        var listings = ctx.Listings.AsNoTracking()
+            .Where(l => lotIds.Contains(l.LotId) && (l.Status == ListingStatus.Listed || l.Status == ListingStatus.Picked))
+            .AsEnumerable()
+            .GroupBy(l => l.LotId)
+            .ToDictionary(g => g.Key, g => g.OrderByDescending(l => l.Id).First());
         return lots.Select(l =>
         {
             var location = l.LocationId is int lid ? locations.GetValueOrDefault(lid) : null;
+            var listing = listings.GetValueOrDefault(l.Id);
             return DtoMapping.ToDto(l) with
             {
                 LocationName = location?.Name,
                 SiteName = siteNames.GetValueOrDefault(location?.SiteId ?? Site.DefaultSiteId),
+                ListingChannel = listing?.Channel.ToString(),
+                ListingStatus = listing?.Status.ToString(),
+                ListedPrice = listing?.ListedPrice,
+                ListedQuantity = listing?.Quantity,
             };
         }).ToList();
     }

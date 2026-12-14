@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   CardContent,
+  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -23,6 +24,7 @@ import {
   TableHead,
   TableRow,
   TextField,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import { DataGrid, type GridColDef, type GridRowParams } from '@mui/x-data-grid';
@@ -32,6 +34,8 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
+import SellIcon from '@mui/icons-material/Sell';
+import { ListForSaleDialog, type ListForSaleTarget } from '../components/dialogs/ListForSaleDialog';
 import { api, type LotFields, type ProductFields } from '../api/client';
 import type { InventoryLotDto, ProductDto, SealedCatalogProductDto } from '../api/types';
 import { SealedCatalogPicker, SealedCatalogRow } from '../components/inventory/SealedCatalogPicker';
@@ -128,10 +132,10 @@ function ProductDialog({
   // shows its own stored picture and price until another is picked.
   const [picked, setPicked] = useState<SealedCatalogProductDto | null>(null);
 
-  const key = initial?.id ?? 'new';
-  const [formKey, setFormKey] = useState<string | number>(key);
-  if (open && formKey !== key) {
-    setFormKey(key);
+  // Start fresh each time the dialog opens (a new one starts empty, not with the last one's fields).
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) setWasOpen(open);
+  if (open && !wasOpen) {
     setFields(
       initial
         ? {
@@ -152,7 +156,9 @@ function ProductDialog({
 
   // Picking a catalog product links it: a new product takes its name and type too; set details and
   // barcode fill only what's blank (the server does the same).
-  const applyPick = (p: SealedCatalogProductDto) => {
+  // A scanned barcode is the one on the box in hand, so it beats the catalog's (TCGplayer may list another
+  // printing's barcode, or none).
+  const applyPick = (p: SealedCatalogProductDto, scannedUpc?: string) => {
     setPicked(p);
     setFields((f) => ({
       ...f,
@@ -162,7 +168,7 @@ function ProductDialog({
       category: initial ? f.category : CATEGORIES.includes(p.category) ? p.category : 'Other',
       setName: f.setName?.trim() ? f.setName : p.setName,
       setCode: f.setCode?.trim() ? f.setCode : p.setCode,
-      upc: f.upc?.trim() ? f.upc : (p.upc ?? ''),
+      upc: scannedUpc ?? (f.upc?.trim() ? f.upc : (p.upc ?? '')),
       lastMarketPrice: p.marketPrice ?? f.lastMarketPrice,
     }));
   };
@@ -362,10 +368,10 @@ function LotDialog({
   const qc = useQueryClient();
   const [fields, setFields] = useState<LotFields>({ quantity: 1 });
 
-  const key = initial?.id ?? 'new';
-  const [formKey, setFormKey] = useState<string | number>(key);
-  if (open && formKey !== key) {
-    setFormKey(key);
+  // Start fresh each time the dialog opens (a new one starts empty, not with the last one's fields).
+  const [wasOpen, setWasOpen] = useState(false);
+  if (open !== wasOpen) setWasOpen(open);
+  if (open && !wasOpen) {
     setFields(
       initial
         ? {
@@ -453,10 +459,12 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
   const qc = useQueryClient();
   const { game } = useGame();
   const { siteId, multiSite } = useSite();
+  const { can } = usePermissions();
   const lots = useQuery({
     queryKey: ['inventory-lots', product.id, siteId ?? null],
     queryFn: () => api.inventoryLots(product.id, siteId),
   });
+  const [listing, setListing] = useState<ListForSaleTarget | null>(null);
   const [editingProduct, setEditingProduct] = useState(false);
   const [lotDialog, setLotDialog] = useState<{ open: boolean; lot: InventoryLotDto | null }>({
     open: false,
@@ -573,8 +581,41 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
                       </Typography>
                     )}
                   </TableCell>
-                  <TableCell>{lot.source}</TableCell>
+                  <TableCell>
+                    {lot.source}
+                    {lot.listingStatus && (
+                      <Chip
+                        size="small"
+                        color="info"
+                        sx={{ ml: lot.source ? 1 : 0 }}
+                        label={t('inventory.drawer.listedChip', {
+                          channel: t(`common.channels.${lot.listingChannel}`, lot.listingChannel ?? ''),
+                          count: lot.listedQuantity ?? 0,
+                          price: fmt.money(lot.listedPrice ?? 0),
+                        })}
+                      />
+                    )}
+                  </TableCell>
                   <TableCell align="right">
+                    {!lot.listingStatus && can('sales.listings.create') && (
+                      <Tooltip title={t('inventory.drawer.listForSale')}>
+                        <IconButton
+                          size="small"
+                          aria-label={t('inventory.drawer.listForSale')}
+                          onClick={() =>
+                            setListing({
+                              lotId: lot.id,
+                              name: product.name,
+                              quantity: lot.quantity,
+                              marketPrice: product.sellPrice ?? product.lastMarketPrice ?? 0,
+                              sealed: product.category !== 'Single',
+                            })
+                          }
+                        >
+                          <SellIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     <IconButton size="small" onClick={() => setLotDialog({ open: true, lot })}>
                       <EditIcon fontSize="small" />
                     </IconButton>
@@ -606,6 +647,7 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
         initial={lotDialog.lot}
         onClose={() => setLotDialog({ open: false, lot: null })}
       />
+      <ListForSaleDialog target={listing} onClose={() => setListing(null)} />
     </Drawer>
   );
 }

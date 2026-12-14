@@ -832,7 +832,11 @@ public sealed record SetOrderStatusRequest
 
 public sealed record OrderLineDto(
     int Id, int? LotId, string Name, string? Set, string? Condition, bool IsFoil,
-    int Quantity, decimal UnitSalePrice);
+    int Quantity, decimal UnitSalePrice)
+{
+    /// <summary>The line's copies have already left inventory (the order shipped before): it can't be removed.</summary>
+    public bool StockOut { get; init; }
+}
 
 /// <summary>An order's header (<see cref="Order"/>) plus its line items, for the detail/edit view.</summary>
 public sealed record OrderDetailDto(OrderDto Order, IReadOnlyList<OrderLineDto> Lines);
@@ -879,17 +883,28 @@ public sealed record AddOrderLineRequest
 {
     public int LotId { get; init; }
     public decimal UnitSalePrice { get; init; }
+    /// <summary>Copies of the lot on the line (a stack of singles, sealed units).</summary>
+    public int Quantity { get; init; } = 1;
 }
 
-/// <summary>A listed-for-sale card the order editor can add as a line: <see cref="Available"/> is the
-/// lot's copies not already on an open (Created/Packed) order. <see cref="SiteName"/> is set only when the
-/// copy is kept at a site other than the order's.</summary>
+/// <summary>A copy the order editor can add as a line (a single or sealed product): <see cref="Available"/> is
+/// the lot's copies not already on an open (Created/Packed) order or held at the kiosk. <see cref="SiteName"/>
+/// is set only when the copy is kept at a site other than the order's. <see cref="ListedPrice"/> /
+/// <see cref="Status"/> are the listing's (for an unlisted copy: the suggested price and "").</summary>
 public sealed record SellableListingDto(
     int LotId, string Name, string SetName, string SetCode, string? CollectorNumber,
     string? Condition, bool IsFoil, decimal ListedPrice, string Status, int Available)
 {
     public int SiteId { get; init; } = 1;
     public string? SiteName { get; init; }
+    /// <summary>"Single", or the sealed product's category; sealed rows have no condition or finish.</summary>
+    public string Category { get; init; } = "Single";
+    public bool IsListed { get; init; } = true;
+    /// <summary>The listing's channel (Manual, TcgPlayer, Ebay) when listed.</summary>
+    public string? Channel { get; init; }
+    /// <summary>Suggested unit price: the listed price, else a sealed product's shelf price, else market.</summary>
+    public decimal Price { get; init; }
+    public decimal? MarketPrice { get; init; }
 }
 
 // --- Order CSV import ---
@@ -979,6 +994,9 @@ public sealed record ListingRowDto
     public string SetCode { get; init; } = "";
     public string Number { get; init; } = "";
     public string Rarity { get; init; } = "";
+    /// <summary>"Single", or the sealed product's category (Box, Pack, …); sealed rows have no condition,
+    /// language or finish.</summary>
+    public string Category { get; init; } = "Single";
     public string Condition { get; init; } = "";
     public string Language { get; init; } = "";
     public bool IsFoil { get; init; }
@@ -1274,6 +1292,12 @@ public sealed record InventoryLotDto
     public string? SiteName { get; init; }
     public string? Source { get; init; }
     public string? AcquisitionDate { get; init; }
+    /// <summary>The lot's active listing (channel, status, price, copies), else null. Filled by the Inventory
+    /// lots read.</summary>
+    public string? ListingChannel { get; init; }
+    public string? ListingStatus { get; init; }
+    public decimal? ListedPrice { get; init; }
+    public int? ListedQuantity { get; init; }
 }
 
 public sealed record InventoryValuationDto(int TotalUnits, decimal TotalCost, decimal TotalMarket);

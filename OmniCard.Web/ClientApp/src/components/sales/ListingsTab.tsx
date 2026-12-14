@@ -77,9 +77,12 @@ export const LISTING_GROUPABLE_FIELDS = [
 type Row = ListingRowDto & { group?: CardGroupDto };
 
 const EMPTY_LISTING: ListingRowDto = {
-  id: 0, lotId: 0, game: '', gameCardId: '', name: '', setName: '', setCode: '', number: '', rarity: '', condition: '',
+  id: 0, lotId: 0, game: '', gameCardId: '', name: '', setName: '', setCode: '', number: '', rarity: '', category: '', condition: '',
   language: '', isFoil: false, channel: '', status: '', listedPrice: 0, quantity: 0, marketPrice: 0, listedAt: '',
 };
+
+/** A sealed-product listing (no condition, language or finish). */
+const isSealed = (row: Row) => !!row.category && row.category !== 'Single';
 
 /** Which groups are collapsed: every group follows `byDefault` except those listed in `toggled`. */
 interface CollapseState {
@@ -409,7 +412,14 @@ export function ListingsTab() {
       : []),
     { field: 'setCode', headerName: t('common.labels.set'), width: 65 },
     { field: 'number', headerName: t('collection.columns.number'), width: 70 },
-    { field: 'rarity', headerName: t('common.labels.rarity'), width: 90 },
+    {
+      field: 'rarity',
+      headerName: t('common.labels.rarity'),
+      width: 90,
+      // Sealed product has no rarity: its category (Box, Pack, …) shows instead.
+      valueGetter: (v: string, row: Row) =>
+        isSealed(row) ? t(`inventory.categories.${row.category}`, row.category) : v,
+    },
     {
       field: 'condition',
       headerName: t('collection.columns.condition'),
@@ -422,7 +432,13 @@ export function ListingsTab() {
       width: 70,
       renderCell: (p) => <LanguageChip language={p.row.language} />,
     },
-    { field: 'isFoil', headerName: t('common.labels.foil'), width: 50, type: 'boolean' },
+    {
+      field: 'isFoil',
+      headerName: t('common.labels.foil'),
+      width: 50,
+      type: 'boolean',
+      renderCell: (p) => (isSealed(p.row) ? null : GRID_BOOLEAN_COL_DEF.renderCell?.(p)),
+    },
     { field: 'containerName', headerName: t('common.labels.location'), flex: 1, minWidth: 100 },
     ...(multiSite
       ? [{ field: 'siteName', headerName: t('locations.sites.column'), width: 110, sortable: false } satisfies GridColDef<Row>]

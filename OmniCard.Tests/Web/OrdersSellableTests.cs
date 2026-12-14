@@ -1,3 +1,4 @@
+using OmniCard.Web.Services.Sales;
 using OmniCard.Web.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -39,7 +40,8 @@ public class OrdersSellableTests : IDisposable
         _orders = new OrderService(factory, new ListingService(factory, settings), new FakeEbayListingService(),
             NullLogger<OrderService>.Instance);
         _controller = new OrdersController(_orders, new CustomerService(factory), settings, null!, null!, factory,
-            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(factory), factory));
+            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(factory), factory),
+            new SellableStockService(factory));
     }
 
     public void Dispose() => _conn.Dispose();
@@ -95,19 +97,84 @@ public class OrdersSellableTests : IDisposable
     }
 
     [Fact]
-    public void AddLine_RejectsUnlistedCard_AndOverselling()
+    public void AddLine_SellsAnyCopyInStock_ButNeverMoreThanAreFree()
     {
-        var unlisted = SeedLot("Sol Ring", "CMR", listedPrice: null);
+        var unlisted = SeedLot("Sol Ring", "CMR", listedPrice: null, quantity: 3);
         var listed = SeedLot("Sol Ring", "C21", listedPrice: 2m);
         var order = SeedOrder();
 
-        Assert.IsType<BadRequestObjectResult>(
-            _controller.AddLine(order, new AddOrderLineRequest { LotId = unlisted, UnitSalePrice = 1m }).Result);
+        var line = Assert.IsType<OrderLineDto>(
+            _controller.AddLine(order, new AddOrderLineRequest { LotId = unlisted, UnitSalePrice = 1m, Quantity = 2 }).Value);
+        Assert.Equal(2, line.Quantity);
         Assert.IsType<OrderLineDto>(
             _controller.AddLine(order, new AddOrderLineRequest { LotId = listed, UnitSalePrice = 2m }).Value);
+
+        // One copy of the stack is left; the listed card is gone.
+        Assert.IsType<ConflictObjectResult>(
+            _controller.AddLine(SeedOrder(), new AddOrderLineRequest { LotId = unlisted, UnitSalePrice = 1m, Quantity = 2 }).Result);
+        Assert.IsType<OrderLineDto>(
+            _controller.AddLine(SeedOrder(), new AddOrderLineRequest { LotId = unlisted, UnitSalePrice = 1m }).Value);
         Assert.IsType<ConflictObjectResult>(
             _controller.AddLine(SeedOrder(), new AddOrderLineRequest { LotId = listed, UnitSalePrice = 2m }).Result);
+        Assert.IsType<BadRequestObjectResult>(
+            _controller.AddLine(SeedOrder(), new AddOrderLineRequest { LotId = listed, UnitSalePrice = 2m, Quantity = 0 }).Result);
     }
+
+    [Fact]
+    public async Task AddLine_RefusesAShippedOrder()
+    {
+        var lot = SeedLot("Sol Ring", "CMR", listedPrice: null, quantity: 3);
+        var order = SeedOrder();
+        _controller.AddLine(order, new AddOrderLineRequest { LotId = lot, UnitSalePrice = 1m });
+        await _orders.SetStatusAsync(order, OrderStatus.Shipped);
+
+        Assert.IsType<ConflictObjectResult>(
+            _controller.AddLine(order, new AddOrderLineRequest { LotId = lot, UnitSalePrice = 1m }).Result);
+    }
+
+    [Fact]
+    public void Sellable_InStock_OffersUnlistedCopiesAndSealed_WithSuggestedPrices()
+    {
+        var unlisted = SeedLot("Sol Ring", "CMR", listedPrice: null, quantity: 3);
+        var listed = SeedLot("Sol Ring", "C21", listedPrice: 2.5m);
+        int box;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var product = new Product
+            {
+                Game = CardGame.Mtg, Category = ProductCategory.Box, Name = "Sol Ring Collector Box", SetCode = "C21",
+                Upc = "0195166349183", LastMarketPrice = 140m, SellPrice = 149.99m,
+            };
+            ctx.Products.Add(product);
+            ctx.SaveChanges();
+            var lot = new InventoryLot { ProductId = product.Id, Quantity = 4 };
+            ctx.Lots.Add(lot);
+            ctx.SaveChanges();
+            box = lot.Id;
+        }
+
+        Assert.Equal([listed], Sellable("sol").Select(c => c.LotId));     // listed only by default
+
+        var inStock = Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(
+            _controller.Sellable("sol", "Mtg", inStock: true).Value).ToDictionary(c => c.LotId);
+        Assert.Equal(new[] { unlisted, listed, box }.Order(), inStock.Keys.Order());
+        Assert.False(inStock[unlisted].IsListed);
+        Assert.Equal(3, inStock[unlisted].Available);
+        Assert.True(inStock[listed].IsListed);
+        Assert.Equal(2.5m, inStock[listed].Price);
+        Assert.Equal("Box", inStock[box].Category);
+        Assert.Equal(149.99m, inStock[box].Price);                       // the shelf price beats market
+        Assert.Equal(140m, inStock[box].MarketPrice);
+        Assert.Null(inStock[box].Condition);
+
+        // A box barcode (leading zero or not) and a scanned card label find their copy alone.
+        Assert.Equal([box], InStock("195166349183"));
+        Assert.Equal([unlisted], InStock($"https://shop.example/app/card/{unlisted}"));
+    }
+
+    private IEnumerable<int> InStock(string q) =>
+        Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(_controller.Sellable(q, "Mtg", inStock: true).Value)
+            .Select(c => c.LotId);
 
     [Fact]
     public void Sellable_PutsTheOrdersSiteFirst_AndNamesOtherSites()
@@ -150,7 +217,8 @@ public class OrdersSellableTests : IDisposable
         };
         var factory = new Factory(_opts);
         return new OrdersController(_orders, new CustomerService(factory), _settings.Object, null!, null!, factory,
-            new RequestSiteAccess(new HttpContextAccessor { HttpContext = http }, new SiteAccessService(factory), factory));
+            new RequestSiteAccess(new HttpContextAccessor { HttpContext = http }, new SiteAccessService(factory), factory),
+            new SellableStockService(factory));
     }
 
     private int SeedSite(string name)

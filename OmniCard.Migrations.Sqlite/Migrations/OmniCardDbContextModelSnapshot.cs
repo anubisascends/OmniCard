@@ -1271,6 +1271,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<DateTime?>("StockRecordedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<double>("UnitSalePrice")
                         .HasColumnType("REAL");
 

@@ -1,3 +1,4 @@
+using OmniCard.Web.Services.Sales;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -115,7 +116,8 @@ public class SalesSiteScopeTests : IDisposable
     }
 
     private OrdersController OrdersFor(int userId) =>
-        new(_orders, new CustomerService(_factory), _sales, null!, null!, _factory, RequestFor(userId));
+        new(_orders, new CustomerService(_factory), _sales, null!, null!, _factory, RequestFor(userId),
+            new SellableStockService(_factory));
 
     /// <summary>Runs a <see cref="RequireSiteAccessAttribute"/> as MVC would, for <paramref name="userId"/>.</summary>
     private IActionResult? Filter(RequireSiteAccessAttribute attribute, int userId, Dictionary<string, object?> args)

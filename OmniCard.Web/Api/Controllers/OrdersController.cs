@@ -11,7 +11,7 @@ using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
-using OmniCard.Web.Services.Kiosk;
+using OmniCard.Web.Services.Sales;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -29,7 +29,7 @@ public sealed class OrdersController(
     IReceiptPdfExporter receiptPdf,
     IDbContextFactory<OmniCardDbContext> dbFactory,
     RequestSiteAccess siteAccess,
-    KioskService? kiosk = null) : ApiControllerBase
+    SellableStockService stock) : ApiControllerBase
 {
     /// <summary>Downloadable PDF receipt for an order.</summary>
     [HttpGet("{id:int}/receipt.pdf")]
@@ -269,139 +269,93 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id", Lots = "LotId")]
     public ActionResult<OrderLineDto> AddLine(int id, [FromBody] AddOrderLineRequest req)
     {
-        if (orders.GetOrder(id) is null)
+        var order = orders.GetOrder(id);
+        if (order is null)
             return NotFound();
         if (req.LotId <= 0)
             return BadRequest(new { error = "A card (lot) is required" });
+        if (req.Quantity < 1)
+            return BadRequest(new { error = "Quantity must be at least 1." });
+        if (req.UnitSalePrice < 0)
+            return BadRequest(new { error = "The price can't be negative." });
+        if (order.Status is not (OrderStatus.Created or OrderStatus.Packed))
+            return Conflict(new { error = $"Order is {order.Status.ToString().ToLowerInvariant()}; lines can only be added before it ships." });
 
-        // Orders sell listed cards only — and never more copies than the listing has free.
-        using (var ctx = dbFactory.CreateDbContext())
-        {
-            var listed = ActiveListings(ctx, siteIds: null)
-                .Where(x => x.Lot.Id == req.LotId)
-                .Select(x => new { x.Lot.Quantity, ListedQuantity = x.Listing.Quantity })
-                .FirstOrDefault();
-            if (listed is null)
-                return BadRequest(new { error = "Only cards listed for sale can be added to an order." });
-            var committed = ReservedCopies(ctx).GetValueOrDefault(req.LotId);
-            if (Math.Min(listed.Quantity, listed.ListedQuantity) - committed <= 0)
-                return Conflict(new { error = "Every listed copy of this card is already on an open order." });
-        }
+        // Any copy in stock can be sold (listed or not) — never more than are free.
+        var available = stock.Available(req.LotId);
+        if (available < req.Quantity)
+            return Conflict(new
+            {
+                error = available == 0
+                    ? "Every copy of this item is already on an open order or held at the kiosk."
+                    : $"Only {available} of this item {(available == 1 ? "is" : "are")} free to sell.",
+            });
 
-        var line = orders.AddLine(id, req.LotId, req.UnitSalePrice);
+        var line = orders.AddLine(id, req.LotId, req.UnitSalePrice, req.Quantity);
         return ToLineDto(line);
     }
 
-    /// <summary>The order editor's add-card search: listed-for-sale cards whose name, set code or set
-    /// name contains every word of <paramref name="q"/> (or whose collector number is one of them),
-    /// with copies not already on an open order. The rest of the collection never shows up here.
-    /// <paramref name="game"/> is ignored when the store-wide "search all games" sales setting is on. Only copies
-    /// in sites the user can change are offered (adding one needs write access to its site). With
-    /// <paramref name="siteId"/> (the order's site) that site's copies come first and copies elsewhere
-    /// carry their site's name; with <paramref name="onlySite"/> only that site's copies are offered.</summary>
+    /// <summary>The order editor's add search: copies to sell whose name, set code or set name contains every
+    /// word of <paramref name="q"/> (or whose collector number / UPC is one of them, or a scanned card label),
+    /// singles and sealed product alike, with the copies not already on an open order or held at the kiosk.
+    /// <paramref name="inStock"/> offers every copy in stock (listed ones carry their listing); otherwise only
+    /// listed copies (the default). <paramref name="game"/> is ignored when the store-wide "search all games"
+    /// sales setting is on. Only copies in sites the user can change are offered (adding one needs write
+    /// access to its site). With <paramref name="siteId"/> (the order's site) that site's copies come first
+    /// and copies elsewhere carry their site's name; with <paramref name="onlySite"/> only that site's copies
+    /// are offered.</summary>
     [HttpGet("sellable")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
     public ActionResult<IReadOnlyList<SellableListingDto>> Sellable(
         [FromQuery] string? q, [FromQuery] string? game, [FromQuery] int take = 20,
-        [FromQuery] int? siteId = null, [FromQuery] bool onlySite = false)
+        [FromQuery] int? siteId = null, [FromQuery] bool onlySite = false, [FromQuery] bool inStock = false)
     {
         var gameFilter = settings.OrderSearchAllGames ? null : LocationsController.ParseGame(game);
-        using var ctx = dbFactory.CreateDbContext();
         var writable = siteAccess.Current.WritableSiteIds;
         IReadOnlyCollection<int>? scope = writable;
         if (siteId is int only && onlySite)
             scope = writable is null || writable.Contains(only) ? [only] : [];
-        var query = ActiveListings(ctx, scope)
-            .Where(x => gameFilter == null || x.Product.Game == gameFilter);
-        foreach (var term in (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
-        {
-            var pattern = $"%{EscapeLike(term)}%";
-            query = query.Where(x => EF.Functions.Like(x.Product.Name, pattern, "\\")
-                || EF.Functions.Like(x.Product.SetCode ?? "", pattern, "\\")
-                || EF.Functions.Like(x.Product.SetName ?? "", pattern, "\\")
-                || x.Product.CollectorNumber == term);
-        }
+        if (scope is { Count: 0 })
+            return new List<SellableListingDto>();
 
-        var committed = ReservedCopies(ctx);
-        var rows = query.OrderBy(x => x.Product.Name).ThenBy(x => x.Product.SetCode).ToList();
-
-        // The site each copy is kept at (an unlocated copy counts as the Default site).
-        var locationIds = rows.Where(x => x.Lot.LocationId != null).Select(x => x.Lot.LocationId!.Value).Distinct().ToList();
-        var siteOfLocation = ctx.StorageContainers.AsNoTracking()
-            .Where(c => locationIds.Contains(c.Id))
-            .Select(c => new { c.Id, c.SiteId })
-            .ToDictionary(c => c.Id, c => c.SiteId);
-        int SiteOf(InventoryLot lot) =>
-            lot.LocationId is int id && siteOfLocation.TryGetValue(id, out var site) ? site : Site.DefaultSiteId;
+        var found = stock.Search(new SellableStockQuery(q, gameFilter, scope, siteId, ListedOnly: !inStock, take));
         var siteNames = SiteNames();
-
-        return rows
-            .Select(x => (Row: x, Site: SiteOf(x.Lot)))
-            .OrderBy(x => siteId is int preferred && x.Site != preferred ? 1 : 0)   // stable: name/set order kept
-            .Select(x => new SellableListingDto(
-                x.Row.Lot.Id, x.Row.Product.Name, x.Row.Product.SetName ?? "", x.Row.Product.SetCode ?? "", x.Row.Product.CollectorNumber,
-                x.Row.Lot.Condition, x.Row.Product.Foil, x.Row.Listing.ListedPrice, x.Row.Listing.Status.ToString(),
-                Math.Min(x.Row.Lot.Quantity, x.Row.Listing.Quantity) - committed.GetValueOrDefault(x.Row.Lot.Id))
+        return found.Select(x => new SellableListingDto(
+                x.LotId, x.Name, x.SetName, x.SetCode, x.CollectorNumber, x.Condition, x.IsFoil,
+                x.Listing?.ListedPrice ?? x.Price, x.Listing?.Status.ToString() ?? "", x.Available)
             {
-                SiteId = x.Site,
+                SiteId = x.SiteId,
                 // Named only when it differs from the order's site, so a one-site store never sees it.
-                SiteName = siteId is int preferred && x.Site != preferred ? siteNames.GetValueOrDefault(x.Site) : null,
+                SiteName = siteId is int preferred && x.SiteId != preferred ? siteNames.GetValueOrDefault(x.SiteId) : null,
+                Category = x.Category.ToString(),
+                IsListed = x.Listing is not null,
+                Channel = x.Listing?.Channel.ToString(),
+                Price = x.Price,
+                MarketPrice = x.MarketPrice,
             })
-            .Where(s => s.Available > 0)
-            .Take(Math.Clamp(take, 1, 100))
             .ToList();
     }
-
-    private sealed class ListedLot
-    {
-        public required Listing Listing { get; init; }
-        public required InventoryLot Lot { get; init; }
-        public required Product Product { get; init; }
-    }
-
-    /// <summary>Listed/Picked listings joined to their lot and product, limited to copies in
-    /// <paramref name="siteIds"/> (null = every site).</summary>
-    private static IQueryable<ListedLot> ActiveListings(OmniCardDbContext ctx, IReadOnlyCollection<int>? siteIds) =>
-        from listing in ctx.Listings.AsNoTracking()
-        where listing.Status == ListingStatus.Listed || listing.Status == ListingStatus.Picked
-        join lot in LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds) on listing.LotId equals lot.Id
-        join product in ctx.Products.AsNoTracking() on lot.ProductId equals product.Id
-        select new ListedLot { Listing = listing, Lot = lot, Product = product };
-
-    /// <summary>Copies per lot already on an open (Created/Packed) order — they leave inventory when that
-    /// order ships, so they can't be sold again.</summary>
-    private static Dictionary<int, int> CommittedCopies(OmniCardDbContext ctx) =>
-        (from line in ctx.OrderLines.AsNoTracking()
-         join order in ctx.Orders.AsNoTracking() on line.OrderId equals order.Id
-         where line.LotId != null && (order.Status == OrderStatus.Created || order.Status == OrderStatus.Packed)
-         group line by line.LotId!.Value into g
-         select new { LotId = g.Key, Quantity = g.Sum(l => l.Quantity) })
-        .ToDictionary(x => x.LotId, x => x.Quantity);
-
-    /// <summary>Copies per lot that can't go on another order: those on open orders plus those a customer
-    /// holds at the kiosk.</summary>
-    private Dictionary<int, int> ReservedCopies(OmniCardDbContext ctx)
-    {
-        var reserved = CommittedCopies(ctx);
-        if (kiosk is not null)
-            foreach (var (lotId, qty) in kiosk.HeldCopies(ctx))
-                reserved[lotId] = reserved.GetValueOrDefault(lotId) + qty;
-        return reserved;
-    }
-
-    private static string EscapeLike(string term) =>
-        term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_").Replace("[", "\\[");
 
     [HttpDelete("lines/{lineId:int}")]
     [RequirePermission(Permissions.SalesOrdersEdit)]
     [RequireSiteAccess(SiteAccessLevel.Write, OrderLine = "lineId")]
     public IActionResult RemoveLine(int lineId)
     {
-        orders.RemoveLine(lineId);
+        try
+        {
+            orders.RemoveLine(lineId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { error = ex.Message });
+        }
         return NoContent();
     }
 
     private static OrderLineDto ToLineDto(OrderLine l) => new(
         l.Id, l.LotId, l.NameSnapshot, l.SetSnapshot, l.ConditionSnapshot, l.IsFoilSnapshot,
-        l.Quantity, l.UnitSalePrice);
+        l.Quantity, l.UnitSalePrice)
+    {
+        StockOut = l.StockRecordedAt is not null,
+    };
 }

@@ -168,7 +168,39 @@ Find in catalog button) and needs re-shooting on HelpDemo.
   shows the price source and age.
 - Tests: guesser, refresh mapping (fixture JSON), linking, price precedence. Help: `inventory.md`.
 
-#### 1b. Sellable stock: one availability rule for singles and sealed
+#### 1b. Sellable stock: one availability rule for singles and sealed (built 2026-12-13, same branch)
+
+**Built:** `StockAvailability` (Collection/Sales) is the one rule: `OpenLines` (open-order lines whose stock
+hasn't gone out) → `CommittedCopies`, plus `ExternallyListedCopies`; the kiosk, `LocationBulkService` and
+`ListingService.GetActiveListings` use it. `SellableStockService` (Web/Services/Sales) adds kiosk holds
+(`ReservedCopies`), `Available(lotId)` and `Search` (name/set code/set name words, collector number, UPC 8+
+digits by key, a card label's `…/card/{id}` link; singles + sealed; listed-only or every copy in stock;
+preferred site first in SQL; suggested price = listed price, else sealed `SellPrice`, else market).
+`OrdersController.Sellable` takes `inStock`; `AddLine` takes `Quantity`, sells any free copy (listed or not;
+409 past what's free) and refuses a shipped/cancelled order. **Re-ship fix is per line, not per order:**
+`OrderLine.StockRecordedAt` (migration `AddOrderLineStockRecorded`, both providers, backfilled for lines of
+Shipped/Completed orders and lines with a Sell movement). Entering Shipped sells only unrecorded lines; a
+recorded line reserves nothing, can't be removed (409) and blocks deleting its order; `EditCompletedOrder`'s
+added lines are recorded. `ListingService.MarkSold` now shrinks a listing to the copies left (unlisted copies
+sell first) and marks it Sold only when the lot is empty. `ListForSaleSplitting` accepts sealed lots and won't
+list copies on open orders; `POST /api/listings/ebay` refuses sealed. The Listings grid adds sealed listings
+(`SealedListedCards`, matched in memory with `CollectionCardMatcher`; `ListingRowDto.Category`; rarity
+column shows the category, foil blank). Inventory lots carry their listing (`InventoryLotDto.Listing*`) and a
+**List for sale** button (`ListForSaleDialog` `sealed` hides eBay). SPA order editor: **Listed only / In
+stock** toggle, **Qty** per result, listed channel chip, disabled delete on `stockOut` lines. Help: `sales.md`
+(add search, ship-once, move back), `inventory.md` ▸ Sell sealed product. Tests: `OrdersSellableTests`,
+`OrderServiceTests` (re-ship, multi-unit listing shrink), `ListingServiceTests` (MarkSold, sealed split,
+open-order guard), `ListingsSearchTests` (sealed rows); fast suite 3409/3409.
+
+**Verified live** (Personal, scratch folder): migration applied to an existing SQLite store; in-stock search
+by name, UPC and label link; add 2 units (409 for 5 of 4 free); list 3 on TCGplayer (split); ship → lot −2;
+back to Created → line not removable, order not deletable, its units not reserved; add a listed unit, ship
+again → only that unit sold, listing 3 → 2. Not clicked through in a browser.
+
+**Not done / later:** kiosk still singles-only (sealed storefront is Phase 3); plain lot-id barcodes (the
+label's Code 128 `cardId`) aren't searched, only the QR link; bulk `ListForSale` (whole lots) doesn't check
+open orders.
+
 
 - **`SellableStockService`** (Web): search in-stock copies by name / set code / set name / collector
   number / UPC / label code, for singles **and** sealed, scoped to writable sites. Availability = lot qty

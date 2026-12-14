@@ -873,12 +873,20 @@ export const api = {
     request<ShipScanResultDto>('/api/orders/ship-scan', { method: 'POST', body: JSON.stringify({ code, ship }) }),
   orderShip: (id: number) => request<OrderDto>(`/api/orders/${id}/ship`, { method: 'POST' }),
   /** Listed-for-sale cards (with copies free) matching `q` — the order editor's add-card search. */
-  orderSellable: (opts: { q: string; game?: string; take?: number; siteId?: number; onlySite?: boolean }) =>
+  orderSellable: (opts: {
+    q: string;
+    game?: string;
+    take?: number;
+    siteId?: number;
+    onlySite?: boolean;
+    /** Every copy in stock (listed ones included), not only listed copies. */
+    inStock?: boolean;
+  }) =>
     request<SellableListingDto[]>(`/api/orders/sellable${qs(opts)}`),
-  orderAddLine: (id: number, lotId: number, unitSalePrice: number) =>
+  orderAddLine: (id: number, lotId: number, unitSalePrice: number, quantity = 1) =>
     request<OrderLineDto>(`/api/orders/${id}/lines`, {
       method: 'POST',
-      body: JSON.stringify({ lotId, unitSalePrice }),
+      body: JSON.stringify({ lotId, unitSalePrice, quantity }),
     }),
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),

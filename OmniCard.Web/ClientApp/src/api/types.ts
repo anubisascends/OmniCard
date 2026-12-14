@@ -829,7 +829,8 @@ export interface OrderImportPreviewDto {
   warnings: string[];
 }
 
-/** A listed-for-sale card the order editor can add; `available` = copies not on an open order. */
+/** A copy (single or sealed) the order editor can add; `available` = copies not on an open order or held
+ *  at the kiosk. `listedPrice`/`status` are the listing's (unlisted: the suggested price and ''). */
 export interface SellableListingDto {
   lotId: number;
   name: string;
@@ -844,6 +845,14 @@ export interface SellableListingDto {
   siteId: number;
   /** Set only when the copy is kept at a site other than the order's. */
   siteName?: string | null;
+  /** 'Single', or the sealed product's category; sealed rows have no condition or finish. */
+  category: string;
+  isListed: boolean;
+  /** The listing's channel when listed. */
+  channel?: string | null;
+  /** Suggested unit price: listed price, else a sealed product's shelf price, else market. */
+  price: number;
+  marketPrice?: number | null;
 }
 
 export interface ActiveListingDto {
@@ -888,6 +897,8 @@ export interface ListingRowDto {
   setCode: string;
   number: string;
   rarity: string;
+  /** 'Single', or the sealed product's category (sealed rows have no condition, language or finish). */
+  category: string;
   condition: string;
   language: string;
   isFoil: boolean;
@@ -1079,6 +1090,11 @@ export interface InventoryLotDto {
   siteName?: string | null;
   source?: string | null;
   acquisitionDate?: string | null;
+  /** The lot's active listing, if any. */
+  listingChannel?: string | null;
+  listingStatus?: string | null;
+  listedPrice?: number | null;
+  listedQuantity?: number | null;
 }
 
 /** An owned copy allocated to a decklist entry: which lot to pull, how many copies, and where it is. */
@@ -2078,6 +2094,8 @@ export interface OrderLineDto {
   isFoil: boolean;
   quantity: number;
   unitSalePrice: number;
+  /** The copies already left inventory (the order shipped before): the line can't be removed. */
+  stockOut?: boolean;
 }
 
 export interface OrderDetailDto {

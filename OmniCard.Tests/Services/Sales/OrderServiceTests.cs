@@ -227,6 +227,54 @@ public class OrderServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task SetStatus_ShippedAgainAfterMovingBack_TakesStockOutOnce()
+    {
+        var (customerId, lotId) = SeedCustomerAndLot(quantity: 5);
+        var svc = OrderSvc();
+        var order = svc.CreateOrder(customerId, SalesChannel.Manual, null);
+        var line = svc.AddLine(order.Id, lotId, 2m, quantity: 2);
+
+        await svc.SetStatusAsync(order.Id, OrderStatus.Shipped);
+        await svc.SetStatusAsync(order.Id, OrderStatus.Packed);      // moved back on the board
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            // Its copies are already out: they reserve nothing, and the line can't be taken off.
+            Assert.Empty(StockAvailability.CommittedCopies(ctx));
+        }
+        Assert.Throws<InvalidOperationException>(() => svc.RemoveLine(line.Id));
+        Assert.Throws<InvalidOperationException>(() => svc.DeleteOrder(order.Id));
+
+        // A line added while it was back is sold on the next ship; the first line isn't sold again.
+        var added = svc.AddLine(order.Id, lotId, 2m);
+        await svc.SetStatusAsync(order.Id, OrderStatus.Shipped);
+
+        using var check = new OmniCardDbContext(_opts);
+        Assert.Equal(2, check.Lots.Single(l => l.Id == lotId).Quantity);
+        var sells = check.Movements.Where(m => m.Type == MovementType.Sell).ToList();
+        Assert.Equal(new[] { line.Id, added.Id }, sells.Select(m => m.OrderLineId!.Value).Order());
+        Assert.All(check.OrderLines.ToList(), l => Assert.NotNull(l.StockRecordedAt));
+    }
+
+    [Fact]
+    public async Task SetStatus_Shipped_MultiUnitLine_ShrinksTheListing()
+    {
+        var (customerId, lotId) = SeedCustomerAndLot(quantity: 6);
+        new ListingService(new Factory(_opts), new StubSettings()).ListForSale([lotId], SalesChannel.Manual, 100m, 6);
+        var svc = OrderSvc();
+        var order = svc.CreateOrder(customerId, SalesChannel.Manual, null);
+        svc.AddLine(order.Id, lotId, 100m, quantity: 2);
+
+        await svc.SetStatusAsync(order.Id, OrderStatus.Shipped);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal(4, ctx.Lots.Single(l => l.Id == lotId).Quantity);
+        var listing = ctx.Listings.Single(l => l.LotId == lotId);
+        Assert.Equal(ListingStatus.Listed, listing.Status);
+        Assert.Equal(4, listing.Quantity);
+        Assert.Equal(2, ctx.Movements.Single(m => m.Type == MovementType.Sell).Quantity);
+    }
+
+    [Fact]
     public async Task SetStatus_Shipped_EndsActiveEbayListing_ForSoldLot()
     {
         var (customerId, lotId) = SeedCustomerAndLot();

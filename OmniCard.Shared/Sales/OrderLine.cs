@@ -16,6 +16,11 @@ public class OrderLine
     public int Quantity { get; set; } = 1;
     public decimal UnitSalePrice { get; set; }
 
+    /// <summary>When this line's copies left inventory (its Sell movement was written), else null. Set once:
+    /// moving a shipped order back and shipping it again never takes the copies out twice, and a line whose
+    /// stock is out no longer reserves copies, can't be removed and keeps its order from being deleted.</summary>
+    public DateTime? StockRecordedAt { get; set; }
+
     /// <summary>Identifies lines that represent the same distinct item (for grouping identical
     /// lines in the UI/receipt) — not persisted.</summary>
     [NotMapped]

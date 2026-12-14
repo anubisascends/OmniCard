@@ -1249,6 +1249,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("SetSnapshot")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("StockRecordedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("UnitSalePrice")
                         .HasColumnType("decimal(18,2)");
 
