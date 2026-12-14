@@ -208,6 +208,9 @@ public class OrderService(
         if (lines.Any(l => l.StockRecordedAt is not null))
             throw new InvalidOperationException(
                 "Can't delete this order: it was shipped before, so its sale is recorded and inventory removed.");
+        // Deleting would take the payments with it (and the store credit or gift card money they spent).
+        if (ctx.OrderPayments.Any(p => p.OrderId == orderId))
+            throw new InvalidOperationException("Can't delete this order: it has payments. Take them off first.");
         ctx.OrderLines.RemoveRange(lines);
         ctx.Orders.Remove(order);
         ctx.SaveChanges();

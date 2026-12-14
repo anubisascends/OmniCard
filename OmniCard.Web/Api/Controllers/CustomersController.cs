@@ -48,7 +48,7 @@ public sealed class CustomersController(
         var entries = storeCredit.Entries(id);
         return new StoreCreditDto(entries.Sum(e => e.Amount), entries
             .Select(e => new StoreCreditEntryDto(e.Id, e.Amount,
-                DateTime.SpecifyKind(e.CreatedAt, DateTimeKind.Utc), e.CreatedByName, e.Reason, e.IntakeId))
+                DateTime.SpecifyKind(e.CreatedAt, DateTimeKind.Utc), e.CreatedByName, e.Reason, e.IntakeId, e.OrderId))
             .ToList());
     }
 

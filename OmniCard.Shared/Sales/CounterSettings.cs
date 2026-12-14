@@ -37,6 +37,9 @@ public sealed class CounterSettings
 
     /// <summary>The customer a counter sale is made to when the cashier names nobody (made on first use).</summary>
     public int? WalkInCustomerId { get; set; }
+    /// <summary>When the walk-in customer was made: with the id, it tells that customer apart from another one that
+    /// got the same id (a settings file kept across a database swap).</summary>
+    public DateTime? WalkInCustomerCreatedAt { get; set; }
 
     /// <summary>The percentage of market an unlisted single in <paramref name="condition"/> sells at.</summary>
     public decimal ConditionPercent(string? condition) =>

@@ -227,9 +227,24 @@ To correct a mistake, drag the order back to **Created** or **Packed**, make you
 > [!NOTE]
 > Moving a shipped order back doesn't return its cards to your collection, and its shipped lines can't be removed.
 
+### Record payments
+
+On OmniCard Server, a **Manual** order's details have a **Payments** section. It lists each payment and shows what's **Still to pay**, or **Paid in full**.
+
+1. Pick how the customer paid in **Paid with**: **Cash**, **Card**, **Store credit**, **Gift card** or **Other**.
+2. Type the **Amount**. Leave it empty to record everything that's still to pay.
+3. For a card or other payment you can add a note, such as the last four digits. For a gift card, type or scan its number.
+4. Click **Add payment**.
+
+A payment can't be more than what's still to pay. **Store credit** comes off the customer's balance and needs enough of it. **Gift card** comes off the card's balance. Split a payment by adding several.
+
+While the order is in **Created** or **Packed**, click the trash button on a payment to take it off. Store credit or gift card money goes back where it came from. Payments for a shipped or completed order stay. Marketplace orders (TCGplayer, eBay) are paid on the marketplace, and [counter sales](help:counter) take their payments when they're rung up, so neither has this section.
+
+Payments print on the receipt, with a **Balance due** line while the order isn't fully paid.
+
 ### Delete an order
 
-While an order is in **Created** or **Packed**, open it and click **Delete order**, then confirm. Shipped and completed orders can't be deleted, and neither can an order that was shipped before and moved back. Move them to **Cancelled** instead if they didn't go through.
+While an order is in **Created** or **Packed**, open it and click **Delete order**, then confirm. Shipped and completed orders can't be deleted, and neither can an order that was shipped before and moved back, or one that has payments (take them off first). Move them to **Cancelled** instead if they didn't go through.
 
 ## Print a receipt
 
@@ -291,7 +306,7 @@ The **Customers** tab lists everyone you sell to, with their **Name**, **Email**
 - **Edit a customer**: click the pencil button on their row.
 - **Delete a customer**: click the trash button and confirm. A customer who still has store credit can't be deleted.
 - **Tax exempt**: tick **Tax exempt** when editing a customer who pays no tax (a reseller, for example). Their [counter sales](help:counter) charge no tax.
-- **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Credit is added when you buy their cards for trade at [intake](help:intake); with the **Adjust store credit** permission you can also add or take off credit, with a reason.
+- **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Click a sale in the **Reason** column to open its order. Credit is added when you buy their cards for trade at [intake](help:intake), and spent at the [counter](help:counter) or on an order's payments; with the **Adjust store credit** permission you can also add or take off credit, with a reason.
 
 Customers are also created automatically when you import orders from a CSV file.
 

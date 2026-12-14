@@ -97,6 +97,7 @@ public class ReceiptService(
                 Reference = p.Reference,
             }).ToList(),
             Change = change,
+            BalanceDue = payments.Count > 0 ? Math.Max(0m, order.GrandTotal(lines) - payments.Sum(p => p.Amount)) : 0m,
             CashierName = order.CashierName,
 
             WidthMm = receipt.WidthMm,

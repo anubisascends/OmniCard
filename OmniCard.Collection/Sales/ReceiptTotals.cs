@@ -24,6 +24,8 @@ public static class ReceiptTotals
                 Money(payment.Amount), false);
         if (doc.Change != 0m)
             yield return ("Change", Money(doc.Change), false);
+        if (doc.BalanceDue > 0m)
+            yield return ("Balance due", Money(doc.BalanceDue), true);
     }
 
     private static string Money(decimal value) => "$" + value.ToString("N2", CultureInfo.InvariantCulture);

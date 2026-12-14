@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -205,6 +206,27 @@ export function CounterPage() {
       setFocusKey((k) => k + 1);
     });
   };
+
+  // `/counter?customer=12` (Intake ▸ Start a sale): a new sale for that customer, parking any sale in progress.
+  const [params, setParams] = useSearchParams();
+  const startFor = Number(params.get('customer'));
+  const started = useRef<number | null>(null);
+  useEffect(() => {
+    if (!Number.isInteger(startFor) || startFor <= 0 || site === undefined || !canWriteSite) return;
+    if (started.current === startFor) return;
+    started.current = startFor;
+    leaveCart();
+    setDone(null);
+    change.mutate(async () => {
+      const created = await api.counterCartCreate(site);
+      setCartId(created.id);
+      return api.counterCustomer(created.id, startFor);
+    });
+    const next = new URLSearchParams(params);
+    next.delete('customer');
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startFor, site, canWriteSite]);
 
   const onPaid = (result: CounterCompleteResultDto) => {
     setPayOpen(false);

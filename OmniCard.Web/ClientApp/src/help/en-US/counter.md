@@ -48,7 +48,7 @@ Below the lines, **Discount on the whole sale** takes a percentage or an amount 
 
 ### The customer
 
-Leave the customer on **Walk-in** for a quick sale, or pick one from the list. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their store credit. A customer marked **Tax exempt** pays no tax.
+Leave the customer on **Walk-in** for a quick sale, or pick one from the list. After buying a customer's cards at [intake](help:intake#buy-the-cards), **Start a sale** opens the counter with that customer already on a new sale. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their store credit. A customer marked **Tax exempt** pays no tax.
 
 ### Park a sale
 

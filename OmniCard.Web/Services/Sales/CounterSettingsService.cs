@@ -1,4 +1,6 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using OmniCard.Data;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Settings;
 
@@ -55,6 +57,32 @@ public sealed class CounterSettingsService
             return settings;
         }
     }
+
+    public const string WalkInName = "Walk-in";
+
+    /// <summary>The walk-in customer's id, when the stored one is still that customer; else null. A settings file
+    /// kept across a database swap can name someone else, who must never be treated as the walk-in.</summary>
+    public int? WalkInCustomerId(OmniCardDbContext ctx)
+    {
+        var settings = Get();
+        if (settings.WalkInCustomerId is not int id) return null;
+        var customer = ctx.Customers.AsNoTracking().Where(c => c.Id == id)
+            .Select(c => new { c.Name, c.CreatedAt }).FirstOrDefault();
+        if (customer is null) return null;
+        if (settings.WalkInCustomerCreatedAt is DateTime createdAt)
+            return Math.Abs((customer.CreatedAt - createdAt).TotalSeconds) < 1 ? id : null;
+        // Saved before the creation time was kept: trust it only while it's still the walk-in, and remember it.
+        if (customer.Name != WalkInName) return null;
+        Update(s => s.WalkInCustomerCreatedAt = customer.CreatedAt);
+        return id;
+    }
+
+    /// <summary>Remembers <paramref name="customer"/> as the walk-in customer.</summary>
+    public void SetWalkIn(Customer customer) => Update(s =>
+    {
+        s.WalkInCustomerId = customer.Id;
+        s.WalkInCustomerCreatedAt = customer.CreatedAt;
+    });
 
     /// <summary>A deleted site's tax settings go to <paramref name="toSiteId"/>, unless it has its own.</summary>
     public void MoveSiteTax(int fromSiteId, int toSiteId) => Update(s =>

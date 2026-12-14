@@ -37,6 +37,9 @@ import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import { api } from '../../api/client';
 import type { OrderDetailDto, SellableListingDto } from '../../api/types';
 import { useSite } from '../../context/SiteContext';
+import { useEdition } from '../../context/useEdition';
+import { usePermissions } from '../../context/usePermissions';
+import { OrderPaymentsSection } from './OrderPaymentsSection';
 import { useGame } from '../../context/GameContext';
 import { useFormatters } from '../../i18n/format';
 
@@ -291,6 +294,8 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
   const fmt = useFormatters();
   const qc = useQueryClient();
   const { sites, multiSite } = useSite();
+  const { isPersonal } = useEdition();
+  const { can } = usePermissions();
   const open = orderId != null;
   const detail = useQuery({
     queryKey: ['order', orderId],
@@ -530,6 +535,20 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
             )}
             {removeLine.error && <Alert severity="error">{(removeLine.error as Error).message}</Alert>}
             {editable && <AddLineSearch orderId={orderId!} siteId={detail.data.order.siteId} onAdded={invalidate} />}
+
+            {/* Manual orders record how they were paid (store credit and gift cards spend from their balance). */}
+            {!isPersonal && detail.data.order.channel === 'Manual' && status !== 'Cancelled' && (
+              <>
+                <Divider />
+                <OrderPaymentsSection
+                  orderId={orderId!}
+                  detail={detail.data}
+                  editable={status === 'Created' || status === 'Packed'}
+                  canEdit={can('sales.orders.edit')}
+                  onChanged={invalidate}
+                />
+              </>
+            )}
 
             <Divider />
             <Stack direction="row" justifyContent="space-between" alignItems="center">

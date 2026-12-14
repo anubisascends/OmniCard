@@ -2829,6 +2829,8 @@ export interface IntakeAcceptResultDto {
   tradePaid: number;
   customerCreditBalance?: number | null;
   buyList?: BuyListCommitResultDto | null;
+  /** The seller (null = an anonymous cash buy). */
+  customerId?: number | null;
 }
 
 export interface IntakeSummaryDto {
@@ -2895,6 +2897,8 @@ export interface StoreCreditEntryDto {
   createdByName: string;
   reason: string;
   intakeId?: number | null;
+  /** The sale (or order payment) the entry was spent on or given back from. */
+  orderId?: number | null;
 }
 
 export interface StoreCreditDto {

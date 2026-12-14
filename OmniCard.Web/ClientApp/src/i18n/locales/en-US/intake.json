@@ -80,7 +80,8 @@
       "done": "Bought {{count}} card for {{cash}} cash and {{trade}} store credit.",
       "done_other": "Bought {{count}} cards for {{cash}} cash and {{trade}} store credit.",
       "newBalance": "{{name}} now has {{amount}} in store credit.",
-      "viewHistory": "View in history"
+      "viewHistory": "View in history",
+      "startSale": "Start a sale"
     },
     "historyPage": {
       "title": "Intake history",

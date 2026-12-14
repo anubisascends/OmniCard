@@ -347,7 +347,10 @@ public sealed class IntakeService(
         logger.LogInformation("Intake {IntakeId} by {User}: {Cards} card(s), cash {Cash}, trade {Trade}",
             record.Id, userName, totals.CardCount, totals.CashPaid, totals.TradePaid);
         return new IntakeAcceptResultDto(record.Id, totals.CardCount, totals.CashPaid, totals.TradePaid, balance,
-            BuyListSummary(parts, targets, setAside));
+            BuyListSummary(parts, targets, setAside))
+        {
+            CustomerId = record.CustomerId,
+        };
     }
 
     private static IEnumerable<BoughtPart> SplitForBuyList(PricedLine line)

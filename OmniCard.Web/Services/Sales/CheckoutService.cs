@@ -66,7 +66,7 @@ public sealed class CheckoutService(
         PurgeAbandoned();
         using var ctx = dbFactory.CreateDbContext();
         var counter = settings.Get();
-        var walkIn = counter.WalkInCustomerId;
+        var walkIn = settings.WalkInCustomerId(ctx);
         var carts = OpenCarts(ctx).Where(o => o.SiteId == siteId).OrderByDescending(o => o.CreatedAt).ToList();
         var ids = carts.Select(o => o.Id).ToList();
         var lines = ctx.OrderLines.AsNoTracking().Where(l => ids.Contains(l.OrderId)).ToList().ToLookup(l => l.OrderId);
@@ -408,7 +408,7 @@ public sealed class CheckoutService(
         if (change > cash)
             throw new CheckoutException(400, "Only cash can be more than the total (the rest is given back as change).");
 
-        var walkIn = counter.WalkInCustomerId;
+        var walkIn = settings.WalkInCustomerId(ctx);
         var credit = payments.Where(p => p.Tender == PaymentTender.StoreCredit).Sum(p => p.Amount);
         decimal? balance = null;
         if (credit > 0 || order.CustomerId != walkIn)
@@ -567,13 +567,12 @@ public sealed class CheckoutService(
     /// <summary>The shared walk-in customer (made the first time it's needed).</summary>
     private int WalkInCustomerId(OmniCardDbContext ctx)
     {
-        var id = settings.Get().WalkInCustomerId;
-        if (id is int existing && ctx.Customers.Any(c => c.Id == existing))
+        if (settings.WalkInCustomerId(ctx) is int existing)
             return existing;
-        var walkIn = new Customer { Name = "Walk-in", Notes = "Counter sales to customers who weren't named.", CreatedAt = Now };
+        var walkIn = new Customer { Name = CounterSettingsService.WalkInName, Notes = "Counter sales to customers who weren't named.", CreatedAt = Now };
         ctx.Customers.Add(walkIn);
         ctx.SaveChanges();
-        settings.Update(s => s.WalkInCustomerId = walkIn.Id);
+        settings.SetWalkIn(walkIn);
         return walkIn.Id;
     }
 
@@ -609,7 +608,7 @@ public sealed class CheckoutService(
         var counter = settings.Get();
         var open = IsOpenCart(order);
         var customer = ctx.Customers.AsNoTracking().FirstOrDefault(c => c.Id == order.CustomerId);
-        var walkIn = order.CustomerId == counter.WalkInCustomerId;
+        var walkIn = order.CustomerId == settings.WalkInCustomerId(ctx);
 
         // An open cart is priced with today's tax settings; a completed sale shows what it was sold at.
         var taxRule = open

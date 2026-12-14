@@ -3112,7 +3112,11 @@ public sealed record IntakeAcceptRequest
 
 public sealed record IntakeAcceptResultDto(
     int IntakeId, int CardCount, decimal CashPaid, decimal TradePaid, decimal? CustomerCreditBalance,
-    BuyListCommitResultDto? BuyList = null);
+    BuyListCommitResultDto? BuyList = null)
+{
+    /// <summary>The seller (null = an anonymous cash buy), so the counter can start a sale for them.</summary>
+    public int? CustomerId { get; init; }
+}
 
 public sealed record IntakeSummaryDto
 {
@@ -3178,7 +3182,7 @@ public sealed record IntakePageDto(IReadOnlyList<IntakeSummaryDto> Items, int To
 // ---------------------------------------------------------------------------------------------------
 
 public sealed record StoreCreditEntryDto(
-    int Id, decimal Amount, DateTime CreatedAt, string CreatedByName, string Reason, int? IntakeId);
+    int Id, decimal Amount, DateTime CreatedAt, string CreatedByName, string Reason, int? IntakeId, int? OrderId = null);
 
 public sealed record StoreCreditDto(decimal Balance, IReadOnlyList<StoreCreditEntryDto> Entries);
 

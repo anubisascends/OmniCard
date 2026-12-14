@@ -1,4 +1,5 @@
 import type {
+  OrderPaymentDto,
   CounterCartDto,
   CounterCartUpdateRequest,
   CounterCompleteResultDto,
@@ -899,6 +900,11 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ lotId, unitSalePrice, quantity }),
     }),
+  /** Records a payment on a manual order (Server only). */
+  orderPaymentAdd: (orderId: number, body: CounterPaymentRequest) =>
+    request<OrderPaymentDto>(`/api/orders/${orderId}/payments`, { method: 'POST', body: JSON.stringify(body) }),
+  orderPaymentRemove: (orderId: number, paymentId: number) =>
+    request<void>(`/api/orders/${orderId}/payments/${paymentId}`, { method: 'DELETE' }),
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 

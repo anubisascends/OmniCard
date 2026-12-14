@@ -291,6 +291,17 @@ phone was not checked.
 
 #### 1d. Store credit everywhere
 
+**Status (2026-12-14): built, uncommitted.** Manual orders (kiosk orders included) record payments on the
+order panel (`OrderPaymentService`, `/api/orders/{id}/payments`, Server-only): any tender incl. store credit
+and gift cards, never more than is due, removable while Created/Packed (credit / gift card money goes
+back), and an order with payments can't be deleted; receipts print **Balance due**. The credit history links
+sale entries to their order (`StoreCreditEntryDto.OrderId`, opens the order panel). Intake's success
+message has **Start a sale** (`/counter?customer=<id>`; `IntakeAcceptResultDto.CustomerId`). Also fixed: a
+stale walk-in id (settings kept across a database swap) made a real customer "walk-in"; the id is now
+checked with the customer's creation time (`CounterSettings.WalkInCustomerCreatedAt`). Tests:
+`OrderPaymentServiceTests` (5) + a checkout walk-in test; verified live headless (credit + cash split,
+delete refused, history link, Start a sale).
+
 - Store credit as a tender on counter sales (1c) **and** on manual orders (order panel ▸ payments).
 - Customer credit history shows sale entries with a link to the order.
 - Intake **Buy** can end with **Start a sale** (the trade-in-at-register flow in Phase 3 builds on it).

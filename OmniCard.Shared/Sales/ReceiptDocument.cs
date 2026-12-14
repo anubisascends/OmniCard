@@ -42,6 +42,8 @@ public class ReceiptDocument
     public bool PricesIncludeTax { get; set; }
     public IReadOnlyList<ReceiptPayment> Payments { get; set; } = [];
     public decimal Change { get; set; }
+    /// <summary>What's still owed on an order that has been part paid (0 = nothing, or no payments yet).</summary>
+    public decimal BalanceDue { get; set; }
     public string? CashierName { get; set; }
 
     // Layout

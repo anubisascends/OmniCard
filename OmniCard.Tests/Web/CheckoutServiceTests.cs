@@ -79,6 +79,30 @@ public class CheckoutServiceTests : IDisposable
     }
 
     [Fact]
+    public void AStaleWalkInId_NeverMakesARealCustomerTheWalkIn()
+    {
+        int real;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Customers.Add(new Customer { Name = "Riley" });
+            ctx.SaveChanges();
+            real = ctx.Customers.Single().Id;
+        }
+        // Settings kept from another database, naming this customer as the walk-in.
+        _settings.Update(s => { s.WalkInCustomerId = real; s.WalkInCustomerCreatedAt = new DateTime(2020, 1, 1); });
+
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        Assert.True(cart.WalkIn);
+        Assert.NotEqual(real, cart.CustomerId);
+        Assert.False(_checkout.SetCustomer(cart.Id, real).WalkIn);
+
+        // Settings saved before the creation time was kept still find a customer named Walk-in, and keep it.
+        _settings.Update(s => s.WalkInCustomerCreatedAt = null);
+        Assert.Equal(cart.CustomerId, _checkout.Create(Site.DefaultSiteId, Clerk).CustomerId);
+        Assert.NotNull(_settings.Get().WalkInCustomerCreatedAt);
+    }
+
+    [Fact]
     public void AddingTheSameLotAgain_JoinsItsLine()
     {
         var box = SeedSealed("Play Booster Box", quantity: 3, shelfPrice: 100m);

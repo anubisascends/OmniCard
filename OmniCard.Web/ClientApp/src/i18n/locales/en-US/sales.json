@@ -185,7 +185,19 @@
       "tax": "Tax",
       "total": "Total",
       "includedTax": "Incl. {{label}}",
-      "tenderedChange": "({{tendered}} handed over, {{change}} change)"
+      "tenderedChange": "({{tendered}} handed over, {{change}} change)",
+      "payments": {
+        "title": "Payments",
+        "none": "No payments recorded yet.",
+        "tender": "Paid with",
+        "add": "Add payment",
+        "remove": "Take this payment off",
+        "removeConfirm": "Take this payment off the order? Store credit or gift card money goes back to where it came from.",
+        "due": "Still to pay",
+        "over": "Paid over the total",
+        "paidInFull": "Paid in full",
+        "creditHint": "Store credit comes off the customer's balance."
+      }
     },
     "listForSale": {
       "title": "List for sale",

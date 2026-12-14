@@ -29,8 +29,48 @@ public sealed class OrdersController(
     IReceiptPdfExporter receiptPdf,
     IDbContextFactory<OmniCardDbContext> dbFactory,
     RequestSiteAccess siteAccess,
-    SellableStockService stock) : ApiControllerBase
+    SellableStockService stock,
+    OrderPaymentService? payments = null) : ApiControllerBase
 {
+    private OrderPaymentService Payments => payments ?? throw new InvalidOperationException("Order payments aren't registered.");
+
+    /// <summary>Records a payment on a manual order (cash, card, store credit, gift card or other).</summary>
+    [HttpPost("{id:int}/payments")]
+    [ServerEditionOnly]
+    [RequirePermission(Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
+    public ActionResult<OrderPaymentDto> AddPayment(int id, [FromBody] CounterPaymentRequest request)
+    {
+        try
+        {
+            var p = Payments.Add(id, request.Tender, request.Amount, request.Reference,
+                AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "");
+            return new OrderPaymentDto(p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName);
+        }
+        catch (CheckoutException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
+
+    /// <summary>Takes a payment off a manual order that hasn't shipped (store credit / gift card money goes back).</summary>
+    [HttpDelete("{id:int}/payments/{paymentId:int}")]
+    [ServerEditionOnly]
+    [RequirePermission(Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
+    public IActionResult RemovePayment(int id, int paymentId)
+    {
+        try
+        {
+            Payments.Remove(id, paymentId, AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "");
+            return NoContent();
+        }
+        catch (CheckoutException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
+
     /// <summary>Downloadable PDF receipt for an order.</summary>
     [HttpGet("{id:int}/receipt.pdf")]
     [RequirePermission(Permissions.SalesOrdersView)]
