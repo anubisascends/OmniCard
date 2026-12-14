@@ -1,4 +1,7 @@
 import type {
+  PriceHistoryDto,
+  PriceMoverDto,
+  PriceMoversParams,
   OrderPaymentDto,
   OrderReturnDto,
   ReturnPreviewDto,
@@ -914,6 +917,11 @@ export const api = {
   orderVoid: (orderId: number, reason: string | null) =>
     request<OrderReturnDto>(`/api/orders/${orderId}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
   orderReturnReceiptUrl: (orderId: number, returnId: number) => `/api/orders/${orderId}/returns/${returnId}/receipt.html`,
+
+  // Price history (Phase 2c)
+  priceHistory: (p: { productId?: number; game?: string; cardId?: string; foil?: boolean }) =>
+    request<PriceHistoryDto>(`/api/prices/history${qs(p)}`),
+  priceMovers: (p: PriceMoversParams) => request<PriceMoverDto[]>(`/api/prices/movers${qs({ ...p })}`),
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 

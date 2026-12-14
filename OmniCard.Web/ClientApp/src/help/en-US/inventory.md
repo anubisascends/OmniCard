@@ -136,7 +136,7 @@ At the top of a product's details panel:
 
 ### Keep market prices current
 
-A product linked to the sealed catalog gets TCGplayer's market price every time the catalog's **Sealed products** update runs. Its details panel says when the price was last updated.
+A product linked to the sealed catalog gets TCGplayer's market price every time the catalog's **Sealed products** update runs. Its details panel says when the price was last updated and shows its **Price history**: the market and low prices recorded at each update that changed them while you held units of it.
 
 The market price of a product that isn't linked is a value you enter. To keep the **Market** total meaningful, link the product, or open **Edit product** and update the price now and then.
 

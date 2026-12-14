@@ -349,9 +349,120 @@ return one single to stock, and the dashboard's realized profit, store credit an
 
 ### Phase 2: running the business
 
-Detailed design happens at the start of the phase; scope and the shape of each piece:
+Deliverable: the store prices its stock by rules instead of by hand, sees how prices and sales move, closes
+the register each day, receives distributor orders against purchase orders, controls what staff can do at
+the counter, and keeps TCGplayer in step without retyping.
 
-#### 2a. TCGplayer inventory + order sync (CSV)
+**Order of work (decided 2026-12-14):** 2c → 2b → 2d → 2e → 2f, then 2a. Price history comes first because the
+repricer's movers and guards read it; reports and shifts next because Phase 1 now produces the data; 2a last
+because it is blocked on the store's own Seller Portal files (formats change and must be pinned by
+fixtures, never guessed). Each step is a mergeable PR on its own branch.
+
+**Phase 2 decisions (proposed 2026-12-14; I made these, the user can overturn them):**
+- Price history is keyed by **price identity**, not by store product: singles by game + catalog card id +
+  foil (what `GetCurrentPrices` prices; foil types share their finish's price), sealed by TCGplayer product
+  id. So history survives a product row going away and two products of one printing share one series.
+- History is **written only on change** (plus the first sighting), one row per item per day at most, and
+  only for items the store holds (a lot with copies) at the time; it is never back-filled.
+- Pricing rules write **listing prices and `Product.SellPrice`**, never catalog prices; a hand price is kept
+  by `PriceLocked`. Automatic repricing is off by default.
+- Register shifts are **optional per site** (a counter without an open shift still sells; the setting can
+  require one).
+- Staff PIN switching is a convenience on the counter only; it never replaces sign-in elsewhere.
+
+#### 2c. Price history (first)
+
+**Status (2026-12-14): built (uncommitted).** As designed below, with these details: the writer also runs after
+`bulk` jobs (a download brings prices); the movers list is a dialog behind **Price movers** on the Collection page
+(not a separate page); the widget's columns are name, set, foil, was, now, change, copies, listed at. Migration
+`AddPriceHistory` (both providers). Tests: `PriceHistoryServiceTests` (3), movers sanitize test; verified on SQL
+Server with seeded rows on HelpDemo (movers, both history kinds, widget, site scope), rows removed afterwards. Not
+yet seen with a real price refresh writing rows (the demo shares the real catalogs).
+
+- **Model:** `PriceSnapshot` in the store (`OmniCardDbContext`): `Id`, `Kind` (`Single` | `Sealed`), `Game`,
+  `ItemId` (catalog card id, or the TCGplayer product id as text for sealed; ≤ 100), `Foil` (false for sealed),
+  `Date` (UTC day), `Market`, `Low` (both decimal?). Unique `(Kind, Game, ItemId, Foil, Date)`; index
+  `(Kind, Game, ItemId, Foil)` for series reads. No user ids, no location ids. Collection reset keeps it
+  (market data, not collection data); transfer copies it like any store table.
+- **Writer:** `PriceHistoryService.Record(game)` runs after each `prices` job and `RecordSealed(game)` after
+  each `sealed` job (`CatalogRefreshService`; the schedule runs through the same jobs). It collects the
+  held items (lots with quantity > 0, not traded; singles via `GetCurrentPrices` + `ILowPriceSource`,
+  sealed from the sealed catalog's market/low), compares each with its latest row and writes today's row only
+  when market or low moved (updating today's row if there already is one). Batches keep SQL parameter lists
+  small. Settings ▸ Catalog data shows nothing new: it just happens.
+- **Reads:** `GET /api/prices/history?game=&cardId=&foil=` and `?productId=` (resolves the product's identity)
+  → points (date, market, low), plus the current price as the last point. `GET /api/prices/movers?game=&days=
+  &minPercent=&minPrice=&direction=&siteId=` → held items whose market moved at least `minPercent` since the
+  price on or before `days` ago: name, set, number, foil, old → new, change %, copies held, copies listed and
+  the listed price (a listing well under the new market stands out). Site-scoped like the collection
+  (`ScopeTo`), needs `collection.view`.
+- **SPA:** a **Price history** chart (MUI X line chart, steps; market + low) in the card details drawer and the
+  sealed product drawer; a **Price movers** dashboard widget (type `movers`: days, min %, direction, game;
+  follows the top-bar site like other widgets) and the same list behind a **Price movers** button on the
+  Collection page toolbar. Help: `collection.md` (history + movers), `dashboard.md` (widget).
+- **Tests:** writer (first sighting, unchanged = no row, same-day update, only held items, sealed via catalog),
+  movers math (window edge, direction, min price), site scope.
+
+#### 2b. Pricing rules + repricer
+
+- **Model:** `PricingRule` (store): `Id`, `Game`, `SiteId?` (null = every site), `Position`, `Name`, `Query`
+  (search language; new query context `pricingRule` with a strict validator like tag rules, except that
+  `tag:` and `price:` are allowed: stores price tagged stock and price bands), `Applies` (`Singles` | `Sealed`), `Base` (`Market` | `Low` | `HigherOfMarketAndLow` |
+  `LowerOfMarketAndLow`), `Percent`, `Floor?`, `Ceiling?`, `Rounding` (`None` | `Cents99` | `Cents49And99` |
+  `Quarter` | `WholeDollar`), `ConditionPercents` (JSON; null = the counter's), `FoilPercent?`,
+  `Enabled`. First matching enabled rule wins, ordered by `Position`; site rules before global ones.
+- **Engine:** `PriceRuleEngine` (`OmniCard.Collection/Sales`, pure): base → × % → × condition/foil → clamp →
+  round; returns the price and the rule that set it (explainable). Rule matching reuses
+  `CollectionCardMatcher` on the in-memory rows (like the Listings grid), so `price:` and `tag:` work.
+- **Where it applies:** (1) **Reprice** dialog on Sales ▸ Listings and Inventory: preview old → new per active
+  listing / sealed product, filters (channel, game, change ≥ x%, only up / only down), select, Apply
+  (load-then-patch, one save, 409 on concurrency). (2) The counter's shelf price for unlisted singles
+  (`SellableStockService`) uses the rules before falling back to market × condition. (3) **Automatic
+  reprice** (per site, off by default) after each scheduled price refresh, capped by a max change per run
+  (e.g. 20%) and skipping `PriceLocked` listings; results in the job message and a `RepriceRun` log.
+- `Listing.PriceLocked` (set when a user types a price, clearable), `Product.SellPriceLocked`. Permission
+  `sales.pricing` (rules + reprice; both editions, since Personal sellers list and reprice too).
+- **eBay:** applying a new price to an eBay listing goes through the existing revise path; TCGplayer prices
+  leave through 2a's export.
+- Tests: engine table (base/percent/round/clamp/condition), first-match order, preview vs apply, lock,
+  max-change guard. Help: `sales.md` ▸ Pricing rules, Settings topic.
+
+#### 2d. Reports + end of day
+
+- **Reports page** (`/reports`, permission `reports.view`): one query service over orders + lines + payments +
+  returns + movements: sales by day/week/month × channel / tender / site / game / category, tax collected,
+  discounts, returns/refunds, margin from `UnitCostSnapshot` (fallback as in `GetRealized`), inventory value
+  and **aging** (copies unlisted for N days by acquisition date), sealed stock levels. Every table exports CSV;
+  a **daily journal** CSV (one row per sale/refund/payout) for the accountant.
+- **Register shifts:** `RegisterShift` per site (opened by/at, opening float, closed by/at, counted cash,
+  expected cash = float + cash sales − cash refunds − change − payouts ± cash drawer adjustments, over/short,
+  notes) + `CashMovement` (payout / drop / float add, reason, user). Counter: open shift / close shift with a
+  count, cash sales stamped with the shift. **Z report** (HTML + PDF like receipts). `CounterSettings`:
+  require an open shift per site (off by default). User-id columns → `TransferColumns.UserIds`.
+- Tests: totals vs hand-built sales, returns netting, shift expected-cash math, Z report rows.
+
+#### 2e. Receiving sealed stock
+
+- `Supplier` (name, contact, account no., notes), `PurchaseOrder` (site, supplier, status Draft / Ordered /
+  Partly received / Received / Cancelled, expected date, shipping, fees, notes), `PurchaseOrderLine`
+  (product, qty ordered, qty received, unit cost). **Receive** screen: scan a UPC (or pick) → increments the
+  matching line → lot at the PO's receiving location with landed cost (shipping + fees spread by line value),
+  Acquire movement, tag rules; partial receipts; over-receipt asks. Reorder point per product + site,
+  **Low stock** list + dashboard widget, **Reorder** → draft PO per supplier (last supplier of the product).
+- **Pre-orders:** a pre-order `Order` (customer, product, qty, deposit = `OrderPayment`), allocated from the
+  PO receipt in booking order (reserving copies like an open order), picked up through the counter (the
+  deposit counts as paid). Help: `inventory.md` ▸ Purchase orders.
+
+#### 2f. Staff controls
+
+- Counter **PIN switch** (`User.PinHash`, PBKDF2 like passwords; Account ▸ PIN): the counter locks to the
+  cashier who typed the PIN; idle lock after N minutes; full sign-in stays for everything else.
+- `AuditEvent` (who, when, kind, order/customer/card ids, before/after JSON, reason): price override,
+  discount over a threshold, void, refund, store-credit and gift-card adjust, register over/short, reprice
+  run. Settings ▸ **Audit log** viewer with filters + CSV. Optional **manager approval** (PIN of a user with
+  the permission) for voids, overrides and discounts over the threshold.
+
+#### 2a. TCGplayer inventory + order sync (CSV) (last; blocked on the store's files)
 
 - **Needs from the store first:** a current Seller Portal pricing/inventory export, a pull sheet and a
   packing-slip export (formats change; pin them with fixture files in tests).
@@ -366,48 +477,6 @@ Detailed design happens at the start of the phase; scope and the shape of each p
   pocket-level locations. Extends `OrderCsvImportService` / templates.
 - **Oversell guard:** copies listed on TCGplayer are excluded from counter/kiosk availability unless the
   user sells them anyway (then flagged for the next delta).
-
-#### 2b. Pricing rules + repricer
-
-- `PricingRule` per game (+ optional site): scope = search query (`pricingRule` query context, strict
-  validator like tag rules), base (market / low / higher of the two), % of base, floor, ceiling,
-  rounding ladder (.49/.99, nearest quarter), condition multipliers, foil handling; sealed rules on
-  `Product.SellPrice`. First matching rule wins (ordered).
-- **Reprice preview:** old → new per listing/product, filters, apply selected. `Listing.PriceLocked`
-  keeps a hand price. Optional automatic reprice after each scheduled price refresh with a max-change
-  guard. Counter shelf price uses the rules.
-
-#### 2c. Price history
-
-- In the **store** (catalog refreshes rewrite rows): `PriceSnapshot` (game, card id, finish, date,
-  market, low) only for printings the store owns or lists + linked sealed products, written when the
-  price moved, so size tracks inventory not the catalog. Charts on card details / product drawer;
-  **movers** list + dashboard widget (± X% over N days) feeding the repricer.
-
-#### 2d. Reports + end of day
-
-- Reports page: sales by day/week/month × channel / tender / site / game / category, tax collected,
-  discounts, returns, margin (from `UnitCostSnapshot`), inventory value and **aging** (unlisted copies
-  by acquisition date), sealed stock levels. CSV export of a daily journal for the accountant.
-- **Register shifts:** `RegisterShift` per site (opened by, float, cash sales/refunds/payouts,
-  expected vs counted, over/short, closed by); Z-report PDF.
-
-#### 2e. Receiving sealed stock
-
-- `Supplier`, `PurchaseOrder` (site, supplier, status, expected date, shipping/fees), `PurchaseOrderLine`
-  (product, qty ordered/received, unit cost). **Receive** screen: scan UPC → increments the line → lot at
-  the receiving location with landed cost (shipping/fees spread by line value). Partial receipts.
-- Reorder point per product + site, low-stock list and dashboard widget, "reorder" → draft PO.
-- **Pre-orders:** customer, product, qty, deposit (an `OrderPayment` on a pre-order `Order`), allocation
-  from the PO receipt in order of booking, pick-up via the counter.
-
-#### 2f. Staff controls
-
-- Counter **PIN switch** (`User.PinHash`; locks the counter to the cashier; full sign-in stays for
-  everything else).
-- `AuditEvent` log for money-sensitive actions: price override, discount over a threshold, void, refund,
-  store-credit adjust, register over/short. Settings ▸ Audit log viewer. Optional manager approval
-  (PIN of a user with the permission) for voids/overrides.
 
 ### Phase 3: pulling ahead
 

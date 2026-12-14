@@ -106,7 +106,7 @@ public sealed class DashboardController(
             if (clean is null)
                 return BadRequest(new { error = "Unknown widget type." });
 
-            if (clean.Type == "search" && !await permissions.HasPermissionAsync(userId, Permissions.CollectionView))
+            if (clean.Type is "search" or "movers" && !await permissions.HasPermissionAsync(userId, Permissions.CollectionView))
                 return Forbidden("You don't have permission to search the collection.");
             if (clean.Type == "sql" && !await CanWriteSql(userId)
                 && !layouts.DefaultSql().Contains(DashboardLayoutService.NormalizeSql(clean.Sql ?? "")))

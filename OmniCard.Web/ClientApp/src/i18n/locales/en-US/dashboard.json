@@ -61,7 +61,8 @@
       "breakdown": "Breakdown",
       "search": "Card search",
       "sql": "SQL query",
-      "note": "Note"
+      "note": "Note",
+      "movers": "Price movers"
     },
     "metrics": {
       "holdings": "Holdings",
@@ -147,7 +148,13 @@
         "number": "Number",
         "quantity": "Qty",
         "price": "Price",
-        "value": "Value"
+        "value": "Value",
+        "foil": "Foil",
+        "was": "Was",
+        "now": "Now",
+        "change": "Change",
+        "copies": "Copies",
+        "listedAt": "Listed at"
       }
     },
     "titles": {
@@ -158,7 +165,18 @@
       "searchCardsAll": "Top cards",
       "searchGroupsAll": "Cards by {{field}}",
       "sql": "SQL query",
-      "note": "Note"
+      "note": "Note",
+      "movers": "{{game}} price movers ({{days}} days)",
+      "moversAll": "Price movers ({{days}} days)",
+      "moversUp": "{{game}} prices going up ({{days}} days)",
+      "moversUpAll": "Prices going up ({{days}} days)",
+      "moversDown": "{{game}} prices going down ({{days}} days)",
+      "moversDownAll": "Prices going down ({{days}} days)"
+    },
+    "directions": {
+      "both": "Up or down",
+      "up": "Going up",
+      "down": "Going down"
     },
     "add": {
       "title": "Add a widget",
@@ -179,6 +197,7 @@
         "sql": { "name": "SQL query", "description": "Your own read-only SELECT over the database, shown as a number, table or chart." },
         "sqlOrders": { "name": "Orders per month", "description": "An example SQL widget: a line chart of orders by month." },
         "sqlAdded": { "name": "Cards added per month", "description": "An example SQL widget: a column chart of cards added by month." },
+        "movers": { "name": "Price movers", "description": "Cards and sealed products you hold whose market price moved most lately." },
         "note": { "name": "Note", "description": "Text for headings, reminders or links (Markdown)." }
       }
     },
@@ -199,6 +218,10 @@
       "sort": "Sort by",
       "limit": "Rows",
       "groupBy": "Group by",
+      "direction": "Moves",
+      "days": "Over the last (days)",
+      "minPercent": "Smallest move (%)",
+      "moversHint": "Compares the market price from before the window with the latest one, for what you hold. Prices are recorded after each catalog price update.",
       "database": "Database",
       "sql": "SQL",
       "sqlHint": "One read-only SELECT. Up to {{rows}} rows are returned; queries stop after {{seconds}} seconds.",

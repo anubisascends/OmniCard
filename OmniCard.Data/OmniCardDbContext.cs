@@ -9,6 +9,7 @@ using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Labels;
 using OmniCard.Shared.Lists;
 using OmniCard.Shared.Matching;
+using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
@@ -70,6 +71,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
     public DbSet<OrderReturn> OrderReturns => Set<OrderReturn>();
     public DbSet<OrderReturnLine> OrderReturnLines => Set<OrderReturnLine>();
+    public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
@@ -444,6 +446,19 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(p => p.OrderId);
             e.HasOne<Order>().WithMany().HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(p => p.ReturnId);
+        });
+
+        // Price history of held items (written by PriceHistoryService when a price moves): one row per item per day.
+        modelBuilder.Entity<PriceSnapshot>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).ValueGeneratedOnAdd();
+            e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(p => p.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(p => p.ItemId).IsRequired().HasMaxLength(PriceSnapshot.MaxItemIdLength);
+            e.Property(p => p.Market).HasPrecision(18, 2);
+            e.Property(p => p.Low).HasPrecision(18, 2);
+            e.HasIndex(p => new { p.Kind, p.Game, p.ItemId, p.Foil, p.Date }).IsUnique();
         });
 
         // Returns of shipped/completed orders: the lines that came back and the refund (as negative payments).

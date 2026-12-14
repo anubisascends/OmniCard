@@ -3248,6 +3248,10 @@ public sealed record DashboardWidgetDto
     public string? Sql { get; init; }
     public string? Database { get; init; }
     public string? Text { get; init; }
+    /// <summary>Price movers: the window in days, the smallest move in percent, and <c>both</c>/<c>up</c>/<c>down</c>.</summary>
+    public int? Days { get; init; }
+    public decimal? MinPercent { get; init; }
+    public string? Direction { get; init; }
 
     // --- display -------------------------------------------------------------------------------
     /// <summary><c>stat</c>, <c>table</c> or <c>chart</c>.</summary>
@@ -3558,3 +3562,19 @@ public sealed record OrderReturnLineDto(int OrderLineId, string Name, int Quanti
 public sealed record OrderReturnDto(
     int Id, DateTime CreatedAt, string CreatedByName, string? Reason, decimal RefundTotal, bool IsVoid,
     IReadOnlyList<OrderReturnLineDto> Lines, IReadOnlyList<OrderPaymentDto> Refunds);
+
+// ── Price history (2c) ──────────────────────────────────────────────────────────────────────────────
+
+/// <summary>One step of a price series (a price holds until the next point).</summary>
+public sealed record PricePointDto(DateOnly Date, decimal? Market, decimal? Low);
+
+/// <summary>An item's stored price history plus its catalog price now (null when the catalog has none). Kind is
+/// <c>Single</c> or <c>Sealed</c>; ItemId is the catalog card id or the TCGplayer product id.</summary>
+public sealed record PriceHistoryDto(
+    string Kind, string Game, string ItemId, bool Foil, IReadOnlyList<PricePointDto> Points, PricePointDto? Current);
+
+/// <summary>A held item whose market price moved over the window.</summary>
+public sealed record PriceMoverDto(
+    string Kind, string Game, string ItemId, bool Foil, int ProductId, string Name, string? SetCode, string? SetName,
+    string? CollectorNumber, string? ImageUri, decimal OldPrice, DateOnly OldDate, decimal NewPrice, DateOnly NewDate,
+    decimal ChangePercent, int Copies, int ListedCopies, decimal? ListedPrice);

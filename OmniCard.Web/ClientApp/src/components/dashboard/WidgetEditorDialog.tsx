@@ -48,6 +48,7 @@ import {
   GROUP_FIELDS,
   GROUP_SORTS,
   HOLDINGS_METRICS,
+  MOVER_DIRECTIONS,
   SITE_BREAKDOWNS,
   widgetSite,
   SALES_METRICS,
@@ -234,6 +235,8 @@ function SourceFields({
       );
     case 'search':
       return <SearchFields draft={draft} set={set} games={games} />;
+    case 'movers':
+      return <MoverFields draft={draft} set={set} games={games} />;
     case 'sql':
       return <SqlFields draft={draft} set={set} state={state} locked={sqlLocked} onRun={onRunSql} />;
     case 'note':
@@ -348,6 +351,75 @@ function SearchFields({ draft, set, games }: { draft: DashboardWidgetDto; set: S
           />
         </Stack>
       )}
+    </>
+  );
+}
+
+function MoverFields({ draft, set, games }: { draft: DashboardWidgetDto; set: Setter; games: GameDto[] }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <SelectField
+        label={t('dashboard.editor.game')}
+        value={draft.game ?? ''}
+        onChange={(e) => set({ game: e.target.value || null })}
+        helperText={t('dashboard.editor.gameHint')}
+        size="small"
+        fullWidth
+        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+      >
+        <MenuItem value="">{t('dashboard.editor.allGames')}</MenuItem>
+        {games.map((g) => (
+          <MenuItem key={g.id} value={g.id}>
+            {g.displayName}
+          </MenuItem>
+        ))}
+      </SelectField>
+      <SelectField
+        label={t('dashboard.editor.direction')}
+        value={draft.direction ?? 'both'}
+        onChange={(e) => set({ direction: e.target.value as DashboardWidgetDto['direction'] })}
+        size="small"
+        fullWidth
+      >
+        {MOVER_DIRECTIONS.map((d) => (
+          <MenuItem key={d} value={d}>
+            {t(`dashboard.directions.${d}`)}
+          </MenuItem>
+        ))}
+      </SelectField>
+      <Stack direction="row" spacing={2}>
+        <TextField
+          type="number"
+          label={t('dashboard.editor.days')}
+          value={draft.days ?? 7}
+          onChange={(e) => set({ days: Math.max(1, Math.min(365, Number(e.target.value) || 1)) })}
+          size="small"
+          sx={{ flex: 1 }}
+          slotProps={{ htmlInput: { min: 1, max: 365 } }}
+        />
+        <TextField
+          type="number"
+          label={t('dashboard.editor.minPercent')}
+          value={draft.minPercent ?? 10}
+          onChange={(e) => set({ minPercent: Math.max(0, Math.min(1000, Number(e.target.value) || 0)) })}
+          size="small"
+          sx={{ flex: 1 }}
+          slotProps={{ htmlInput: { min: 0, max: 1000 } }}
+        />
+        <TextField
+          type="number"
+          label={t('dashboard.editor.limit')}
+          value={draft.limit ?? 10}
+          onChange={(e) => set({ limit: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })}
+          size="small"
+          sx={{ width: 110 }}
+          slotProps={{ htmlInput: { min: 1, max: 100 } }}
+        />
+      </Stack>
+      <Typography variant="caption" color="text.secondary">
+        {t('dashboard.editor.moversHint')}
+      </Typography>
     </>
   );
 }

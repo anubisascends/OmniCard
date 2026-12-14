@@ -27,6 +27,7 @@ import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import SellIcon from '@mui/icons-material/Sell';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
+import ShowChartIcon from '@mui/icons-material/ShowChart';
 import { Snackbar } from '@mui/material';
 import { api } from '../../api/client';
 import { ENGLISH, LanguageSelect } from '../../lib/cardLanguages';
@@ -35,6 +36,7 @@ import { CardImage } from '../CardImage';
 import { TcgPlayerButton } from '../TcgPlayerLink';
 import { LocationPickerDialog } from './LocationPickerDialog';
 import { ListForSaleDialog } from './ListForSaleDialog';
+import { PriceHistoryChart } from '../prices/PriceHistoryChart';
 
 import { SelectField } from '../SelectField';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -65,6 +67,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
   const [lanePicked, setLanePicked] = useState(false);
   const [tags, setTags] = useState<string[]>([]);
   const [moveOpen, setMoveOpen] = useState(false);
+  const [priceOpen, setPriceOpen] = useState(false);
 
   const card = cardQuery.data;
   // A card in a site the user can only view is shown, but every change is disabled (the server
@@ -204,6 +207,21 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
               )}
             </Stack>
             <TcgPlayerButton card={{ ...card, isFoil }} sx={{ alignSelf: 'flex-start' }} />
+            {card.gameCardId && (
+              <>
+                <Button
+                  size="small"
+                  startIcon={<ShowChartIcon />}
+                  onClick={() => setPriceOpen((o) => !o)}
+                  sx={{ alignSelf: 'flex-start' }}
+                >
+                  {priceOpen ? t('collection.prices.hideHistory') : t('collection.prices.showHistory')}
+                </Button>
+                {priceOpen && (
+                  <PriceHistoryChart target={{ game: card.game, cardId: card.gameCardId, foil: isFoil }} height={180} />
+                )}
+              </>
+            )}
             <Divider />
 
             <SelectField

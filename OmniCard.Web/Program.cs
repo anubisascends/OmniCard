@@ -196,6 +196,7 @@ builder.Services.AddSingleton<IScanMatcher>(sp => sp.GetRequiredService<WebScanM
 builder.Services.AddSingleton<CardImageCacheService>();
 builder.Services.AddSingleton<ISealedCatalogService, OmniCard.CardMatching.Sealed.SealedCatalogService>();
 builder.Services.AddSingleton<SealedCatalogLinkService>();
+builder.Services.AddSingleton<OmniCard.Collection.Pricing.PriceHistoryService>();
 builder.Services.AddSingleton<IUpcLookupService, UpcLookupService>();
 builder.Services.AddSingleton<CatalogRefreshService>();
 builder.Services.AddSingleton<IDecklistService, DecklistService>();

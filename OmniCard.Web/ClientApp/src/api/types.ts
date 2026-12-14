@@ -618,7 +618,7 @@ export interface DashboardDto {
 
 // --- Dashboard widgets (mirror OmniCard.Api.Contracts DashboardLayoutDto & co.) ---
 
-export type DashboardWidgetType = 'metric' | 'breakdown' | 'search' | 'sql' | 'note';
+export type DashboardWidgetType = 'metric' | 'breakdown' | 'search' | 'sql' | 'note' | 'movers';
 export type DashboardDisplay = 'stat' | 'table' | 'chart';
 export type DashboardChart = 'bar' | 'horizontalBar' | 'line' | 'area' | 'pie';
 export type DashboardFormat = 'number' | 'money' | 'percent' | 'text' | 'date';
@@ -645,6 +645,10 @@ export interface DashboardWidgetDto {
   sql?: string | null;
   database?: string | null;
   text?: string | null;
+  /** Price movers: window in days, smallest move in percent, direction. */
+  days?: number | null;
+  minPercent?: number | null;
+  direction?: 'both' | 'up' | 'down' | null;
   display?: DashboardDisplay | null;
   chart?: DashboardChart | null;
   labelColumn?: string | null;
@@ -3067,4 +3071,54 @@ export interface TransferImportStatusDto {
   maxBytes: number;
   chunkSize: number;
   latest?: TransferImportDto | null;
+}
+
+// ── Price history (Phase 2c) ──
+
+/** One step of a price series: a price holds until the next point. */
+export interface PricePointDto {
+  date: string; // yyyy-MM-dd
+  market: number | null;
+  low: number | null;
+}
+
+export interface PriceHistoryDto {
+  kind: 'Single' | 'Sealed';
+  game: string;
+  itemId: string;
+  foil: boolean;
+  points: PricePointDto[];
+  current: PricePointDto | null;
+}
+
+/** A held item whose market price moved over the window. */
+export interface PriceMoverDto {
+  kind: 'Single' | 'Sealed';
+  game: string;
+  itemId: string;
+  foil: boolean;
+  productId: number;
+  name: string;
+  setCode: string | null;
+  setName: string | null;
+  collectorNumber: string | null;
+  imageUri: string | null;
+  oldPrice: number;
+  oldDate: string;
+  newPrice: number;
+  newDate: string;
+  changePercent: number;
+  copies: number;
+  listedCopies: number;
+  listedPrice: number | null;
+}
+
+export interface PriceMoversParams {
+  game?: string | null;
+  days?: number;
+  minPercent?: number;
+  minPrice?: number;
+  direction?: 'Both' | 'Up' | 'Down';
+  limit?: number;
+  siteId?: number | null;
 }

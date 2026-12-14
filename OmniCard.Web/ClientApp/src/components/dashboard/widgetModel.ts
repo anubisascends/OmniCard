@@ -47,6 +47,7 @@ export const GROUP_FIELDS = [
   'listingStatus',
 ] as const;
 export const DISPLAYS = ['stat', 'table', 'chart'] as const;
+export const MOVER_DIRECTIONS = ['both', 'up', 'down'] as const;
 export const CHARTS = ['bar', 'horizontalBar', 'line', 'area', 'pie'] as const;
 export const FORMATS: DashboardFormat[] = ['number', 'money', 'percent', 'text', 'date'];
 
@@ -89,6 +90,11 @@ export function defaultTitle(w: DashboardWidgetDto, t: TFunction, games: GameDto
         });
       return t(`dashboard.titles.searchSummary${all}`, { game });
     }
+    case 'movers': {
+      const game = games.find((g) => g.id === w.game)?.displayName;
+      const dir = w.direction === 'up' ? 'Up' : w.direction === 'down' ? 'Down' : '';
+      return t(`dashboard.titles.movers${dir}${game ? '' : 'All'}`, { game, days: w.days ?? 7 });
+    }
     case 'sql':
       return t('dashboard.titles.sql');
     case 'note':
@@ -100,7 +106,7 @@ export function defaultTitle(w: DashboardWidgetDto, t: TFunction, games: GameDto
 
 /** The settings that decide a widget's data (not how it's drawn): its query key. */
 export function dataKey(w: DashboardWidgetDto) {
-  return [w.type, w.metric, w.groupBy, w.game, w.query, w.output, w.sort, w.limit, w.sql, w.database];
+  return [w.type, w.metric, w.groupBy, w.game, w.query, w.output, w.sort, w.limit, w.sql, w.database, w.days, w.minPercent, w.direction];
 }
 
 export function newWidgetId(): string {
@@ -173,7 +179,7 @@ export function displaysFor(w: DashboardWidgetDto): readonly DashboardWidgetDto[
   if (w.type === 'note') return [];
   if (w.type === 'metric') return ['stat'];
   if (w.type === 'search' && w.output === 'summary') return ['stat', 'table'];
-  if (w.type === 'search' || w.type === 'breakdown') return ['table', 'chart'];
+  if (w.type === 'search' || w.type === 'breakdown' || w.type === 'movers') return ['table', 'chart'];
   return DISPLAYS;
 }
 
@@ -260,6 +266,12 @@ export const PRESETS: WidgetPreset[] = [
     section: 'sql',
     needs: 'sql',
     widget: { type: 'sql', database: 'main', sql: CARDS_ADDED_PER_MONTH, display: 'chart', chart: 'bar', w: 30, h: 10 },
+  },
+  {
+    key: 'movers',
+    section: 'search',
+    needs: 'search',
+    widget: { type: 'movers', days: 7, minPercent: 10, direction: 'both', limit: 10, display: 'table', w: 30, h: 12 },
   },
   { key: 'note', section: 'other', widget: { type: 'note', text: '## ', w: 30, h: 4 } },
 ];

@@ -49,6 +49,7 @@ import { useIsPhone } from '../lib/responsive';
 import type { TFunction } from 'i18next';
 
 import { SelectField } from '../components/SelectField';
+import { PriceHistoryChart } from '../components/prices/PriceHistoryChart';
 // Sealed categories (Single is managed in the Collection). Server identifiers — not translated.
 const CATEGORIES = ['Case', 'Box', 'Pack', 'Deck', 'Bundle', 'Other'];
 
@@ -601,6 +602,12 @@ function ProductDrawer({
             </Typography>
           </Box>
         </Stack>
+        {product.tcgplayerProductId != null && (
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="subtitle2">{t('collection.prices.title')}</Typography>
+            <PriceHistoryChart target={{ productId: product.id }} height={180} />
+          </Box>
+        )}
 
         <Divider sx={{ my: 2 }} />
 
