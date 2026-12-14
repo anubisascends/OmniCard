@@ -2303,7 +2303,14 @@ public sealed record ScannerProfileSaveRequest(
 /// false; the permissions leave out the features Personal doesn't offer).
 /// </summary>
 public sealed record AuthStatusDto(bool AuthRequired, bool Authenticated, string? Username = null, bool IsAdmin = false,
-    IReadOnlyList<string>? Permissions = null, string Edition = "Server");
+    IReadOnlyList<string>? Permissions = null, string Edition = "Server")
+{
+    /// <summary>Signed in with a PIN at a register: only the counter is reachable.</summary>
+    public bool PinSession { get; init; }
+
+    /// <summary>This browser's register, when it is one (it shows the PIN pad and locks when idle).</summary>
+    public RegisterInfoDto? Register { get; init; }
+}
 
 /// <summary>Password sign-in. <see cref="Username"/> accepts the username or the account's email.</summary>
 public sealed record LoginRequest
@@ -2341,7 +2348,11 @@ public sealed record CompleteSetupRequest
 /// by too many wrong tries and the admin must issue another.</summary>
 public sealed record UserDto(int Id, string Username, bool IsSystem, bool IsAdmin, DateTime CreatedAt,
     int? RoleId = null, IReadOnlyList<string>? Grant = null, IReadOnlyList<string>? Deny = null,
-    string? Email = null, bool SetupPending = false);
+    string? Email = null, bool SetupPending = false)
+{
+    /// <summary>The user has a counter PIN.</summary>
+    public bool HasPin { get; init; }
+}
 
 /// <summary>Create an account. There's no password: the admin picks a <see cref="SetupKey"/> (letters and
 /// digits) and gives it to the user, who enters it at their first sign-in to choose a password.</summary>
@@ -2382,7 +2393,11 @@ public sealed record PermissionGroupDto(string Key, string Label, IReadOnlyList<
 public sealed record PermissionItemDto(string Key, string Action, string Label);
 
 /// <summary>The signed-in user's own account details, for the Account page.</summary>
-public sealed record AccountDto(int Id, string Username, string? Email, bool IsAdmin, DateTime CreatedAt);
+public sealed record AccountDto(int Id, string Username, string? Email, bool IsAdmin, DateTime CreatedAt)
+{
+    /// <summary>The user has a counter PIN (Server only).</summary>
+    public bool HasPin { get; init; }
+}
 
 /// <summary>One remembered UI setting of the signed-in user (<c>PUT /api/account/preferences/{key}</c>).
 /// A blank <see cref="Value"/> forgets the setting.</summary>
@@ -3514,7 +3529,14 @@ public sealed record CounterSiteTaxDto(
     bool RequireShift = false);
 
 /// <summary>Administration ▸ Sales ▸ Counter: each site's tax and the shelf price of unlisted singles by condition.</summary>
-public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents);
+public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents)
+{
+    /// <summary>Minutes without input before a register locks back to the PIN pad (0 = never). Null on a write = unchanged.</summary>
+    public int? IdleLockMinutes { get; init; }
+
+    /// <summary>Discounts over this percentage of a sale need <c>sales.counter.largediscount</c> or a manager (null = no limit).</summary>
+    public decimal? DiscountLimitPercent { get; init; }
+}
 
 /// <summary>A payment on an order (for its panel and receipt). A refund is negative and names its return.</summary>
 public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, decimal? Tendered, string? Reference, DateTime CreatedAt, string CreatedByName)
@@ -3543,7 +3565,11 @@ public sealed record ReturnLinePreviewDto(
 /// <param name="CustomerCredit">The customer's store credit (null for the walk-in customer: no credit refunds).</param>
 public sealed record ReturnPreviewDto(
     int OrderId, IReadOnlyList<ReturnLinePreviewDto> Lines, decimal? MaxRefund, bool CanVoid, bool CanRefund,
-    decimal? CustomerCredit, IReadOnlyList<OrderPaymentDto> Payments);
+    decimal? CustomerCredit, IReadOnlyList<OrderPaymentDto> Payments)
+{
+    /// <summary>Money back (or a void) on this counter sale needs a manager's approval at this register.</summary>
+    public bool RefundNeedsApproval { get; init; }
+}
 
 public sealed record ReturnLineRequest
 {
@@ -3877,3 +3903,60 @@ public sealed record PreOrderAllocationDto(int OrderId, string CustomerName, int
 public sealed record PreOrderProductDto(
     int ProductId, string Name, string? SetCode, string Game, string? ImageUri, int SiteId, string SiteName,
     int PreOrders, int PreOrdered, int SetAside, int Waiting, int FreeOnHand, int OnOrder, DateTime? ExpectedAt, int Short);
+
+// ── Staff controls: registers, PINs, manager approval, audit log ──────────────────────────────────────
+
+/// <summary>This browser's register, when it is one (on <see cref="AuthStatusDto.Register"/>).</summary>
+public sealed record RegisterInfoDto(int Id, string Name, int SiteId, int IdleLockMinutes);
+
+/// <summary>Someone the PIN pad offers: a cashier to sign in, or a manager to approve.</summary>
+public sealed record PinPersonDto(int Id, string Name);
+
+/// <summary>The lock screen of a register: who can sign in with a PIN here.</summary>
+public sealed record RegisterLockDto(RegisterInfoDto Register, IReadOnlyList<PinPersonDto> Cashiers);
+
+public sealed record PinLoginRequest
+{
+    public int UserId { get; init; }
+    public string Pin { get; init; } = "";
+}
+
+public sealed record SetPinRequest
+{
+    public string CurrentPassword { get; init; } = "";
+    public string Pin { get; init; } = "";
+}
+
+/// <summary>A register as Administration ▸ Counter lists it.</summary>
+public sealed record RegisterDeviceDto(int Id, string Name, int SiteId, string? SiteName, DateTime CreatedAt, string? CreatedBy,
+    DateTime? LastSeenAt, DateTime? RevokedAt, bool ThisBrowser);
+
+public sealed record RegisterEnrollRequest
+{
+    public string? Name { get; init; }
+    public int? SiteId { get; init; }
+}
+
+public sealed record RegisterUpdateRequest
+{
+    public string? Name { get; init; }
+    public int? SiteId { get; init; }
+}
+
+public sealed record ApprovalRequest
+{
+    /// <summary>The permission the action needs (from the 403's <c>approval</c>).</summary>
+    public string Permission { get; init; } = "";
+    public int UserId { get; init; }
+    public string Pin { get; init; } = "";
+}
+
+/// <summary>A manager's approval: send <see cref="Token"/> in the <c>X-OmniCard-Approval</c> header with the action.</summary>
+public sealed record ApprovalDto(string Token, string ApprovedBy);
+
+/// <summary>One audit log line.</summary>
+public sealed record AuditEventDto(long Id, DateTime At, string Kind, int? UserId, string UserName, int? ApprovedByUserId,
+    string? ApprovedByName, int? SiteId, string? SiteName, int? OrderId, int? CustomerId, string? CustomerName, decimal? Amount,
+    string Summary, string? Reason, string? Details);
+
+public sealed record AuditPageDto(IReadOnlyList<AuditEventDto> Items, int Total, int Page, int PageSize);

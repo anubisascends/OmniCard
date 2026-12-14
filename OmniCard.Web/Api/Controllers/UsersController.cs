@@ -4,6 +4,8 @@ using OmniCard.Web.Services;
 using OmniCard.Shared.Settings;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
+using OmniCard.Web.Services.Staff;
+using OmniCard.Shared.Security;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -16,11 +18,15 @@ namespace OmniCard.Web.Api.Controllers;
 [ServerEditionOnly]
 [ApiAuth(RequireAdmin = true)]
 public sealed class UsersController(UserService users, PermissionService permissions,
-    SiteAccessService siteAccess, SiteService sites, SavedViewService savedViews) : ApiControllerBase
+    SiteAccessService siteAccess, SiteService sites, SavedViewService savedViews,
+    Microsoft.EntityFrameworkCore.IDbContextFactory<OmniCard.Data.OmniCardDbContext> dbFactory) : ApiControllerBase
 {
     private static UserDto ToDto(User u) =>
         new(u.Id, u.Username, u.IsSystem, u.IsAdmin, u.CreatedAt, u.RoleId, u.Overrides.Grant, u.Overrides.Deny,
-            u.Email, u.SetupKeyHash is not null || string.IsNullOrEmpty(u.PasswordHash));
+            u.Email, u.SetupKeyHash is not null || string.IsNullOrEmpty(u.PasswordHash))
+        {
+            HasPin = u.PinHash is not null,
+        };
 
     [HttpGet]
     public async Task<ActionResult<IReadOnlyList<UserDto>>> List()
@@ -73,6 +79,20 @@ public sealed class UsersController(UserService users, PermissionService permiss
         permissions.Invalidate(id);
         sites.RemovePrincipal(SitePrincipalType.User, id);
         savedViews.RemoveUser(id);
+        return NoContent();
+    }
+
+    /// <summary>Clears a user's counter PIN (forgotten, or seen by someone else); they set a new one on Account.</summary>
+    [HttpDelete("{id:int}/pin")]
+    public async Task<IActionResult> ClearPin(int id)
+    {
+        var user = await users.FindByIdAsync(id);
+        if (user is null || !await users.ClearPinAsync(id))
+            return NotFound(new { error = "User not found." });
+        if (user.PinHash is not null)
+            AuditLog.Write(dbFactory, AuditKinds.PinCleared,
+                new AuditActor(AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? ""),
+                $"{AppAuthGate.CurrentUsername(HttpContext)} cleared {user.Username}'s PIN.");
         return NoContent();
     }
 

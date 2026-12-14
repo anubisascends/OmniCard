@@ -6,6 +6,9 @@ using OmniCard.Data;
 using OmniCard.Shared.Sales;
 using OmniCard.Web.Services.Reports;
 
+using OmniCard.Web.Services.Staff;
+using OmniCard.Shared.Security;
+
 namespace OmniCard.Web.Services.Sales;
 
 /// <summary>
@@ -186,6 +189,10 @@ public sealed class RegisterShiftService(
                 CreatedByUserId = userId, CreatedByName = userName,
             };
             ctx.CashMovements.Add(movement);
+            AuditLog.Add(ctx, AuditKinds.CashMovement, AuditActor.Of(userId, userName),
+                $"{type} of {amount:0.00} on the register (shift #{shift.Id}).",
+                siteId: shift.SiteId, amount: movement.SignedAmount, reason: reason,
+                details: new { shiftId = shift.Id, type = type.ToString(), amount }, at: movement.CreatedAt);
             ctx.SaveChanges();
             return new CashMovementDto(movement.Id, movement.Type.ToString(), movement.Amount, movement.Reason, movement.CreatedAt, movement.CreatedByName);
         });
@@ -209,6 +216,13 @@ public sealed class RegisterShiftService(
             shift.ClosedByUserId = userId;
             shift.ClosedByName = userName;
             shift.Notes = notes;
+            var overShort = countedCash - shift.ExpectedCash.Value;
+            AuditLog.Add(ctx, AuditKinds.RegisterClose, AuditActor.Of(userId, userName),
+                overShort == 0m
+                    ? $"Register closed (shift #{shift.Id}): {countedCash:0.00} counted, as expected."
+                    : $"Register closed (shift #{shift.Id}): {countedCash:0.00} counted, {shift.ExpectedCash:0.00} expected, {(overShort > 0 ? "over" : "short")} {Math.Abs(overShort):0.00}.",
+                siteId: shift.SiteId, amount: overShort, reason: notes,
+                details: new { shiftId = shift.Id, expected = shift.ExpectedCash, counted = countedCash, overShort }, at: shift.ClosedAt);
             ctx.SaveChanges();
             return Report(ctx, shift, showExpected: true);
         });

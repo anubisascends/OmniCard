@@ -12,6 +12,7 @@ using OmniCard.Shared.Matching;
 using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Purchasing;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Security;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
 using OmniCard.Shared.Sites;
@@ -85,6 +86,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<RegisterDevice> RegisterDevices => Set<RegisterDevice>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
@@ -710,6 +713,9 @@ public class OmniCardDbContext : DbContext
             // Emails are optional but unique when set (SQL Server filters NULLs out of the unique index;
             // the service stores them lower-cased so SQLite's case-sensitive compare agrees).
             e.Property(u => u.Email).HasMaxLength(256);
+            e.Property(u => u.PinHash).HasMaxLength(256);
+            // Added to existing accounts by a migration: the database default keeps SQLite's schema equal to the model's.
+            e.Property(u => u.PinFailedAttempts).HasDefaultValue(0);
             e.HasIndex(u => u.Email).IsUnique();
             e.Property(u => u.Overrides)
                 .HasConversion(overridesConverter)
@@ -817,6 +823,33 @@ public class OmniCardDbContext : DbContext
             e.Property(d => d.CreatedBy).HasMaxLength(256);
             e.Property(d => d.SiteId).HasDefaultValue(Site.DefaultSiteId);
             e.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RegisterDevice>(e =>
+        {
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Id).ValueGeneratedOnAdd();
+            e.Property(d => d.Name).IsRequired().HasMaxLength(RegisterDevice.MaxNameLength);
+            e.Property(d => d.CreatedBy).HasMaxLength(256);
+            e.Property(d => d.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AuditEvent>(e =>
+        {
+            e.HasKey(a => a.Id);
+            e.Property(a => a.Id).ValueGeneratedOnAdd();
+            e.Property(a => a.Kind).IsRequired().HasMaxLength(40);
+            e.Property(a => a.UserName).HasMaxLength(256);
+            e.Property(a => a.ApprovedByName).HasMaxLength(256);
+            e.Property(a => a.Amount).HasPrecision(18, 2);
+            e.Property(a => a.Summary).HasMaxLength(AuditEvent.MaxSummaryLength);
+            e.Property(a => a.Reason).HasMaxLength(AuditEvent.MaxReasonLength);
+            // No foreign keys: the log outlives the users, orders and customers it names.
+            e.HasIndex(a => a.At);
+            e.HasIndex(a => new { a.Kind, a.At });
+            e.HasIndex(a => a.UserId);
+            e.HasIndex(a => a.OrderId);
         });
 
         modelBuilder.Entity<KioskSession>(e =>

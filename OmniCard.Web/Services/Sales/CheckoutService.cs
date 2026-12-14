@@ -7,17 +7,34 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Staff;
+using OmniCard.Shared.Security;
 
 namespace OmniCard.Web.Services.Sales;
 
 /// <summary>A counter request that can't be done; <see cref="StatusCode"/> is the HTTP answer.</summary>
-public sealed class CheckoutException(int statusCode, string message) : Exception(message)
+public sealed class CheckoutException(int statusCode, string message, string? approval = null) : Exception(message)
 {
     public int StatusCode { get; } = statusCode;
+
+    /// <summary>On a 403: the permission a manager could approve for this (see <c>StaffApprovalService</c>).</summary>
+    public string? Approval { get; } = approval;
+
+    /// <summary>The JSON body of the refusal.</summary>
+    public object Body => Approval is null ? new { error = Message } : new { error = Message, approval = Approval };
 }
 
-/// <summary>Who is at the register, and what they may change.</summary>
-public sealed record Cashier(int? UserId, string Name, bool CanDiscount, bool CanOverridePrice);
+/// <summary>Who is at the register, and what they may change. <see cref="Approval"/> is the manager's approval the
+/// request carried (its <c>Permission</c> is one of the rights above that the cashier has only thanks to it).</summary>
+public sealed record Cashier(int? UserId, string Name, bool CanDiscount, bool CanOverridePrice, bool CanGiveLargeDiscount = true,
+    StaffApproval? Approval = null)
+{
+    /// <summary>Who to write in the audit log, with the approver when <paramref name="permission"/> was approved.</summary>
+    public AuditActor Actor(string? permission = null) =>
+        AuditActor.Of(UserId, Name, permission is not null && Approval?.Permission == permission ? Approval : null);
+
+    public bool Approved(string permission) => Approval?.Permission == permission;
+}
 
 /// <summary>
 /// Sales ▸ Counter. A cart is a draft <see cref="Order"/> (<see cref="SalesChannel.Counter"/>, status Created, no
@@ -240,24 +257,42 @@ public sealed class CheckoutService(
                     throw new CheckoutException(400, "A price can't be negative.");
                 // A copy with no price yet (no listing, no market price) can be priced by anyone who sells.
                 if ((line.ShelfPrice ?? 0m) != 0m && !cashier.CanOverridePrice)
-                    throw new CheckoutException(403, "You can't change prices at the counter.");
+                    throw new CheckoutException(403, "You can't change prices at the counter.", Permissions.SalesCounterPrice);
+                var before = line.UnitSalePrice;
                 line.UnitSalePrice = CheckoutMath.Round(price);
                 line.PriceOverriddenByUserId = cashier.UserId;
+                if ((line.ShelfPrice ?? 0m) != 0m)
+                    AuditLog.Add(ctx, AuditKinds.PriceOverride, cashier.Actor(Permissions.SalesCounterPrice),
+                        $"{line.NameSnapshot}: {before:0.00} → {line.UnitSalePrice:0.00} (shelf {line.ShelfPrice:0.00}) on sale #{order.Id}.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: line.UnitSalePrice,
+                        details: new { lineId = line.Id, line.LotId, name = line.NameSnapshot, shelf = line.ShelfPrice, before, after = line.UnitSalePrice },
+                        at: Now);
             }
             if (change.Discount is decimal discount && discount != line.DiscountAmount)
             {
                 if (discount < 0)
                     throw new CheckoutException(400, "A discount can't be negative.");
                 if (!cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't give discounts at the counter.");
+                    throw new CheckoutException(403, "You can't give discounts at the counter.", Permissions.SalesCounterDiscount);
+                var before = line.DiscountAmount;
                 line.DiscountAmount = Math.Min(CheckoutMath.Round(discount), CheckoutMath.Round(line.Quantity * line.UnitSalePrice));
+                if (cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        $"{line.NameSnapshot}: discount {before:0.00} → {line.DiscountAmount:0.00} on sale #{order.Id}.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: line.DiscountAmount,
+                        details: new { lineId = line.Id, name = line.NameSnapshot, before, after = line.DiscountAmount }, at: Now);
             }
             if (change.Taxable is bool taxable && taxable != line.Taxable)
             {
                 // Taking the tax off a line is a discount by another name.
                 if (!taxable && !cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't change the tax at the counter.");
+                    throw new CheckoutException(403, "You can't change the tax at the counter.", Permissions.SalesCounterDiscount);
                 line.Taxable = taxable;
+                if (!taxable && cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        $"{line.NameSnapshot}: tax taken off on sale #{order.Id}.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId,
+                        details: new { lineId = line.Id, name = line.NameSnapshot, taxable }, at: Now);
             }
             // A line's discount never exceeds the line.
             line.DiscountAmount = Math.Min(line.DiscountAmount, CheckoutMath.Round(line.Quantity * line.UnitSalePrice));
@@ -312,21 +347,33 @@ public sealed class CheckoutService(
             if ((change.DiscountPercent is not null || change.DiscountAmount is not null) && discountChanged)
             {
                 if (!cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't give discounts at the counter.");
+                    throw new CheckoutException(403, "You can't give discounts at the counter.", Permissions.SalesCounterDiscount);
                 if (change.DiscountPercent is < 0 or > 100)
                     throw new CheckoutException(400, "A discount percentage is between 0 and 100.");
                 if (change.DiscountAmount is < 0)
                     throw new CheckoutException(400, "A discount can't be negative.");
                 order.CartDiscountPercent = change.DiscountPercent is decimal pct ? Math.Round(pct, 4) : null;
                 order.CartDiscountAmount = change.DiscountPercent is null ? CheckoutMath.Round(change.DiscountAmount ?? 0m) : 0m;
+                if (cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        order.CartDiscountPercent is decimal p
+                            ? $"Sale #{order.Id}: {p:0.##}% off the cart."
+                            : $"Sale #{order.Id}: {order.CartDiscountAmount:0.00} off the cart.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId,
+                        amount: order.CartDiscountPercent is null ? order.CartDiscountAmount : null,
+                        details: new { percent = order.CartDiscountPercent, amount = order.CartDiscountAmount }, at: Now);
             }
             if (change.TaxExempt is bool exempt && exempt != order.TaxExempt)
             {
                 // Taking the tax off is a discount by another name (picking a tax-exempt customer isn't);
                 // putting it back isn't.
                 if (exempt && !cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't change the tax at the counter.");
+                    throw new CheckoutException(403, "You can't change the tax at the counter.", Permissions.SalesCounterDiscount);
                 order.TaxExempt = exempt;
+                if (exempt && cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        $"Sale #{order.Id}: tax taken off the whole sale.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, details: new { taxExempt = true }, at: Now);
             }
             if (change.Note is string note)
             {
@@ -406,6 +453,21 @@ public sealed class CheckoutService(
         if (totals.Total != CheckoutMath.Round(expectedTotal))
             throw new CheckoutException(409, $"The total is now {totals.Total:0.00}. Check the cart and take payment again.");
 
+        // Discounts over the limit need the right (or a manager), and are written down.
+        var discountable = lines.Where(l => l.GiftCardId is null).Sum(l => CheckoutMath.Round(l.Quantity * l.UnitSalePrice));
+        if (OverLimit(totals.DiscountTotal, discountable, counter.DiscountLimitPercent) is decimal percent)
+        {
+            if (!cashier.CanGiveLargeDiscount)
+                throw new CheckoutException(403,
+                    $"The discounts are {percent:0.#}% of this sale, over the {counter.DiscountLimitPercent:0.#}% limit.",
+                    Permissions.SalesCounterLargeDiscount);
+            AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterLargeDiscount),
+                $"Sale #{order.Id}: {totals.DiscountTotal:0.00} off {discountable:0.00} ({percent:0.#}%, limit {counter.DiscountLimitPercent:0.#}%).",
+                siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: totals.DiscountTotal,
+                details: new { discountable, lineDiscounts = totals.LineDiscounts, cartDiscount = totals.CartDiscount, percent, limit = counter.DiscountLimitPercent },
+                at: Now);
+        }
+
         var walkIn = settings.WalkInCustomerId(ctx);
         var now = Now;
         order.Status = OrderStatus.Completed;
@@ -444,6 +506,15 @@ public sealed class CheckoutService(
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The discounts as a percentage of what could be discounted, when that is over <paramref name="limit"/>;
+    /// null when there is no limit or it isn't passed.</summary>
+    public static decimal? OverLimit(decimal discounts, decimal discountable, decimal? limit)
+    {
+        if (limit is not decimal max || discounts <= 0m || discountable <= 0m) return null;
+        var percent = Math.Round(discounts * 100m / discountable, 2);
+        return percent > max ? percent : null;
+    }
 
     /// <summary>Drops carts nobody finished within <see cref="AbandonedAfter"/>.</summary>
     public int PurgeAbandoned()

@@ -46,6 +46,10 @@ Each line in the sale has:
 
 Below the lines, **Discount on the whole sale** takes a percentage or an amount off everything (gift cards excepted), and **Charge no tax on this sale** takes the tax off. Both need the **Give discounts** permission. The totals at the bottom show what the receipt will show.
 
+If an administrator set a **Discount limit**, a sale whose discounts add up to more than that share of its price also needs the **Give discounts over the limit** permission.
+
+On a [register](#registers-and-pins), a cashier without one of these permissions can still do it with a manager's approval (see [Manager approval](#manager-approval)).
+
 ### The customer
 
 Leave the customer on **Walk-in** for a quick sale, or pick one from the list. After buying a customer's cards at [intake](help:intake#buy-the-cards), **Start a sale** opens the counter with that customer already on a new sale. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their store credit. A customer marked **Tax exempt** pays no tax.
@@ -95,7 +99,7 @@ Open the sale from the [Sales](help:sales) page's **Orders** board and click **R
 
 ### Void a sale
 
-A sale made today, with nothing returned yet, can be voided in one step: click **Void sale** and confirm. Every copy goes back into stock and every payment goes back the way it was paid: cash and card are refunded, store credit goes back to the customer, and gift card payments go back onto the card. A gift card the sale loaded is unloaded again, so a sale whose new gift card has already been spent can't be voided. A return receipt opens for printing.
+A sale made today, with nothing returned yet, can be voided in one step: click **Void sale** and confirm. On a register, a cashier without **Void sales and refund counter returns** is asked for a [manager's approval](#manager-approval). Every copy goes back into stock and every payment goes back the way it was paid: cash and card are refunded, store credit goes back to the customer, and gift card payments go back onto the card. A gift card the sale loaded is unloaded again, so a sale whose new gift card has already been spent can't be voided. A return receipt opens for printing.
 
 ### Take a return
 
@@ -108,6 +112,34 @@ A sale made today, with nothing returned yet, can be voided in one step: click *
 Copies that come back are part of your stock again at what they cost you. Your realized profit loses the refunded money, and the cost of copies that went back into stock. A copy that wasn't restocked still counts as sold at its cost.
 
 The order then lists its **Returns**: what came back, where it went, and how much was refunded and how. Click the receipt button on a return to print its receipt again. Gift cards can't be returned.
+
+## Registers and PINs
+
+A browser at the counter can be set up as a **register**. A register shows a lock screen where cashiers sign in by tapping their name and typing their PIN, so they can switch quickly between sales without typing passwords.
+
+### Set up a register
+
+1. On the browser at the counter, sign in as an administrator and open the Counter page.
+2. Click **Set up as register**, give it a **Register name** (for example *Front counter*) and click **Set up**.
+
+The register belongs to the site picked in the top bar. The header then shows **Register:** and its name; click it and choose **Stop using as register** to turn the browser back into an ordinary one. Administrators see every register, and can rename, move or remove one, on the **Administration** page, **Counter** tab (see [Set up the counter](#set-up-the-counter)).
+
+### Sign in with a PIN
+
+Each cashier sets their own PIN on their [Account](help:account#set-a-register-pin) page. Only people who can **Ring up sales** and have a PIN are listed on the lock screen.
+
+1. Tap your name.
+2. Type your PIN and tap **OK**.
+
+A PIN only opens the counter (with pre-orders and help). Click **Sign in with a password** on the lock screen to use the rest of OmniCard. After five wrong PINs in a row, the person is locked out for 15 minutes; an administrator can clear a forgotten PIN on the **Users** tab.
+
+Click **Lock** in the top bar when you step away. The register also locks itself after the minutes set in **Lock a register after** with nobody using it.
+
+### Manager approval
+
+On a register, a cashier who lacks the permission for something can ask a manager instead of being refused: changing a price, giving a discount or taking tax off, a discount over the limit, and voids and refunds. A **Manager approval** dialog opens: the manager taps their name and types their PIN, and the action goes ahead. The approval counts for that one action only.
+
+Only people with the permission and a PIN are listed. Every approval is recorded in the [audit log](help:administration#audit-log) with both names.
 
 ## The register
 
@@ -147,5 +179,7 @@ Administrators set the counter up on the **Administration** page, **Counter** ta
 - **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed (**Tax singles**, **Tax sealed**).
 - **Open register to sell**: in the same table, the sites whose counter sells only while the [register](#the-register) is open.
 - **Singles' shelf price by condition**: the percentage of the market price an unlisted single sells for, per condition.
+- **Registers and staff**: **Lock a register after** (minutes with nobody using it; 0 never locks) and the **Discount limit** (a percentage; bigger discounts need **Give discounts over the limit**; leave it empty for no limit).
+- **Registers**: every browser set up as a register, with its site, when it was set up and when it was last used. Change a name or site here, or click **Remove** to stop it being a register (whoever is using it is signed out).
 
-Roles get five permissions under **Sales · Counter**: **Ring up sales**, **Give discounts**, **Change prices**, **Void sales and refund counter returns** and **Open and close the register**. Without **Void sales and refund counter returns**, a user who can change orders can take copies back from a counter sale but can't give money back. See [Administration](help:administration#the-permissions).
+Roles get six permissions under **Sales · Counter**: **Ring up sales**, **Give discounts**, **Change prices**, **Void sales and refund counter returns**, **Open and close the register** and **Give discounts over the limit**. Without **Void sales and refund counter returns**, a user who can change orders can take copies back from a counter sale but can't give money back. See [Administration](help:administration#the-permissions).

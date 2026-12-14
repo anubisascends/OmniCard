@@ -16,6 +16,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// access to the site; the expected cash of an open shift is only shown to <see cref="Permissions.ReportsRead"/>.
 /// </summary>
 [ServerEditionOnly]
+[CounterSurface]
 [Route("api/counter/shifts")]
 public sealed class RegisterShiftsController(
     RegisterShiftService shifts,
@@ -128,7 +129,7 @@ public sealed class RegisterShiftsController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 }

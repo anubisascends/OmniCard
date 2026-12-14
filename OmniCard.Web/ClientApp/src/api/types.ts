@@ -712,6 +712,90 @@ export interface AuthStatusDto {
   permissions?: string[] | null;
   /** `Server` (SQL Server, many users) or `Personal` (one user on one PC, no sign-in). */
   edition?: 'Server' | 'Personal';
+  /** Signed in with a PIN at a register: only the counter is reachable. */
+  pinSession?: boolean;
+  /** This browser's register, when it is one (it shows the PIN pad and locks when idle). */
+  register?: RegisterInfoDto | null;
+}
+
+// --- Staff controls: registers, PINs, manager approval, audit log ---
+
+export interface RegisterInfoDto {
+  id: number;
+  name: string;
+  siteId: number;
+  /** Minutes without input before the register locks (0 = never). */
+  idleLockMinutes: number;
+}
+
+export interface PinPersonDto {
+  id: number;
+  name: string;
+}
+
+export interface RegisterLockDto {
+  register: RegisterInfoDto;
+  cashiers: PinPersonDto[];
+}
+
+export interface RegisterDeviceDto {
+  id: number;
+  name: string;
+  siteId: number;
+  siteName?: string | null;
+  createdAt: string;
+  createdBy?: string | null;
+  lastSeenAt?: string | null;
+  revokedAt?: string | null;
+  thisBrowser: boolean;
+}
+
+export interface ApprovalDto {
+  token: string;
+  approvedBy: string;
+}
+
+export interface AuditEventDto {
+  id: number;
+  at: string;
+  kind: string;
+  userId?: number | null;
+  userName: string;
+  approvedByUserId?: number | null;
+  approvedByName?: string | null;
+  siteId?: number | null;
+  siteName?: string | null;
+  orderId?: number | null;
+  customerId?: number | null;
+  customerName?: string | null;
+  amount?: number | null;
+  summary: string;
+  reason?: string | null;
+  details?: string | null;
+}
+
+export interface AuditPageDto {
+  items: AuditEventDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AuditFiltersDto {
+  kinds: string[];
+  people: PinPersonDto[];
+}
+
+export interface AuditQuery {
+  from?: string;
+  to?: string;
+  kind?: string;
+  userId?: number;
+  orderId?: number;
+  siteId?: number;
+  q?: string;
+  page?: number;
+  pageSize?: number;
 }
 
 export interface UserDto {
@@ -726,6 +810,8 @@ export interface UserDto {
   email?: string | null;
   /** True while the user still has to sign in with an admin-issued setup key and choose a password. */
   setupPending?: boolean;
+  /** The user has a counter PIN. */
+  hasPin?: boolean;
 }
 
 /** The signed-in user's own account details (Account page). */
@@ -735,6 +821,8 @@ export interface AccountDto {
   email?: string | null;
   isAdmin: boolean;
   createdAt: string;
+  /** The user has a counter PIN (Server only). */
+  hasPin?: boolean;
 }
 
 /** What the sign-in screen asks for after the username/email step. */
@@ -2165,6 +2253,8 @@ export interface ReturnPreviewDto {
   maxRefund?: number | null;
   canVoid: boolean;
   canRefund: boolean;
+  /** Money back (or a void) on this counter sale needs a manager's approval at this register. */
+  refundNeedsApproval?: boolean;
   /** The customer's store credit; null for the walk-in customer (no credit refunds). */
   customerCredit?: number | null;
   payments: OrderPaymentDto[];
@@ -2369,6 +2459,10 @@ export interface CounterSiteTaxDto {
 export interface CounterSettingsDto {
   sites: CounterSiteTaxDto[];
   conditionPricePercents: Record<string, number>;
+  /** Minutes without input before a register locks back to the PIN pad (0 = never). */
+  idleLockMinutes?: number | null;
+  /** Discounts over this percentage of a sale need the right or a manager (null = no limit). */
+  discountLimitPercent?: number | null;
 }
 
 // --- Saved views (Collection / Location pages) ---

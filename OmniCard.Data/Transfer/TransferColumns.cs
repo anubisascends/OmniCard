@@ -7,6 +7,7 @@ using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Purchasing;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
+using OmniCard.Shared.Security;
 using OmniCard.Shared.Settings;
 using OmniCard.Shared.Trades;
 using OmniCard.Shared.Views;
@@ -51,6 +52,8 @@ public static class TransferColumns
         new(typeof(CashMovement), nameof(CashMovement.CreatedByUserId)),
         new(typeof(PurchaseOrder), nameof(PurchaseOrder.CreatedByUserId)),
         new(typeof(PurchaseReceipt), nameof(PurchaseReceipt.ReceivedByUserId)),
+        new(typeof(AuditEvent), nameof(AuditEvent.UserId)),
+        new(typeof(AuditEvent), nameof(AuditEvent.ApprovedByUserId)),
     ];
 
     /// <summary>Columns that may hold a full path into the data folder (older rows; trade photos). A path

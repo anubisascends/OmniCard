@@ -48,6 +48,17 @@ public class User
     public PermissionOverrides Overrides { get; set; } = new();
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>PBKDF2 hash of the user's counter PIN (4–8 digits), or null when they have none. A PIN signs in
+    /// only on a register (an enrolled counter browser) and only to the counter; it also approves what a cashier
+    /// may not do alone.</summary>
+    public string? PinHash { get; set; }
+
+    /// <summary>Wrong PINs typed since the last right one; reaching the limit locks the PIN for a while.</summary>
+    public int PinFailedAttempts { get; set; }
+
+    /// <summary>Until when the PIN is refused after too many wrong tries (null = not locked).</summary>
+    public DateTime? PinLockedUntil { get; set; }
 }
 
 /// <summary>

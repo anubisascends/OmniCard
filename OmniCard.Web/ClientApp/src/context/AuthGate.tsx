@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -16,6 +16,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
 import type { SignInStepDto } from '../api/types';
+import { RegisterLockScreen } from '../components/staff/RegisterLockScreen';
 
 type Step = 'identify' | SignInStepDto['step'];
 
@@ -34,6 +35,13 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [setupKey, setSetupKey] = useState('');
   const [confirm, setConfirm] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
+  // On a register the PIN pad comes first; the password form is one tap away.
+  const [usePassword, setUsePassword] = useState(false);
+  const signedIn = !!statusQuery.data && (!statusQuery.data.authRequired || statusQuery.data.authenticated);
+  // Signing out (or the idle lock) brings a register back to its PIN pad.
+  useEffect(() => {
+    if (signedIn) setUsePassword(false);
+  }, [signedIn]);
 
   const identify = useMutation({
     mutationFn: () => api.signInStep(login.trim()),
@@ -72,6 +80,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const status = statusQuery.data;
   const authed = status ? !status.authRequired || status.authenticated : false;
   if (authed) return <>{children}</>;
+  if (status?.register && !usePassword) return <RegisterLockScreen onPassword={() => setUsePassword(true)} />;
 
   const mismatch = step === 'setupKey' && confirm.length > 0 && password !== confirm;
   const error = (step === 'identify' ? identify : step === 'setupKey' ? completeSetup : signIn).error;
@@ -211,6 +220,16 @@ export function AuthGate({ children }: { children: ReactNode }) {
           {step === 'locked' && (
             <Button variant="outlined" onClick={back}>
               {t('auth.backToSignIn')}
+            </Button>
+          )}
+          {status?.register && (
+            <Button
+              onClick={() => {
+                back();
+                setUsePassword(false);
+              }}
+            >
+              {t('staff.lock.usePin')}
             </Button>
           )}
         </Stack>

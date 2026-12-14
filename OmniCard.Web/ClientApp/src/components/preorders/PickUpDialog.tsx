@@ -4,7 +4,7 @@ import { Alert, CircularProgress, Dialog, DialogContent, Divider, MenuItem, Stac
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import type { PaymentTender, PreOrderPickUpResultDto } from '../../api/types';
-import { usePermissions } from '../../context/usePermissions';
+import { useCanOrAsk, useManagerApproval } from '../staff/ManagerApproval';
 import { useFormatters } from '../../i18n/format';
 import { SelectField } from '../SelectField';
 import { PayDialog } from '../counter/PayDialog';
@@ -28,7 +28,8 @@ export function PickUpDialog({
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
-  const { can } = usePermissions();
+  const { canOrAsk } = useCanOrAsk();
+  const withApproval = useManagerApproval();
   const [giveBack, setGiveBack] = useState<PaymentTender>('Cash');
   const open = preOrderId != null;
   const query = useQuery({
@@ -58,7 +59,7 @@ export function PickUpDialog({
   }
 
   const waiting = order.items.reduce((s, i) => s + i.waiting, 0);
-  const cannotGiveBack = pickUp.givesBack > 0 && !can('sales.counter.refund');
+  const cannotGiveBack = pickUp.givesBack > 0 && !canOrAsk('sales.counter.refund');
   const summary = (
     <Stack spacing={1}>
       <Typography fontWeight={600}>
@@ -127,7 +128,7 @@ export function PickUpDialog({
       onStale={() => void qc.invalidateQueries({ queryKey: ['preorder', order.id] })}
       onSubmit={async (payments) => {
         if (cannotGiveBack) throw new Error(t('preorders.pickUp.noRefundRight'));
-        const result = await api.preOrderPickUp(order.id, pickUp.total, payments, giveBack);
+        const result = await withApproval(() => api.preOrderPickUp(order.id, pickUp.total, payments, giveBack));
         void qc.invalidateQueries({ queryKey: ['preorders'] });
         void qc.invalidateQueries({ queryKey: ['preorder'] });
         void qc.invalidateQueries({ queryKey: ['counter-stock'] });

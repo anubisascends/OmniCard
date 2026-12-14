@@ -38,6 +38,16 @@ public sealed class CounterSettings
     /// <summary>Sites whose counter sells only while the register is open (off for every site by default).</summary>
     public List<int> ShiftRequiredSiteIds { get; set; } = [];
 
+    /// <summary>On a register, minutes without input before the counter locks back to the PIN pad (0 = never).</summary>
+    public int IdleLockMinutes { get; set; } = DefaultIdleLockMinutes;
+    public const int DefaultIdleLockMinutes = 5;
+    public const int MaxIdleLockMinutes = 240;
+
+    /// <summary>A sale whose discounts are more than this percentage of what can be discounted needs
+    /// <c>sales.counter.largediscount</c> (or a manager's approval) to be paid, and is written to the audit log.
+    /// Null = no limit.</summary>
+    public decimal? DiscountLimitPercent { get; set; }
+
     /// <summary>The customer a counter sale is made to when the cashier names nobody (made on first use).</summary>
     public int? WalkInCustomerId { get; set; }
     /// <summary>When the walk-in customer was made: with the id, it tells that customer apart from another one that

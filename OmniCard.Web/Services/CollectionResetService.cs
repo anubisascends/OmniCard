@@ -207,6 +207,8 @@ public sealed class CollectionResetService(
         var keptSiteIds = keptContainers.Select(c => c.SiteId).ToHashSet();
         // Purchase orders are business records, like sales: their sites stay.
         keptSiteIds.UnionWith(db.PurchaseOrders.AsNoTracking().Select(p => p.SiteId).Distinct().ToList());
+        // So are registers (a register's row points at its site).
+        keptSiteIds.UnionWith(db.RegisterDevices.AsNoTracking().Select(r => r.SiteId).Distinct().ToList());
         var doomedSiteIds = db.Sites.AsNoTracking()
             .Where(s => !s.IsDefault && s.Id != Site.DefaultSiteId)
             .Select(s => s.Id).ToList()

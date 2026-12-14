@@ -134,7 +134,11 @@ OmniCard.Web.Services.ScanBatches.MatchTraceLoggingExtensions.AddMatchTrace(buil
 
 builder.Services.AddSignalR();
 builder.Services.AddControllers(options =>
-    options.Filters.Add<ConcurrencyExceptionFilter>());
+{
+    options.Filters.Add<ConcurrencyExceptionFilter>();
+    // A PIN sign-in (at a register) reaches only the counter's surface.
+    options.Filters.Add<OmniCard.Web.Api.Infrastructure.PinSessionFilter>();
+});
 builder.Services.AddHttpClient();
 builder.Services.AddOpenApi();
 
@@ -461,6 +465,11 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Sales.RegisterShiftService>(
 builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
+// Staff controls: registers (PIN pads), manager approval, the audit log.
+builder.Services.AddSingleton<OmniCard.Web.Services.Staff.RegisterDeviceService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Staff.StaffApprovalService>();
+builder.Services.AddScoped<OmniCard.Web.Services.Staff.StaffRights>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Staff.AuditLogService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.OrderPaymentService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.PreOrderService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.ReturnService>();
@@ -527,6 +536,8 @@ var authBuilder = builder.Services
     });
 // Kiosk devices carry their own cookie (scoped to /api/kiosk), never the staff sign-in — see KioskAuth.
 authBuilder.AddCookie(KioskAuth.Scheme, KioskAuth.Configure);
+// A register (counter browser) carries its own cookie too, naming only the register — see RegisterAuth.
+authBuilder.AddCookie(OmniCard.Web.Services.Staff.RegisterAuth.Scheme, OmniCard.Web.Services.Staff.RegisterAuth.Configure);
 
 // Cookie stays the app-wide default scheme (above); the JWT + MCP schemes are added only as named
 // schemes scoped to the /mcp endpoint, so the SPA's cookie auth is unaffected.

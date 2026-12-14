@@ -10,11 +10,15 @@ using OmniCard.Shared.Storage;
 using OmniCard.Web.Services.Intake;
 using OmniCard.Web.Services.TagRules;
 
+using OmniCard.Web.Services.Staff;
+using OmniCard.Shared.Security;
+
 namespace OmniCard.Web.Services.Sales;
 
 /// <summary>Who is taking a return back, and whether they may give money back on a counter sale
 /// (<c>sales.counter.refund</c>, which also allows a void).</summary>
-public sealed record Returner(int? UserId, string Name, bool CanRefundCounter);
+/// <summary>Who takes the return. <see cref="AtRegister"/>: a manager could approve what they can't do alone.</summary>
+public sealed record Returner(int? UserId, string Name, bool CanRefundCounter, StaffApproval? Approval = null, bool AtRegister = false);
 
 /// <summary>
 /// Returns, refunds and voids on shipped / completed orders. A return picks lines and copies; each line either goes
@@ -72,10 +76,13 @@ public sealed class ReturnService(
         var walkIn = counterSettings.WalkInCustomerId(ctx);
         return new ReturnPreviewDto(order.Id, result,
             MaxRefund(payments),
-            CanVoid: who.CanRefundCounter && Voidable(ctx, order) is null,
-            CanRefund: order.Channel != SalesChannel.Counter || who.CanRefundCounter,
+            CanVoid: (who.CanRefundCounter || who.AtRegister) && Voidable(ctx, order) is null,
+            CanRefund: order.Channel != SalesChannel.Counter || who.CanRefundCounter || who.AtRegister,
             CustomerCredit: order.CustomerId == walkIn ? null : StoreCreditService.Balance(ctx, order.CustomerId),
-            payments.Where(p => p.ReturnId is null).Select(ToDto).ToList());
+            payments.Where(p => p.ReturnId is null).Select(ToDto).ToList())
+        {
+            RefundNeedsApproval = order.Channel == SalesChannel.Counter && !who.CanRefundCounter,
+        };
     }
 
     /// <summary>The returns of an order, oldest first, for its panel.</summary>
@@ -192,7 +199,7 @@ public sealed class ReturnService(
             if (MaxRefund(payments) is decimal left2 && total > left2)
                 throw new CheckoutException(409, $"Only {left2:0.00} was paid on this order (less refunds).");
             if (total > 0 && order.Channel == SalesChannel.Counter && !who.CanRefundCounter)
-                throw new CheckoutException(403, "You don't have the right to refund counter sales.");
+                throw new CheckoutException(403, "You don't have the right to refund counter sales.", Permissions.SalesCounterRefund);
 
             // Each line's share of the refund (in cents, by what it paid), for its record and its movement.
             var shares = CheckoutMath.Share(total, picks.Select(p => p.Default).ToList());
@@ -210,7 +217,7 @@ public sealed class ReturnService(
     public OrderReturnDto Void(int orderId, string? reasonText, SiteAccess access, Returner who)
     {
         if (!who.CanRefundCounter)
-            throw new CheckoutException(403, "You don't have the right to void sales.");
+            throw new CheckoutException(403, "You don't have the right to void sales.", Permissions.SalesCounterRefund);
         var reason = Reason(reasonText);
         var (returnId, newLots) = Write(who, ctx =>
         {
@@ -474,6 +481,27 @@ public sealed class ReturnService(
             {
                 ctx.GiftCardEntries.Add(GiftCardService.NewEntry(card.Id, refund.Amount, why, who.UserId, who.Name, order.Id));
             }
+        }
+
+        // Voids, and returns that give money back, go in the audit log.
+        if (isVoid || ret.RefundTotal > 0)
+        {
+            var label = order.OrderNumber ?? $"#{order.Id}";
+            var items = picks.Sum(p => p.Quantity);
+            var tenders = string.Join(", ", refunds.GroupBy(r => r.Tender).Select(g => $"{g.Key} {g.Sum(r => r.Amount):0.00}"));
+            AuditLog.Add(ctx, isVoid ? AuditKinds.Void : AuditKinds.Refund,
+                AuditActor.Of(who.UserId, who.Name, who.Approval?.Permission == Permissions.SalesCounterRefund ? who.Approval : null),
+                isVoid
+                    ? $"Sale {label} voided: {ret.RefundTotal:0.00} back ({tenders})."
+                    : $"Return on order {label}: {items} item(s), {ret.RefundTotal:0.00} back ({tenders}).",
+                siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: ret.RefundTotal, reason: reason,
+                details: new
+                {
+                    returnId = ret.Id,
+                    lines = picks.Select(p => new { orderLineId = p.Line.Id, name = p.Line.NameSnapshot, p.Quantity, p.Refund, restocked = p.LocationId != null }),
+                    refunds = refunds.Select(r => new { tender = r.Tender.ToString(), r.Amount }),
+                },
+                at: now);
         }
         ctx.SaveChanges();
         return (ret.Id, newLots.Select(n => n.Lot.Id).ToList());

@@ -11,10 +11,13 @@ using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Services.Intake;
 
+using OmniCard.Web.Services.Staff;
+using OmniCard.Shared.Security;
+
 namespace OmniCard.Web.Services.Sales;
 
 /// <summary>Who is working on pre-orders, and what they may do beyond booking them.</summary>
-public sealed record PreOrderClerk(int? UserId, string Name, bool CanOverridePrice, bool CanRefund);
+public sealed record PreOrderClerk(int? UserId, string Name, bool CanOverridePrice, bool CanRefund, StaffApproval? Approval = null);
 
 /// <summary>
 /// Sales ▸ Pre-orders: customers reserving sealed product before it arrives. A pre-order is an <see cref="Order"/> with
@@ -294,7 +297,7 @@ public sealed class PreOrderService(
         if (price > MaxMoney) throw new CheckoutException(400, "That price is too high.");
         // A product with no price yet can be priced by anyone who takes pre-orders.
         if (shelf != 0m && !clerk.CanOverridePrice)
-            throw new CheckoutException(403, "You can't change prices: the pre-order takes the shelf price.");
+            throw new CheckoutException(403, "You can't change prices: the pre-order takes the shelf price.", Permissions.SalesCounterPrice);
     }
 
     /// <summary>Grows or shrinks a product's lines to <paramref name="quantity"/>: more copies wait; fewer come off the
@@ -605,7 +608,8 @@ public sealed class PreOrderService(
         else if (beyond > 0)
         {
             if (!clerk.CanRefund)
-                throw new CheckoutException(403, $"{beyond:0.00} more than this costs was paid: someone who can give refunds has to hand it back.");
+                throw new CheckoutException(403, $"{beyond:0.00} more than this costs was paid: someone who can give refunds has to hand it back.",
+                    Permissions.SalesCounterRefund);
             CounterTenders.GiveBack(ctx, order, beyond, giveBackTender, null, walkIn, clerk.UserId, clerk.Name, shiftId,
                 $"Pre-order #{order.Id}: paid more than it cost", now);
             givenBack = beyond;
@@ -653,7 +657,7 @@ public sealed class PreOrderService(
         var refund = CheckoutMath.Round(request.Refund);
         if (refund < 0) throw new CheckoutException(400, "A refund can't be negative.");
         if (refund > 0 && !clerk.CanRefund)
-            throw new CheckoutException(403, "You don't have the right to give money back.");
+            throw new CheckoutException(403, "You don't have the right to give money back.", Permissions.SalesCounterRefund);
         lock (_lock)
         {
             return storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
@@ -673,6 +677,11 @@ public sealed class PreOrderService(
                     var reference = string.IsNullOrWhiteSpace(request.Reference) ? null : Text(request.Reference, OrderPayment.MaxReferenceLength);
                     CounterTenders.GiveBack(ctx, order, refund, tender, reference, settings.WalkInCustomerId(ctx), clerk.UserId, clerk.Name,
                         shiftId, $"Pre-order #{order.Id} cancelled", now);
+                    AuditLog.Add(ctx, AuditKinds.Refund,
+                        AuditActor.Of(clerk.UserId, clerk.Name, clerk.Approval?.Permission == Permissions.SalesCounterRefund ? clerk.Approval : null),
+                        $"Pre-order #{order.Id} cancelled: {refund:0.00} back ({tender}) of {paid:0.00} paid.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: refund, reason: request.Reason,
+                        details: new { tender = tender.ToString(), refund, paid }, at: now);
                 }
                 foreach (var line in ctx.OrderLines.Where(l => l.OrderId == id))
                     Release(line);

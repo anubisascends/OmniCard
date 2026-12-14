@@ -12,6 +12,9 @@ using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Mapping;
 
+using OmniCard.Web.Services.Staff;
+using OmniCard.Shared.Security;
+
 namespace OmniCard.Web.Services.Pricing;
 
 /// <summary>What a reprice looks at: active listings (of <see cref="Channels"/>; every listing channel when empty)
@@ -189,6 +192,17 @@ public sealed class RepriceService(
 
         ctx.SaveChanges();
         var run = Record(ctx, lines, userId, automatic);
+        var who = automatic ? AuditActor.System
+            : new AuditActor(userId, userId is int id ? UserNames(ctx, [run]).GetValueOrDefault(id) ?? "" : "");
+        if (run.Changed > 0 || run.Failed > 0)
+        {
+            AuditLog.Add(ctx, AuditKinds.Reprice, who,
+                $"{(automatic ? "Automatic reprice" : "Reprice")} #{run.Id}: {run.Changed} price(s) changed"
+                + (run.ManualUpdates > 0 ? $", {run.ManualUpdates} to type in on TCGplayer" : "")
+                + (run.Failed > 0 ? $", {run.Failed} failed" : "") + ".",
+                details: new { runId = run.Id, run.Changed, run.Failed, run.ManualUpdates, automatic }, at: run.At);
+            ctx.SaveChanges();
+        }
         return ToDto(run, run.UserId is int u ? UserNames(ctx, [run]).GetValueOrDefault(u) : null, lines);
     }
 

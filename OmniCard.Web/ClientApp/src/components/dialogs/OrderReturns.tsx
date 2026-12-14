@@ -27,6 +27,7 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import type { OrderDetailDto, OrderReturnDto, PaymentTender, ReturnLinePreviewDto, ReturnPreviewDto } from '../../api/types';
+import { useManagerApproval } from '../staff/ManagerApproval';
 import { useFormatters } from '../../i18n/format';
 import { languageName } from '../../lib/languageName';
 import { LocationPickerField } from '../LocationPickerField';
@@ -216,9 +217,10 @@ function ReturnForm({
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
     onDone(ret);
   };
+  const withApproval = useManagerApproval();
   const submit = useMutation({
     mutationFn: () =>
-      api.orderReturn(orderId, {
+      withApproval(() => api.orderReturn(orderId, {
         lines: chosen.map((l) => ({
           orderLineId: l.orderLineId,
           quantity: picks[l.orderLineId].quantity,
@@ -229,11 +231,11 @@ function ReturnForm({
           .map((r, i) => ({ tender: r.tender, amount: amountOf(r, i), reference: r.reference.trim() || null }))
           .filter((r) => r.amount > 0),
         reason: reason.trim() || null,
-      }),
+      })),
     onSuccess: finish,
   });
   const voidSale = useMutation({
-    mutationFn: () => api.orderVoid(orderId, reason.trim() || null),
+    mutationFn: () => withApproval(() => api.orderVoid(orderId, reason.trim() || null)),
     onSuccess: finish,
   });
 
@@ -248,6 +250,9 @@ function ReturnForm({
     <>
       <DialogContent>
         <Stack spacing={2}>
+          {preview.refundNeedsApproval && (preview.canVoid || preview.canRefund) && (
+            <Alert severity="warning">{t('staff.approval.returnHint')}</Alert>
+          )}
           {preview.canVoid && (
             <Alert
               severity="info"

@@ -4,6 +4,7 @@ using OmniCard.Shared.Security;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.Sales;
+using OmniCard.Web.Services.Staff;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -14,10 +15,11 @@ namespace OmniCard.Web.Api.Controllers;
 /// </summary>
 [Route("api/preorders")]
 [ServerEditionOnly]
+[CounterSurface]
 public sealed class PreOrdersController(
     PreOrderService preOrders,
     OrderPaymentService payments,
-    PermissionService permissions,
+    StaffRights rights,
     RequestSiteAccess siteAccess) : ApiControllerBase
 {
     /// <summary>Pre-orders at the site (or every readable site). <paramref name="status"/>: open (default), ready,
@@ -112,7 +114,7 @@ public sealed class PreOrdersController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 
@@ -124,16 +126,12 @@ public sealed class PreOrdersController(
         return Run(() => preOrders.Cancel(id, request, siteAccess.Current, clerk));
     }
 
+    /// <summary>The clerk and their rights, with the manager's approval the request carries (if any).</summary>
     private async Task<PreOrderClerk> ClerkAsync()
     {
-        var userId = AppAuthGate.CurrentUserId(HttpContext);
-        var name = AppAuthGate.CurrentUsername(HttpContext) ?? "";
-        // No signed-in user (a passphrase-only site) is unrestricted, like the rest of the API there.
-        if (userId is not int id)
-            return new PreOrderClerk(null, name, CanOverridePrice: true, CanRefund: true);
-        return new PreOrderClerk(id, name,
-            await permissions.HasPermissionAsync(id, Permissions.SalesCounterPrice),
-            await permissions.HasPermissionAsync(id, Permissions.SalesCounterRefund));
+        var (price, priceApproval) = await rights.CanAsync(Permissions.SalesCounterPrice);
+        var (refund, refundApproval) = await rights.CanAsync(Permissions.SalesCounterRefund);
+        return new PreOrderClerk(rights.UserId, rights.Name, price, refund, priceApproval ?? refundApproval);
     }
 
     private ActionResult<T> Run<T>(Func<T> action)
@@ -144,7 +142,7 @@ public sealed class PreOrdersController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 }

@@ -48,6 +48,8 @@ import { ReturnDialog } from '../components/dialogs/OrderReturns';
 import { RegisterBar } from '../components/counter/RegisterBar';
 import { PickUpDialog } from '../components/preorders/PickUpDialog';
 import { PreOrderStatusChip } from '../components/preorders/PreOrderParts';
+import { useCanOrAsk, useManagerApproval } from '../components/staff/ManagerApproval';
+import { RegisterSetupButton } from '../components/staff/RegisterSetup';
 
 /** The cart this browser is working on, per site (a per-browser convenience: carts themselves are on the server). */
 const cartKey = (siteId: number) => `omnicard.counter.cart.${siteId}`;
@@ -84,7 +86,10 @@ export function CounterPage() {
   const site = siteId ?? (multiSite ? undefined : sites.find((s) => s.isDefault)?.id);
   const siteName = multiSite ? sites.find((s) => s.id === site)?.name : undefined;
   const canWriteSite = site !== undefined && (!multiSite || sites.find((s) => s.id === site)?.access === 'Write');
-  const rights = { canDiscount: can('sales.counter.discount'), canPrice: can('sales.counter.price') };
+  const { canOrAsk, atRegister } = useCanOrAsk();
+  const withApproval = useManagerApproval();
+  // On a register a manager can approve what the cashier may not do alone, so those stay open there.
+  const rights = { canDiscount: canOrAsk('sales.counter.discount'), canPrice: canOrAsk('sales.counter.price') };
 
   const [cartId, setCartIdState] = useState<number | null>(null);
   const [walkInId, setWalkInId] = useState<number | null>(() => readNumber(WALK_IN_KEY));
@@ -150,7 +155,7 @@ export function CounterPage() {
 
   /** Runs a cart change; the server answers with the whole recalculated cart. */
   const change = useMutation({
-    mutationFn: (fn: () => Promise<CounterCartDto | void>) => fn(),
+    mutationFn: (fn: () => Promise<CounterCartDto | void>) => withApproval(fn),
     onMutate: () => setError(null),
     onSuccess: (c) => {
       if (c) show(c);
@@ -306,6 +311,7 @@ export function CounterPage() {
         <Button variant="outlined" startIcon={<AddIcon />} onClick={newSale} disabled={cartId == null && !done}>
           {t('counter.newSale')}
         </Button>
+        <RegisterSetupButton siteId={site} atRegister={atRegister} />
       </Stack>
 
       {!canWriteSite && <Alert severity="warning">{t('counter.readOnlySite')}</Alert>}
@@ -326,7 +332,7 @@ export function CounterPage() {
               >
                 {t('counter.done.receipt')}
               </Button>
-              {can('sales.counter.refund') && (
+              {canOrAsk('sales.counter.refund') && (
                 <Button color="inherit" onClick={() => setReturnOpen(true)}>
                   {t('counter.done.returnOrVoid')}
                 </Button>
@@ -472,7 +478,9 @@ export function CounterPage() {
           customerCredit={current.customerCredit}
           open={payOpen}
           onClose={() => setPayOpen(false)}
-          onSubmit={async (payments) => onPaid(await api.counterComplete(current.id, current.total, payments))}
+          onSubmit={async (payments) =>
+            onPaid(await withApproval(() => api.counterComplete(current.id, current.total, payments)))
+          }
           onStale={() => void qc.invalidateQueries({ queryKey: ['counter-cart', current.id] })}
         />
       )}

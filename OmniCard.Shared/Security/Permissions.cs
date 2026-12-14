@@ -130,6 +130,8 @@ public static class Permissions
     public const string SalesCounterRefund = "sales.counter.refund";
     /// <summary>Open and close a site's register shift, and record cash paid in or out of the drawer.</summary>
     public const string SalesCounterShift = "sales.counter.shift";
+    /// <summary>Take payment for a sale whose discounts are over the counter's discount limit.</summary>
+    public const string SalesCounterLargeDiscount = "sales.counter.largediscount";
 
     // Sales · Pre-orders (customers reserving sealed product before it arrives; picked up at the counter).
     /// <summary>See the pre-order list and what's waiting per product.</summary>
@@ -149,6 +151,10 @@ public static class Permissions
     // Reports. Deliberately no "view" action: the Viewer baseline (every *.view) must not see costs and margins.
     /// <summary>Sales, payments, stock aging and sealed stock reports, and the daily journal.</summary>
     public const string ReportsRead = "reports.read";
+
+    // Audit log. Deliberately no "view" action: the Viewer baseline (every *.view) must not read who overrode what.
+    /// <summary>Read the audit log (price overrides, discounts, voids, refunds, adjustments, register counts).</summary>
+    public const string AuditRead = "audit.read";
 
     // Settings
     public const string SettingsView = "settings.view";
@@ -286,6 +292,7 @@ public static class Permissions
             new(SalesCounterPrice, "price", "Change prices"),
             new(SalesCounterRefund, "refund", "Void sales and refund counter returns"),
             new(SalesCounterShift, "shift", "Open and close the register"),
+            new(SalesCounterLargeDiscount, "largediscount", "Give discounts over the limit"),
         ]),
         new("sales.preorders", "Sales · Pre-orders",
         [
@@ -301,6 +308,10 @@ public static class Permissions
         new("reports", "Reports",
         [
             new(ReportsRead, "read", "Sales and stock reports"),
+        ]),
+        new("audit", "Audit log",
+        [
+            new(AuditRead, "read", "Read the audit log"),
         ]),
         new("settings", "Settings",
         [

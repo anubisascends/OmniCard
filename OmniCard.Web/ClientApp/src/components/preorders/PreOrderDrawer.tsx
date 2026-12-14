@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import type { PaymentTender, PreOrderDto, PreOrderItemDto, PreOrderPickUpResultDto, PreOrderableProductDto } from '../../api/types';
 import { usePermissions } from '../../context/usePermissions';
+import { useCanOrAsk, useManagerApproval } from '../staff/ManagerApproval';
 import { useFormatters } from '../../i18n/format';
 import { SelectField } from '../SelectField';
 import { dayOnly } from '../purchasing/SupplierDialog';
@@ -503,8 +504,9 @@ function CancelDialog({
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
-  const { can } = usePermissions();
-  const canRefund = can('sales.counter.refund');
+  const { canOrAsk } = useCanOrAsk();
+  const withApproval = useManagerApproval();
+  const canRefund = canOrAsk('sales.counter.refund');
   const paid = Math.max(0, order.paid);
   const [refund, setRefund] = useState('');
   const [tender, setTender] = useState<PaymentTender>('Cash');
@@ -528,7 +530,9 @@ function CancelDialog({
     setError(null);
     try {
       onCancelled(
-        await api.preOrderCancel(order.id, { refund: amount, tender, reference: reference.trim() || null, reason: reason.trim() || null }),
+        await withApproval(() =>
+          api.preOrderCancel(order.id, { refund: amount, tender, reference: reference.trim() || null, reason: reason.trim() || null }),
+        ),
       );
     } catch (e) {
       setError((e as Error).message);

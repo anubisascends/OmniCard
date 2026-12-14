@@ -24,6 +24,12 @@ public static class AppAuthGate
 
     private const string IsAdminClaim = "omnicard:is_admin";
 
+    /// <summary>Marks a sign-in made with a PIN at a register: it reaches only the counter (see <c>PinSessionFilter</c>).</summary>
+    private const string PinClaim = "omnicard:pin_register";
+
+    /// <summary>A PIN sign-in lapses after this long unused (the register's idle lock usually ends it far sooner).</summary>
+    public static readonly TimeSpan PinSessionLifetime = TimeSpan.FromHours(12);
+
     public static bool IsAuthenticated(HttpContext ctx) => ctx.User?.Identity?.IsAuthenticated == true;
 
     public static bool IsAdmin(HttpContext ctx) =>
@@ -37,6 +43,28 @@ public static class AppAuthGate
     {
         var raw = ctx.User?.FindFirstValue(ClaimTypes.NameIdentifier);
         return int.TryParse(raw, out var id) ? id : null;
+    }
+
+    /// <summary>Whether the request is signed in with a PIN (counter only).</summary>
+    public static bool IsPinSession(HttpContext ctx) => IsAuthenticated(ctx) && ctx.User.HasClaim(c => c.Type == PinClaim);
+
+    /// <summary>The register a PIN sign-in was made at (null for a password sign-in).</summary>
+    public static int? PinRegisterId(HttpContext ctx) =>
+        int.TryParse(ctx.User?.FindFirstValue(PinClaim), out var id) ? id : null;
+
+    /// <summary>Signs <paramref name="user"/> in with a PIN at register <paramref name="registerId"/>: a session cookie
+    /// (never remembered) that reaches only the counter.</summary>
+    public static Task SignInWithPinAsync(HttpContext ctx, User user, int registerId)
+    {
+        var principal = CreatePrincipal(user);
+        ((ClaimsIdentity)principal.Identity!).AddClaim(new Claim(PinClaim, registerId.ToString()));
+        var props = new AuthenticationProperties
+        {
+            IsPersistent = false,
+            IssuedUtc = DateTimeOffset.UtcNow,
+            ExpiresUtc = DateTimeOffset.UtcNow.Add(PinSessionLifetime),
+        };
+        return ctx.SignInAsync(Scheme, principal, props);
     }
 
     /// <summary>The identity the app carries for <paramref name="user"/> (id, name, admin flag).</summary>

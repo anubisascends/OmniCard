@@ -50,7 +50,7 @@ public sealed class OrdersController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 
@@ -69,12 +69,13 @@ public sealed class OrdersController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 
     /// <summary>Downloadable PDF receipt for an order.</summary>
     [HttpGet("{id:int}/receipt.pdf")]
+    [CounterSurface]
     [RequirePermission(Permissions.SalesOrdersView)]
     [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
     public IActionResult Receipt(int id)
@@ -88,6 +89,7 @@ public sealed class OrdersController(
     /// auto</c>) and auto-opening the browser print dialog. Preferred for thermal printers — it avoids the
     /// PDF path's tendency to pad the job out to a full Letter/A4 sheet.</summary>
     [HttpGet("{id:int}/receipt.html")]
+    [CounterSurface]
     [RequirePermission(Permissions.SalesOrdersView)]
     [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
     public ContentResult ReceiptHtml(int id)

@@ -74,6 +74,10 @@ public sealed class StoreCreditService(IDbContextFactory<OmniCardDbContext> dbFa
                 throw new StoreCreditException($"The customer only has {balance:0.00} in store credit.", 409);
 
             db.StoreCreditEntries.Add(NewEntry(customerId, amount, trimmed, userId, userName, intakeId: null));
+            var name = db.Customers.Where(c => c.Id == customerId).Select(c => c.Name).First();
+            Staff.AuditLog.Add(db, OmniCard.Shared.Security.AuditKinds.StoreCreditAdjust, Staff.AuditActor.Of(userId, userName),
+                $"Store credit for {name}: {(amount > 0 ? "+" : "")}{amount:0.00} (balance {balance + amount:0.00}).",
+                customerId: customerId, amount: amount, reason: trimmed, details: new { before = balance, after = balance + amount });
             db.SaveChanges();
             return balance + amount;
         }

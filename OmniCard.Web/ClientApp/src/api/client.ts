@@ -1,4 +1,12 @@
 import type {
+  ApprovalDto,
+  AuditFiltersDto,
+  AuditPageDto,
+  AuditQuery,
+  PinPersonDto,
+  RegisterDeviceDto,
+  RegisterInfoDto,
+  RegisterLockDto,
   SalesReportRequest,
   SalesReportDto,
   AgingReportDto,
@@ -317,10 +325,31 @@ export class ApiError extends Error {
   }
 }
 
+/** A manager's approval waiting to go out with the next request (see `useManagerApproval`). Sent once. */
+let pendingApproval: string | null = null;
+
+/** Sends `token` (a manager's approval at a register) with the next API request only. */
+export function attachApproval(token: string | null) {
+  pendingApproval = token;
+}
+
+/** The permission a 403 says a manager could approve, if any. */
+export function approvalNeeded(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 403) return null;
+  const approval = (error.body as { approval?: string } | undefined)?.approval;
+  return typeof approval === 'string' ? approval : null;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const approval = pendingApproval;
+  pendingApproval = null;
   const res = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(approval ? { 'X-OmniCard-Approval': approval } : {}),
+      ...(init?.headers ?? {}),
+    },
     // Session cookie carries the passphrase-unlock state.
     credentials: 'same-origin',
   });
@@ -437,6 +466,27 @@ export const api = {
       body: JSON.stringify({ login, setupKey, newPassword, rememberMe }),
     }),
   logout: () => request<AuthStatusDto>('/api/auth/logout', { method: 'POST' }),
+  registerLock: () => request<RegisterLockDto>('/api/auth/register'),
+  pinLogin: (userId: number, pin: string) =>
+    request<AuthStatusDto>('/api/auth/pin-login', { method: 'POST', body: JSON.stringify({ userId, pin }) }),
+  accountSetPin: (currentPassword: string, pin: string) =>
+    request<void>('/api/account/pin', { method: 'PUT', body: JSON.stringify({ currentPassword, pin }) }),
+  accountClearPin: () => request<void>('/api/account/pin', { method: 'DELETE' }),
+  userClearPin: (id: number) => request<void>(`/api/users/${id}/pin`, { method: 'DELETE' }),
+  registers: () => request<RegisterDeviceDto[]>('/api/counter/registers'),
+  registerEnroll: (name: string, siteId?: number) =>
+    request<RegisterInfoDto>('/api/counter/registers/enroll', { method: 'POST', body: JSON.stringify({ name, siteId }) }),
+  registerLeave: () => request<void>('/api/counter/registers/leave', { method: 'POST' }),
+  registerUpdate: (id: number, body: { name?: string; siteId?: number }) =>
+    request<void>(`/api/counter/registers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  registerRevoke: (id: number) => request<void>(`/api/counter/registers/${id}`, { method: 'DELETE' }),
+  approvers: (permission: string) =>
+    request<PinPersonDto[]>(`/api/counter/approvers${qs({ permission })}`),
+  approve: (permission: string, userId: number, pin: string) =>
+    request<ApprovalDto>('/api/counter/approvals', { method: 'POST', body: JSON.stringify({ permission, userId, pin }) }),
+  auditLog: (query: AuditQuery) => request<AuditPageDto>(`/api/audit${qs({ ...query })}`),
+  auditFilters: () => request<AuditFiltersDto>('/api/audit/filters'),
+  auditCsvUrl: (query: AuditQuery) => `/api/audit/audit.csv${qs({ ...query, page: undefined, pageSize: undefined })}`,
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>('/api/auth/change-password', {
       method: 'POST',

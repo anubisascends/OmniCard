@@ -544,7 +544,7 @@ Part 1 (purchasing):
 - **Tests:** `PreOrderServiceTests` (7).
 - **Checked live** on HelpDemo (SQL Server; restored afterwards from `OmniCard_HelpDemo_before_2e2_2026-12-14.bak`, taken before `AddPreOrders`): booking (walk-in refused, deposit cap 409), waiting → a PO receipt set 2 + 1 aside in booking order, full pickup (303.08, deposit 50, cash 300 → change 46.92), partial pickup (669.29 paid from a 700 deposit, 30.71 moved to the new pre-order, same booking date), cancel refunding 15 of 20, Orders board hiding open pre-orders + 409, receipt; the SPA list, drawer, By product, Book dialog and the counter's Pick up dialog driven headless (help screenshots `preorders-list|drawer|pickup.png`). Fast suite 3,554 passed.
 
-Next: 2f staff controls.
+Next: 2f staff controls (built 2026-12-14, see 2f).
 
 Part 2 (pre-orders), design decisions (2026-12-14, made by me; the user can overturn them):
 - **A pre-order is an `Order`** with `IsPreOrder` (channel Counter, a named customer, never the walk-in), at one site,
@@ -588,6 +588,58 @@ Part 2 (pre-orders), design decisions (2026-12-14, made by me; the user can over
   discount over a threshold, void, refund, store-credit and gift-card adjust, register over/short, reprice
   run. Settings ▸ **Audit log** viewer with filters + CSV. Optional **manager approval** (PIN of a user with
   the permission) for voids, overrides and discounts over the threshold.
+
+**Design decisions (2026-12-14, made by me; the user can overturn them):**
+- **PINs work only on registers.** A PIN is 4–8 digits, so it must never be a way in from the internet (the
+  app is reachable through the tunnel). An admin turns a browser into a **register** (`RegisterDevice`: name,
+  site, enrolled by/at, last seen, revoked; a long-lived `OmniCard.Register` cookie on `/api`, its own scheme
+  like `KioskAuth`). Only a register shows the PIN pad and accepts a PIN; Administration ▸ Counter lists the
+  registers (rename, site, revoke).
+- **Name + PIN, not a bare PIN.** The pad shows the people who have a PIN and may ring up sales; the cashier
+  taps their name, then types the PIN. PINs need not be unique (a "PIN taken" answer would give away a
+  colleague's PIN). PBKDF2 like passwords; 5 wrong PINs lock that PIN for 15 minutes (audited). Trivial PINs
+  (all one digit, straight runs) are refused. A user sets their own PIN on Account (with their password); an
+  admin can clear it (Users).
+- **A PIN sign-in is a real sign-in, limited to the counter.** It issues the normal auth cookie with a
+  `pin` claim (never persistent, 12 h at most). A PIN session reaches only the counter's surface (counter,
+  register shifts, pre-orders, returns, receipts, customer lookup, sites/meta, its own account
+  preferences): everything else answers 403 `pinSession` ("sign in with your password"). The SPA shows only
+  Counter + Pre-orders + Help and a **Lock** button. Switching cashier = Lock → next PIN. A carted sale
+  stays (carts are per site); whoever takes payment is the sale's cashier.
+- **Idle lock:** on a register, any session (PIN or password) signs out after `CounterSettings.IdleLockMinutes`
+  (default 5; 0 = never) without input, back to the PIN pad. Client-side; the 12 h cap is the server backstop.
+- **Manager approval** (registers only): when the cashier lacks a permission the action needs, the 403
+  carries `approval: "<permission>"`; **Ask a manager** opens a pad of people who hold it; their PIN buys a
+  single-use token (2 minutes, bound to the cashier, the register and the permission) and the request is sent
+  again with `X-OmniCard-Approval`. Approvable: `sales.counter.price`, `sales.counter.discount`,
+  `sales.counter.largediscount`, `sales.counter.refund`. The event it causes records the approver.
+- **Discount limit:** `CounterSettings.DiscountLimitPercent` (null = none). Checked when the sale is paid
+  (where discounts take effect, so removing lines after a discount can't slip past it): when all discounts
+  are more than the limit of the discountable subtotal, paying needs `sales.counter.largediscount` (new) or
+  a manager's approval, and is audited.
+- **AuditEvent** (store table; at, kind, user id + name, approver id + name, site, order, customer, amount,
+  summary, reason, details JSON with before/after). Written in the same transaction as the thing it
+  records (`AuditLog.Add(ctx, …)`). Kinds: `PriceOverride` (every counter price change away from the shelf
+  price, as it happens), `Discount` (a discount or tax-off given on a manager's approval; a paid sale over the
+  limit), `Void`, `Refund` (returns that give money back, pre-order cancel refunds), `StoreCreditAdjust`,
+  `GiftCardAdjust` (balance, disable/enable), `RegisterClose` (expected/counted/over-short), `CashMovement`
+  (paid in/out, drops), `Reprice` (an applied run), `PinLockout`, `PinCleared` (by an admin),
+  `RegisterEnrolled`/`RegisterRevoked`. No sign-in events (sales already name their cashier).
+- **Viewer:** Settings ▸ **Audit log** (filters: dates, kind, person, site, order; paged; CSV through the
+  formula-safe escape), permission `audit.read` (not `*.view`: the Viewer role gets every view). The audit
+  log, PINs and registers are Server-only (`AppEdition.ServerOnlyPermissions`); Personal still writes the
+  events it has (reprice, credit) so a move to Server carries them. Kept forever; collection reset keeps
+  them; user ids go through `TransferColumns.UserIds`; site delete moves `AuditEvent.SiteId` and
+  `RegisterDevice.SiteId`.
+- Migration `AddStaffControls` (both providers): `User.PinHash/PinFailedAttempts/PinLockedUntil`,
+  `RegisterDevices`, `AuditEvents`.
+
+**Status (2026-12-14): 2f built, uncommitted, not checked live.** As decided above, with these details:
+- **Server:** `OmniCard.Web/Services/Staff/` (`AuditLog`/`AuditActor`, `PinPolicy`, `RegisterAuth`, `RegisterDeviceService`, `StaffApprovalService`, `StaffRights`, `AuditLogService`), `PinSessionFilter` + `[CounterSurface]`, `AuthController` `register`/`pin-login`, `AccountController` `pin`, `UsersController` clear PIN, `CounterController` `registers/*`, `approvers`, `approvals`, `AuditController` (`/api/audit`, `audit.csv`, `filters`). Audits written by checkout (price override, approved discount, over-limit sale), returns (void/refund), pre-order cancel refunds, register close + cash movements, store credit + gift card adjusts, reprice, PIN lockout/clear, register enroll/revoke. Collection reset keeps sites that have registers (the FK restricts).
+- **SPA:** `components/staff/` (`PinPad`, `RegisterLockScreen`, `ManagerApproval` with `useCanOrAsk`, `RegisterSetup`, `useIdleLock`), AuthGate lock screen, AppShell PIN-session nav + Lock + banner, approval on Counter / returns / pre-order pickup + cancel, Account ▸ Register PIN, Users PIN chip + clear, Administration ▸ Counter (idle lock, discount limit, registers list), Administration ▸ Audit log (`AuditLogCard`). Strings in the new `staff` namespace + account/settings/counter.
+- **Help:** `counter` (Registers and PINs, Manager approval, setup), `account` (Set a register PIN), `administration` (Users PIN, Counter, Audit Log section + permissions). No new screenshots yet.
+- **Tests:** `StaffControlsTests`, new cases in `CheckoutServiceTests` and `ReturnServiceTests`. Full suite 3,581 passed; SPA type-check + build pass.
+- **Not done:** a live check on HelpDemo (take a backup first) and help screenshots; a price set by hand on a pre-order booking isn't audited.
 
 #### 2a. TCGplayer inventory + order sync (CSV) (SET ASIDE 2026-12-14)
 

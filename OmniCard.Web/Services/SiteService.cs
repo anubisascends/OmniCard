@@ -111,6 +111,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
             order.SiteId = targetId;
         foreach (var device in db.KioskDevices.Where(d => d.SiteId == id))
             device.SiteId = targetId;
+        // Its registers stand in the target site now.
+        foreach (var register in db.RegisterDevices.Where(d => d.SiteId == id))
+            register.SiteId = targetId;
         foreach (var intake in db.Intakes.Where(i => i.SiteId == id))
             intake.SiteId = targetId;
         // Its pricing rules now price the target site's copies (after the target's own, by position).
@@ -131,6 +134,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();
+        // Its audit log lines are kept, under the target site (no foreign key: moved once the site is gone).
+        db.AuditEvents.Where(a => a.SiteId == id).ExecuteUpdate(u => u.SetProperty(a => a.SiteId, (int?)targetId));
 
         // Its set-aside locations moved with the locations: the target keeps its own where it has one.
         if (buyListSettings is not null)

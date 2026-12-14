@@ -10,8 +10,39 @@ namespace OmniCard.Web.Api.Controllers;
 /// Managing other accounts stays admin-only on <see cref="UsersController"/>. The password change lives on
 /// <see cref="AuthController"/> (<c>/api/auth/change-password</c>).
 /// </summary>
-public sealed class AccountController(UserService users, UserPreferenceService preferences) : ApiControllerBase
+[CounterSurface]
+public sealed class AccountController(UserService users, UserPreferenceService preferences, OmniCard.Web.Data.AppEdition edition) : ApiControllerBase
 {
+    /// <summary>Sets (or replaces) the signed-in user's counter PIN; needs their password. Server only.</summary>
+    [HttpPut("pin")]
+    public async Task<IActionResult> SetPin([FromBody] SetPinRequest request)
+    {
+        if (edition.IsPersonal) return NotFound(new { error = "Not available in this edition." });
+        if (AppAuthGate.CurrentUserId(HttpContext) is not int id)
+            return Unauthorized(new { error = "Not authenticated." });
+        try
+        {
+            if (!await users.SetOwnPinAsync(id, request.CurrentPassword, request.Pin))
+                return BadRequest(new { error = "Current password is incorrect." });
+        }
+        catch (InvalidOperationException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+        return NoContent();
+    }
+
+    /// <summary>Removes the signed-in user's counter PIN.</summary>
+    [HttpDelete("pin")]
+    public async Task<IActionResult> ClearPin()
+    {
+        if (edition.IsPersonal) return NotFound(new { error = "Not available in this edition." });
+        if (AppAuthGate.CurrentUserId(HttpContext) is not int id)
+            return Unauthorized(new { error = "Not authenticated." });
+        await users.ClearPinAsync(id);
+        return NoContent();
+    }
+
     /// <summary>The signed-in user's remembered UI settings (key → value; values are the SPA's own JSON).</summary>
     [HttpGet("preferences")]
     public async Task<ActionResult<Dictionary<string, string>>> GetPreferences()
@@ -46,7 +77,7 @@ public sealed class AccountController(UserService users, UserPreferenceService p
         var user = AppAuthGate.CurrentUserId(HttpContext) is int id ? await users.FindByIdAsync(id) : null;
         if (user is null)
             return Unauthorized(new { error = "Not authenticated." });
-        return new AccountDto(user.Id, user.Username, user.Email, user.IsAdmin || user.IsSystem, user.CreatedAt);
+        return new AccountDto(user.Id, user.Username, user.Email, user.IsAdmin || user.IsSystem, user.CreatedAt) { HasPin = user.PinHash is not null };
     }
 
     [HttpPut("email")]

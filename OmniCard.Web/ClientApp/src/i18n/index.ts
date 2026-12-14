@@ -34,6 +34,7 @@ import buyList from './locales/en-US/buylist.json';
 import reports from './locales/en-US/reports.json';
 import purchasing from './locales/en-US/purchasing.json';
 import preorders from './locales/en-US/preorders.json';
+import staff from './locales/en-US/staff.json';
 
 const enUS = {
   ...common,
@@ -64,6 +65,7 @@ const enUS = {
   ...reports,
   ...purchasing,
   ...preorders,
+  ...staff,
 };
 
 export const FALLBACK_LNG = 'en-US';

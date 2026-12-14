@@ -298,9 +298,24 @@ public class ReturnServiceTests : IDisposable
         Assert.Equal(25m, _giftCards.Balance(card));
         Assert.True(_returns.Preview(cart.Id, SiteAccess.Unrestricted, Manager).CanVoid);
         Assert.False(_returns.Preview(cart.Id, SiteAccess.Unrestricted, NoRefunds).CanVoid);
+        // At a register a manager could approve it.
+        var atRegister = _returns.Preview(cart.Id, SiteAccess.Unrestricted, NoRefunds with { AtRegister = true });
+        Assert.True(atRegister.CanVoid && atRegister.RefundNeedsApproval);
         Assert.Equal(403, Assert.Throws<CheckoutException>(() => _returns.Void(cart.Id, null, SiteAccess.Unrestricted, NoRefunds)).StatusCode);
 
-        var voided = _returns.Void(cart.Id, "Rang up the wrong box", SiteAccess.Unrestricted, Manager);
+        // A cashier without the right voids on a manager's approval; the audit log names both.
+        var approved = NoRefunds with
+        {
+            CanRefundCounter = true,
+            Approval = new OmniCard.Web.Services.Staff.StaffApproval(7, "Morgan", OmniCard.Shared.Security.Permissions.SalesCounterRefund),
+        };
+        var voided = _returns.Void(cart.Id, "Rang up the wrong box", SiteAccess.Unrestricted, approved);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var entry = ctx.AuditEvents.Single(a => a.Kind == OmniCard.Shared.Security.AuditKinds.Void);
+            Assert.Equal(("clerk", "Morgan", cart.Id, 245m), (entry.UserName, entry.ApprovedByName, entry.OrderId!.Value, entry.Amount!.Value));
+            Assert.Equal("Rang up the wrong box", entry.Reason);
+        }
 
         Assert.True(voided.IsVoid);
         Assert.Equal(245m, voided.RefundTotal);

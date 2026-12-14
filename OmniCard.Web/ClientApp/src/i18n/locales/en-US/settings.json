@@ -23,7 +23,8 @@
       "counter": "Counter",
       "backup": "Backup",
       "moveToServer": "Move to OmniCard Server",
-      "importPersonal": "Import from OmniCard Personal"
+      "importPersonal": "Import from OmniCard Personal",
+      "audit": "Audit log"
     },
     "roles": {
       "title": "Roles",
@@ -290,7 +291,11 @@
       "grantHeading": "Also allow (grant)",
       "grantHelper": "Extra permissions this user gets beyond their role.",
       "denyHeading": "Never allow (deny)",
-      "denyHelper": "Permissions removed from this user even if their role grants them."
+      "denyHelper": "Permissions removed from this user even if their role grants them.",
+      "pinTooltip": "Can sign in at a register with a PIN",
+      "pinChip": "PIN",
+      "clearPinTooltip": "Clear PIN",
+      "confirmClearPin": "Clear {{username}}'s PIN? They can set a new one on their Account page."
     },
     "components": {
       "title": "Components",

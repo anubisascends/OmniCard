@@ -26,6 +26,21 @@
       "mismatch": "Passwords don't match.",
       "changed": "Password changed.",
       "changeButton": "Change password"
+    },
+    "pin": {
+      "title": "Register PIN",
+      "description": "With a PIN you can sign in at a register by tapping your name and typing the PIN. It only opens the counter. Use 4 to 8 digits; you need your password to set or change it.",
+      "set": "You have a PIN.",
+      "none": "You haven't set a PIN.",
+      "newPin": "New PIN",
+      "pin": "PIN",
+      "rules": "4 to 8 digits, not all the same and not a straight run like 1234.",
+      "confirm": "Type the PIN again",
+      "mismatch": "The PINs don't match.",
+      "saved": "PIN saved.",
+      "change": "Change PIN",
+      "setButton": "Set PIN",
+      "remove": "Remove PIN"
     }
   }
 }
