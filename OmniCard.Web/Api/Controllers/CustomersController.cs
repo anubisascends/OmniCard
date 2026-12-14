@@ -21,7 +21,7 @@ public sealed class CustomersController(
     StoreCreditService storeCredit) : ApiControllerBase
 {
     [HttpGet]
-    [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy)]
+    [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<IReadOnlyList<CustomerDto>> Get()
     {
         var balances = storeCredit.Balances();
@@ -31,7 +31,7 @@ public sealed class CustomersController(
     }
 
     [HttpGet("{id:int}")]
-    [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy)]
+    [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<CustomerDto> GetOne(int id)
     {
         var c = customers.Get(id);
@@ -70,7 +70,7 @@ public sealed class CustomersController(
     }
 
     [HttpPost]
-    [RequirePermission(Permissions.SalesCustomersCreate, Permissions.IntakeBuy)]
+    [RequirePermission(Permissions.SalesCustomersCreate, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<CustomerDto> Create([FromBody] CustomerUpsertRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))
@@ -87,6 +87,7 @@ public sealed class CustomersController(
             State = request.State,
             PostalCode = request.PostalCode,
             Country = request.Country,
+            TaxExempt = request.TaxExempt ?? false,
         });
         return CreatedAtAction(nameof(GetOne), new { id = created.Id }, DtoMapping.ToDto(created));
     }
@@ -112,6 +113,8 @@ public sealed class CustomersController(
         existing.State = request.State;
         existing.PostalCode = request.PostalCode;
         existing.Country = request.Country;
+        if (request.TaxExempt is bool exempt)
+            existing.TaxExempt = exempt;
         ctx.SaveChanges();
         return NoContent();
     }

@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
+using OmniCard.Collection.Sales;
 using OmniCard.Shared.Sales;
 
 namespace OmniCard.Web.Services;
@@ -73,10 +74,21 @@ public static class ReceiptHtmlRenderer
             sb.Append($"<div>Tracking No.: {Enc(doc.TrackingNumber)}{carrier}</div>");
         }
 
-        // Customer / ship-to
-        sb.Append("<div class=\"sec b\">Ship to:</div>");
-        sb.Append($"<div>{Enc(doc.CustomerName)}</div>");
-        AppendBlockLines(sb, doc.CustomerAddressBlock, null);
+        if (doc.IsCounterSale)
+        {
+            // A counter receipt: who bought (unless walk-in) and who rang it up; nothing ships.
+            if (!string.IsNullOrWhiteSpace(doc.CustomerName) && doc.CustomerName != "Walk-in")
+                sb.Append($"<div>Customer: {Enc(doc.CustomerName)}</div>");
+            if (!string.IsNullOrWhiteSpace(doc.CashierName))
+                sb.Append($"<div>Cashier: {Enc(doc.CashierName)}</div>");
+        }
+        else
+        {
+            // Customer / ship-to
+            sb.Append("<div class=\"sec b\">Ship to:</div>");
+            sb.Append($"<div>{Enc(doc.CustomerName)}</div>");
+            AppendBlockLines(sb, doc.CustomerAddressBlock, null);
+        }
 
         sb.Append("<hr>");
 
@@ -101,9 +113,8 @@ public static class ReceiptHtmlRenderer
         if (doc.ShowPrices)
         {
             sb.Append("<hr>");
-            sb.Append($"<div class=\"r\">Items: ${doc.ItemsTotal.ToString("N2", CultureInfo.InvariantCulture)}</div>");
-            sb.Append($"<div class=\"r\">Shipping: ${doc.Shipping.ToString("N2", CultureInfo.InvariantCulture)}</div>");
-            sb.Append($"<div class=\"r b\">Total: ${doc.GrandTotal.ToString("N2", CultureInfo.InvariantCulture)}</div>");
+            foreach (var (label, amount, bold) in ReceiptTotals.Rows(doc))
+                sb.Append($"<div class=\"r{(bold ? " b" : "")}\">{Enc(label)}: {Enc(amount)}</div>");
         }
 
         if (!string.IsNullOrWhiteSpace(doc.FooterText))

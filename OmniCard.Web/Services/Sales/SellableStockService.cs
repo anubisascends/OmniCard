@@ -22,18 +22,22 @@ namespace OmniCard.Web.Services.Sales;
 /// <param name="SiteIds">Sites whose copies may be offered (null = every site).</param>
 /// <param name="PreferredSiteId">The sale's site: its copies come first and the others carry their site's name.</param>
 /// <param name="ListedOnly">Only copies listed for sale (the order editor's default); else every copy in stock.</param>
+/// <param name="ConditionPercent">The counter's shelf price of an unlisted single: this percentage (by condition)
+/// of its market price. Null = the market price.</param>
 public sealed record SellableStockQuery(
     string? Query,
     CardGame? Game,
     IReadOnlyCollection<int>? SiteIds,
     int? PreferredSiteId = null,
     bool ListedOnly = true,
-    int Take = 20);
+    int Take = 20,
+    Func<string?, decimal>? ConditionPercent = null);
 
 /// <summary>A lot with copies free to sell. <see cref="Available"/> already leaves out copies on open orders
 /// and kiosk holds (and, for a listed-only search, copies beyond the listing). <see cref="Price"/> is the
 /// suggested unit price: the listing's price when listed, else a sealed product's shelf price, else the market
-/// price.</summary>
+/// price (for a single, adjusted by its condition when the query says how). <see cref="LocationName"/>,
+/// <see cref="Section"/>, <see cref="Page"/> and <see cref="Slot"/> say where to find the copy.</summary>
 public sealed record SellableStock(
     int LotId,
     ProductCategory Category,
@@ -47,7 +51,13 @@ public sealed record SellableStock(
     int Available,
     decimal Price,
     decimal? MarketPrice,
-    Listing? Listing);
+    Listing? Listing,
+    string? Language = null,
+    string? FoilType = null,
+    string? LocationName = null,
+    string? Section = null,
+    int? Page = null,
+    int? Slot = null);
 
 /// <summary>The one availability rule for selling singles and sealed product (see
 /// <see cref="StockAvailability"/>): a lot's free copies are its quantity − copies on open orders − copies held
@@ -87,7 +97,7 @@ public sealed partial class SellableStockService(
                    join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
                    join c in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals (int?)c.Id into cj
                    from c in cj.DefaultIfEmpty()
-                   select new Row { Lot = lot, Product = p, SiteId = c == null ? Site.DefaultSiteId : c.SiteId };
+                   select new Row { Lot = lot, Product = p, SiteId = c == null ? Site.DefaultSiteId : c.SiteId, LocationName = c == null ? null : c.Name };
 
         if (query.Game is CardGame game)
             lots = lots.Where(r => r.Product.Game == game);
@@ -117,7 +127,27 @@ public sealed partial class SellableStockService(
             .Take(take * 3 + 30)
             .ToList();
         if (rows.Count == 0) return [];
+        return ToStock(ctx, rows, query.ListedOnly, query.ConditionPercent, take);
+    }
 
+    /// <summary>One lot as sellable stock (its listing, free copies and suggested price), or null when it is gone,
+    /// missing or traded. <see cref="SellableStock.Available"/> may be 0.</summary>
+    public SellableStock? Find(int lotId, Func<string?, decimal>? conditionPercent = null)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var rows = (from lot in ctx.Lots.AsNoTracking()
+                    where lot.Id == lotId && lot.Quantity > 0 && !lot.IsMissing && !lot.IsTraded
+                    join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
+                    join c in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals (int?)c.Id into cj
+                    from c in cj.DefaultIfEmpty()
+                    select new Row { Lot = lot, Product = p, SiteId = c == null ? Site.DefaultSiteId : c.SiteId, LocationName = c == null ? null : c.Name })
+                   .ToList();
+        return rows.Count == 0 ? null : ToStock(ctx, rows, listedOnly: false, conditionPercent, take: 1, keepEmpty: true).FirstOrDefault();
+    }
+
+    private List<SellableStock> ToStock(OmniCardDbContext ctx, List<Row> rows, bool listedOnly,
+        Func<string?, decimal>? conditionPercent, int take, bool keepEmpty = false)
+    {
         var lotIds = rows.Select(r => r.Lot.Id).ToList();
         var listings = ctx.Listings.AsNoTracking()
             .Where(l => lotIds.Contains(l.LotId) && (l.Status == ListingStatus.Listed || l.Status == ListingStatus.Picked))
@@ -131,19 +161,24 @@ public sealed partial class SellableStockService(
         foreach (var r in rows)
         {
             var listing = listings.GetValueOrDefault(r.Lot.Id);
-            var copies = query.ListedOnly && listing is not null ? Math.Min(r.Lot.Quantity, listing.Quantity) : r.Lot.Quantity;
-            var available = copies - reserved.GetValueOrDefault(r.Lot.Id);
-            if (available <= 0) continue;
+            var copies = listedOnly && listing is not null ? Math.Min(r.Lot.Quantity, listing.Quantity) : r.Lot.Quantity;
+            var available = Math.Max(0, copies - reserved.GetValueOrDefault(r.Lot.Id));
+            if (available <= 0 && !keepEmpty) continue;
 
             var single = r.Product.Category == ProductCategory.Single;
             decimal? marketPrice = single ? market.GetValueOrDefault(r.Lot.Id) : r.Product.LastMarketPrice;
             if (marketPrice <= 0) marketPrice = null;
-            var price = listing?.ListedPrice ?? (single ? null : r.Product.SellPrice) ?? marketPrice ?? 0m;
+            var shelf = single && marketPrice is decimal m && conditionPercent is not null
+                ? Math.Round(m * conditionPercent(r.Lot.Condition) / 100m, 2, MidpointRounding.AwayFromZero)
+                : marketPrice;
+            var price = listing?.ListedPrice ?? (single ? null : r.Product.SellPrice) ?? shelf ?? 0m;
 
             result.Add(new SellableStock(
                 r.Lot.Id, r.Product.Category, r.Product.Name, r.Product.SetName ?? "", r.Product.SetCode ?? "",
                 r.Product.CollectorNumber, single ? r.Lot.Condition : null, single && r.Product.Foil,
-                r.SiteId, available, price, marketPrice, listing));
+                r.SiteId, available, price, marketPrice, listing,
+                single ? r.Lot.Language : null, single ? r.Product.FoilType : null,
+                r.LocationName, r.Lot.Section, r.Lot.Page, r.Lot.Slot));
             if (result.Count == take) break;
         }
         return result;
@@ -178,5 +213,6 @@ public sealed partial class SellableStockService(
         public required InventoryLot Lot { get; init; }
         public required Product Product { get; init; }
         public int SiteId { get; init; }
+        public string? LocationName { get; init; }
     }
 }

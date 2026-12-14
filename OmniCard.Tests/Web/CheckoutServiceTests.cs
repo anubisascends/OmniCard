@@ -1,0 +1,590 @@
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using OmniCard.Api.Contracts;
+using OmniCard.Collection.Sales;
+using OmniCard.Data;
+using OmniCard.Shared.Cards;
+using OmniCard.Shared.Ebay;
+using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Sales;
+using OmniCard.Shared.Settings;
+using OmniCard.Shared.Sites;
+using OmniCard.Tests.Services.Ebay;
+using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Sales;
+
+namespace OmniCard.Tests.Web;
+
+/// <summary>Sales ▸ Counter: carts reserve stock, prices/discounts follow permissions, and paying records the
+/// payments, store credit and stock in one go.</summary>
+public class CheckoutServiceTests : IDisposable
+{
+    private readonly SqliteConnection _conn;
+    private readonly DbContextOptions<OmniCardDbContext> _opts;
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "omnicard-checkout-" + Guid.NewGuid().ToString("N"));
+    private readonly CheckoutService _checkout;
+    private readonly CounterSettingsService _settings;
+    private readonly StoreCreditService _credit;
+    private readonly GiftCardService _giftCards;
+    private readonly RecordingEbay _ebay = new();
+    private static readonly Cashier Clerk = new(null, "clerk", CanDiscount: false, CanOverridePrice: false);
+    private static readonly Cashier Manager = new(null, "manager", CanDiscount: true, CanOverridePrice: true);
+
+    public CheckoutServiceTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _conn = new SqliteConnection("Data Source=:memory:");
+        _conn.Open();
+        _opts = new DbContextOptionsBuilder<OmniCardDbContext>().UseSqlite(_conn).Options;
+        using (var ctx = new OmniCardDbContext(_opts))
+            ctx.Database.EnsureCreated();
+
+        var factory = new Factory(_opts);
+        _settings = new CounterSettingsService(new DataPath(_dir));
+        _credit = new StoreCreditService(factory);
+        var listings = new ListingService(factory, new Moq.Mock<ISalesSettingsService>().Object);
+        _giftCards = new GiftCardService(factory);
+        _checkout = new CheckoutService(factory, new SellableStockService(factory), _settings, _credit, _giftCards, listings, _ebay,
+            NullLogger<CheckoutService>.Instance);
+    }
+
+    public void Dispose()
+    {
+        _conn.Dispose();
+        try { Directory.Delete(_dir, recursive: true); } catch (IOException) { }
+    }
+
+    [Fact]
+    public void NewCart_IsAWalkInSale_ThatStaysOffTheBoard_AndReservesItsCopies()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 2, shelfPrice: 120m);
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+
+        Assert.True(cart.WalkIn);
+        Assert.Equal("Walk-in", cart.CustomerName);
+        cart = _checkout.Add(cart.Id, box, 2, Clerk);
+        Assert.Equal(240m, cart.Total);
+
+        // A second cart can't take the same copies.
+        var other = _checkout.Create(Site.DefaultSiteId, Clerk);
+        var refused = Assert.Throws<CheckoutException>(() => _checkout.Add(other.Id, box, 1, Clerk));
+        Assert.Equal(409, refused.StatusCode);
+        Assert.Empty(_checkout.Search("booster", Site.DefaultSiteId));
+
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.True(CheckoutService.IsOpenCart(ctx.Orders.Single(o => o.Id == cart.Id)));
+        // Both carts share one walk-in customer.
+        Assert.Single(ctx.Customers);
+    }
+
+    [Fact]
+    public void AddingTheSameLotAgain_JoinsItsLine()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 3, shelfPrice: 100m);
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        _checkout.Add(cart.Id, box, 1, Clerk);
+        cart = _checkout.Add(cart.Id, box, 1, Clerk);
+
+        var line = Assert.Single(cart.Lines);
+        Assert.Equal(2, line.Quantity);
+        Assert.Equal(3, line.Available);
+    }
+
+    [Fact]
+    public void ListedCopy_SellsAtItsListedPrice_UnlistedSingle_AtMarketTimesCondition()
+    {
+        var listed = SeedSingle("Sol Ring", listedPrice: 2.50m);
+        var sealedUnpriced = SeedSealed("Mystery Box", quantity: 1, shelfPrice: null, market: 40m);
+
+        var stock = _checkout.Search("sol", Site.DefaultSiteId);
+        Assert.Equal(2.50m, Assert.Single(stock).Price);
+        Assert.Equal("Manual", stock[0].ListingChannel);
+        Assert.Equal(40m, Assert.Single(_checkout.Search("mystery", Site.DefaultSiteId)).Price);
+    }
+
+    [Fact]
+    public void DiscountsAndPriceChanges_NeedTheirPermissions()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+        var line = cart.Lines[0].Id;
+
+        Assert.Equal(403, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { Discount = 5m }, Clerk)).StatusCode);
+        Assert.Equal(403, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { UnitPrice = 90m }, Clerk)).StatusCode);
+        Assert.Equal(403, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { DiscountPercent = 10m }, Clerk)).StatusCode);
+
+        cart = _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { UnitPrice = 90m, Discount = 5m }, Manager);
+        Assert.True(cart.Lines[0].PriceOverridden);
+        Assert.Equal(85m, cart.Total);
+        cart = _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { DiscountPercent = 10m }, Manager);
+        Assert.Equal(8.50m, cart.CartDiscount);
+        Assert.Equal(76.50m, cart.Total);
+        // Anyone may name the cart; taking the tax off a line needs the discount permission.
+        Assert.Equal("Sam", _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { Note = " Sam " }, Clerk).Note);
+        Assert.Equal(403, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { Taxable = false }, Clerk)).StatusCode);
+        Assert.False(_checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { Taxable = false }, Manager).Lines[0].Taxable);
+        Assert.True(_checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { Taxable = true }, Clerk).Lines[0].Taxable);
+        Assert.False(cart.Lines[0].Unpriced);
+    }
+
+    [Fact]
+    public void AnUnpricedCopy_CanBePricedByAnyCashier()
+    {
+        var lot = SeedSealed("Odd Promo Pack", quantity: 1, shelfPrice: null);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, lot, 1, Clerk);
+        Assert.Equal(0m, cart.Lines[0].UnitPrice);
+        Assert.True(cart.Lines[0].Unpriced);
+
+        cart = _checkout.UpdateLine(cart.Id, cart.Lines[0].Id, new CounterLineUpdateRequest { UnitPrice = 4m }, Clerk);
+        Assert.Equal(4m, cart.Total);
+    }
+
+    [Fact]
+    public async Task Complete_TaxesTheSite_TakesCashWithChange_AndTakesTheStockOut()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 8.25m, TaxSingles = false });
+        var box = SeedSealed("Play Booster Box", quantity: 2, shelfPrice: 100m);
+        var single = SeedSingle("Sol Ring", listedPrice: 2m);
+        var cart = _checkout.Create(Site.DefaultSiteId, Manager);
+        _checkout.Add(cart.Id, box, 1, Manager);
+        cart = _checkout.Add(cart.Id, single, 1, Manager);
+
+        // Sealed taxed (100 × 8.25 % = 8.25), the single not (site setting).
+        Assert.Equal(8.25m, cart.Tax);
+        Assert.Equal(110.25m, cart.Total);
+
+        var result = await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 110.25m,
+            Payments = [new CounterPaymentRequest { Tender = "Card", Amount = 50m }, new CounterPaymentRequest { Tender = "Cash", Amount = 70m }],
+        }, Manager);
+
+        Assert.Equal(9.75m, result.Change);
+        using var ctx = new OmniCardDbContext(_opts);
+        var order = ctx.Orders.Single(o => o.Id == cart.Id);
+        Assert.Equal(OrderStatus.Completed, order.Status);
+        Assert.NotNull(order.CompletedAt);
+        Assert.Equal(8.25m, order.TaxTotal);
+        Assert.Equal(8.25m, order.TaxRate);
+        var payments = ctx.OrderPayments.Where(p => p.OrderId == order.Id).OrderBy(p => p.Id).ToList();
+        Assert.Equal([PaymentTender.Card, PaymentTender.Cash], payments.Select(p => p.Tender));
+        Assert.Equal(60.25m, payments[1].Amount);
+        Assert.Equal(70m, payments[1].Tendered);
+        Assert.Equal(1, ctx.Lots.Single(l => l.Id == box).Quantity);
+        Assert.False(ctx.Lots.Any(l => l.Id == single));
+        Assert.Equal(ListingStatus.Sold, ctx.Listings.Single().Status);
+        Assert.Equal(2, ctx.Movements.Count(m => m.Type == MovementType.Sell));
+        Assert.All(ctx.OrderLines.Where(l => l.OrderId == order.Id), l => Assert.NotNull(l.StockRecordedAt));
+        Assert.Empty(_checkout.Drafts(Site.DefaultSiteId));
+    }
+
+    [Fact]
+    public async Task Complete_SellMovements_CarryTheNetPrice_AfterTheCartDiscount()
+    {
+        var a = SeedSealed("Box A", quantity: 3, shelfPrice: 10m);
+        var cart = _checkout.Create(Site.DefaultSiteId, Manager);
+        _checkout.Add(cart.Id, a, 3, Manager);
+        cart = _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { DiscountAmount = 1m }, Manager);
+        Assert.Equal(29m, cart.Total);
+
+        await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 29m, Payments = [new CounterPaymentRequest { Tender = "Cash", Amount = 29m }],
+        }, Manager);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        var sell = ctx.Movements.Single(m => m.Type == MovementType.Sell);
+        Assert.Equal(3, sell.Quantity);
+        Assert.Equal(9.6667m, sell.UnitValue);
+        var line = ctx.OrderLines.Single();
+        Assert.Equal(1m, line.CartDiscountShare);
+        Assert.Equal(1m, ctx.Orders.Single().DiscountTotal);
+    }
+
+    [Fact]
+    public async Task Complete_RefusesAMovedTotal_ShortPayment_AndCardOverpayment()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+
+        async Task<int> Fails(decimal expected, params CounterPaymentRequest[] payments) =>
+            (await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id,
+                new CounterCompleteRequest { ExpectedTotal = expected, Payments = payments }, Clerk))).StatusCode;
+
+        Assert.Equal(409, await Fails(90m, new CounterPaymentRequest { Tender = "Cash", Amount = 100m }));
+        Assert.Equal(400, await Fails(100m, new CounterPaymentRequest { Tender = "Cash", Amount = 99m }));
+        Assert.Equal(400, await Fails(100m, new CounterPaymentRequest { Tender = "Card", Amount = 120m }));
+        Assert.Equal(400, await Fails(100m, new CounterPaymentRequest { Tender = "Gold", Amount = 100m }));
+
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal(1, ctx.Lots.Single().Quantity);
+        Assert.Empty(ctx.OrderPayments);
+    }
+
+    [Fact]
+    public async Task StoreCredit_NeedsANamedCustomer_WithTheBalance_AndIsSpentFromTheLedger()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+        var credit = new CounterPaymentRequest { Tender = "StoreCredit", Amount = 60m };
+        var cash = new CounterPaymentRequest { Tender = "Cash", Amount = 40m };
+
+        Assert.Equal(400, (await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id,
+            new CounterCompleteRequest { ExpectedTotal = 100m, Payments = [credit, cash] }, Clerk))).StatusCode);
+
+        int customer;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            customer = ctx.Customers.Add(new Customer { Name = "Sam" }).Entity.Id;
+            ctx.SaveChanges();
+            customer = ctx.Customers.Single(c => c.Name == "Sam").Id;
+        }
+        _credit.Adjust(customer, 50m, "trade-in", null, "admin");
+        cart = _checkout.SetCustomer(cart.Id, customer);
+        Assert.Equal(50m, cart.CustomerCredit);
+
+        Assert.Equal(409, (await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id,
+            new CounterCompleteRequest { ExpectedTotal = 100m, Payments = [credit, cash] }, Clerk))).StatusCode);
+
+        var result = await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 100m,
+            Payments = [new CounterPaymentRequest { Tender = "StoreCredit", Amount = 50m }, new CounterPaymentRequest { Tender = "Cash", Amount = 50m }],
+        }, Clerk);
+
+        Assert.Equal(0m, result.CustomerCredit);
+        Assert.Equal(0m, _credit.Balance(customer));
+        var spend = _credit.Entries(customer).First();
+        Assert.Equal(-50m, spend.Amount);
+        Assert.Equal(cart.Id, spend.OrderId);
+    }
+
+    [Fact]
+    public void TaxExemptCustomer_MakesTheSaleTaxExempt()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 10m });
+        int customer;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Customers.Add(new Customer { Name = "Reseller", TaxExempt = true });
+            ctx.SaveChanges();
+            customer = ctx.Customers.Single().Id;
+        }
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+        Assert.Equal(110m, cart.Total);
+
+        cart = _checkout.SetCustomer(cart.Id, customer);
+        Assert.True(cart.TaxExempt);
+        Assert.Equal(100m, cart.Total);
+
+        cart = _checkout.SetCustomer(cart.Id, null);
+        Assert.False(cart.TaxExempt);
+        Assert.True(cart.WalkIn);
+    }
+
+    [Fact]
+    public void TakingTheTaxOffByHand_NeedsTheDiscountPermission()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 10m });
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+
+        var refused = Assert.Throws<CheckoutException>(() => _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { TaxExempt = true }, Clerk));
+        Assert.Equal(403, refused.StatusCode);
+        // Sending the value it already has is not a change.
+        Assert.Equal(110m, _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { TaxExempt = false, Note = "Sam" }, Clerk).Total);
+
+        cart = _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { TaxExempt = true }, Manager);
+        Assert.Equal(100m, cart.Total);
+    }
+
+    [Fact]
+    public async Task Complete_RefusesACopyTakenSince_AndCompletedSalesCantChange()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Lots.Single().IsMissing = true;
+            ctx.SaveChanges();
+        }
+        Assert.Equal(409, (await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id,
+            new CounterCompleteRequest { ExpectedTotal = 100m, Payments = [new() { Tender = "Cash", Amount = 100m }] }, Clerk))).StatusCode);
+
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Lots.Single().IsMissing = false;
+            ctx.SaveChanges();
+        }
+        await _checkout.Complete(cart.Id,
+            new CounterCompleteRequest { ExpectedTotal = 100m, Payments = [new() { Tender = "Cash", Amount = 100m }] }, Clerk);
+
+        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.RemoveLine(cart.Id, cart.Lines[0].Id)).StatusCode);
+        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.Discard(cart.Id)).StatusCode);
+        Assert.Equal("Completed", _checkout.Get(cart.Id).Status);
+        Assert.Equal(100m, _checkout.Get(cart.Id).Total);
+    }
+
+    [Fact]
+    public async Task Complete_EndsALiveEbayListing_OfACopySoldAtTheCounter()
+    {
+        var single = SeedSingle("Sol Ring", listedPrice: 2m);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.EbayListings.Add(new EbayListing { LotId = single, EbayItemId = "123", Status = EbayListingStatus.Active });
+            ctx.SaveChanges();
+        }
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, single, 1, Clerk);
+
+        await _checkout.Complete(cart.Id,
+            new CounterCompleteRequest { ExpectedTotal = 2m, Payments = [new() { Tender = "Cash", Amount = 2m }] }, Clerk);
+
+        Assert.Equal(["123"], _ebay.Ended);
+    }
+
+    [Fact]
+    public void AbandonedCarts_AreDropped_AfterADay()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Orders.Single(o => o.Id == cart.Id).CreatedAt = DateTime.UtcNow.AddDays(-2);
+            ctx.SaveChanges();
+        }
+
+        Assert.Equal(1, _checkout.PurgeAbandoned());
+        Assert.Single(_checkout.Search("booster", Site.DefaultSiteId));
+    }
+
+    [Fact]
+    public void CopiesAtAnotherSite_AreNotSoldHere()
+    {
+        int other;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Sites.Add(new Site { Name = "Shop" });
+            ctx.SaveChanges();
+            other = ctx.Sites.Single(s => s.Name == "Shop").Id;
+        }
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m, siteId: other);
+
+        Assert.Empty(_checkout.Search("booster", Site.DefaultSiteId));
+        Assert.Single(_checkout.Search("booster", other));
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.Add(cart.Id, box, 1, Clerk)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Receipt_ShowsDiscountTaxTendersAndChange_WithoutAShipToBlock()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 10m, Label = "Sales tax" });
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Manager).Id, box, 1, Manager);
+        cart = _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { DiscountAmount = 10m }, Manager);
+        Assert.Equal(99m, cart.Total);
+        await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 99m, Payments = [new() { Tender = "Cash", Amount = 100m }],
+        }, Manager);
+
+        var factory = new Factory(_opts);
+        var sales = new Moq.Mock<ISalesSettingsService>();
+        sales.Setup(x => x.GetCompany()).Returns(new CompanyProfile());
+        sales.Setup(x => x.GetReceipt()).Returns(new ReceiptSettings { ShowPrices = false });
+        var orders = new OrderService(factory, new ListingService(factory, sales.Object), new FakeEbayListingService(),
+            NullLogger<OrderService>.Instance);
+        var doc = new ReceiptService(orders, new CustomerService(factory), sales.Object, new DataPath(_dir)).BuildReceipt(cart.Id);
+
+        Assert.True(doc.IsCounterSale);
+        Assert.True(doc.ShowPrices); // a counter receipt always shows what was paid
+        Assert.Null(doc.CustomerAddressBlock);
+        Assert.Equal("manager", doc.CashierName);
+        Assert.Equal(99m, doc.GrandTotal);
+        var rows = ReceiptTotals.Rows(doc).Select(r => $"{r.Label}: {r.Amount}").ToList();
+        Assert.Equal(["Items: $100.00", "Discount: -$10.00", "Sales tax 10%: $9.00", "Total: $99.00", "Cash: $100.00", "Change: $1.00"], rows);
+        Assert.DoesNotContain("Ship to", OmniCard.Web.Services.ReceiptHtmlRenderer.Render(doc));
+    }
+
+    [Fact]
+    public async Task GiftCard_SoldUntaxedAndUndiscounted_IsLoadedOnlyWhenPaid()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 10m });
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Create(Site.DefaultSiteId, Manager);
+        _checkout.Add(cart.Id, box, 1, Manager);
+        cart = _checkout.AddGiftCard(cart.Id, "gc 1234-5678", 50m, Manager);
+        cart = _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { DiscountPercent = 10m }, Manager);
+
+        var card = cart.Lines.Single(l => l.Category == "GiftCard");
+        Assert.Equal("GC12-3456-78", card.GiftCardCode);
+        Assert.False(card.Taxable);
+        Assert.Equal(0m, card.CartShare);              // 10 % comes off the box only
+        Assert.Equal(10m, cart.CartDiscount);
+        Assert.Equal(90m * 1.10m + 50m, cart.Total);   // 99 + 50
+        Assert.Equal(400, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, card.Id, new CounterLineUpdateRequest { Discount = 5m }, Manager)).StatusCode);
+        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.AddGiftCard(cart.Id, "GC12345678", 5m, Manager)).StatusCode);
+
+        var loaded = _giftCards.Find("GC12345678")!;
+        Assert.Equal(0m, _giftCards.Balance(loaded.Id)); // not paid for yet
+
+        await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 149m, Payments = [new() { Tender = "Card", Amount = 149m }],
+        }, Manager);
+
+        Assert.Equal(50m, _giftCards.Balance(loaded.Id));
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Single(ctx.Movements.Where(m => m.Type == MovementType.Sell)); // only the box left stock
+    }
+
+    [Fact]
+    public async Task GiftCard_PaysUpToItsBalance_AndOnlyItsLastFourGoOnRecord()
+    {
+        var card = SeedGiftCard("ABCD-EFGH-2345", 30m);
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+
+        Assert.Equal(409, (await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 100m,
+            Payments = [new() { Tender = "GiftCard", Amount = 40m, Reference = "abcdefgh2345" }, new() { Tender = "Cash", Amount = 60m }],
+        }, Clerk))).StatusCode);
+        Assert.Equal(404, (await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 100m,
+            Payments = [new() { Tender = "GiftCard", Amount = 30m, Reference = "ZZZZZZZZ" }, new() { Tender = "Cash", Amount = 70m }],
+        }, Clerk))).StatusCode);
+
+        await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 100m,
+            Payments = [new() { Tender = "GiftCard", Amount = 30m, Reference = "abcd-efgh-2345" }, new() { Tender = "Cash", Amount = 70m }],
+        }, Clerk);
+
+        Assert.Equal(0m, _giftCards.Balance(card));
+        Assert.Equal(cart.Id, _giftCards.Entries(card).First().OrderId);
+        using var ctx = new OmniCardDbContext(_opts);
+        var payment = ctx.OrderPayments.Single(p => p.Tender == PaymentTender.GiftCard);
+        Assert.Equal("••••2345", payment.Reference);
+        Assert.Equal(card, payment.GiftCardId);
+    }
+
+    [Fact]
+    public async Task DisabledGiftCard_CantBeSpentOrLoaded()
+    {
+        var card = SeedGiftCard("LOST12345", 20m);
+        _giftCards.SetDisabled(card, true);
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.AddGiftCard(cart.Id, "LOST12345", 5m, Clerk)).StatusCode);
+
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 10m);
+        _checkout.Add(cart.Id, box, 1, Clerk);
+        Assert.Equal(409, (await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 10m, Payments = [new() { Tender = "GiftCard", Amount = 10m, Reference = "LOST12345" }],
+        }, Clerk))).StatusCode);
+    }
+
+    [Fact]
+    public void NewGiftCardNumbers_AreSixteenUnambiguousCharacters()
+    {
+        var cart = _checkout.AddGiftCard(_checkout.Create(Site.DefaultSiteId, Clerk).Id, null, 25m, Clerk);
+        var code = cart.Lines.Single().GiftCardCode!;
+        Assert.Matches("^[2-9A-HJ-KM-NP-Z]{4}(-[2-9A-HJ-KM-NP-Z]{4}){3}$", code);
+        Assert.Null(GiftCards.Normalize("abc"));
+        Assert.Null(GiftCards.Normalize("ABCD$EFGH"));
+        Assert.Equal("ABCDEFGH", GiftCards.Normalize(" abcd-efgh "));
+    }
+
+    private int SeedGiftCard(string code, decimal balance)
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        var card = new GiftCard { Code = GiftCards.Normalize(code)! };
+        ctx.GiftCards.Add(card);
+        ctx.SaveChanges();
+        ctx.GiftCardEntries.Add(GiftCardService.NewEntry(card.Id, balance, "seed", null, "test", null));
+        ctx.SaveChanges();
+        return card.Id;
+    }
+
+    // ── Seeding ──────────────────────────────────────────────────────────────────────────────────────
+
+    private int SeedSealed(string name, int quantity, decimal? shelfPrice, decimal? market = null, int? siteId = null)
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        var product = new Product
+        {
+            Game = CardGame.Mtg, Category = ProductCategory.Box, Name = name, SellPrice = shelfPrice, LastMarketPrice = market,
+        };
+        ctx.Products.Add(product);
+        ctx.SaveChanges();
+        return AddLot(ctx, product.Id, quantity, siteId);
+    }
+
+    private int SeedSingle(string name, decimal? listedPrice)
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        var product = new Product { Game = CardGame.Mtg, Category = ProductCategory.Single, Name = name, SetCode = "C21", SetName = "C21" };
+        ctx.Products.Add(product);
+        ctx.SaveChanges();
+        var lot = AddLot(ctx, product.Id, 1, null);
+        if (listedPrice is decimal price)
+        {
+            ctx.Listings.Add(new Listing { LotId = lot, Status = ListingStatus.Listed, ListedPrice = price, Quantity = 1 });
+            ctx.SaveChanges();
+        }
+        return lot;
+    }
+
+    private static int AddLot(OmniCardDbContext ctx, int productId, int quantity, int? siteId)
+    {
+        int? locationId = null;
+        if (siteId is int site)
+        {
+            var box = new OmniCard.Shared.Storage.StorageContainer { Name = $"Shelf {site}", SiteId = site };
+            ctx.StorageContainers.Add(box);
+            ctx.SaveChanges();
+            locationId = box.Id;
+        }
+        var lot = new InventoryLot { ProductId = productId, Quantity = quantity, Condition = "NM", LocationId = locationId, UnitCost = 50m };
+        ctx.Lots.Add(lot);
+        ctx.SaveChanges();
+        return lot.Id;
+    }
+
+    private sealed class RecordingEbay : FakeEbayListingService
+    {
+        public List<string> Ended { get; } = [];
+        public override Task<bool> EndListingAsync(EbayListing listing)
+        {
+            Ended.Add(listing.EbayItemId ?? "");
+            return Task.FromResult(true);
+        }
+    }
+
+    private sealed class Factory(DbContextOptions<OmniCardDbContext> o) : IDbContextFactory<OmniCardDbContext>
+    { public OmniCardDbContext CreateDbContext() => new(o); }
+
+    private sealed class DataPath(string dir) : IDataPathService
+    {
+        public string DataDirectory => dir;
+        public string ScansDirectory => dir;
+        public string TempScansDirectory => dir;
+        public string SymbolsCacheDirectory => dir;
+        public string LogsDirectory => dir;
+        public string TradesDirectory => dir;
+        public string? PendingDataDirectory => null;
+        public bool IsMigrationPending => false;
+        public void SetPendingDataDirectory(string path) { }
+        public void CommitMigration() { }
+        public void CancelPendingMigration() { }
+    }
+}

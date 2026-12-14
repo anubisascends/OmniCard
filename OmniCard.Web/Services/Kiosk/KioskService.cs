@@ -713,18 +713,7 @@ public sealed class KioskService(
             {
                 var lot = lots[hold.LotId];
                 var product = products.GetValueOrDefault(lot.ProductId);
-                ctx.OrderLines.Add(new OrderLine
-                {
-                    OrderId = order.Id,
-                    LotId = lot.Id,
-                    ProductId = lot.ProductId,
-                    NameSnapshot = product?.Name ?? "",
-                    SetSnapshot = product?.SetName,
-                    ConditionSnapshot = lot.Condition,
-                    IsFoilSnapshot = product?.Foil ?? false,
-                    Quantity = hold.Quantity,
-                    UnitSalePrice = hold.UnitPrice,
-                });
+                ctx.OrderLines.Add(OrderLineFactory.For(order.Id, lot, product, hold.Quantity, hold.UnitPrice));
             }
 
             Close(ctx, session, KioskSessionStatus.Completed);

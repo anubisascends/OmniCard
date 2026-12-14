@@ -210,6 +210,12 @@ public static class DtoMapping
         Notes = o.Notes,
         SiteId = o.SiteId,
         SiteName = o.SiteNameDisplay,
+        DiscountTotal = o.DiscountTotal,
+        TaxTotal = o.TaxTotal,
+        TaxLabel = o.TaxLabel,
+        PricesIncludeTax = o.PricesIncludeTax,
+        CashierName = o.CashierName,
+        CompletedAt = o.CompletedAt?.ToString("o"),
     };
 
     public static ActiveListingDto ToDto(ActiveListing l) =>
@@ -235,6 +241,7 @@ public static class DtoMapping
         State = c.State,
         PostalCode = c.PostalCode,
         Country = c.Country,
+        TaxExempt = c.TaxExempt,
     };
 
     public static ProductDto ToDto(Product p, int totalQuantity) => new()

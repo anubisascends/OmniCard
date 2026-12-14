@@ -781,6 +781,13 @@ export interface OrderDto {
   /** The site the order is sold and fulfilled at. */
   siteId: number;
   siteName?: string | null;
+  /** Counter sales: every discount, the tax charged and who rang it up. */
+  discountTotal?: number;
+  taxTotal?: number;
+  taxLabel?: string | null;
+  pricesIncludeTax?: boolean;
+  cashierName?: string | null;
+  completedAt?: string | null;
 }
 
 /** Result of scanning a shipping label on the Ship page (see `ShipScanResultDto` on the server). */
@@ -1016,6 +1023,8 @@ export interface CustomerDto {
   country?: string | null;
   /** Store credit balance. */
   storeCredit?: number;
+  /** Counter sales to this customer charge no tax. */
+  taxExempt?: boolean;
 }
 
 export interface ProductDto {
@@ -2096,11 +2105,180 @@ export interface OrderLineDto {
   unitSalePrice: number;
   /** The copies already left inventory (the order shipped before): the line can't be removed. */
   stockOut?: boolean;
+  /** Counter sales: the line's discount (its own + its share of the cart discount) and whether it was taxed. */
+  discount?: number;
+  taxable?: boolean;
 }
 
 export interface OrderDetailDto {
   order: OrderDto;
   lines: OrderLineDto[];
+  /** How a counter sale was paid. */
+  payments?: OrderPaymentDto[];
+}
+
+// --- Counter checkout (Sales ▸ Counter) ---
+
+export type PaymentTender = 'Cash' | 'Card' | 'StoreCredit' | 'GiftCard' | 'Other';
+
+export interface OrderPaymentDto {
+  id: number;
+  tender: PaymentTender;
+  amount: number;
+  tendered?: number | null;
+  reference?: string | null;
+  createdAt: string;
+  createdByName: string;
+}
+
+/** A copy the counter can ring up: its free copies, shelf price and where it is kept. */
+export interface CounterStockDto {
+  lotId: number;
+  category: string;
+  name: string;
+  setName: string;
+  setCode: string;
+  collectorNumber?: string | null;
+  condition?: string | null;
+  language?: string | null;
+  isFoil: boolean;
+  foilType?: string | null;
+  available: number;
+  price: number;
+  marketPrice?: number | null;
+  /** Set when the copy is listed (Manual/TcgPlayer/Ebay): selling it here ends the listing. */
+  listingChannel?: string | null;
+  locationName?: string | null;
+  section?: string | null;
+  page?: number | null;
+  slot?: number | null;
+}
+
+export interface CounterLineDto {
+  id: number;
+  lotId?: number | null;
+  /** Single, a sealed category, or GiftCard. */
+  category: string;
+  name: string;
+  set?: string | null;
+  condition?: string | null;
+  language?: string | null;
+  isFoil: boolean;
+  foilType?: string | null;
+  quantity: number;
+  unitPrice: number;
+  priceOverridden: boolean;
+  discount: number;
+  cartShare: number;
+  net: number;
+  taxable: boolean;
+  available: number;
+  locationName?: string | null;
+  section?: string | null;
+  page?: number | null;
+  slot?: number | null;
+  giftCardCode?: string | null;
+  /** The copy had no shelf price: anyone who sells may price it. */
+  unpriced?: boolean;
+}
+
+export interface CounterCartDto {
+  id: number;
+  siteId: number;
+  status: string;
+  customerId: number;
+  customerName: string;
+  walkIn: boolean;
+  customerCredit?: number | null;
+  customerTaxExempt: boolean;
+  taxExempt: boolean;
+  cartDiscountPercent?: number | null;
+  cartDiscountAmount: number;
+  lines: CounterLineDto[];
+  subtotal: number;
+  lineDiscounts: number;
+  cartDiscount: number;
+  taxableAmount: number;
+  tax: number;
+  taxRate: number;
+  taxLabel: string;
+  pricesIncludeTax: boolean;
+  total: number;
+  note?: string | null;
+  cashierName?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+export interface CounterDraftDto {
+  id: number;
+  createdAt: string;
+  customerName: string;
+  walkIn: boolean;
+  items: number;
+  total: number;
+  note?: string | null;
+  cashierName?: string | null;
+}
+
+export interface CounterLineUpdateRequest {
+  quantity?: number;
+  unitPrice?: number;
+  discount?: number;
+  taxable?: boolean;
+}
+
+export interface CounterCartUpdateRequest {
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  taxExempt?: boolean;
+  note?: string | null;
+}
+
+export interface CounterPaymentRequest {
+  tender: PaymentTender;
+  amount: number;
+  reference?: string | null;
+}
+
+export interface CounterCompleteResultDto {
+  orderId: number;
+  total: number;
+  paid: number;
+  change: number;
+  customerCredit?: number | null;
+}
+
+export interface GiftCardEntryDto {
+  createdAt: string;
+  amount: number;
+  reason: string;
+  createdByName: string;
+  orderId?: number | null;
+}
+
+export interface GiftCardDto {
+  id: number;
+  code: string;
+  balance: number;
+  disabled: boolean;
+  createdAt: string;
+  entries: GiftCardEntryDto[];
+}
+
+export interface CounterSiteTaxDto {
+  siteId: number;
+  siteName: string;
+  ratePercent: number;
+  label: string;
+  pricesIncludeTax: boolean;
+  taxSingles: boolean;
+  taxSealed: boolean;
+}
+
+export interface CounterSettingsDto {
+  sites: CounterSiteTaxDto[];
+  conditionPricePercents: Record<string, number>;
 }
 
 // --- Saved views (Collection / Location pages) ---

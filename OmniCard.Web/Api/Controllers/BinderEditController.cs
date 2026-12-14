@@ -250,7 +250,7 @@ public sealed class BinderEditController : ControllerBase
     [RequireSiteAccess(SiteAccessLevel.Write, Lots = "Ids")]
     public IActionResult ListForSale([FromBody] ListRequest r)
     {
-        if (!Enum.TryParse<SalesChannel>(r.Channel, ignoreCase: true, out var channel))
+        if (!Enum.TryParse<SalesChannel>(r.Channel, ignoreCase: true, out var channel) || !SalesChannels.IsListingChannel(channel))
             return BadRequest(new { error = $"Unknown sales channel '{r.Channel}'." });
         if (r.Quantity <= 0 || r.Price < 0)
             return BadRequest(new { error = "Quantity must be positive and price non-negative." });

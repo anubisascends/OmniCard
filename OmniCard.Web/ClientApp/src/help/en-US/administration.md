@@ -23,6 +23,7 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Sites** | Major physical places and who can see them | Administrators only |
 | **Kiosk** | The customer kiosk: what customers can browse, and the kiosk devices | Administrators only |
 | **Intake** | Buying singles: cash and trade percentages, condition, bulk, rounding, intake location, customer view | Administrators only |
+| **Counter** | Selling at the till: each site's sales tax, and unlisted singles' price by condition | Administrators only |
 | **Users** | Every account: add, edit, require password resets, delete | Administrators only |
 | **Backup** | Back up and restore your collection | OmniCard Personal only |
 | **Move to OmniCard Server** | Make a transfer file to [move to OmniCard Server](help:move-to-server) | OmniCard Personal only |
@@ -131,13 +132,14 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Customers | View, Create, Edit, Delete, Adjust store credit |
 | Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
+| Sales · Counter | Ring up sales, Give discounts, Change prices ([Counter](help:counter)) |
 | Intake | Scan and quote, Buy cards, View history |
 | Settings | View, Edit |
 | Deck Types | View, Edit |
 | Catalog Data | View, Refresh |
 | eBay | View, Manage / connect |
 
-Managing users, roles, sites and the customer kiosk's and intake's settings isn't a permission. Only administrators can do it.
+Managing users, roles, sites, gift card balances and the customer kiosk's, intake's and counter's settings isn't a permission. Only administrators can do it.
 
 ## Sites
 
@@ -180,6 +182,10 @@ Only administrators see this tab. It sets up the [customer kiosk](help:kiosk): w
 ## Intake
 
 Only administrators see this tab. It sets how [intake](help:intake) prices the cards you buy from sellers: the cash and trade percentages, the condition adjustment, bulk handling, rounding, the intake location bought cards go into, and what the seller sees on the customer view.
+
+## Counter
+
+Only administrators see this tab. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, and whether singles and sealed products are taxed. It also sets the percentage of the market price an unlisted single sells for at the counter, per condition.
 
 ## Catalog Data
 

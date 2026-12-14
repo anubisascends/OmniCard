@@ -35,7 +35,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import { api } from '../../api/client';
-import type { SellableListingDto } from '../../api/types';
+import type { OrderDetailDto, SellableListingDto } from '../../api/types';
 import { useSite } from '../../context/SiteContext';
 import { useGame } from '../../context/GameContext';
 import { useFormatters } from '../../i18n/format';
@@ -239,6 +239,53 @@ function ScanLabelDialog({ open, onClose, onCode }: { open: boolean; onClose: ()
   );
 }
 
+/** A completed counter sale: who rang it up, its totals as the receipt prints them, and how it was paid. */
+function CounterSaleSummary({ detail }: { detail: OrderDetailDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  const o = detail.order;
+  const items = detail.lines.reduce((sum, l) => sum + l.unitSalePrice * l.quantity, 0);
+  const discount = o.discountTotal ?? 0;
+  const tax = o.taxTotal ?? 0;
+  const total = items - discount + (o.pricesIncludeTax ? 0 : tax) + o.shippingChargedToBuyer;
+  const row = (label: string, value: string, bold = false) => (
+    <Stack direction="row" justifyContent="space-between">
+      <Typography variant="body2" fontWeight={bold ? 600 : undefined}>{label}</Typography>
+      <Typography variant="body2" fontWeight={bold ? 600 : undefined}>{value}</Typography>
+    </Stack>
+  );
+  return (
+    <Stack spacing={0.5}>
+      <Typography variant="body2" color="text.secondary">
+        {t('sales.orderDetail.counterSale', {
+          when: o.completedAt ? fmt.dateTime(o.completedAt) : fmt.date(o.orderDate),
+          cashier: o.cashierName || t('sales.orderDetail.unknownCashier'),
+        })}
+      </Typography>
+      {row(t('sales.orderDetail.itemsTotal'), fmt.money(items))}
+      {discount > 0 && row(t('sales.orderDetail.discount'), fmt.money(-discount))}
+      {tax > 0 && !o.pricesIncludeTax && row(o.taxLabel || t('sales.orderDetail.tax'), fmt.money(tax))}
+      {row(t('sales.orderDetail.total'), fmt.money(total), true)}
+      {tax > 0 && o.pricesIncludeTax &&
+        row(t('sales.orderDetail.includedTax', { label: o.taxLabel || t('sales.orderDetail.tax') }), fmt.money(tax))}
+      {(detail.payments ?? []).map((p) => (
+        <Stack key={p.id} direction="row" justifyContent="space-between">
+          <Typography variant="body2" color="text.secondary">
+            {t(`counter.tenders.${p.tender}`)}
+            {p.reference ? ` · ${p.reference}` : ''}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {fmt.money(p.amount)}
+            {p.tendered != null && p.tendered > p.amount
+              ? ` ${t('sales.orderDetail.tenderedChange', { tendered: fmt.money(p.tendered), change: fmt.money(p.tendered - p.amount) })}`
+              : ''}
+          </Typography>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
 export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null; onClose: () => void }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
@@ -324,7 +371,10 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
   });
 
   const status = detail.data?.order.status;
-  const editable = status === 'Created' || status === 'Packed';
+  // A counter sale is finished when it shows up here (open carts live on the Counter page): it has no
+  // shipping header to edit, but shows its discounts, tax and payments.
+  const isCounter = detail.data?.order.channel === 'Counter';
+  const editable = !isCounter && (status === 'Created' || status === 'Packed');
 
   const set = (k: keyof HeaderForm) => (e: { target: { value: string } }) =>
     setForm((f) => (f ? { ...f, [k]: e.target.value } : f));
@@ -348,13 +398,16 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
               {detail.data.order.customerName ?? t('sales.orders.customerFallback', { id: detail.data.order.customerId })}
             </Typography>
 
-            {!editable && (
+            {!editable && !isCounter && (
               <Alert severity="info">
                 {t('sales.orderDetail.locked', { status: status?.toLowerCase() })}
               </Alert>
             )}
 
+            {isCounter && <CounterSaleSummary detail={detail.data} />}
+
             {/* Header */}
+            {!isCounter && (<>
             <Stack direction="row" spacing={2}>
               <SelectField size="small" label={t('common.labels.channel')} value={form.channel} onChange={set('channel')} disabled={!editable} sx={{ minWidth: 130 }}>
                 {CHANNELS.map((c) => (
@@ -414,6 +467,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
               </Button>
             )}
             {save.error && <Alert severity="error">{(save.error as Error).message}</Alert>}
+            </>)}
 
             <Divider />
 
@@ -444,7 +498,14 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                         {l.condition ? ` · ${l.condition}` : ''}
                       </TableCell>
                       <TableCell align="right">{l.quantity}</TableCell>
-                      <TableCell align="right">{fmt.money(l.unitSalePrice)}</TableCell>
+                      <TableCell align="right">
+                        {fmt.money(l.unitSalePrice)}
+                        {!!l.discount && (
+                          <Typography variant="caption" color="text.secondary" component="div">
+                            {t('sales.orderDetail.lineDiscount', { amount: fmt.money(l.discount) })}
+                          </Typography>
+                        )}
+                      </TableCell>
                       {editable && (
                         <TableCell align="right">
                           {l.stockOut ? (

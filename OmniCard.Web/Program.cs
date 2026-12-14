@@ -427,10 +427,12 @@ if (!edition.IsPersonal)
         sp.GetRequiredService<PermissionService>(), siteAccessService,
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<OmniCard.Web.Services.Transfer.TransferImportService>>()));
-// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations) to the target site.
+// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations, counter tax) to
+// the target site.
 builder.Services.AddSingleton(sp => new SiteService(writableFactory, siteAccessService,
     sp.GetRequiredService<OmniCard.Shared.BuyList.IBuyListSettingsService>(),
-    sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IIntakeSettingsService>()));
+    sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IIntakeSettingsService>(),
+    sp.GetRequiredService<OmniCard.Web.Services.Sales.CounterSettingsService>()));
 // Admin "Reset collection" (Settings ▸ Reset collection): wipes owned cards/locations, keeps sales data.
 builder.Services.AddSingleton(sp => new CollectionResetService(writableFactory,
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IScanFolderSettingsService>(),
@@ -443,6 +445,11 @@ builder.Services.AddSingleton<IKioskSettingsService, KioskSettingsService>();
 builder.Services.AddSingleton<IKioskCardEnricher, KioskCardEnricher>();
 builder.Services.AddSingleton<KioskService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.SellableStockService>();
+// Counter checkout (Sales ▸ Counter): carts are draft Counter orders; completing one records the payments and
+// takes the stock out through SaleRecorder, the same path as shipping an order.
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CounterSettingsService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
 // Intake (/intake): buying singles over the counter — scan, quote cash/trade from the catalog price with
 // the admin's percentages (intake-settings.json), then buy into the intake location; customers' store
 // credit ledger. Singletons so the credit ledger's write lock is shared.

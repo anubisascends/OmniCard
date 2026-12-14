@@ -229,6 +229,26 @@ open orders.
 
 #### 1c. Counter checkout
 
+**Status (2026-12-14): built, uncommitted.** As planned, with these changes:
+- **Gift cards added** (owner's call): `GiftCard` + `GiftCardEntry` ledger (`GiftCardService`), sold as an
+  untaxed, undiscounted cart line (pre-printed number scanned/typed, or a generated 16-character one),
+  loaded when the sale completes, spent as tender `GiftCard` (code in `Reference`, stored masked
+  `••••XXXX`), top-ups, no expiry; admins adjust (with a reason) or disable. Refunds to a gift card are 1e.
+- Settings live in their own `CounterSettings` (`counter-settings.json`, Administration ▸ **Counter**),
+  not `SalesSettings`; the walk-in customer id is kept there too.
+- Taking tax off (cart or line) needs `sales.counter.discount`, like a discount; putting it back doesn't.
+- Staff preset gets `sales.counter.sell`; admins hold every permission anyway.
+- Movement `UnitValue` precision is now (18,4) so a sell movement records the exact net unit price.
+- Help: `counter.md` (Selling group), `sales.md`, `administration.md`. Tests: `CheckoutMathTests`,
+  `CheckoutServiceTests` (20).
+
+**Verified live** (Server, scratch SQL Server DB, headless Chromium): UPC scan straight into the cart, name
+search + Add, gift card (new number), 10% cart discount, 8.25% tax → $210.75; card $100 + cash $120 →
+change $9.25; receipt HTML lines/totals/payments/change; order panel summary; Administration ▸ Counter.
+
+**Not done / later:** Kiosk tab **Open at counter**; Help screenshots on HelpDemo; the counter on a
+phone was not checked.
+
 - **Model** (migrations, both providers):
   - `SalesChannel.Counter`.
   - `Order`: `DiscountTotal`, `TaxTotal`, `TaxRate`, `TaxExempt`, `CashierUserId` (→

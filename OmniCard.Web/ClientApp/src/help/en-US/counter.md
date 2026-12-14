@@ -1,0 +1,97 @@
+# Counter (selling in the store)
+
+Ring up a sale at the till: find or scan what the customer brings, adjust the sale, take payment in one or more ways, and print the receipt. Sold items leave your stock the moment the sale is paid.
+
+## How a counter sale works
+
+1. Open [Counter](/counter).
+2. Search or scan each item. It goes into the sale on the right.
+3. Choose the customer, or leave it on **Walk-in**.
+4. Give any discounts, then click **Pay**.
+5. Add each way the customer pays, then click **Complete sale**.
+6. Click **Print receipt**.
+
+> [!NOTE]
+> The counter is part of OmniCard Server. If you don't see **Counter** in the menu, ask an administrator for the **Ring up sales** permission.
+
+### Selling at more than one site
+
+If you have more than one site, choose the site you're selling at in the site selector at the top of the app. The counter only offers that site's stock, each site charges its own tax, and the sale belongs to that site. With **All Sites** chosen, the counter asks you to pick a site first. You need permission to change cards at that site to ring up a sale.
+
+## Find and add items
+
+Type in the search box at the top of the page. It finds singles and sealed products by name, set or collector number, and by UPC. It also finds a copy by its [card label](help:labels).
+
+- **With a USB barcode scanner**, scan a UPC or a card label. When the scan finds exactly one item, it goes straight into the sale.
+- **With a camera**, click the barcode button at the right end of the search box and hold the barcode up to it.
+- **By typing**, click **Add to sale** on a row of the results.
+
+Each result shows where the copy is kept, how many copies are free, and its price:
+
+- A listed copy sells at its listed price. Its row says **Listed on** and the channel; selling it at the counter takes it off that listing.
+- A single that isn't listed sells at its market price, adjusted for its condition (an administrator sets the percentages).
+- A sealed product that isn't listed sells at its shelf price, or its market price when it has none.
+- An item with no price at all comes in at $0.00, and anyone who can sell may type its price.
+
+Copies already in another sale, on an open order or held at the [kiosk](help:kiosk) aren't free, so the same copy can never be sold twice.
+
+## Adjust the sale
+
+Each line in the sale has:
+
+- **Qty**: how many copies.
+- **Each**: the price of one copy. Changing a price needs the **Change prices** permission, but anyone who can sell may price an item that has no price yet. A changed price is marked **Price changed**.
+- **Discount**: money off the whole line. This needs the **Give discounts** permission.
+- **Tax**: whether the line is taxed. Taking the tax off a line needs the **Give discounts** permission.
+
+Below the lines, **Discount on the whole sale** takes a percentage or an amount off everything (gift cards excepted), and **Charge no tax on this sale** takes the tax off. Both need the **Give discounts** permission. The totals at the bottom show what the receipt will show.
+
+### The customer
+
+Leave the customer on **Walk-in** for a quick sale, or pick one from the list. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their store credit. A customer marked **Tax exempt** pays no tax.
+
+### Park a sale
+
+Click **Park sale** to put a sale aside, for example while the customer keeps shopping, and start the next one. Its items stay off the shelf. Click **Parked** to pick it up again. Give a parked sale a name in **Name this sale** to find it easily. A sale nobody has touched for a day is thrown away and its items go back on sale.
+
+Click **Discard sale** to throw a sale away.
+
+## Take payment
+
+Click **Pay** and add each way the customer pays: **Cash**, **Card**, **Store credit**, **Gift card** or **Other**. Each button adds a payment for whatever is still to pay, and you can change the amount. Add several to split the payment.
+
+- **Cash**: type what the customer handed over, or click one of the quick amounts. Anything over the total is shown as **Change due**. Only cash can be more than what's due.
+- **Card** and **Other**: optionally note the last four digits, an approval code, or what the payment was.
+- **Store credit**: available when the sale has a customer with credit. It can't be more than their balance.
+- **Gift card**: type or scan the card's number. OmniCard shows the card's balance and uses no more than it holds.
+
+Click **Complete sale** when nothing is left to pay. If a price or an item changed since you opened the sale (for example someone else sold the last copy), the sale is refused and reloaded so you can check it.
+
+After the sale, the page shows the change due. Click **Print receipt** for a receipt with each item, the discounts, the tax, how the customer paid and the change.
+
+## Gift cards
+
+### Sell a gift card
+
+1. Click **Sell a gift card**.
+2. Choose **A card from the counter** and scan or type the number printed on the card, or choose **Make a new number**.
+3. Type the **Amount** and click **Add to sale**.
+
+The gift card is a line in the sale. It's never taxed or discounted, and it's loaded when the sale is paid. Selling a card that already exists tops it up. Gift cards don't expire.
+
+### Check a balance
+
+Click **Gift card balance**, type or scan the number, and click **Check**. You see the balance and every time the card was loaded or used. Administrators can also correct the balance (with a reason) or turn a card off: a disabled card can't be used or topped up.
+
+## Counter sales on the Sales page
+
+A completed counter sale appears on the **Orders** board of the [Sales](help:sales) page as a **Completed** order. Click it to see who rang it up, its totals and how it was paid, and to print the receipt again. Sales still in progress or parked only show on the Counter page.
+
+## Set up the counter
+
+Administrators set the counter up on the **Administration** page, **Counter** tab:
+
+- **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed.
+- **Singles' shelf price by condition**: the percentage of the market price an unlisted single sells for, per condition.
+
+Roles get three permissions under **Sales · Counter**: **Ring up sales**, **Give discounts** and **Change prices**. See [Administration](help:administration#the-permissions).

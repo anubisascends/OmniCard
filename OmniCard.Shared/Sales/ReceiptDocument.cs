@@ -32,10 +32,31 @@ public class ReceiptDocument
     public decimal GrandTotal { get; set; }
     public string? FooterText { get; set; }
 
+    // Counter sales: no ship-to block; discounts, tax, how it was paid and who rang it up.
+    public bool IsCounterSale { get; set; }
+    public decimal DiscountTotal { get; set; }
+    public decimal TaxTotal { get; set; }
+    /// <summary>E.g. "Sales tax 8.25%"; null when the sale carried no tax.</summary>
+    public string? TaxLine { get; set; }
+    /// <summary>The tax is already in the prices (printed as "incl."), not added on top.</summary>
+    public bool PricesIncludeTax { get; set; }
+    public IReadOnlyList<ReceiptPayment> Payments { get; set; } = [];
+    public decimal Change { get; set; }
+    public string? CashierName { get; set; }
+
     // Layout
     public double WidthMm { get; set; }
     public double MarginMm { get; set; }
     public double FontPointSize { get; set; }
+}
+
+public class ReceiptPayment
+{
+    /// <summary>"Cash", "Card", "Store credit" or "Other".</summary>
+    public string Tender { get; set; } = "";
+    /// <summary>What the customer handed over (cash before change), else the amount paid.</summary>
+    public decimal Amount { get; set; }
+    public string? Reference { get; set; }
 }
 
 public class ReceiptLine

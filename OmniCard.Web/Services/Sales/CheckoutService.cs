@@ -1,0 +1,666 @@
+using Microsoft.EntityFrameworkCore;
+using OmniCard.Api.Contracts;
+using OmniCard.Collection.Sales;
+using OmniCard.Data;
+using OmniCard.Shared.Ebay;
+using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Sales;
+using OmniCard.Shared.Sites;
+using OmniCard.Web.Services.Intake;
+
+namespace OmniCard.Web.Services.Sales;
+
+/// <summary>A counter request that can't be done; <see cref="StatusCode"/> is the HTTP answer.</summary>
+public sealed class CheckoutException(int statusCode, string message) : Exception(message)
+{
+    public int StatusCode { get; } = statusCode;
+}
+
+/// <summary>Who is at the register, and what they may change.</summary>
+public sealed record Cashier(int? UserId, string Name, bool CanDiscount, bool CanOverridePrice);
+
+/// <summary>
+/// Sales ▸ Counter. A cart is a draft <see cref="Order"/> (<see cref="SalesChannel.Counter"/>, status Created, no
+/// <see cref="Order.CompletedAt"/>) at the counter's site, so the copies in it are reserved like any open order's
+/// and a cart can be parked and picked up again. Lines are priced at the shelf price (a listed copy's listing
+/// price, a sealed product's shelf price, else market × the condition percentage); discounts and price changes
+/// need their own permission. <see cref="Complete"/> re-checks stock and the total, records the payments (store
+/// credit through <see cref="StoreCreditService"/>'s lock) and takes the stock out through
+/// <see cref="SaleRecorder"/>, all in one transaction. Totals come from <see cref="CheckoutMath"/>.
+/// </summary>
+public sealed class CheckoutService(
+    IDbContextFactory<OmniCardDbContext> dbFactory,
+    SellableStockService stock,
+    CounterSettingsService settings,
+    StoreCreditService storeCredit,
+    GiftCardService giftCards,
+    IListingService listingService,
+    IEbayListingService ebayListingService,
+    ILogger<CheckoutService> logger,
+    TimeProvider? clock = null)
+{
+    /// <summary>Carts left this long are dropped (their copies go back on sale).</summary>
+    public static readonly TimeSpan AbandonedAfter = TimeSpan.FromDays(1);
+    public const int MaxNoteLength = 200;
+
+    private readonly object _lock = new();
+    private readonly SaleRecorder _recorder = new(listingService, ebayListingService, logger);
+    private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+
+    // ── Stock ────────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Copies the counter at <paramref name="siteId"/> can sell: in stock there, free to sell, at shelf price.</summary>
+    public IReadOnlyList<CounterStockDto> Search(string? query, int siteId, int take = 20)
+    {
+        var counter = settings.Get();
+        return stock.Search(new SellableStockQuery(query, Game: null, SiteIds: [siteId], PreferredSiteId: siteId,
+                ListedOnly: false, Take: take, ConditionPercent: counter.ConditionPercent))
+            .Select(ToStockDto)
+            .ToList();
+    }
+
+    // ── Carts ────────────────────────────────────────────────────────────────────────────────────────
+
+    public IReadOnlyList<CounterDraftDto> Drafts(int siteId)
+    {
+        PurgeAbandoned();
+        using var ctx = dbFactory.CreateDbContext();
+        var counter = settings.Get();
+        var walkIn = counter.WalkInCustomerId;
+        var carts = OpenCarts(ctx).Where(o => o.SiteId == siteId).OrderByDescending(o => o.CreatedAt).ToList();
+        var ids = carts.Select(o => o.Id).ToList();
+        var lines = ctx.OrderLines.AsNoTracking().Where(l => ids.Contains(l.OrderId)).ToList().ToLookup(l => l.OrderId);
+        var customerIds = carts.Select(o => o.CustomerId).Distinct().ToList();
+        var names = ctx.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id)).ToDictionary(c => c.Id, c => c.Name);
+        return carts.Select(o =>
+        {
+            var totals = Totals(o, lines[o.Id].ToList(), TaxRuleFor(ctx, o, counter));
+            return new CounterDraftDto(o.Id, o.CreatedAt, names.GetValueOrDefault(o.CustomerId, ""), o.CustomerId == walkIn,
+                lines[o.Id].Sum(l => l.Quantity), totals.Total, o.Notes, o.CashierName);
+        }).ToList();
+    }
+
+    public CounterCartDto Create(int siteId, Cashier cashier)
+    {
+        PurgeAbandoned();
+        using var ctx = dbFactory.CreateDbContext();
+        if (!ctx.Sites.Any(s => s.Id == siteId))
+            throw new CheckoutException(404, "Site not found.");
+        var now = Now;
+        var order = new Order
+        {
+            CustomerId = WalkInCustomerId(ctx),
+            SiteId = siteId,
+            Channel = SalesChannel.Counter,
+            Status = OrderStatus.Created,
+            StageKey = OrderStatus.Created.ToString().ToLowerInvariant(),
+            OrderDate = now,
+            CreatedAt = now,
+            CashierUserId = cashier.UserId,
+            CashierName = cashier.Name,
+        };
+        ctx.Orders.Add(order);
+        ctx.SaveChanges();
+        return Get(order.Id);
+    }
+
+    public CounterCartDto Get(int orderId)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var order = ctx.Orders.AsNoTracking().FirstOrDefault(o => o.Id == orderId && o.Channel == SalesChannel.Counter)
+                    ?? throw new CheckoutException(404, "Sale not found.");
+        return ToDto(ctx, order);
+    }
+
+    /// <summary>Puts copies of a lot in the cart (more of a lot already there joins its line) at the shelf price.</summary>
+    public CounterCartDto Add(int orderId, int lotId, int quantity, Cashier cashier)
+    {
+        if (quantity < 1)
+            throw new CheckoutException(400, "Quantity must be at least 1.");
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            var item = stock.Find(lotId, settings.Get().ConditionPercent)
+                       ?? throw new CheckoutException(404, "That item is no longer in stock.");
+            if (item.SiteId != order.SiteId)
+                throw new CheckoutException(409, "That copy is kept at another site.");
+            if (item.Available < quantity)
+                throw new CheckoutException(409, item.Available == 0
+                    ? $"Every copy of {item.Name} is already on an order, in a cart or held at the kiosk."
+                    : $"Only {item.Available} more of {item.Name} can be sold.");
+
+            var line = ctx.OrderLines.FirstOrDefault(l => l.OrderId == orderId && l.LotId == lotId);
+            if (line is not null)
+            {
+                line.Quantity += quantity;
+            }
+            else
+            {
+                var lot = ctx.Lots.AsNoTracking().First(l => l.Id == lotId);
+                var product = ctx.Products.AsNoTracking().FirstOrDefault(p => p.Id == lot.ProductId);
+                line = OrderLineFactory.For(orderId, lot, product, quantity, item.Price);
+                line.ShelfPrice = item.Price;
+                line.Taxable = TaxableByDefault(settings.Get().TaxFor(order.SiteId), product?.Category ?? ProductCategory.Single);
+                ctx.OrderLines.Add(line);
+            }
+            ctx.SaveChanges();
+            return ToDto(ctx, order);
+        }
+    }
+
+    /// <summary>Sells a gift card (or tops one up): a line that loads <paramref name="amount"/> onto the card when
+    /// the sale completes. <paramref name="code"/> is the scanned or typed number of a card (new or already
+    /// sold); null makes a new number. Never taxed or discounted.</summary>
+    public CounterCartDto AddGiftCard(int orderId, string? code, decimal amount, Cashier cashier)
+    {
+        amount = CheckoutMath.Round(amount);
+        if (amount <= 0 || amount > GiftCardService.MaxLoad)
+            throw new CheckoutException(400, $"A gift card is loaded with more than 0 and at most {GiftCardService.MaxLoad:0}.");
+        string normalized;
+        if (string.IsNullOrWhiteSpace(code))
+            normalized = GiftCards.NewCode();
+        else
+            normalized = GiftCards.Normalize(code)
+                         ?? throw new CheckoutException(400, $"A gift card number is {GiftCard.MinCodeLength}–{GiftCard.MaxCodeLength} letters and digits.");
+
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            var card = ctx.GiftCards.FirstOrDefault(g => g.Code == normalized);
+            if (card is null)
+            {
+                card = new GiftCard { Code = normalized, CreatedAt = Now, CreatedByUserId = cashier.UserId, CreatedByName = cashier.Name };
+                ctx.GiftCards.Add(card);
+                ctx.SaveChanges();
+            }
+            else if (card.Disabled)
+                throw new CheckoutException(409, "That gift card is disabled.");
+            if (ctx.OrderLines.Any(l => l.OrderId == orderId && l.GiftCardId == card.Id))
+                throw new CheckoutException(409, "That gift card is already in the cart. Change its amount instead.");
+
+            ctx.OrderLines.Add(new OrderLine
+            {
+                OrderId = orderId,
+                GiftCardId = card.Id,
+                NameSnapshot = $"Gift card {GiftCards.Masked(card.Code)}",
+                Quantity = 1,
+                UnitSalePrice = amount,
+                ShelfPrice = amount,
+                Taxable = false,
+            });
+            ctx.SaveChanges();
+            return ToDto(ctx, order);
+        }
+    }
+
+    public CounterCartDto UpdateLine(int orderId, int lineId, CounterLineUpdateRequest change, Cashier cashier)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            var line = ctx.OrderLines.FirstOrDefault(l => l.Id == lineId && l.OrderId == orderId)
+                       ?? throw new CheckoutException(404, "That line is no longer in the cart.");
+            if (line.GiftCardId is not null)
+            {
+                // A gift card line is the amount being loaded: only that changes.
+                if (change.Quantity is > 1 || change.Discount is > 0 || change.Taxable is true)
+                    throw new CheckoutException(400, "A gift card line is one card, never taxed or discounted. Change its amount instead.");
+                if (change.UnitPrice is decimal load)
+                {
+                    load = CheckoutMath.Round(load);
+                    if (load <= 0 || load > GiftCardService.MaxLoad)
+                        throw new CheckoutException(400, $"A gift card is loaded with more than 0 and at most {GiftCardService.MaxLoad:0}.");
+                    line.UnitSalePrice = load;
+                    line.ShelfPrice = load;
+                }
+                ctx.SaveChanges();
+                return ToDto(ctx, order);
+            }
+
+            if (change.Quantity is int quantity && quantity != line.Quantity)
+            {
+                if (quantity < 1)
+                    throw new CheckoutException(400, "Quantity must be at least 1. Remove the line instead.");
+                if (quantity > line.Quantity && line.LotId is int lotId)
+                {
+                    var free = stock.Available(lotId);
+                    if (quantity - line.Quantity > free)
+                        throw new CheckoutException(409, free == 0
+                            ? $"No more copies of {line.NameSnapshot} are free to sell."
+                            : $"Only {free} more of {line.NameSnapshot} can be sold.");
+                }
+                line.Quantity = quantity;
+            }
+            if (change.UnitPrice is decimal price && price != line.UnitSalePrice)
+            {
+                if (price < 0)
+                    throw new CheckoutException(400, "A price can't be negative.");
+                // A copy with no price yet (no listing, no market price) can be priced by anyone who sells.
+                if ((line.ShelfPrice ?? 0m) != 0m && !cashier.CanOverridePrice)
+                    throw new CheckoutException(403, "You can't change prices at the counter.");
+                line.UnitSalePrice = CheckoutMath.Round(price);
+                line.PriceOverriddenByUserId = cashier.UserId;
+            }
+            if (change.Discount is decimal discount && discount != line.DiscountAmount)
+            {
+                if (discount < 0)
+                    throw new CheckoutException(400, "A discount can't be negative.");
+                if (!cashier.CanDiscount)
+                    throw new CheckoutException(403, "You can't give discounts at the counter.");
+                line.DiscountAmount = Math.Min(CheckoutMath.Round(discount), CheckoutMath.Round(line.Quantity * line.UnitSalePrice));
+            }
+            if (change.Taxable is bool taxable && taxable != line.Taxable)
+            {
+                // Taking the tax off a line is a discount by another name.
+                if (!taxable && !cashier.CanDiscount)
+                    throw new CheckoutException(403, "You can't change the tax at the counter.");
+                line.Taxable = taxable;
+            }
+            // A line's discount never exceeds the line.
+            line.DiscountAmount = Math.Min(line.DiscountAmount, CheckoutMath.Round(line.Quantity * line.UnitSalePrice));
+            ctx.SaveChanges();
+            return ToDto(ctx, order);
+        }
+    }
+
+    public CounterCartDto RemoveLine(int orderId, int lineId)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            var line = ctx.OrderLines.FirstOrDefault(l => l.Id == lineId && l.OrderId == orderId);
+            if (line is not null)
+            {
+                ctx.OrderLines.Remove(line);
+                ctx.SaveChanges();
+            }
+            return ToDto(ctx, order);
+        }
+    }
+
+    /// <summary>Sells to <paramref name="customerId"/> (null = the walk-in customer). A tax-exempt customer makes
+    /// the sale tax-exempt; any other customer clears it.</summary>
+    public CounterCartDto SetCustomer(int orderId, int? customerId)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            Customer? customer = null;
+            if (customerId is int id)
+                customer = ctx.Customers.AsNoTracking().FirstOrDefault(c => c.Id == id)
+                           ?? throw new CheckoutException(404, "Customer not found.");
+            order.CustomerId = customer?.Id ?? WalkInCustomerId(ctx);
+            order.TaxExempt = customer?.TaxExempt ?? false;
+            ctx.SaveChanges();
+            return ToDto(ctx, order);
+        }
+    }
+
+    public CounterCartDto UpdateCart(int orderId, CounterCartUpdateRequest change, Cashier cashier)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            var discountChanged = change.DiscountPercent != order.CartDiscountPercent
+                || (change.DiscountAmount is decimal a && a != order.CartDiscountAmount);
+            if ((change.DiscountPercent is not null || change.DiscountAmount is not null) && discountChanged)
+            {
+                if (!cashier.CanDiscount)
+                    throw new CheckoutException(403, "You can't give discounts at the counter.");
+                if (change.DiscountPercent is < 0 or > 100)
+                    throw new CheckoutException(400, "A discount percentage is between 0 and 100.");
+                if (change.DiscountAmount is < 0)
+                    throw new CheckoutException(400, "A discount can't be negative.");
+                order.CartDiscountPercent = change.DiscountPercent is decimal pct ? Math.Round(pct, 4) : null;
+                order.CartDiscountAmount = change.DiscountPercent is null ? CheckoutMath.Round(change.DiscountAmount ?? 0m) : 0m;
+            }
+            if (change.TaxExempt is bool exempt && exempt != order.TaxExempt)
+            {
+                // Taking the tax off is a discount by another name (picking a tax-exempt customer isn't);
+                // putting it back isn't.
+                if (exempt && !cashier.CanDiscount)
+                    throw new CheckoutException(403, "You can't change the tax at the counter.");
+                order.TaxExempt = exempt;
+            }
+            if (change.Note is string note)
+            {
+                note = note.Trim();
+                order.Notes = note.Length == 0 ? null : note[..Math.Min(note.Length, MaxNoteLength)];
+            }
+            ctx.SaveChanges();
+            return ToDto(ctx, order);
+        }
+    }
+
+    /// <summary>Throws the cart away; its copies go back on sale.</summary>
+    public void Discard(int orderId)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            ctx.OrderLines.RemoveRange(ctx.OrderLines.Where(l => l.OrderId == order.Id));
+            ctx.Orders.Remove(order);
+            ctx.SaveChanges();
+        }
+    }
+
+    // ── Paying ───────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Pays for the cart and sells it, in one transaction: the copies must still be free, the total must still be
+    /// <see cref="CounterCompleteRequest.ExpectedTotal"/> (409 otherwise, like intake), the payments must cover
+    /// it (only cash may be more: the rest is change) and store credit needs a named customer with the balance.
+    /// The order becomes Completed; its stock goes out through <see cref="SaleRecorder"/>, which also marks
+    /// listings sold and ends live eBay listings.
+    /// </summary>
+    public async Task<CounterCompleteResultDto> Complete(int orderId, CounterCompleteRequest request, Cashier cashier)
+    {
+        var payments = ParsePayments(request.Payments);
+        RecordedSale sale;
+        CounterCompleteResultDto result;
+        lock (_lock)
+        {
+            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => CompleteLocked(orderId, request.ExpectedTotal, payments, cashier)));
+        }
+        await _recorder.FinishAsync(sale);
+        return result;
+    }
+
+    private (RecordedSale, CounterCompleteResultDto) CompleteLocked(int orderId, decimal expectedTotal,
+        IReadOnlyList<(PaymentTender Tender, decimal Amount, string? Reference)> payments, Cashier cashier)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        using var tx = ctx.Database.BeginTransaction();
+        var order = OpenCart(ctx, orderId);
+        var lines = ctx.OrderLines.Where(l => l.OrderId == orderId).OrderBy(l => l.Id).ToList();
+        if (lines.Count == 0)
+            throw new CheckoutException(400, "The cart is empty.");
+
+        // Every copy must still be free: other orders, carts and kiosk holds may have taken some since.
+        var reserved = stock.ReservedCopies(ctx);
+        var mine = lines.Where(l => l.LotId is not null).GroupBy(l => l.LotId!.Value).ToDictionary(g => g.Key, g => g.Sum(l => l.Quantity));
+        var lotIds = mine.Keys.ToList();
+        var lots = ctx.Lots.AsNoTracking().Where(l => lotIds.Contains(l.Id)).ToDictionary(l => l.Id);
+        var gone = lines.Where(l => l.LotId is int id && (!lots.TryGetValue(id, out var lot) || lot.IsMissing || lot.IsTraded
+                                       || lot.Quantity - (reserved.GetValueOrDefault(id) - mine[id]) < mine[id]))
+            .Select(l => l.NameSnapshot).Distinct().ToList();
+        if (gone.Count > 0)
+            throw new CheckoutException(409, $"No longer in stock: {string.Join(", ", gone)}. Remove them from the cart first.");
+
+        var counter = settings.Get();
+        var taxRule = TaxRuleFor(ctx, order, counter);
+        var totals = Totals(order, lines, taxRule);
+        if (totals.Total != CheckoutMath.Round(expectedTotal))
+            throw new CheckoutException(409, $"The total is now {totals.Total:0.00}. Check the cart and take payment again.");
+
+        var paid = payments.Sum(p => p.Amount);
+        if (paid < totals.Total)
+            throw new CheckoutException(400, $"The payments are {totals.Total - paid:0.00} short of the total.");
+        var change = paid - totals.Total;
+        var cash = payments.Where(p => p.Tender == PaymentTender.Cash).Sum(p => p.Amount);
+        if (change > cash)
+            throw new CheckoutException(400, "Only cash can be more than the total (the rest is given back as change).");
+
+        var walkIn = counter.WalkInCustomerId;
+        var credit = payments.Where(p => p.Tender == PaymentTender.StoreCredit).Sum(p => p.Amount);
+        decimal? balance = null;
+        if (credit > 0 || order.CustomerId != walkIn)
+            balance = StoreCreditService.Balance(ctx, order.CustomerId);
+        if (credit > 0)
+        {
+            if (order.CustomerId == walkIn)
+                throw new CheckoutException(400, "Choose the customer whose store credit pays for this.");
+            if (credit > balance)
+                throw new CheckoutException(409, $"The customer only has {balance:0.00} in store credit.");
+        }
+
+        // Gift cards paying: each must exist, be enabled and hold what's taken from it.
+        var cardSpends = new Dictionary<int, (GiftCard Card, decimal Amount)>();
+        foreach (var p in payments.Where(p => p.Tender == PaymentTender.GiftCard))
+        {
+            var code = GiftCards.Normalize(p.Reference)
+                       ?? throw new CheckoutException(400, "Scan or type the gift card's number.");
+            var card = ctx.GiftCards.AsNoTracking().FirstOrDefault(g => g.Code == code)
+                       ?? throw new CheckoutException(404, $"No gift card {GiftCards.Masked(code)}.");
+            if (card.Disabled)
+                throw new CheckoutException(409, $"Gift card {GiftCards.Masked(code)} is disabled.");
+            cardSpends[card.Id] = (card, cardSpends.GetValueOrDefault(card.Id).Amount + p.Amount);
+        }
+        foreach (var (cardId, (card, amount)) in cardSpends)
+        {
+            var onCard = GiftCardService.Balance(ctx, cardId);
+            if (amount > onCard)
+                throw new CheckoutException(409, $"Gift card {GiftCards.Masked(card.Code)} only has {onCard:0.00} on it.");
+        }
+
+        var now = Now;
+        order.Status = OrderStatus.Completed;
+        order.StageKey = OrderStatus.Completed.ToString().ToLowerInvariant();
+        order.OrderDate = now;
+        order.CompletedAt = now;
+        order.CashierUserId = cashier.UserId;
+        order.CashierName = cashier.Name;
+        order.TaxRate = taxRule.Exempt ? 0m : taxRule.RatePercent;
+        order.TaxLabel = counter.TaxFor(order.SiteId).Label;
+        order.PricesIncludeTax = taxRule.PricesIncludeTax;
+        order.TaxTotal = totals.Tax;
+        order.DiscountTotal = totals.DiscountTotal;
+        for (var i = 0; i < lines.Count; i++)
+        {
+            lines[i].DiscountAmount = totals.Lines[i].Discount;
+            lines[i].CartDiscountShare = totals.Lines[i].CartShare;
+        }
+
+        // Change comes out of the cash tenders (the last one first).
+        var changeLeft = change;
+        var rows = new List<OrderPayment>();
+        foreach (var p in payments.Reverse())
+        {
+            var applied = p.Amount;
+            decimal? tendered = null;
+            if (p.Tender == PaymentTender.Cash && changeLeft > 0)
+            {
+                var given = Math.Min(changeLeft, p.Amount);
+                applied -= given;
+                changeLeft -= given;
+                tendered = p.Amount;
+            }
+            // A gift card's number is what spends it: only its last four go on record.
+            var giftCard = p.Tender == PaymentTender.GiftCard
+                ? cardSpends.Values.First(c => c.Card.Code == GiftCards.Normalize(p.Reference)).Card
+                : null;
+            rows.Add(new OrderPayment
+            {
+                OrderId = order.Id, Tender = p.Tender, Amount = applied, Tendered = tendered,
+                Reference = giftCard is null ? p.Reference : GiftCards.Masked(giftCard.Code), GiftCardId = giftCard?.Id,
+                CreatedAt = now, CreatedByUserId = cashier.UserId, CreatedByName = cashier.Name,
+            });
+        }
+        rows.Reverse();
+        ctx.OrderPayments.AddRange(rows.Where(r => r.Amount != 0m || r.Tendered is not null));
+
+        if (credit > 0)
+        {
+            var entry = StoreCreditService.NewEntry(order.CustomerId, -credit, $"Counter sale #{order.Id}", cashier.UserId, cashier.Name, intakeId: null);
+            entry.OrderId = order.Id;
+            ctx.StoreCreditEntries.Add(entry);
+            balance -= credit;
+        }
+
+        foreach (var (cardId, (_, amount)) in cardSpends)
+            ctx.GiftCardEntries.Add(GiftCardService.NewEntry(cardId, -amount, $"Counter sale #{order.Id}", cashier.UserId, cashier.Name, order.Id));
+        // Gift cards sold in this sale are loaded now that they're paid for.
+        foreach (var line in lines.Where(l => l.GiftCardId is not null))
+        {
+            ctx.GiftCardEntries.Add(GiftCardService.NewEntry(line.GiftCardId!.Value, line.UnitSalePrice,
+                $"Sold at the counter (sale #{order.Id})", cashier.UserId, cashier.Name, order.Id));
+            line.StockRecordedAt = now;
+        }
+
+        var sale = _recorder.TakeOut(ctx, order, lines, now);
+        ctx.SaveChanges();
+        tx.Commit();
+        return (sale, new CounterCompleteResultDto(order.Id, totals.Total, paid, change, balance));
+    }
+
+    private static IReadOnlyList<(PaymentTender Tender, decimal Amount, string? Reference)> ParsePayments(IReadOnlyList<CounterPaymentRequest> requests)
+    {
+        var result = new List<(PaymentTender, decimal, string?)>();
+        foreach (var p in requests ?? [])
+        {
+            if (!Enum.TryParse<PaymentTender>(p.Tender, ignoreCase: true, out var tender) || !Enum.IsDefined(tender))
+                throw new CheckoutException(400, $"Unknown payment type '{p.Tender}'.");
+            var amount = CheckoutMath.Round(p.Amount);
+            if (amount <= 0)
+                throw new CheckoutException(400, "Each payment must be more than zero.");
+            var reference = string.IsNullOrWhiteSpace(p.Reference) ? null : p.Reference.Trim();
+            if (reference is { Length: > OrderPayment.MaxReferenceLength })
+                reference = reference[..OrderPayment.MaxReferenceLength];
+            result.Add((tender, amount, reference));
+        }
+        return result;
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Drops carts nobody finished within <see cref="AbandonedAfter"/>.</summary>
+    public int PurgeAbandoned()
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var cutoff = Now - AbandonedAfter;
+            var stale = OpenCarts(ctx, tracked: true).Where(o => o.CreatedAt < cutoff).ToList();
+            if (stale.Count == 0) return 0;
+            var ids = stale.Select(o => o.Id).ToList();
+            ctx.OrderLines.RemoveRange(ctx.OrderLines.Where(l => ids.Contains(l.OrderId) && l.StockRecordedAt == null));
+            ctx.Orders.RemoveRange(stale);
+            ctx.SaveChanges();
+            return stale.Count;
+        }
+    }
+
+    private static IQueryable<Order> OpenCarts(OmniCardDbContext ctx, bool tracked = false) =>
+        (tracked ? ctx.Orders : ctx.Orders.AsNoTracking())
+            .Where(o => o.Channel == SalesChannel.Counter && o.Status == OrderStatus.Created && o.CompletedAt == null);
+
+    /// <summary>Whether an order is a counter cart that hasn't been paid for (the Orders board leaves these out).</summary>
+    public static bool IsOpenCart(Order order) =>
+        order.Channel == SalesChannel.Counter && order.Status == OrderStatus.Created && order.CompletedAt is null;
+
+    private static Order OpenCart(OmniCardDbContext ctx, int orderId)
+    {
+        var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId && o.Channel == SalesChannel.Counter)
+                    ?? throw new CheckoutException(404, "That cart no longer exists.");
+        if (!IsOpenCart(order))
+            throw new CheckoutException(409, "That sale is already complete.");
+        return order;
+    }
+
+    /// <summary>The shared walk-in customer (made the first time it's needed).</summary>
+    private int WalkInCustomerId(OmniCardDbContext ctx)
+    {
+        var id = settings.Get().WalkInCustomerId;
+        if (id is int existing && ctx.Customers.Any(c => c.Id == existing))
+            return existing;
+        var walkIn = new Customer { Name = "Walk-in", Notes = "Counter sales to customers who weren't named.", CreatedAt = Now };
+        ctx.Customers.Add(walkIn);
+        ctx.SaveChanges();
+        settings.Update(s => s.WalkInCustomerId = walkIn.Id);
+        return walkIn.Id;
+    }
+
+    private static bool TaxableByDefault(SiteTaxSettings tax, ProductCategory category) =>
+        category == ProductCategory.Single ? tax.TaxSingles : tax.TaxSealed;
+
+    private static TaxRule TaxRuleFor(OmniCardDbContext ctx, Order order, CounterSettings counter)
+    {
+        var tax = counter.TaxFor(order.SiteId);
+        return new TaxRule(tax.RatePercent, tax.PricesIncludeTax, order.TaxExempt);
+    }
+
+    private static CheckoutTotals Totals(Order order, IReadOnlyList<OrderLine> lines, TaxRule tax) =>
+        CheckoutMath.Compute(
+            lines.Select(l => new CheckoutLineInput(l.Quantity, l.UnitSalePrice, l.DiscountAmount, l.Taxable,
+                Discountable: l.GiftCardId is null)).ToList(),
+            new CartDiscount(order.CartDiscountPercent, order.CartDiscountAmount),
+            tax);
+
+    /// <summary>A completed sale's totals as they were recorded.</summary>
+    private static CheckoutTotals Stored(Order order, IReadOnlyList<OrderLine> lines)
+    {
+        var lineTotals = lines.Select(l => new CheckoutLineTotal(
+            CheckoutMath.Round(l.Quantity * l.UnitSalePrice), l.DiscountAmount, l.CartDiscountShare, l.NetTotal)).ToList();
+        return new CheckoutTotals(lineTotals, lineTotals.Sum(t => t.Gross), lineTotals.Sum(t => t.Discount),
+            lines.Sum(l => l.CartDiscountShare), lines.Where(l => l.Taxable).Sum(l => l.NetTotal), order.TaxTotal,
+            order.GrandTotal(lines) - order.ShippingChargedToBuyer);
+    }
+
+    private CounterCartDto ToDto(OmniCardDbContext ctx, Order order)
+    {
+        var lines = ctx.OrderLines.AsNoTracking().Where(l => l.OrderId == order.Id).OrderBy(l => l.Id).ToList();
+        var counter = settings.Get();
+        var open = IsOpenCart(order);
+        var customer = ctx.Customers.AsNoTracking().FirstOrDefault(c => c.Id == order.CustomerId);
+        var walkIn = order.CustomerId == counter.WalkInCustomerId;
+
+        // An open cart is priced with today's tax settings; a completed sale shows what it was sold at.
+        var taxRule = open
+            ? TaxRuleFor(ctx, order, counter)
+            : new TaxRule(order.TaxRate, order.PricesIncludeTax, order.TaxExempt);
+        var totals = open ? Totals(order, lines, taxRule) : Stored(order, lines);
+
+        var lotIds = lines.Where(l => l.LotId is not null).Select(l => l.LotId!.Value).Distinct().ToList();
+        var places = (from lot in ctx.Lots.AsNoTracking()
+                      where lotIds.Contains(lot.Id)
+                      join c in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals (int?)c.Id into cj
+                      from c in cj.DefaultIfEmpty()
+                      select new { lot.Id, lot.Quantity, Location = c == null ? null : c.Name, lot.Section, lot.Page, lot.Slot })
+                     .ToDictionary(x => x.Id);
+        var productIds = lines.Where(l => l.ProductId is not null).Select(l => l.ProductId!.Value).Distinct().ToList();
+        var categories = ctx.Products.AsNoTracking()
+            .Where(p => productIds.Contains(p.Id))
+            .ToDictionary(p => p.Id, p => p.Category);
+        var reserved = open ? stock.ReservedCopies(ctx) : [];
+        var cardIds = lines.Where(l => l.GiftCardId is not null).Select(l => l.GiftCardId!.Value).ToList();
+        var cardCodes = ctx.GiftCards.AsNoTracking().Where(g => cardIds.Contains(g.Id)).ToDictionary(g => g.Id, g => g.Code);
+
+        var lineDtos = lines.Select((l, i) =>
+        {
+            var place = l.LotId is int id ? places.GetValueOrDefault(id) : null;
+            var category = l.ProductId is int pid && categories.TryGetValue(pid, out var cat) ? cat.ToString()
+                : l.GiftCardId is not null ? "GiftCard" : nameof(ProductCategory.Single);
+            // More copies this line could still take: the lot's copies not reserved by anyone (this line's own
+            // copies are counted in the reservation, so they're free for it).
+            var available = open && place is not null ? Math.Max(0, place.Quantity - reserved.GetValueOrDefault(place.Id)) + l.Quantity : l.Quantity;
+            return new CounterLineDto(l.Id, l.LotId, category, l.NameSnapshot, l.SetSnapshot,
+                l.ConditionSnapshot, l.LanguageSnapshot, l.IsFoilSnapshot, l.FoilTypeSnapshot, l.Quantity, l.UnitSalePrice,
+                l.ShelfPrice is decimal shelf && shelf != 0m && shelf != l.UnitSalePrice, totals.Lines[i].Discount, totals.Lines[i].CartShare,
+                totals.Lines[i].Net, l.Taxable, available, place?.Location, place?.Section, place?.Page, place?.Slot)
+            {
+                GiftCardCode = l.GiftCardId is int card && cardCodes.TryGetValue(card, out var code) ? GiftCards.Format(code) : null,
+                Unpriced = (l.ShelfPrice ?? 0m) == 0m,
+            };
+        }).ToList();
+
+        decimal? credit = walkIn ? null : StoreCreditService.Balance(ctx, order.CustomerId);
+        return new CounterCartDto(order.Id, order.SiteId, open ? "Cart" : order.Status.ToString(), order.CustomerId,
+            customer?.Name ?? "", walkIn, credit, customer?.TaxExempt ?? false, order.TaxExempt,
+            order.CartDiscountPercent, order.CartDiscountAmount, lineDtos, totals.Subtotal, totals.LineDiscounts,
+            totals.CartDiscount, totals.TaxableAmount, totals.Tax, taxRule.Exempt ? 0m : taxRule.RatePercent,
+            open ? counter.TaxFor(order.SiteId).Label : order.TaxLabel ?? "", taxRule.PricesIncludeTax, totals.Total,
+            order.Notes, order.CashierName, order.CreatedAt, order.CompletedAt);
+    }
+
+    private static CounterStockDto ToStockDto(SellableStock s) => new(
+        s.LotId, s.Category.ToString(), s.Name, s.SetName, s.SetCode, s.CollectorNumber, s.Condition, s.Language,
+        s.IsFoil, s.FoilType, s.Available, s.Price, s.MarketPrice, s.Listing?.Channel.ToString(), s.LocationName,
+        s.Section, s.Page, s.Slot);
+}

@@ -199,7 +199,7 @@ public sealed class ListingsController(
     [RequireSiteAccess(SiteAccessLevel.Write, Listing = "listingId")]
     public IActionResult Update(int listingId, [FromBody] UpdateListingRequest req)
     {
-        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
+        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel) || !SalesChannels.IsListingChannel(channel))
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
 
         try
@@ -247,7 +247,7 @@ public sealed class ListingsController(
     [RequireSiteAccess(SiteAccessLevel.Write, Lots = "LotId")]
     public IActionResult Create([FromBody] CreateListingRequest req)
     {
-        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
+        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel) || !SalesChannels.IsListingChannel(channel))
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
         if (req.Quantity <= 0 || req.Price < 0)
             return BadRequest(new { error = "Quantity must be positive and price non-negative." });
@@ -579,7 +579,7 @@ public sealed class ListingsController(
     [RequirePermission(Permissions.SalesListingsCreate)]
     public IActionResult CreateBulk([FromBody] BulkListingRequest req)
     {
-        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
+        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel) || !SalesChannels.IsListingChannel(channel))
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
 
         var ids = req.Items.Select(i => i.LotId).Distinct().ToList();

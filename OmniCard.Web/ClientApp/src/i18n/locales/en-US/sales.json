@@ -140,7 +140,9 @@
       "addressLine1": "Address line 1",
       "addressLine2": "Address line 2",
       "postalCode": "Postal code",
-      "country": "Country"
+      "country": "Country",
+      "taxExempt": "Tax exempt",
+      "taxExemptHint": "Counter sales to this customer charge no tax."
     },
     "orderDetail": {
       "site": "Site",
@@ -174,7 +176,16 @@
       "items": "Items ({{n}}) — {{total}}",
       "card": "Card",
       "deleteOrder": "Delete order",
-      "deleteConfirm": "Delete order #{{id}}?"
+      "deleteConfirm": "Delete order #{{id}}?",
+      "lineDiscount": "{{amount}} off",
+      "counterSale": "Sold at the counter {{when}} by {{cashier}}",
+      "unknownCashier": "an unknown cashier",
+      "itemsTotal": "Items",
+      "discount": "Discount",
+      "tax": "Tax",
+      "total": "Total",
+      "includedTax": "Incl. {{label}}",
+      "tenderedChange": "({{tendered}} handed over, {{change}} change)"
     },
     "listForSale": {
       "title": "List for sale",

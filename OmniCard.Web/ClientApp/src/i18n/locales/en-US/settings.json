@@ -19,6 +19,7 @@
       "components": "Components",
       "kiosk": "Kiosk",
       "intake": "Intake",
+      "counter": "Counter",
       "backup": "Backup",
       "moveToServer": "Move to OmniCard Server",
       "importPersonal": "Import from OmniCard Personal"

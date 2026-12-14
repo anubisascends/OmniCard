@@ -103,7 +103,8 @@
     "channels": {
       "Manual": "Manual",
       "TcgPlayer": "TCGplayer",
-      "Ebay": "eBay"
+      "Ebay": "eBay",
+      "Counter": "Counter"
     },
     "listingStatus": {
       "Listed": "Listed",

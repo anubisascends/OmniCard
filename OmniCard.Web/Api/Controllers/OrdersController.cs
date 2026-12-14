@@ -66,7 +66,8 @@ public sealed class OrdersController(
     [RequirePermission(Permissions.SalesOrdersView)]
     public ActionResult<IReadOnlyList<OrderDto>> Get([FromQuery] int? siteId = null)
     {
-        var list = orders.GetOrders(siteAccess.Current.ScopeTo(siteId));
+        // A cart still being rung up at the counter isn't an order yet: it stays off the board.
+        var list = orders.GetOrders(siteAccess.Current.ScopeTo(siteId)).Where(o => !CheckoutService.IsOpenCart(o)).ToList();
         return Decorate(list).Select(DtoMapping.ToDto).ToList();
     }
 
@@ -181,7 +182,11 @@ public sealed class OrdersController(
         order.LineItemCount = lines.Sum(l => l.Quantity);
         order.LineTotal = lines.Sum(l => l.UnitSalePrice * l.Quantity);
 
-        return new OrderDetailDto(DtoMapping.ToDto(order), lines.Select(ToLineDto).ToList());
+        return new OrderDetailDto(DtoMapping.ToDto(order), lines.Select(ToLineDto).ToList())
+        {
+            Payments = orders.GetPayments(id).Select(p => new OrderPaymentDto(
+                p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName)).ToList(),
+        };
     }
 
     [HttpPost]
@@ -190,8 +195,10 @@ public sealed class OrdersController(
     {
         if (req.CustomerId <= 0 || customers.Get(req.CustomerId) is null)
             return BadRequest(new { error = "A valid customer is required" });
-        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
+        if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel) || !Enum.IsDefined(channel))
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
+        if (channel == SalesChannel.Counter)
+            return BadRequest(new { error = "Counter sales are rung up on Sales ▸ Counter." });
         if (req.SiteId is int siteId && SiteProblem(siteId) is { } problem)
             return problem;
 
@@ -217,6 +224,8 @@ public sealed class OrdersController(
         var order = ctx.Orders.FirstOrDefault(o => o.Id == id);
         if (order is null)
             return NotFound();
+        if (channel != order.Channel && (channel == SalesChannel.Counter || order.Channel == SalesChannel.Counter))
+            return BadRequest(new { error = "A counter sale stays a counter sale, and no other order can become one." });
 
         order.Channel = channel;
         order.OrderNumber = string.IsNullOrWhiteSpace(req.OrderNumber) ? null : req.OrderNumber;
@@ -357,5 +366,7 @@ public sealed class OrdersController(
         l.Quantity, l.UnitSalePrice)
     {
         StockOut = l.StockRecordedAt is not null,
+        Discount = l.DiscountAmount + l.CartDiscountShare,
+        Taxable = l.Taxable,
     };
 }

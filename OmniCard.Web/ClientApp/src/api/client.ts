@@ -1,4 +1,13 @@
 import type {
+  CounterCartDto,
+  CounterCartUpdateRequest,
+  CounterCompleteResultDto,
+  CounterDraftDto,
+  CounterLineUpdateRequest,
+  CounterPaymentRequest,
+  CounterSettingsDto,
+  CounterStockDto,
+  GiftCardDto,
   SealedCatalogProductDto,
   SealedLinkSuggestionDto,
   UpcLookupDto,
@@ -188,6 +197,8 @@ export interface CustomerFields {
   state?: string | null;
   postalCode?: string | null;
   country?: string | null;
+  /** Counter sales charge this customer no tax (left out = unchanged on edit). */
+  taxExempt?: boolean;
 }
 export interface ListingFields {
   listedPrice: number;
@@ -988,6 +999,48 @@ export const api = {
   customerCredit: (id: number) => request<StoreCreditDto>(`/api/customers/${id}/credit`),
   customerCreditAdjust: (id: number, amount: number, reason: string) =>
     request<StoreCreditDto>(`/api/customers/${id}/credit`, { method: 'POST', body: JSON.stringify({ amount, reason }) }),
+
+  // Counter checkout (Sales ▸ Counter)
+  counterStock: (q: string, siteId?: number) =>
+    request<CounterStockDto[]>(`/api/counter/stock${qs({ q, siteId })}`),
+  counterCarts: (siteId?: number) => request<CounterDraftDto[]>(`/api/counter/carts${qs({ siteId })}`),
+  counterCartCreate: (siteId?: number) =>
+    request<CounterCartDto>('/api/counter/carts', { method: 'POST', body: JSON.stringify({ siteId }) }),
+  counterCart: (id: number) => request<CounterCartDto>(`/api/counter/carts/${id}`),
+  counterAdd: (id: number, lotId: number, quantity = 1) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/lines`, { method: 'POST', body: JSON.stringify({ lotId, quantity }) }),
+  counterLineUpdate: (id: number, lineId: number, body: CounterLineUpdateRequest) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/lines/${lineId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  counterLineRemove: (id: number, lineId: number) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/lines/${lineId}`, { method: 'DELETE' }),
+  /** `customerId` null = the walk-in customer. */
+  counterCustomer: (id: number, customerId: number | null) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/customer`, { method: 'PUT', body: JSON.stringify({ customerId }) }),
+  counterCartUpdate: (id: number, body: CounterCartUpdateRequest) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  counterCartDiscard: (id: number) => request<void>(`/api/counter/carts/${id}`, { method: 'DELETE' }),
+  counterComplete: (id: number, expectedTotal: number, payments: CounterPaymentRequest[]) =>
+    request<CounterCompleteResultDto>(`/api/counter/carts/${id}/complete`, {
+      method: 'POST',
+      body: JSON.stringify({ expectedTotal, payments }),
+    }),
+  /** Sell (load) a gift card in the cart; a null code makes a new number. */
+  counterGiftCardAdd: (id: number, code: string | null, amount: number) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/gift-cards`, { method: 'POST', body: JSON.stringify({ code, amount }) }),
+  giftCard: (code: string) => request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}`),
+  giftCardAdjust: (code: string, amount: number, reason: string) =>
+    request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}/adjust`, {
+      method: 'POST',
+      body: JSON.stringify({ amount, reason }),
+    }),
+  giftCardSetDisabled: (code: string, disabled: boolean) =>
+    request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ disabled }),
+    }),
+  counterSettings: () => request<CounterSettingsDto>('/api/counter/settings'),
+  counterSettingsUpdate: (body: CounterSettingsDto) =>
+    request<CounterSettingsDto>('/api/counter/settings', { method: 'PUT', body: JSON.stringify(body) }),
 
   // Intake (buying singles over the counter)
   /** The settings with `siteId`'s intake location (default: the default site). */

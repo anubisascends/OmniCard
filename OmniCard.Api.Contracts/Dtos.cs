@@ -822,6 +822,14 @@ public sealed record OrderDto
     /// <summary>The site the order is sold and fulfilled at, and its name.</summary>
     public int SiteId { get; init; }
     public string? SiteName { get; init; }
+    /// <summary>Every discount on the order (counter sales; 0 elsewhere).</summary>
+    public decimal DiscountTotal { get; init; }
+    /// <summary>Sales tax (counter sales; 0 elsewhere), already in the prices when <see cref="PricesIncludeTax"/>.</summary>
+    public decimal TaxTotal { get; init; }
+    public string? TaxLabel { get; init; }
+    public bool PricesIncludeTax { get; init; }
+    public string? CashierName { get; init; }
+    public string? CompletedAt { get; init; }
 }
 
 public sealed record SetOrderStatusRequest
@@ -836,10 +844,17 @@ public sealed record OrderLineDto(
 {
     /// <summary>The line's copies have already left inventory (the order shipped before): it can't be removed.</summary>
     public bool StockOut { get; init; }
+    /// <summary>The line's discount plus its share of a cart discount (counter sales).</summary>
+    public decimal Discount { get; init; }
+    public bool Taxable { get; init; } = true;
 }
 
 /// <summary>An order's header (<see cref="Order"/>) plus its line items, for the detail/edit view.</summary>
-public sealed record OrderDetailDto(OrderDto Order, IReadOnlyList<OrderLineDto> Lines);
+public sealed record OrderDetailDto(OrderDto Order, IReadOnlyList<OrderLineDto> Lines)
+{
+    /// <summary>How the order was paid (counter sales), oldest first.</summary>
+    public IReadOnlyList<OrderPaymentDto> Payments { get; init; } = [];
+}
 
 public sealed record CreateOrderRequest
 {
@@ -1217,6 +1232,8 @@ public sealed record CustomerDto
     public string? Country { get; init; }
     /// <summary>Store credit balance (sum of the customer's ledger).</summary>
     public decimal StoreCredit { get; init; }
+    /// <summary>Buys without sales tax (counter sales charge none).</summary>
+    public bool TaxExempt { get; init; }
 }
 
 public sealed record ProductDto
@@ -1317,6 +1334,8 @@ public sealed record CustomerUpsertRequest
     public string? State { get; init; }
     public string? PostalCode { get; init; }
     public string? Country { get; init; }
+    /// <summary>Null = leave as it is (older clients don't send it).</summary>
+    public bool? TaxExempt { get; init; }
 }
 
 /// <summary>Create or edit a sealed-product catalog entry.</summary>
@@ -3352,3 +3371,127 @@ public sealed record TransferImportStatusDto(
     long MaxBytes,
     int ChunkSize,
     TransferImportDto? Latest);
+
+// ── Counter checkout (Sales ▸ Counter) ────────────────────────────────────────────────────────────────
+
+/// <summary>A copy the counter can ring up: free copies (after open orders, carts and kiosk holds), the shelf
+/// price and where it is kept.</summary>
+public sealed record CounterStockDto(
+    int LotId, string Category, string Name, string SetName, string SetCode, string? CollectorNumber,
+    string? Condition, string? Language, bool IsFoil, string? FoilType, int Available, decimal Price,
+    decimal? MarketPrice, string? ListingChannel, string? LocationName, string? Section, int? Page, int? Slot);
+
+/// <summary>One cart line. <see cref="Net"/> is after the line's discount and its share of the cart discount.</summary>
+public sealed record CounterLineDto(
+    int Id, int? LotId, string Category, string Name, string? Set, string? Condition, string? Language,
+    bool IsFoil, string? FoilType, int Quantity, decimal UnitPrice, bool PriceOverridden, decimal Discount,
+    decimal CartShare, decimal Net, bool Taxable, int Available, string? LocationName, string? Section,
+    int? Page, int? Slot)
+{
+    /// <summary>The number of the gift card this line loads (Category "GiftCard"), in groups of four.</summary>
+    public string? GiftCardCode { get; init; }
+    /// <summary>The copy had no shelf price when it went in the cart: anyone who sells may price it.</summary>
+    public bool Unpriced { get; init; }
+}
+
+/// <summary>A cart (a draft counter sale) or a completed one, with its totals as the receipt will show them.</summary>
+public sealed record CounterCartDto(
+    int Id, int SiteId, string Status, int CustomerId, string CustomerName, bool WalkIn, decimal? CustomerCredit,
+    bool CustomerTaxExempt, bool TaxExempt, decimal? CartDiscountPercent, decimal CartDiscountAmount,
+    IReadOnlyList<CounterLineDto> Lines, decimal Subtotal, decimal LineDiscounts, decimal CartDiscount,
+    decimal TaxableAmount, decimal Tax, decimal TaxRate, string TaxLabel, bool PricesIncludeTax, decimal Total,
+    string? Note, string? CashierName, DateTime CreatedAt, DateTime? CompletedAt);
+
+/// <summary>A cart waiting at the counter (parked or in progress).</summary>
+public sealed record CounterDraftDto(
+    int Id, DateTime CreatedAt, string CustomerName, bool WalkIn, int Items, decimal Total, string? Note,
+    string? CashierName);
+
+public sealed record CounterCreateRequest
+{
+    /// <summary>The site whose stock the cart sells (null = the default site).</summary>
+    public int? SiteId { get; init; }
+}
+
+public sealed record CounterAddRequest
+{
+    public int LotId { get; init; }
+    public int Quantity { get; init; } = 1;
+}
+
+/// <summary>Change a cart line; a null field stays as it is.</summary>
+public sealed record CounterLineUpdateRequest
+{
+    public int? Quantity { get; init; }
+    public decimal? UnitPrice { get; init; }
+    /// <summary>The line's discount in money for the whole line (0 = none).</summary>
+    public decimal? Discount { get; init; }
+    public bool? Taxable { get; init; }
+}
+
+public sealed record CounterCustomerRequest
+{
+    /// <summary>Null = the walk-in customer.</summary>
+    public int? CustomerId { get; init; }
+}
+
+public sealed record CounterCartUpdateRequest
+{
+    /// <summary>Cart discount as a percentage (wins over <see cref="DiscountAmount"/>); null = use the amount.</summary>
+    public decimal? DiscountPercent { get; init; }
+    public decimal? DiscountAmount { get; init; }
+    public bool? TaxExempt { get; init; }
+    /// <summary>A name for a parked cart ("Sam's binder") — null leaves it, "" clears it.</summary>
+    public string? Note { get; init; }
+}
+
+public sealed record CounterPaymentRequest
+{
+    /// <summary>Cash, Card, StoreCredit or Other.</summary>
+    public string Tender { get; init; } = "Cash";
+    /// <summary>What was handed over for this tender (cash may be more than the total: the rest is change).</summary>
+    public decimal Amount { get; init; }
+    public string? Reference { get; init; }
+}
+
+public sealed record CounterCompleteRequest
+{
+    /// <summary>The total the cashier was shown; the sale is refused (409) when it moved since.</summary>
+    public decimal ExpectedTotal { get; init; }
+    public IReadOnlyList<CounterPaymentRequest> Payments { get; init; } = [];
+}
+
+/// <summary>Sell (load) a gift card at the counter. A null <see cref="Code"/> makes a new number.</summary>
+public sealed record CounterGiftCardRequest
+{
+    public string? Code { get; init; }
+    public decimal Amount { get; init; }
+}
+
+/// <summary>A gift card's balance and history.</summary>
+public sealed record GiftCardDto(int Id, string Code, decimal Balance, bool Disabled, DateTime CreatedAt, IReadOnlyList<GiftCardEntryDto> Entries);
+
+public sealed record GiftCardEntryDto(DateTime CreatedAt, decimal Amount, string Reason, string CreatedByName, int? OrderId);
+
+public sealed record GiftCardAdjustRequest
+{
+    public decimal Amount { get; init; }
+    public string? Reason { get; init; }
+}
+
+public sealed record GiftCardUpdateRequest
+{
+    public bool Disabled { get; init; }
+}
+
+public sealed record CounterCompleteResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal? CustomerCredit);
+
+/// <summary>One site's counter tax.</summary>
+public sealed record CounterSiteTaxDto(
+    int SiteId, string SiteName, decimal RatePercent, string Label, bool PricesIncludeTax, bool TaxSingles, bool TaxSealed);
+
+/// <summary>Administration ▸ Sales ▸ Counter: each site's tax and the shelf price of unlisted singles by condition.</summary>
+public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents);
+
+/// <summary>A payment on an order (for its panel and receipt).</summary>
+public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, decimal? Tendered, string? Reference, DateTime CreatedAt, string CreatedByName);

@@ -48,11 +48,22 @@ public sealed class ReceiptPdfExporter : IReceiptPdfExporter
                         col.Item().Text($"Tracking No.: {doc.TrackingNumber}"
                             + (string.IsNullOrWhiteSpace(doc.Carrier) ? "" : $" ({doc.Carrier})"));
 
-                    // Customer
-                    col.Item().PaddingTop(4).Text("Ship to:").Bold();
-                    col.Item().Text(doc.CustomerName);
-                    if (!string.IsNullOrWhiteSpace(doc.CustomerAddressBlock))
-                        col.Item().Text(doc.CustomerAddressBlock);
+                    if (doc.IsCounterSale)
+                    {
+                        // A counter receipt: who bought (unless walk-in) and who rang it up; nothing ships.
+                        if (!string.IsNullOrWhiteSpace(doc.CustomerName) && doc.CustomerName != "Walk-in")
+                            col.Item().Text($"Customer: {doc.CustomerName}");
+                        if (!string.IsNullOrWhiteSpace(doc.CashierName))
+                            col.Item().Text($"Cashier: {doc.CashierName}");
+                    }
+                    else
+                    {
+                        // Customer
+                        col.Item().PaddingTop(4).Text("Ship to:").Bold();
+                        col.Item().Text(doc.CustomerName);
+                        if (!string.IsNullOrWhiteSpace(doc.CustomerAddressBlock))
+                            col.Item().Text(doc.CustomerAddressBlock);
+                    }
 
                     col.Item().PaddingVertical(4).LineHorizontal(0.5f);
 
@@ -84,9 +95,11 @@ public sealed class ReceiptPdfExporter : IReceiptPdfExporter
                     if (doc.ShowPrices)
                     {
                         col.Item().PaddingVertical(4).LineHorizontal(0.5f);
-                        col.Item().AlignRight().Text($"Items: ${doc.ItemsTotal:N2}");
-                        col.Item().AlignRight().Text($"Shipping: ${doc.Shipping:N2}");
-                        col.Item().AlignRight().Text($"Total: ${doc.GrandTotal:N2}").Bold();
+                        foreach (var (label, amount, bold) in OmniCard.Collection.Sales.ReceiptTotals.Rows(doc))
+                        {
+                            var text = col.Item().AlignRight().Text($"{label}: {amount}");
+                            if (bold) text.Bold();
+                        }
                     }
 
                     // Footer

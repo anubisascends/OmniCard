@@ -73,6 +73,7 @@ import {
 } from '../lib/previewScale';
 import { KioskSettingsCard } from '../components/kiosk/KioskSettingsCard';
 import { IntakeSettingsCard } from '../components/intake/IntakeSettingsCard';
+import { CounterSettingsCard } from '../components/counter/CounterSettingsCard';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
@@ -1869,6 +1870,7 @@ const TABS: {
   { key: 'sites', labelKey: 'settings.tabs.sites', render: () => <SitesCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'kiosk', labelKey: 'settings.tabs.kiosk', render: () => <KioskSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'intake', labelKey: 'settings.tabs.intake', render: () => <IntakeSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
+  { key: 'counter', labelKey: 'settings.tabs.counter', render: () => <CounterSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'users', labelKey: 'settings.tabs.users', render: () => <ManageUsersCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'backup', labelKey: 'settings.tabs.backup', render: () => <BackupCard />, show: (g) => g.isPersonal },
   { key: 'transfer', labelKey: 'settings.tabs.moveToServer', render: () => <TransferCard />, show: (g) => g.isPersonal },

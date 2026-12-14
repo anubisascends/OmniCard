@@ -1,0 +1,30 @@
+using System.Globalization;
+using OmniCard.Shared.Sales;
+
+namespace OmniCard.Collection.Sales;
+
+/// <summary>The totals block of a receipt, as label + amount rows, shared by the HTML and PDF receipts so both
+/// print the same lines.</summary>
+public static class ReceiptTotals
+{
+    public static IEnumerable<(string Label, string Amount, bool Bold)> Rows(ReceiptDocument doc)
+    {
+        yield return ("Items", Money(doc.ItemsTotal), false);
+        if (doc.DiscountTotal != 0m)
+            yield return ("Discount", "-" + Money(doc.DiscountTotal), false);
+        if (doc.TaxLine is not null && !doc.PricesIncludeTax)
+            yield return (doc.TaxLine, Money(doc.TaxTotal), false);
+        if (!doc.IsCounterSale || doc.Shipping != 0m)
+            yield return ("Shipping", Money(doc.Shipping), false);
+        yield return ("Total", Money(doc.GrandTotal), true);
+        if (doc.TaxLine is not null && doc.PricesIncludeTax)
+            yield return ($"Incl. {doc.TaxLine}", Money(doc.TaxTotal), false);
+        foreach (var payment in doc.Payments)
+            yield return (string.IsNullOrWhiteSpace(payment.Reference) ? payment.Tender : $"{payment.Tender} ({payment.Reference})",
+                Money(payment.Amount), false);
+        if (doc.Change != 0m)
+            yield return ("Change", Money(doc.Change), false);
+    }
+
+    private static string Money(decimal value) => "$" + value.ToString("N2", CultureInfo.InvariantCulture);
+}

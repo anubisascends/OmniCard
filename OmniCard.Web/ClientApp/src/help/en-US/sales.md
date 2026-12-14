@@ -11,6 +11,8 @@ Selling usually follows these steps:
 3. **Record the order** for the buyer and add the cards they bought.
 4. **Move the order across the board** as you pack, ship and complete it. When it reaches a shipped lane, OmniCard records the sale and removes the sold cards from your collection.
 
+To sell to a customer standing at your till, use the [Counter](help:counter) instead: it takes payment and records the sale in one step.
+
 The [Sales](/sales) page has three tabs: **Orders**, **Listings** and **Customers**. If you use the [customer kiosk](help:kiosk), a fourth tab, **Kiosk**, holds the pick lists customers send to the counter.
 
 ![The Sales page Orders board](sales-orders-board.png)
@@ -288,6 +290,7 @@ The **Customers** tab lists everyone you sell to, with their **Name**, **Email**
 - **Add a customer**: click **New customer**, fill in at least the **Name**, and click **Save**. You can also add email, phone and a full mailing address.
 - **Edit a customer**: click the pencil button on their row.
 - **Delete a customer**: click the trash button and confirm. A customer who still has store credit can't be deleted.
+- **Tax exempt**: tick **Tax exempt** when editing a customer who pays no tax (a reseller, for example). Their [counter sales](help:counter) charge no tax.
 - **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Credit is added when you buy their cards for trade at [intake](help:intake); with the **Adjust store credit** permission you can also add or take off credit, with a reason.
 
 Customers are also created automatically when you import orders from a CSV file.

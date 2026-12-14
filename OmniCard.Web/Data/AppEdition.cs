@@ -20,7 +20,7 @@ public sealed record AppEdition(Edition Edition)
     public bool IsPersonal => Edition == Edition.Personal;
 
     /// <summary>Permissions of features OmniCard Personal doesn't offer: the customer kiosk, buying over
-    /// the counter (Intake) with its store credit, and SQL dashboard widgets (T-SQL only). Users, roles
+    /// the counter (Intake) with its store credit, selling at the counter, and SQL dashboard widgets (T-SQL only). Users, roles
     /// and sites admin are admin-only endpoints instead, closed by <c>[ServerEditionOnly]</c>.</summary>
     public static readonly IReadOnlySet<string> ServerOnlyPermissions = new HashSet<string>(StringComparer.Ordinal)
     {
@@ -31,6 +31,9 @@ public sealed record AppEdition(Edition Edition)
         OmniCard.Shared.Security.Permissions.IntakeBuy,
         OmniCard.Shared.Security.Permissions.IntakeHistory,
         OmniCard.Shared.Security.Permissions.SalesCustomersCredit,
+        OmniCard.Shared.Security.Permissions.SalesCounterSell,
+        OmniCard.Shared.Security.Permissions.SalesCounterDiscount,
+        OmniCard.Shared.Security.Permissions.SalesCounterPrice,
     };
 
     /// <summary>Whether this edition offers the feature behind <paramref name="permission"/>.</summary>

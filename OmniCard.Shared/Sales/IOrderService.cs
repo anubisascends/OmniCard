@@ -8,6 +8,8 @@ public interface IOrderService
     List<Order> GetOrders(IReadOnlyCollection<int>? siteIds = null);
     Order? GetOrder(int id);
     List<OrderLine> GetLines(int orderId);
+    /// <summary>The order's payments (counter sales), oldest first.</summary>
+    List<OrderPayment> GetPayments(int orderId);
 
     /// <summary>Non-cancelled orders whose tracking number matches a scanned label barcode (see
     /// <see cref="TrackingNumbers.Matches"/>), newest first. Empty for a blank code.</summary>
