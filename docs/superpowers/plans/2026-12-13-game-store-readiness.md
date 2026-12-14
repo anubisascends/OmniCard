@@ -140,6 +140,17 @@ through in a browser**, and the `inventory-new-product.png` help screenshot is n
 Find in catalog button) and needs re-shooting on HelpDemo.
 
 
+**Fixes from the user's testing on gizmo (2026-12-13):** one product per item: create/edit/link refuse a
+catalog product another product is linked to, or a barcode another product has (UPC key), with a 409 carrying
+`duplicateProductId/Name/Game` (`SealedCatalogLinkService.FindDuplicate`, `DuplicateProductException`; an edit
+checks only a changed link/barcode); suggestions skip catalog products already linked, bulk link skips clashes.
+The scanned barcode (not the catalog's) is kept when a product is picked from a barcode search. The New
+product / Add lot dialogs start empty each time. The drawer shows delete errors (they were silent). After a
+save the product opens, and when the game filter hides it the page says so with **Show {game}**.
+"Can't delete" was the desktop top bar (`zIndex.drawer + 1`, above the permanent sidebar) covering every
+right-hand side panel's header, so its Delete click hit the account icon; temporary drawers now sit at
+`zIndex.drawer + 2` (`theme.ts`, `MuiDrawer` root override; card editor + order panel had the same hidden strip).
+
 - **`SealedCatalogContext`**, a new catalog database (`OmniCard_Sealed` / `catalog-sealed.db`), added to
   `CatalogDatabases` as a non-game slot (check DI, the dashboard runner's catalog targets, Personal
   backups and the transfer code, which all walk that list). Disposable like the other catalogs:

@@ -70,6 +70,68 @@ public class InventoryCatalogLinkTests : IDisposable
     }
 
     [Fact]
+    public void Create_SameItemTwice_IsRefused_NamingTheProductThatHasIt()
+    {
+        var first = Value(_controller.CreateProduct(new ProductUpsertRequest
+        {
+            Game = "Mtg", Name = "BLB play display", TcgplayerProductId = 200,
+        }));
+
+        // Same catalog product.
+        var again = Assert.IsType<ConflictObjectResult>(_controller.CreateProduct(new ProductUpsertRequest
+        {
+            Game = "Mtg", Name = "Another BLB display", TcgplayerProductId = 200,
+        }).Result);
+        Assert.Contains("already linked", again.Value!.ToString());
+        Assert.Contains($"duplicateProductId = {first.Id}", again.Value!.ToString());
+
+        // Same barcode (it took the catalog's), typed with a leading zero, unlinked.
+        Assert.IsType<ConflictObjectResult>(_controller.CreateProduct(new ProductUpsertRequest
+        {
+            Game = "Mtg", Name = "Typed in", Upc = "0195166253534",
+        }).Result);
+
+        // A different product is fine.
+        Assert.NotNull(Value(_controller.CreateProduct(new ProductUpsertRequest
+        {
+            Game = "Mtg", Name = "BLB collector display", TcgplayerProductId = 201,
+        })));
+    }
+
+    [Fact]
+    public void Update_LinkingToAnItemAnotherProductHas_IsRefused_ButUnchangedEditsSave()
+    {
+        var taken = Value(_controller.CreateProduct(new ProductUpsertRequest { Game = "Mtg", Name = "A", TcgplayerProductId = 200 })).Id;
+        var other = Value(_controller.CreateProduct(new ProductUpsertRequest { Game = "Mtg", Name = "B" })).Id;
+
+        Assert.IsType<ConflictObjectResult>(_controller.UpdateProduct(other, new ProductUpsertRequest
+        {
+            Game = "Mtg", Category = "Box", Name = "B", TcgplayerProductId = 200,
+        }));
+        Assert.IsType<ConflictObjectResult>(_controller.Link(other, new LinkProductRequest(200)).Result);
+
+        // Editing the product that has it (link and barcode unchanged) is never a clash with itself.
+        Assert.IsType<NoContentResult>(_controller.UpdateProduct(taken, new ProductUpsertRequest
+        {
+            Game = "Mtg", Category = "Box", Name = "A renamed", Upc = "195166253534", TcgplayerProductId = 200,
+        }));
+    }
+
+    [Fact]
+    public void Suggestions_SkipCatalogProductsAlreadyLinked_AndBulkLinkSkipsClashes()
+    {
+        Value(_controller.CreateProduct(new ProductUpsertRequest { Game = "Mtg", Name = "BLB play display", TcgplayerProductId = 200 }));
+        var a = Value(_controller.CreateProduct(new ProductUpsertRequest { Game = "Mtg", Name = "Bloomburrow play booster display" })).Id;
+        var b = Value(_controller.CreateProduct(new ProductUpsertRequest { Game = "Mtg", Name = "Bloomburrow collector booster display" })).Id;
+
+        var suggestions = Value(_controller.LinkSuggestions("Mtg"));
+        Assert.DoesNotContain(suggestions, s => s.Candidate.ProductId == 200);
+
+        var result = Value(_controller.LinkBulk(new BulkLinkRequest([new BulkLinkItem(a, 201), new BulkLinkItem(b, 201)])));
+        Assert.Equal(1, result.Linked);
+    }
+
+    [Fact]
     public void Create_UnknownCatalogProduct_IsRefused() =>
         Assert.IsType<BadRequestObjectResult>(_controller.CreateProduct(new ProductUpsertRequest
         {

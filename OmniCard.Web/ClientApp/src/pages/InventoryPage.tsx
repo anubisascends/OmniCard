@@ -36,7 +36,7 @@ import LinkOffIcon from '@mui/icons-material/LinkOff';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import SellIcon from '@mui/icons-material/Sell';
 import { ListForSaleDialog, type ListForSaleTarget } from '../components/dialogs/ListForSaleDialog';
-import { api, type LotFields, type ProductFields } from '../api/client';
+import { api, ApiError, type LotFields, type ProductFields } from '../api/client';
 import type { InventoryLotDto, ProductDto, SealedCatalogProductDto } from '../api/types';
 import { SealedCatalogPicker, SealedCatalogRow } from '../components/inventory/SealedCatalogPicker';
 import { LinkToCatalogDialog } from '../components/inventory/LinkToCatalogDialog';
@@ -107,16 +107,29 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** The product that already is an item (same catalog product or barcode), from a 409 on save. */
+interface DuplicateProduct {
+  duplicateProductId: number;
+  duplicateName: string;
+  duplicateGame: string;
+}
+
 function ProductDialog({
   open,
   initial,
   defaultGame,
   onClose,
+  onSaved,
+  onOpenExisting,
 }: {
   open: boolean;
   initial: ProductDto | null;
   defaultGame: string;
   onClose: () => void;
+  /** After a save: the product as saved (so the page can show it, even when a filter hides it). */
+  onSaved?: (product: { id: number; name: string; game: string }) => void;
+  /** The user chose to open the product that already is this item. */
+  onOpenExisting?: (product: { id: number; name: string; game: string }) => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
@@ -178,15 +191,24 @@ function ProductDialog({
 
   const save = useMutation({
     mutationFn: async () => {
-      if (initial) await api.inventoryProductUpdate(initial.id, fields);
-      else await api.inventoryProductCreate(fields);
+      if (initial) {
+        await api.inventoryProductUpdate(initial.id, fields);
+        return { id: initial.id, name: fields.name.trim(), game: fields.game };
+      }
+      const created = await api.inventoryProductCreate(fields);
+      return { id: created.id, name: created.name, game: created.game };
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       qc.invalidateQueries({ queryKey: ['inventory-products'] });
       qc.invalidateQueries({ queryKey: ['inventory-valuation'] });
       onClose();
+      onSaved?.(saved);
     },
   });
+  const duplicate =
+    save.error instanceof ApiError && save.error.status === 409
+      ? ((save.error.body as DuplicateProduct | undefined) ?? null)
+      : null;
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
@@ -325,10 +347,36 @@ function ProductDialog({
             helperText={t('inventory.productDialog.shelfPriceHelp')}
             slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
           />
-          {save.error && (
-            <Typography color="error" variant="body2">
+          {duplicate?.duplicateProductId ? (
+            <Alert
+              severity="warning"
+              action={
+                onOpenExisting && (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    onClick={() => {
+                      onClose();
+                      onOpenExisting({
+                        id: duplicate.duplicateProductId,
+                        name: duplicate.duplicateName,
+                        game: duplicate.duplicateGame,
+                      });
+                    }}
+                  >
+                    {t('inventory.productDialog.openExisting')}
+                  </Button>
+                )
+              }
+            >
               {(save.error as Error).message}
-            </Typography>
+            </Alert>
+          ) : (
+            save.error && (
+              <Typography color="error" variant="body2">
+                {(save.error as Error).message}
+              </Typography>
+            )
           )}
         </Stack>
       </DialogContent>
@@ -453,7 +501,16 @@ function LotDialog({
   );
 }
 
-function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () => void }) {
+function ProductDrawer({
+  product,
+  onClose,
+  onReveal,
+}: {
+  product: ProductDto;
+  onClose: () => void;
+  /** Show a product (after an edit moves it to another game, or to open a duplicate). */
+  onReveal: (product: { id: number; name: string; game: string }) => void;
+}) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
@@ -508,6 +565,11 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
             <DeleteIcon />
           </IconButton>
         </Stack>
+        {(delProduct.error || delLot.error) && (
+          <Alert severity="error" sx={{ mt: 1 }}>
+            {((delProduct.error ?? delLot.error) as Error).message}
+          </Alert>
+        )}
         <Stack direction="row" spacing={2} alignItems="flex-start" sx={{ mt: 1 }}>
           {product.imageUri && (
             <Box
@@ -640,6 +702,8 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
         initial={product}
         defaultGame={game ?? product.game}
         onClose={() => setEditingProduct(false)}
+        onSaved={onReveal}
+        onOpenExisting={onReveal}
       />
       <LotDialog
         open={lotDialog.open}
@@ -655,8 +719,9 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
 export function InventoryPage() {
   const { t } = useTranslation();
   const fmt = useFormatters();
-  const { game } = useGame();
+  const { game, setGame } = useGame();
   const { siteId } = useSite();
+  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const products = useQuery({
     queryKey: ['inventory-products', game, siteId ?? null],
     queryFn: () => api.inventoryProducts(game, undefined, siteId),
@@ -672,6 +737,13 @@ export function InventoryPage() {
   const { can } = usePermissions();
   // The drawer follows the list, so a save or link shows at once.
   const selected = products.data?.find((p) => p.id === selectedId) ?? null;
+  // A product just saved (or opened as a duplicate) that the game filter hides: say so and offer to show it.
+  const [hidden, setHidden] = useState<{ id: number; name: string; game: string } | null>(null);
+  const reveal = (p: { id: number; name: string; game: string }) => {
+    setSelectedId(p.id);
+    setHidden(game && p.game !== game ? p : null);
+  };
+  const hiddenStillHidden = hidden != null && game != null && hidden.game !== game;
 
   return (
     <Stack spacing={2} sx={{ height: { xs: 'auto', sm: 'calc(100vh - 120px)' } }}>
@@ -702,6 +774,24 @@ export function InventoryPage() {
           value={valuation.data ? fmt.money(valuation.data.totalMarket) : '…'}
         />
       </Stack>
+      {hiddenStillHidden && (
+        <Alert
+          severity="info"
+          onClose={() => setHidden(null)}
+          action={
+            <Button color="inherit" size="small" onClick={() => setGame(hidden.game)}>
+              {t('inventory.hiddenByFilter.show', {
+                game: games.data?.find((g) => g.id === hidden.game)?.displayName ?? hidden.game,
+              })}
+            </Button>
+          }
+        >
+          {t('inventory.hiddenByFilter.message', {
+            name: hidden.name,
+            game: games.data?.find((g) => g.id === hidden.game)?.displayName ?? hidden.game,
+          })}
+        </Alert>
+      )}
       <Box sx={{ flexGrow: 1 }}>
         {products.isLoading || !products.data ? (
           <CircularProgress />
@@ -723,13 +813,15 @@ export function InventoryPage() {
         )}
       </Box>
 
-      {selected && <ProductDrawer product={selected} onClose={() => setSelectedId(null)} />}
+      {selected && <ProductDrawer product={selected} onClose={() => setSelectedId(null)} onReveal={reveal} />}
       <LinkToCatalogDialog open={linking} game={game} onClose={() => setLinking(false)} />
       <ProductDialog
         open={creating}
         initial={null}
         defaultGame={game ?? 'Mtg'}
         onClose={() => setCreating(false)}
+        onSaved={reveal}
+        onOpenExisting={reveal}
       />
     </Stack>
   );

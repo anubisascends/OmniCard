@@ -67,7 +67,7 @@ The catalog is downloaded per game on the **Administration** page, **Catalog Dat
    - Type part of the name or set, for example `bloomburrow collector`, or
    - Type or scan the barcode on the package. Click the barcode button to scan it with your camera, or use a USB barcode scanner in the **Search** box.
    - Change **Game** to search another game.
-3. Click the product. OmniCard fills in the **Name**, **Type**, set details and **UPC**, and shows the product's market price.
+3. Click the product. OmniCard fills in the **Name**, **Type**, set details and **UPC**, and shows the product's market price. When you found it by scanning, the barcode you scanned is the one kept.
 4. Optionally enter a **Shelf price (optional)**: what you sell one for. Leave it blank to sell at the market price.
 5. Click **Save**.
 
@@ -78,7 +78,9 @@ If the product isn't in the catalog, skip **Find in catalog** and fill in the fi
 > [!TIP]
 > If you scan a barcode the catalog doesn't know, OmniCard looks it up in a public barcode database and lists catalog products with a similar name.
 
-A new product has no units yet. Add a lot to record what you own.
+A new product has no units yet. Add a lot to record what you own. Its details panel opens after you save. If the game selector at the top of the app is set to another game, a message says the product is hidden; click **Show** to switch to its game.
+
+Each item is one product. If another product is already linked to the same catalog product, or already has the same barcode, **Save** is refused and names that product. Click **Open it**, then add a lot to it instead.
 
 ## Link products you already have
 
@@ -89,6 +91,8 @@ Products you added before the catalog was downloaded can be linked in one go.
 3. Untick any wrong match, then click the **Link** button (it shows how many products it will link).
 
 To link or change a single product, open it, click the pencil button (**Edit product**) and use **Find in catalog** or **Change**. **Unlink** stops the catalog from updating its price; the market price then becomes a value you enter again.
+
+**Link to catalog** never suggests a catalog product that another of your products is already linked to.
 
 ## Add units you own (lots)
 

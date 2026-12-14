@@ -30,6 +30,7 @@
       "setName": "Set name",
       "setCode": "Set code",
       "upc": "UPC",
+      "openExisting": "Open it",
       "findInCatalog": "Find in catalog",
       "linkedToCatalog": "Linked to the sealed catalog. The market price comes from TCGplayer.",
       "change": "Change",
@@ -68,6 +69,10 @@
       "notLinked": "Not linked to the sealed catalog: the market price is the one you entered.",
       "listForSale": "List for sale",
       "listedChip": "{{channel}}: {{count}} at {{price}}"
+    },
+    "hiddenByFilter": {
+      "message": "\"{{name}}\" is saved. It's a {{game}} product, so the game filter is hiding it.",
+      "show": "Show {{game}}"
     },
     "linkToCatalog": "Link to catalog",
     "linked": "Linked to the sealed catalog",

@@ -1,3 +1,4 @@
+using OmniCard.CardMatching.Sealed;
 using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Data;
@@ -41,9 +42,27 @@ public sealed partial class SealedCatalogLinkService(
         }
 
         var source = catalog.Get(id) ?? throw new KeyNotFoundException($"Catalog product {id} not found.");
+        if (product.TcgplayerProductId != id && FindDuplicate(id, null, productId) is { } other)
+            throw new DuplicateProductException(other, byBarcode: false);
         Apply(product, source, fillBlanks: true);
         db.SaveChanges();
         return product;
+    }
+
+    /// <summary>Another sealed product (not <paramref name="exceptProductId"/>) that is already the same item:
+    /// linked to <paramref name="tcgplayerProductId"/>, or carrying <paramref name="upc"/> (leading zeros
+    /// ignored). One store product per item keeps stock, prices and sales in one place. Null when none.</summary>
+    public Product? FindDuplicate(int? tcgplayerProductId, string? upc, int? exceptProductId = null)
+    {
+        using var db = dbFactory.CreateDbContext();
+        var sealedProducts = db.Products.AsNoTracking()
+            .Where(p => p.Category != ProductCategory.Single && (exceptProductId == null || p.Id != exceptProductId));
+        if (tcgplayerProductId is int id && sealedProducts.FirstOrDefault(p => p.TcgplayerProductId == id) is { } linked)
+            return linked;
+        var key = string.IsNullOrWhiteSpace(upc) ? "" : SealedCatalogService.UpcKey(upc);
+        if (key.Length == 0) return null;
+        return sealedProducts.Where(p => p.Upc != null && p.Upc != "").AsEnumerable()
+            .FirstOrDefault(p => SealedCatalogService.UpcKey(p.Upc!) == key);
     }
 
     /// <summary>Copies a catalog product onto a store product: the link, price and picture always; the set
@@ -108,19 +127,26 @@ public sealed partial class SealedCatalogLinkService(
         if (productIds is not null)
             unlinked = unlinked.Where(p => productIds.Contains(p.Id)).ToList();
 
+        HashSet<int> taken;
+        using (var db = dbFactory.CreateDbContext())
+            taken = db.Products.AsNoTracking().Where(p => p.TcgplayerProductId != null)
+                .Select(p => p.TcgplayerProductId!.Value).ToHashSet();
+
         var result = new List<SealedLinkSuggestion>();
         var pools = new Dictionary<CardGame, List<(SealedCatalogProduct Row, HashSet<string> Words)>>();
         foreach (var product in unlinked)
         {
             if (!string.IsNullOrWhiteSpace(product.Upc)
-                && catalog.FindByUpc(product.Upc).FirstOrDefault(c => c.Game == product.Game) is { } byUpc)
+                && catalog.FindByUpc(product.Upc).FirstOrDefault(c => c.Game == product.Game && !taken.Contains(c.ProductId)) is { } byUpc)
             {
                 result.Add(new SealedLinkSuggestion(product.Id, byUpc, 1.0, ByUpc: true));
                 continue;
             }
 
             if (!pools.TryGetValue(product.Game, out var pool))
-                pools[product.Game] = pool = catalog.All(product.Game).Select(r => (r, Words(r.Name))).ToList();
+                pools[product.Game] = pool = catalog.All(product.Game)
+                    .Where(r => !taken.Contains(r.ProductId))   // already some product's: linking would duplicate it
+                    .Select(r => (r, Words(r.Name))).ToList();
 
             var words = Words(product.Name);
             if (words.Count == 0) continue;
@@ -173,4 +199,14 @@ public sealed partial class SealedCatalogLinkService(
 
     [GeneratedRegex(@"[\p{L}\p{N}]+")]
     private static partial Regex Word();
+}
+
+/// <summary>The item is already a product in the inventory (same catalog product or barcode): add lots to that
+/// product instead of making a second one.</summary>
+public sealed class DuplicateProductException(Product existing, bool byBarcode) : InvalidOperationException(
+    byBarcode
+        ? $"\"{existing.Name}\" already has this barcode. Add a lot to it instead of making a second product."
+        : $"\"{existing.Name}\" is already linked to this catalog product. Add a lot to it instead of making a second product.")
+{
+    public Product Existing { get; } = existing;
 }

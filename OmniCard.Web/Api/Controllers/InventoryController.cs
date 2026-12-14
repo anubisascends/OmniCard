@@ -116,6 +116,8 @@ public sealed class InventoryController(
             return BadRequest(new { error = "That catalog product no longer exists. Search the catalog again." });
         if (request.SellPrice is < 0)
             return BadRequest(new { error = "The shelf price can't be negative." });
+        if (Duplicate(request.TcgplayerProductId, request.Upc, exceptId: null) is { } duplicate)
+            return duplicate;
 
         var product = new Product
         {
@@ -161,6 +163,11 @@ public sealed class InventoryController(
             return BadRequest(new { error = "That catalog product no longer exists. Search the catalog again." });
         if (request.SellPrice is < 0)
             return BadRequest(new { error = "The shelf price can't be negative." });
+        // Only a new link or barcode is checked, so a product saved before this rule can still be edited.
+        var newLink = request.TcgplayerProductId != existing.TcgplayerProductId ? request.TcgplayerProductId : null;
+        var newUpc = UpcChanged(existing.Upc, request.Upc) ? request.Upc : null;
+        if (Duplicate(newLink, newUpc, exceptId: id) is { } duplicate)
+            return duplicate;
 
         existing.Game = game;
         existing.Category = category;
@@ -311,6 +318,34 @@ public sealed class InventoryController(
         {
             return BadRequest(new { error = "That catalog product no longer exists. Search the catalog again." });
         }
+        catch (DuplicateProductException ex)
+        {
+            return DuplicateConflict(ex);
+        }
+    }
+
+    /// <summary>A 409 naming the product that already is this item (same catalog product or barcode), else
+    /// null. The body carries its id, name and game so the page can open it.</summary>
+    private ActionResult? Duplicate(int? tcgplayerProductId, string? upc, int? exceptId)
+    {
+        if (sealedLinks.FindDuplicate(tcgplayerProductId, upc, exceptId) is not { } existing)
+            return null;
+        var byBarcode = tcgplayerProductId is not int id || existing.TcgplayerProductId != id;
+        return DuplicateConflict(new DuplicateProductException(existing, byBarcode));
+    }
+
+    private ConflictObjectResult DuplicateConflict(DuplicateProductException ex) => Conflict(new
+    {
+        error = ex.Message,
+        duplicateProductId = ex.Existing.Id,
+        duplicateName = ex.Existing.Name,
+        duplicateGame = DtoMapping.GameId(ex.Existing.Game),
+    });
+
+    private static bool UpcChanged(string? stored, string? requested)
+    {
+        static string Key(string? u) => string.IsNullOrWhiteSpace(u) ? "" : OmniCard.CardMatching.Sealed.SealedCatalogService.UpcKey(u);
+        return Key(stored) != Key(requested);
     }
 
     /// <summary>The catalog product each unlinked product (that the user can see) most likely is.</summary>
@@ -347,6 +382,10 @@ public sealed class InventoryController(
             catch (KeyNotFoundException)
             {
                 // The catalog was refreshed in between and the product is gone: skip it.
+            }
+            catch (DuplicateProductException)
+            {
+                // Another product already is that item (maybe linked earlier in this batch): skip it.
             }
         }
         return new BulkLinkResult(linked);

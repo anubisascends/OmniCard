@@ -140,7 +140,7 @@ public class SealedCatalogLinkServiceTests : IDisposable
         var caseBox = Seed("Wilds Unknown booster box case");
         var mtg = Seed("Bloomburrow collector display", CardGame.Mtg, setCode: "blb");
         Seed("Completely unrelated thing");
-        Seed("Already linked", linkedTo: 100);
+        Seed("Already linked", linkedTo: 500);
 
         var suggestions = Service().Suggest(null).ToDictionary(s => s.ProductId);
 
