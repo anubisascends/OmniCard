@@ -358,6 +358,7 @@ public sealed class ReturnService(
         ctx.OrderReturns.Add(ret);
 
         var newLots = new List<(InventoryLot Lot, Pick Pick)>();
+        var claimedPockets = new HashSet<(int Location, int Page, int Slot)>();
         foreach (var pick in picks)
         {
             var line = pick.Line;
@@ -411,6 +412,17 @@ public sealed class ReturnService(
                 Condition = line.ConditionSnapshot,
                 Language = line.LanguageSnapshot,
             };
+            // A single going back where it was sold from takes its old binder pocket while nothing else is in it.
+            if (pick.Product.Category == ProductCategory.Single && place.Location.Id == line.LocationIdSnapshot
+                && place.Location.ContainerType == ContainerType.Binder
+                && line.PageSnapshot is int page && line.SlotSnapshot is int slot
+                && page >= 1 && page <= place.Location.TotalPages && slot >= 0 && slot < place.Location.SlotsPerPage
+                && claimedPockets.Add((place.Location.Id, page, slot))
+                && !ctx.Lots.Any(l => l.LocationId == place.Location.Id && l.Page == page && l.Slot == slot))
+            {
+                lot.Page = page;
+                lot.Slot = slot;
+            }
             ctx.Lots.Add(lot);
             newLots.Add((lot, pick));
         }

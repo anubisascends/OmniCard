@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection;
+using OmniCard.Collection.Inventory;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -164,6 +165,53 @@ public class ReturnServiceTests : IDisposable
         Assert.Equal(0, realized.TotalSold);
         Assert.Equal(0m, realized.TotalProceeds);
         Assert.Equal(0m, realized.TotalCost);
+    }
+
+    [Fact]
+    public async Task ABinderCopy_GoesBackIntoItsPocket_ThatFollowsPageEdits_UnlessTheSpotIsTaken()
+    {
+        int binder;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var c = new StorageContainer { Name = "Red Binder", ContainerType = ContainerType.Binder, TotalPages = 2, SlotsPerPage = 9 };
+            ctx.StorageContainers.Add(c);
+            ctx.SaveChanges();
+            binder = c.Id;
+        }
+        // A scanned copy has no Acquire movement: its cost comes from the order line.
+        var tithe = SeedPlacedLot(Single("Smothering Tithe"), binder, page: 2, slot: 1, cost: 40.13m, acquire: false);
+        var ring = SeedPlacedLot(Single("Sol Ring"), binder, page: 2, slot: 2, cost: 10m, acquire: true);
+        var order = await Sell([(tithe, 1, 100m), (ring, 1, 20m)], ("Cash", 132m));
+
+        var sold = _analytics.GetRealized();
+        Assert.Equal(2, sold.TotalSold);
+        Assert.Equal(50.13m, sold.TotalCost);
+
+        // A sheet goes in at the front: page 2 is now page 4, and the sold pockets move with it.
+        new StorageContainerService(new Factory(_opts)).InsertBinderSheet(binder, 0, doubleSided: true);
+        var taken = SeedPlacedLot(Single("Arcane Signet"), binder, page: 4, slot: 2, cost: 1m, acquire: true);
+
+        var lines = _returns.Preview(order, SiteAccess.Unrestricted, Manager).Lines;
+        _returns.Return(order, new ReturnRequest
+        {
+            Lines = [.. lines.Select(l => new ReturnLineRequest { OrderLineId = l.OrderLineId, Quantity = 1, LocationId = binder })],
+            Refunds = [new CounterPaymentRequest { Tender = "Cash", Amount = 132m }],
+        }, SiteAccess.Unrestricted, Manager);
+
+        using (var read = new OmniCardDbContext(_opts))
+        {
+            var back = read.Lots.Include(l => l.Product).Where(l => l.Id != taken).ToList();
+            var titheBack = back.Single(l => l.Product.Name == "Smothering Tithe");
+            Assert.Equal((4, 1), (titheBack.Page, titheBack.Slot));
+            Assert.Equal(40.13m, titheBack.UnitCost);
+            var ringBack = back.Single(l => l.Product.Name == "Sol Ring");
+            Assert.Null(ringBack.Page); // its pocket has another card in it now
+            Assert.Null(ringBack.Slot);
+        }
+
+        var returned = _analytics.GetRealized();
+        Assert.Equal(0, returned.TotalSold);
+        Assert.Equal(0m, returned.TotalCost);
     }
 
     [Fact]
@@ -359,6 +407,20 @@ public class ReturnServiceTests : IDisposable
         ctx.SaveChanges();
         ctx.Movements.Add(new InventoryMovement { ProductId = productId, LotId = lot.Id, Type = MovementType.Acquire, Quantity = quantity, UnitValue = cost });
         ctx.SaveChanges();
+        return lot.Id;
+    }
+
+    private int SeedPlacedLot(int productId, int locationId, int page, int slot, decimal cost, bool acquire)
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        var lot = new InventoryLot { ProductId = productId, Quantity = 1, Condition = "NM", LocationId = locationId, UnitCost = cost, Page = page, Slot = slot };
+        ctx.Lots.Add(lot);
+        ctx.SaveChanges();
+        if (acquire)
+        {
+            ctx.Movements.Add(new InventoryMovement { ProductId = productId, LotId = lot.Id, Type = MovementType.Acquire, Quantity = 1, UnitValue = cost });
+            ctx.SaveChanges();
+        }
         return lot.Id;
     }
 

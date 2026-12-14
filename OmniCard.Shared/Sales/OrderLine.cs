@@ -33,6 +33,10 @@ public class OrderLine
     /// location).</summary>
     public int? LocationIdSnapshot { get; set; }
     public string? SectionSnapshot { get; set; }
+    /// <summary>The binder pocket the copies were in when they were sold (null when loose), so a return to that
+    /// location goes back into it while it's free. Follows the binder's page edits; a merge clears it.</summary>
+    public int? PageSnapshot { get; set; }
+    public int? SlotSnapshot { get; set; }
     /// <summary>A discount on this line, in money, for the whole line (not per copy).</summary>
     public decimal DiscountAmount { get; set; }
     /// <summary>This line's share of the order's cart discount, written when a counter sale completes.</summary>

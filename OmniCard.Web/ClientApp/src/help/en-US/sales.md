@@ -247,7 +247,7 @@ Payments print on the receipt, with a **Balance due** line while the order isn't
 On OmniCard Server, a **Shipped** or **Completed** order has a **Return** button (**Return or void** on a counter sale). It opens the return dialog:
 
 1. Type how many copies of each item come back.
-2. Leave **Back into stock** ticked and pick where they go in **Put back into**. It starts at the location they were sold from, else the site's intake location. Untick it for copies that are damaged or never came back: only the money comes back for those.
+2. Leave **Back into stock** ticked and pick where they go in **Put back into**. It starts at the location they were sold from, else the site's intake location. A card sold from a binder goes back into its own pocket while that pocket is still empty. Untick it for copies that are damaged or never came back: only the money comes back for those.
 3. Under **Refund**, pick how the money goes back and how much. It starts at what those copies paid, including their tax and discount, and can't be more. For a marketplace order, record the refund you gave on the marketplace (for example as **Other**), or set the amount to 0 if there was none.
 4. Click **Take return**.
 

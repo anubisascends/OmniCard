@@ -1429,6 +1429,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<int>("OrderId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("PageSnapshot")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("PriceOverriddenByUserId")
                         .HasColumnType("INTEGER");
 
@@ -1450,6 +1453,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<double?>("ShelfPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("REAL");
+
+                    b.Property<int?>("SlotSnapshot")
+                        .HasColumnType("INTEGER");
 
                     b.Property<DateTime?>("StockRecordedAt")
                         .HasColumnType("TEXT");

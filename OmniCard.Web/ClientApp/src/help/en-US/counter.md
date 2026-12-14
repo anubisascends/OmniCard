@@ -96,7 +96,7 @@ A sale made today, with nothing returned yet, can be voided in one step: click *
 ### Take a return
 
 1. Under **What's coming back**, type how many copies of each item come back in **Return** (or click **Everything**).
-2. Leave **Back into stock** ticked and check **Put back into**: it starts at the location the copies were sold from, else the site's intake location. In a box with lanes they go back into the lane they came from, or the first lane that takes them. Untick **Back into stock** for a copy that is damaged, kept by the customer or never came back: then only the money comes back.
+2. Leave **Back into stock** ticked and check **Put back into**: it starts at the location the copies were sold from, else the site's intake location. In a box with lanes they go back into the lane they came from, or the first lane that takes them. A card sold from a binder goes back into its own pocket while that pocket is still empty, else it goes into the binder unplaced. Untick **Back into stock** for a copy that is damaged, kept by the customer or never came back: then only the money comes back.
 3. Optionally type a **Reason**.
 4. Under **Refund**, pick where the money goes in **Refund to**: **Cash**, **Card**, **Store credit** (the customer's balance; not for walk-in sales), **Gift card** (type or scan its number) or **Other**. The amount starts at what those copies paid, including their tax and their share of any discount. You can give back less (a restocking fee, for example), never more. Click **Split the refund** to give it back in more than one way.
 5. Click **Take return**. A return receipt opens for printing.

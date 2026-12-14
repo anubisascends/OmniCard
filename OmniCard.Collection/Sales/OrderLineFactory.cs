@@ -21,6 +21,8 @@ public static class OrderLineFactory
         UnitCostSnapshot = lot.UnitCost,
         LocationIdSnapshot = lot.LocationId,
         SectionSnapshot = lot.Section,
+        PageSnapshot = lot.Page,
+        SlotSnapshot = lot.Page is null ? null : lot.Slot,
         Quantity = quantity,
         UnitSalePrice = unitSalePrice,
     };

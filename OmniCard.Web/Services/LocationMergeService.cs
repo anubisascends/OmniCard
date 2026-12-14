@@ -146,6 +146,8 @@ public sealed class LocationMergeService(
             var idx = plan.IndexFor(line.LocationIdSnapshot!.Value, line.SectionSnapshot);
             line.LocationIdSnapshot = keep.Id;
             line.SectionSnapshot = SectionAt(idx);
+            line.PageSnapshot = null; // a merge unplaces binder copies, so the pocket is gone too
+            line.SlotSnapshot = null;
         }
 
         // Everything else that points at a deleted location.

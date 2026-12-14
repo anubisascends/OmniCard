@@ -318,6 +318,15 @@ sale receipt shows **Refunded**. SPA: Return dialog on the order panel, **Return
 Permission `sales.counter.refund`. Tests: `ReturnServiceTests` (6); verified live headless (return → credit, receipt,
 void from the banner).
 
+**Follow-up after the HelpDemo walkthrough (uncommitted):** realized cost was short for copies whose lot has no Acquire
+movement (scan commits, imports, splits — most demo lots), so `GetRealized` now costs each Sell/Return at its order
+line's `UnitCostSnapshot` (refreshed when `SaleRecorder` takes the copies out), falling back to the lot's Acquire
+average, then its unit cost. eBay-sync Sells still have no order line (they use the fallback). A binder copy now goes
+back into its old pocket while it's free: `OrderLine.PageSnapshot`/`SlotSnapshot` (migration
+`AddOrderLinePocketSnapshot`, both providers), moved by binder sheet insert/move/remove and shift
+(`StorageContainerService.RemapSoldPockets`), cleared by a location merge. Test:
+`ABinderCopy_GoesBackIntoItsPocket_ThatFollowsPageEdits_UnlessTheSpotIsTaken`.
+
 - **Return** (any Completed/Shipped order): pick lines + quantities → restock location (default: the
   copy's last location if it still exists and accepts the game, else the site's intake location) → new
   lot from the line snapshots (condition, language, foil type, cost = `UnitCostSnapshot`), placed through

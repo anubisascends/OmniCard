@@ -46,6 +46,10 @@ public sealed class SaleRecorder(IListingService listingService, IEbayListingSer
             line.StockRecordedAt = now;
             line.LocationIdSnapshot = lot.LocationId;
             line.SectionSnapshot = lot.Section;
+            line.PageSnapshot = lot.Page;
+            line.SlotSnapshot = lot.Page is null ? null : lot.Slot;
+            // Realized profit reads this line's cost: take the lot's as it is when the copies go out.
+            line.UnitCostSnapshot = lot.UnitCost ?? line.UnitCostSnapshot;
             ctx.Movements.Add(new InventoryMovement
             {
                 ProductId = lot.ProductId,

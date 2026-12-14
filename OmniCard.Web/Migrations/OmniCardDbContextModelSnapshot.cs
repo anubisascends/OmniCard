@@ -1399,6 +1399,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("PageSnapshot")
+                        .HasColumnType("int");
+
                     b.Property<int?>("PriceOverriddenByUserId")
                         .HasColumnType("int");
 
@@ -1423,6 +1426,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<decimal?>("ShelfPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<int?>("SlotSnapshot")
+                        .HasColumnType("int");
 
                     b.Property<DateTime?>("StockRecordedAt")
                         .HasColumnType("datetime2");
