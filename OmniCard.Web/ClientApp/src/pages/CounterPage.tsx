@@ -30,6 +30,7 @@ import type {
   CounterCartDto,
   CounterCartUpdateRequest,
   CounterCompleteResultDto,
+  CounterDraftDto,
   CounterLineUpdateRequest,
   CounterStockDto,
 } from '../api/types';
@@ -135,6 +136,8 @@ export function CounterPage() {
     onMutate: () => setError(null),
     onSuccess: (c) => {
       if (c) show(c);
+      // Every change can move the parked list (a discarded or emptied cart leaves it).
+      void qc.invalidateQueries({ queryKey: ['counter-carts'] });
     },
     onError: (e) => {
       setError((e as Error).message);
@@ -166,7 +169,26 @@ export function CounterPage() {
   const onCustomer = (customerId: number | null) =>
     change.mutate(async () => api.counterCustomer(await ensureCart(), customerId));
 
+  /** Takes a cart off the parked list at once (the server has already thrown it away). */
+  const forgetCart = (id: number) => {
+    qc.removeQueries({ queryKey: ['counter-cart', id] });
+    qc.setQueryData<CounterDraftDto[]>(['counter-carts', site ?? null], (old) => old?.filter((d) => d.id !== id));
+  };
+
+  /** Leaving a sale with nothing in it throws it away instead of parking an empty cart. */
+  const leaveCart = () => {
+    const leaving = cartId != null ? qc.getQueryData<CounterCartDto>(['counter-cart', cartId]) : undefined;
+    if (leaving && leaving.lines.length === 0 && !leaving.completedAt) {
+      forgetCart(leaving.id);
+      void api
+        .counterCartDiscard(leaving.id)
+        .catch(() => undefined)
+        .finally(() => void qc.invalidateQueries({ queryKey: ['counter-carts'] }));
+    }
+  };
+
   const newSale = () => {
+    leaveCart();
     setCartId(null);
     setDone(null);
     setError(null);
@@ -174,10 +196,13 @@ export function CounterPage() {
   };
   const discard = () => {
     if (cartId == null || !confirm(t('counter.discardConfirm'))) return;
+    const id = cartId;
     change.mutate(async () => {
-      await api.counterCartDiscard(cartId);
-      qc.removeQueries({ queryKey: ['counter-cart', cartId] });
-      newSale();
+      await api.counterCartDiscard(id);
+      forgetCart(id);
+      setCartId(null);
+      setDone(null);
+      setFocusKey((k) => k + 1);
     });
   };
 
@@ -378,6 +403,7 @@ export function CounterPage() {
                   setParkedOpen(false);
                   setDone(null);
                   setError(null);
+                  leaveCart();
                   setCartId(d.id);
                 }}
               >
