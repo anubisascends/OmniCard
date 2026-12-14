@@ -23,6 +23,7 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Sites** | Major physical places and who can see them | Administrators only |
 | **Kiosk** | The customer kiosk: what customers can browse, and the kiosk devices | Administrators only |
 | **Intake** | Buying singles: cash and trade percentages, condition, bulk, rounding, intake location, customer view | Administrators only |
+| **Counter** | Selling at the till: each site's sales tax, and unlisted singles' price by condition | Administrators only |
 | **Users** | Every account: add, edit, require password resets, delete | Administrators only |
 | **Backup** | Back up and restore your collection | OmniCard Personal only |
 | **Move to OmniCard Server** | Make a transfer file to [move to OmniCard Server](help:move-to-server) | OmniCard Personal only |
@@ -131,13 +132,14 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Customers | View, Create, Edit, Delete, Adjust store credit |
 | Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
+| Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns ([Counter](help:counter)) |
 | Intake | Scan and quote, Buy cards, View history |
 | Settings | View, Edit |
 | Deck Types | View, Edit |
 | Catalog Data | View, Refresh |
 | eBay | View, Manage / connect |
 
-Managing users, roles, sites and the customer kiosk's and intake's settings isn't a permission. Only administrators can do it.
+Managing users, roles, sites, gift card balances and the customer kiosk's, intake's and counter's settings isn't a permission. Only administrators can do it.
 
 ## Sites
 
@@ -181,6 +183,10 @@ Only administrators see this tab. It sets up the [customer kiosk](help:kiosk): w
 
 Only administrators see this tab. It sets how [intake](help:intake) prices the cards you buy from sellers: the cash and trade percentages, the condition adjustment, bulk handling, rounding, the intake location bought cards go into, and what the seller sees on the customer view.
 
+## Counter
+
+Only administrators see this tab. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, and whether singles and sealed products are taxed. It also sets the percentage of the market price an unlisted single sells for at the counter, per condition.
+
 ## Catalog Data
 
 OmniCard recognizes and prices cards using a catalog for each game, stored on the server. This tab refreshes those catalogs. You need the Catalog Data view permission to see it, and the Refresh permission to run anything.
@@ -195,6 +201,7 @@ OmniCard recognizes and prices cards using a catalog for each game, stored on th
    - **Update prices** refreshes market prices.
    - **Recompute hashes** rebuilds the image fingerprints OmniCard uses to recognize scanned cards. It only processes cards that don't have one yet. **Download catalog** already does this for new cards, so you'll rarely need it on its own.
    - **Download artwork** saves a copy of every card image on the server, so pictures load quickly and don't depend on outside websites.
+   - **Sealed products** downloads the game's sealed products (booster boxes, packs, bundles, decks and cases) with their TCGplayer prices, and updates the market price of every product on the [Inventory](help:inventory) page that's linked to one. Run it once per game before linking products, then keep it current with **Automatic updates**.
 3. Watch the progress message. When it finishes, the job appears under **Recent** with ✓ if it worked or ✗ and an error message if it didn't.
 
 Only one job runs at a time, for all games. While a job is running, the buttons are greyed out. Large catalogs, especially Magic: The Gathering, can take a long time.
@@ -212,10 +219,10 @@ Below the jobs, **Automatic updates** keeps the catalogs current without anyone 
 2. Under **Run at**, pick a time and click **Add time**. Add more than one time if you like. Times are in the server's time zone, which is shown under the times.
 3. Under **On**, tick the days to run.
 4. Under **Games**, tick the games to update.
-5. Under **Update**, tick **Card data (new sets and cards)**, **Prices**, or both.
+5. Under **Update**, tick any of **Card data (new sets and cards)**, **Prices** and **Sealed products and their prices**.
 6. Click **Save schedule**.
 
-At each time, OmniCard updates each ticked game in turn, card data first and then prices. These are the same jobs as **Download catalog** and **Update prices**, and they show under **Recent** marked "(scheduled)". If someone is already running a job, the update waits for it to finish. Below the buttons you can see when the next run is due and whether the last run's updates succeeded. Any update that failed is listed with its error.
+At each time, OmniCard updates each ticked game in turn: card data first, then prices, then sealed products. These are the same jobs as **Download catalog**, **Update prices** and **Sealed products**, and they show under **Recent** marked "(scheduled)". If someone is already running a job, the update waits for it to finish. Below the buttons you can see when the next run is due and whether the last run's updates succeeded. Any update that failed is listed with its error.
 
 To run the update straight away, click **Run now**. It uses the saved games and choices, even if the schedule is turned off.
 

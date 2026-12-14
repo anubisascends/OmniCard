@@ -40,4 +40,11 @@ public class Product
 
     /// <summary>UTC timestamp of the last successful <see cref="LastMarketPrice"/> update.</summary>
     public DateTime? PriceUpdatedAt { get; set; }
+
+    /// <summary>The sealed catalog product (<see cref="SealedCatalogProduct"/>) this product is linked to.
+    /// A linked product takes its <see cref="LastMarketPrice"/> from the catalog after each sealed refresh.</summary>
+    public int? TcgplayerProductId { get; set; }
+
+    /// <summary>The store's own shelf price for one unit; null = sell at the market price.</summary>
+    public decimal? SellPrice { get; set; }
 }

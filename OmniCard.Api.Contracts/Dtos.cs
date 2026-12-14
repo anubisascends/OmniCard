@@ -822,6 +822,14 @@ public sealed record OrderDto
     /// <summary>The site the order is sold and fulfilled at, and its name.</summary>
     public int SiteId { get; init; }
     public string? SiteName { get; init; }
+    /// <summary>Every discount on the order (counter sales; 0 elsewhere).</summary>
+    public decimal DiscountTotal { get; init; }
+    /// <summary>Sales tax (counter sales; 0 elsewhere), already in the prices when <see cref="PricesIncludeTax"/>.</summary>
+    public decimal TaxTotal { get; init; }
+    public string? TaxLabel { get; init; }
+    public bool PricesIncludeTax { get; init; }
+    public string? CashierName { get; init; }
+    public string? CompletedAt { get; init; }
 }
 
 public sealed record SetOrderStatusRequest
@@ -832,10 +840,25 @@ public sealed record SetOrderStatusRequest
 
 public sealed record OrderLineDto(
     int Id, int? LotId, string Name, string? Set, string? Condition, bool IsFoil,
-    int Quantity, decimal UnitSalePrice);
+    int Quantity, decimal UnitSalePrice)
+{
+    /// <summary>The line's copies have already left inventory (the order shipped before): it can't be removed.</summary>
+    public bool StockOut { get; init; }
+    /// <summary>The line's discount plus its share of a cart discount (counter sales).</summary>
+    public decimal Discount { get; init; }
+    public bool Taxable { get; init; } = true;
+    /// <summary>Copies of this line that came back.</summary>
+    public int Returned { get; init; }
+}
 
 /// <summary>An order's header (<see cref="Order"/>) plus its line items, for the detail/edit view.</summary>
-public sealed record OrderDetailDto(OrderDto Order, IReadOnlyList<OrderLineDto> Lines);
+public sealed record OrderDetailDto(OrderDto Order, IReadOnlyList<OrderLineDto> Lines)
+{
+    /// <summary>How the order was paid (counter sales), oldest first.</summary>
+    public IReadOnlyList<OrderPaymentDto> Payments { get; init; } = [];
+    /// <summary>Copies that came back, oldest first.</summary>
+    public IReadOnlyList<OrderReturnDto> Returns { get; init; } = [];
+}
 
 public sealed record CreateOrderRequest
 {
@@ -879,17 +902,28 @@ public sealed record AddOrderLineRequest
 {
     public int LotId { get; init; }
     public decimal UnitSalePrice { get; init; }
+    /// <summary>Copies of the lot on the line (a stack of singles, sealed units).</summary>
+    public int Quantity { get; init; } = 1;
 }
 
-/// <summary>A listed-for-sale card the order editor can add as a line: <see cref="Available"/> is the
-/// lot's copies not already on an open (Created/Packed) order. <see cref="SiteName"/> is set only when the
-/// copy is kept at a site other than the order's.</summary>
+/// <summary>A copy the order editor can add as a line (a single or sealed product): <see cref="Available"/> is
+/// the lot's copies not already on an open (Created/Packed) order or held at the kiosk. <see cref="SiteName"/>
+/// is set only when the copy is kept at a site other than the order's. <see cref="ListedPrice"/> /
+/// <see cref="Status"/> are the listing's (for an unlisted copy: the suggested price and "").</summary>
 public sealed record SellableListingDto(
     int LotId, string Name, string SetName, string SetCode, string? CollectorNumber,
     string? Condition, bool IsFoil, decimal ListedPrice, string Status, int Available)
 {
     public int SiteId { get; init; } = 1;
     public string? SiteName { get; init; }
+    /// <summary>"Single", or the sealed product's category; sealed rows have no condition or finish.</summary>
+    public string Category { get; init; } = "Single";
+    public bool IsListed { get; init; } = true;
+    /// <summary>The listing's channel (Manual, TcgPlayer, Ebay) when listed.</summary>
+    public string? Channel { get; init; }
+    /// <summary>Suggested unit price: the listed price, else a sealed product's shelf price, else market.</summary>
+    public decimal Price { get; init; }
+    public decimal? MarketPrice { get; init; }
 }
 
 // --- Order CSV import ---
@@ -979,6 +1013,9 @@ public sealed record ListingRowDto
     public string SetCode { get; init; } = "";
     public string Number { get; init; } = "";
     public string Rarity { get; init; } = "";
+    /// <summary>"Single", or the sealed product's category (Box, Pack, …); sealed rows have no condition,
+    /// language or finish.</summary>
+    public string Category { get; init; } = "Single";
     public string Condition { get; init; } = "";
     public string Language { get; init; } = "";
     public bool IsFoil { get; init; }
@@ -1199,6 +1236,8 @@ public sealed record CustomerDto
     public string? Country { get; init; }
     /// <summary>Store credit balance (sum of the customer's ledger).</summary>
     public decimal StoreCredit { get; init; }
+    /// <summary>Buys without sales tax (counter sales charge none).</summary>
+    public bool TaxExempt { get; init; }
 }
 
 public sealed record ProductDto
@@ -1212,7 +1251,54 @@ public sealed record ProductDto
     public string? Upc { get; init; }
     public decimal? LastMarketPrice { get; init; }
     public int TotalQuantity { get; init; }
+    /// <summary>The sealed catalog product this product is linked to; its market price then comes from
+    /// the catalog (read-only in the editor).</summary>
+    public int? TcgplayerProductId { get; init; }
+    /// <summary>The store's shelf price for one unit; null = the market price.</summary>
+    public decimal? SellPrice { get; init; }
+    public string? ImageUri { get; init; }
+    /// <summary>When the market price was last updated (ISO-8601 UTC).</summary>
+    public string? PriceUpdatedAt { get; init; }
 }
+
+/// <summary>A sealed product in the TCGplayer sealed catalog. <see cref="Category"/> is a guess from the name.</summary>
+public sealed record SealedCatalogProductDto
+{
+    public int ProductId { get; init; }
+    public string Game { get; init; } = "";
+    public string SetCode { get; init; } = "";
+    public string SetName { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Category { get; init; } = "";
+    public string? Upc { get; init; }
+    public string? ImageUrl { get; init; }
+    public string? Url { get; init; }
+    public string? ReleasedOn { get; init; }
+    public decimal? MarketPrice { get; init; }
+    public decimal? LowPrice { get; init; }
+    public string? PriceUpdatedAt { get; init; }
+}
+
+/// <summary>A barcode looked up for a new product: the catalog products carrying it, else the product
+/// title a barcode database knows (<see cref="Title"/>) and catalog products whose name matches it.</summary>
+public sealed record UpcLookupDto(
+    string Upc,
+    IReadOnlyList<SealedCatalogProductDto> Exact,
+    string? Title,
+    IReadOnlyList<SealedCatalogProductDto> Similar);
+
+/// <summary>Link a product to a sealed catalog product (null unlinks).</summary>
+public sealed record LinkProductRequest(int? TcgplayerProductId);
+
+/// <summary>A suggested catalog product for one of the store's unlinked products.</summary>
+public sealed record SealedLinkSuggestionDto(
+    int ProductId, string ProductName, string? ProductSetCode, SealedCatalogProductDto Candidate, double Score, bool ByUpc);
+
+public sealed record BulkLinkItem(int ProductId, int TcgplayerProductId);
+
+public sealed record BulkLinkRequest(IReadOnlyList<BulkLinkItem> Links);
+
+public sealed record BulkLinkResult(int Linked);
 
 public sealed record InventoryLotDto
 {
@@ -1227,6 +1313,12 @@ public sealed record InventoryLotDto
     public string? SiteName { get; init; }
     public string? Source { get; init; }
     public string? AcquisitionDate { get; init; }
+    /// <summary>The lot's active listing (channel, status, price, copies), else null. Filled by the Inventory
+    /// lots read.</summary>
+    public string? ListingChannel { get; init; }
+    public string? ListingStatus { get; init; }
+    public decimal? ListedPrice { get; init; }
+    public int? ListedQuantity { get; init; }
 }
 
 public sealed record InventoryValuationDto(int TotalUnits, decimal TotalCost, decimal TotalMarket);
@@ -1246,6 +1338,8 @@ public sealed record CustomerUpsertRequest
     public string? State { get; init; }
     public string? PostalCode { get; init; }
     public string? Country { get; init; }
+    /// <summary>Null = leave as it is (older clients don't send it).</summary>
+    public bool? TaxExempt { get; init; }
 }
 
 /// <summary>Create or edit a sealed-product catalog entry.</summary>
@@ -1257,7 +1351,11 @@ public sealed record ProductUpsertRequest
     public string? SetName { get; init; }
     public string? SetCode { get; init; }
     public string? Upc { get; init; }
+    /// <summary>Ignored while the product is linked to the catalog (the catalog's price wins).</summary>
     public decimal? LastMarketPrice { get; init; }
+    /// <summary>The sealed catalog product to link to; null = not linked (unlinks an edited product).</summary>
+    public int? TcgplayerProductId { get; init; }
+    public decimal? SellPrice { get; init; }
 }
 
 /// <summary>Add or edit an inventory lot (owned quantity of a product at a location).</summary>
@@ -1441,6 +1539,7 @@ public sealed record CatalogScheduleDto
     public IReadOnlyList<string> Games { get; init; } = [];
     public bool UpdateCards { get; init; } = true;
     public bool UpdatePrices { get; init; } = true;
+    public bool UpdateSealed { get; init; } = true;
 }
 
 /// <summary>The schedule plus its status: the next run (ISO-8601 UTC; null when off), the last run's
@@ -1459,7 +1558,7 @@ public sealed record CatalogScheduleResponse(
     bool CanEdit);
 
 /// <summary>One game's catalog: <see cref="SetCount"/> 0 = no card data downloaded yet.</summary>
-public sealed record CatalogGameSummaryDto(string Game, string DisplayName, int SetCount);
+public sealed record CatalogGameSummaryDto(string Game, string DisplayName, int SetCount, int SealedProductCount = 0);
 
 public sealed record CatalogStatusDto(CatalogJobDto? Running, IReadOnlyList<CatalogJobDto> Recent);
 
@@ -3017,7 +3116,11 @@ public sealed record IntakeAcceptRequest
 
 public sealed record IntakeAcceptResultDto(
     int IntakeId, int CardCount, decimal CashPaid, decimal TradePaid, decimal? CustomerCreditBalance,
-    BuyListCommitResultDto? BuyList = null);
+    BuyListCommitResultDto? BuyList = null)
+{
+    /// <summary>The seller (null = an anonymous cash buy), so the counter can start a sale for them.</summary>
+    public int? CustomerId { get; init; }
+}
 
 public sealed record IntakeSummaryDto
 {
@@ -3083,7 +3186,7 @@ public sealed record IntakePageDto(IReadOnlyList<IntakeSummaryDto> Items, int To
 // ---------------------------------------------------------------------------------------------------
 
 public sealed record StoreCreditEntryDto(
-    int Id, decimal Amount, DateTime CreatedAt, string CreatedByName, string Reason, int? IntakeId);
+    int Id, decimal Amount, DateTime CreatedAt, string CreatedByName, string Reason, int? IntakeId, int? OrderId = null);
 
 public sealed record StoreCreditDto(decimal Balance, IReadOnlyList<StoreCreditEntryDto> Entries);
 
@@ -3276,3 +3379,182 @@ public sealed record TransferImportStatusDto(
     long MaxBytes,
     int ChunkSize,
     TransferImportDto? Latest);
+
+// ── Counter checkout (Sales ▸ Counter) ────────────────────────────────────────────────────────────────
+
+/// <summary>A copy the counter can ring up: free copies (after open orders, carts and kiosk holds), the shelf
+/// price and where it is kept.</summary>
+public sealed record CounterStockDto(
+    int LotId, string Category, string Name, string SetName, string SetCode, string? CollectorNumber,
+    string? Condition, string? Language, bool IsFoil, string? FoilType, int Available, decimal Price,
+    decimal? MarketPrice, string? ListingChannel, string? LocationName, string? Section, int? Page, int? Slot);
+
+/// <summary>One cart line. <see cref="Net"/> is after the line's discount and its share of the cart discount.</summary>
+public sealed record CounterLineDto(
+    int Id, int? LotId, string Category, string Name, string? Set, string? Condition, string? Language,
+    bool IsFoil, string? FoilType, int Quantity, decimal UnitPrice, bool PriceOverridden, decimal Discount,
+    decimal CartShare, decimal Net, bool Taxable, int Available, string? LocationName, string? Section,
+    int? Page, int? Slot)
+{
+    /// <summary>The number of the gift card this line loads (Category "GiftCard"), in groups of four.</summary>
+    public string? GiftCardCode { get; init; }
+    /// <summary>The copy had no shelf price when it went in the cart: anyone who sells may price it.</summary>
+    public bool Unpriced { get; init; }
+}
+
+/// <summary>A cart (a draft counter sale) or a completed one, with its totals as the receipt will show them.</summary>
+public sealed record CounterCartDto(
+    int Id, int SiteId, string Status, int CustomerId, string CustomerName, bool WalkIn, decimal? CustomerCredit,
+    bool CustomerTaxExempt, bool TaxExempt, decimal? CartDiscountPercent, decimal CartDiscountAmount,
+    IReadOnlyList<CounterLineDto> Lines, decimal Subtotal, decimal LineDiscounts, decimal CartDiscount,
+    decimal TaxableAmount, decimal Tax, decimal TaxRate, string TaxLabel, bool PricesIncludeTax, decimal Total,
+    string? Note, string? CashierName, DateTime CreatedAt, DateTime? CompletedAt);
+
+/// <summary>A cart waiting at the counter (parked or in progress).</summary>
+public sealed record CounterDraftDto(
+    int Id, DateTime CreatedAt, string CustomerName, bool WalkIn, int Items, decimal Total, string? Note,
+    string? CashierName);
+
+public sealed record CounterCreateRequest
+{
+    /// <summary>The site whose stock the cart sells (null = the default site).</summary>
+    public int? SiteId { get; init; }
+}
+
+public sealed record CounterAddRequest
+{
+    public int LotId { get; init; }
+    public int Quantity { get; init; } = 1;
+}
+
+/// <summary>Change a cart line; a null field stays as it is.</summary>
+public sealed record CounterLineUpdateRequest
+{
+    public int? Quantity { get; init; }
+    public decimal? UnitPrice { get; init; }
+    /// <summary>The line's discount in money for the whole line (0 = none).</summary>
+    public decimal? Discount { get; init; }
+    public bool? Taxable { get; init; }
+}
+
+public sealed record CounterCustomerRequest
+{
+    /// <summary>Null = the walk-in customer.</summary>
+    public int? CustomerId { get; init; }
+}
+
+public sealed record CounterCartUpdateRequest
+{
+    /// <summary>Cart discount as a percentage (wins over <see cref="DiscountAmount"/>); null = use the amount.</summary>
+    public decimal? DiscountPercent { get; init; }
+    public decimal? DiscountAmount { get; init; }
+    public bool? TaxExempt { get; init; }
+    /// <summary>A name for a parked cart ("Sam's binder") — null leaves it, "" clears it.</summary>
+    public string? Note { get; init; }
+}
+
+public sealed record CounterPaymentRequest
+{
+    /// <summary>Cash, Card, StoreCredit or Other.</summary>
+    public string Tender { get; init; } = "Cash";
+    /// <summary>What was handed over for this tender (cash may be more than the total: the rest is change).</summary>
+    public decimal Amount { get; init; }
+    public string? Reference { get; init; }
+}
+
+public sealed record CounterCompleteRequest
+{
+    /// <summary>The total the cashier was shown; the sale is refused (409) when it moved since.</summary>
+    public decimal ExpectedTotal { get; init; }
+    public IReadOnlyList<CounterPaymentRequest> Payments { get; init; } = [];
+}
+
+/// <summary>Sell (load) a gift card at the counter. A null <see cref="Code"/> makes a new number.</summary>
+public sealed record CounterGiftCardRequest
+{
+    public string? Code { get; init; }
+    public decimal Amount { get; init; }
+}
+
+/// <summary>A gift card's balance and history.</summary>
+public sealed record GiftCardDto(int Id, string Code, decimal Balance, bool Disabled, DateTime CreatedAt, IReadOnlyList<GiftCardEntryDto> Entries);
+
+public sealed record GiftCardEntryDto(DateTime CreatedAt, decimal Amount, string Reason, string CreatedByName, int? OrderId);
+
+public sealed record GiftCardAdjustRequest
+{
+    public decimal Amount { get; init; }
+    public string? Reason { get; init; }
+}
+
+public sealed record GiftCardUpdateRequest
+{
+    public bool Disabled { get; init; }
+}
+
+public sealed record CounterCompleteResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal? CustomerCredit);
+
+/// <summary>One site's counter tax.</summary>
+public sealed record CounterSiteTaxDto(
+    int SiteId, string SiteName, decimal RatePercent, string Label, bool PricesIncludeTax, bool TaxSingles, bool TaxSealed);
+
+/// <summary>Administration ▸ Sales ▸ Counter: each site's tax and the shelf price of unlisted singles by condition.</summary>
+public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents);
+
+/// <summary>A payment on an order (for its panel and receipt). A refund is negative and names its return.</summary>
+public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, decimal? Tendered, string? Reference, DateTime CreatedAt, string CreatedByName)
+{
+    public int? ReturnId { get; init; }
+}
+
+// ── Returns, refunds and voids ──────────────────────────────────────────────────────────────────
+
+/// <summary>One line of an order as the Return dialog sees it.</summary>
+/// <param name="Returnable">Copies that can still come back (sold − already returned); 0 with
+/// <paramref name="NotReturnable"/> saying why when none can.</param>
+/// <param name="RefundSteps">The default refund (tax and discounts included) for 1, 2, … <paramref name="Returnable"/>
+/// copies: entry k−1 is what k copies paid.</param>
+/// <param name="LocationId">Where the copies go back by default: where they were kept, else the site's intake
+/// location (null = nowhere known; the dialog asks).</param>
+public sealed record ReturnLinePreviewDto(
+    int OrderLineId, string Name, string? Set, string? Condition, bool IsFoil, string? Language,
+    int Sold, int Returned, int Returnable, IReadOnlyList<decimal> RefundSteps,
+    int? LocationId, string? LocationName, string? NotReturnable);
+
+/// <param name="MaxRefund">The most that can still be refunded on the order (what was paid, less refunds), or null
+/// when it has no payments on record (a marketplace order: the refund is capped by the lines only).</param>
+/// <param name="CanVoid">A same-day counter sale with nothing returned yet that this user may void.</param>
+/// <param name="CanRefund">Whether this user may give money back on this order.</param>
+/// <param name="CustomerCredit">The customer's store credit (null for the walk-in customer: no credit refunds).</param>
+public sealed record ReturnPreviewDto(
+    int OrderId, IReadOnlyList<ReturnLinePreviewDto> Lines, decimal? MaxRefund, bool CanVoid, bool CanRefund,
+    decimal? CustomerCredit, IReadOnlyList<OrderPaymentDto> Payments);
+
+public sealed record ReturnLineRequest
+{
+    public int OrderLineId { get; init; }
+    public int Quantity { get; init; }
+    /// <summary>Put the copies back into stock (false: damaged, kept by the customer or never sent back).</summary>
+    public bool Restock { get; init; } = true;
+    /// <summary>Where restocked copies go (required when <see cref="Restock"/>).</summary>
+    public int? LocationId { get; init; }
+}
+
+public sealed record ReturnRequest
+{
+    public IReadOnlyList<ReturnLineRequest> Lines { get; init; } = [];
+    /// <summary>Where the money goes back: Cash, Card, StoreCredit, GiftCard (number in Reference) or Other.</summary>
+    public IReadOnlyList<CounterPaymentRequest> Refunds { get; init; } = [];
+    public string? Reason { get; init; }
+}
+
+public sealed record VoidRequest
+{
+    public string? Reason { get; init; }
+}
+
+public sealed record OrderReturnLineDto(int OrderLineId, string Name, int Quantity, decimal Refund, bool Restocked, string? LocationName);
+
+public sealed record OrderReturnDto(
+    int Id, DateTime CreatedAt, string CreatedByName, string? Reason, decimal RefundTotal, bool IsVoid,
+    IReadOnlyList<OrderReturnLineDto> Lines, IReadOnlyList<OrderPaymentDto> Refunds);

@@ -6,7 +6,7 @@ public interface IListingService
 {
     int ListForSale(IEnumerable<int> lotIds, SalesChannel channel, decimal price, int quantity, string? note = null);
 
-    /// <summary>Lists <paramref name="quantity"/> copies of a single lot for sale. When the lot holds more
+    /// <summary>Lists <paramref name="quantity"/> copies of a lot (a single or sealed product) for sale. When the lot holds more
     /// than <paramref name="quantity"/>, it is first split so a sibling lot of exactly that quantity is
     /// created in the same location and only that lot is listed — this keeps a later pick/move from moving
     /// the copies that weren't sold. Returns the listed (possibly newly split) lot id, or 0 if the lot
@@ -19,6 +19,9 @@ public interface IListingService
     List<PickListEntry> GetPickList(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null);
     Dictionary<int, ListingStatus> GetActiveListingStatusByLot(IEnumerable<int> lotIds);
     List<ActiveListing> GetActiveListings(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null);
+    /// <summary>After a sale from <paramref name="lotId"/> (its lot already decremented or removed): the lot's
+    /// active listing is Sold to <paramref name="orderLineId"/> when no copies are left, else shrunk to the
+    /// copies left (the lot's unlisted copies sell first).</summary>
     void MarkSold(int lotId, int orderLineId);
 
     /// <summary>Full detail (including Id and every editable sale property) for every Listed/Picked

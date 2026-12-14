@@ -76,6 +76,8 @@ Add a **Note** if you like, then tap **Buy**. OmniCard:
 - adds any trade value to the customer's store credit
 - records the buy in the intake history
 
+When you bought from a named customer on OmniCard Server, the message after the buy has **Start a sale**. It opens the [Counter](help:counter) with a new sale for that customer, so they can spend their trade credit right away. A sale already in progress at the counter is parked.
+
 > [!WARNING]
 > If prices changed while the quote was open (for example a price refresh ran), **Buy** stops and shows the new totals. Check them with the seller and tap **Buy** again.
 

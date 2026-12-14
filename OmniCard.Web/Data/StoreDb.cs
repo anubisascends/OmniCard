@@ -61,5 +61,6 @@ public sealed class StoreDb(AppEdition edition, IConfiguration configuration, st
         SqliteStore.Prepare(SqliteStore.StorePath(dataDirectory));
         foreach (var catalog in CatalogDatabases.All)
             SqliteStore.Prepare(SqliteStore.CatalogPath(dataDirectory, catalog.Suffix));
+        SqliteStore.Prepare(SqliteStore.CatalogPath(dataDirectory, SealedCatalogDbContext.Suffix));
     }
 }

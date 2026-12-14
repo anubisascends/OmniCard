@@ -18,4 +18,6 @@ public class StoreCreditEntry
     public string Reason { get; set; } = "";
     /// <summary>The intake that issued this credit, if any.</summary>
     public int? IntakeId { get; set; }
+    /// <summary>The sale this credit was spent on (or refunded from), if any.</summary>
+    public int? OrderId { get; set; }
 }

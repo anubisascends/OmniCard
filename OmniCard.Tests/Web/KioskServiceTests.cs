@@ -1,3 +1,4 @@
+using OmniCard.Web.Services.Sales;
 using OmniCard.Web.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Data.Sqlite;
@@ -317,7 +318,8 @@ public class KioskServiceTests : IDisposable
         var orders = new OrderService(_factory, new ListingService(_factory, salesSettings), new FakeEbayListingService(),
             NullLogger<OrderService>.Instance);
         var controller = new OrdersController(orders, new CustomerService(_factory), salesSettings, null!, null!, _factory,
-            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(_factory), _factory), _kiosk);
+            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(_factory), _factory),
+            new SellableStockService(_factory, kiosk: _kiosk));
 
         Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<SellableListingDto>>(controller.Sellable("sol", "Mtg").Value));
     }

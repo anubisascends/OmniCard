@@ -1,4 +1,20 @@
 import type {
+  OrderPaymentDto,
+  OrderReturnDto,
+  ReturnPreviewDto,
+  ReturnRequest,
+  CounterCartDto,
+  CounterCartUpdateRequest,
+  CounterCompleteResultDto,
+  CounterDraftDto,
+  CounterLineUpdateRequest,
+  CounterPaymentRequest,
+  CounterSettingsDto,
+  CounterStockDto,
+  GiftCardDto,
+  SealedCatalogProductDto,
+  SealedLinkSuggestionDto,
+  UpcLookupDto,
   BuyListEntryCreateRequest,
   CatalogSetCodesDto,
   BuyListEntryDto,
@@ -185,6 +201,8 @@ export interface CustomerFields {
   state?: string | null;
   postalCode?: string | null;
   country?: string | null;
+  /** Counter sales charge this customer no tax (left out = unchanged on edit). */
+  taxExempt?: boolean;
 }
 export interface ListingFields {
   listedPrice: number;
@@ -235,6 +253,8 @@ export interface ProductFields {
   setCode?: string | null;
   upc?: string | null;
   lastMarketPrice?: number | null;
+  tcgplayerProductId?: number | null;
+  sellPrice?: number | null;
 }
 export interface LotFields {
   quantity: number;
@@ -868,13 +888,32 @@ export const api = {
     request<ShipScanResultDto>('/api/orders/ship-scan', { method: 'POST', body: JSON.stringify({ code, ship }) }),
   orderShip: (id: number) => request<OrderDto>(`/api/orders/${id}/ship`, { method: 'POST' }),
   /** Listed-for-sale cards (with copies free) matching `q` — the order editor's add-card search. */
-  orderSellable: (opts: { q: string; game?: string; take?: number; siteId?: number; onlySite?: boolean }) =>
+  orderSellable: (opts: {
+    q: string;
+    game?: string;
+    take?: number;
+    siteId?: number;
+    onlySite?: boolean;
+    /** Every copy in stock (listed ones included), not only listed copies. */
+    inStock?: boolean;
+  }) =>
     request<SellableListingDto[]>(`/api/orders/sellable${qs(opts)}`),
-  orderAddLine: (id: number, lotId: number, unitSalePrice: number) =>
+  orderAddLine: (id: number, lotId: number, unitSalePrice: number, quantity = 1) =>
     request<OrderLineDto>(`/api/orders/${id}/lines`, {
       method: 'POST',
-      body: JSON.stringify({ lotId, unitSalePrice }),
+      body: JSON.stringify({ lotId, unitSalePrice, quantity }),
     }),
+  /** Records a payment on a manual order (Server only). */
+  orderPaymentAdd: (orderId: number, body: CounterPaymentRequest) =>
+    request<OrderPaymentDto>(`/api/orders/${orderId}/payments`, { method: 'POST', body: JSON.stringify(body) }),
+  orderPaymentRemove: (orderId: number, paymentId: number) =>
+    request<void>(`/api/orders/${orderId}/payments/${paymentId}`, { method: 'DELETE' }),
+  orderReturnPreview: (orderId: number) => request<ReturnPreviewDto>(`/api/orders/${orderId}/returns/preview`),
+  orderReturn: (orderId: number, body: ReturnRequest) =>
+    request<OrderReturnDto>(`/api/orders/${orderId}/returns`, { method: 'POST', body: JSON.stringify(body) }),
+  orderVoid: (orderId: number, reason: string | null) =>
+    request<OrderReturnDto>(`/api/orders/${orderId}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  orderReturnReceiptUrl: (orderId: number, returnId: number) => `/api/orders/${orderId}/returns/${returnId}/receipt.html`,
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 
@@ -976,6 +1015,48 @@ export const api = {
   customerCreditAdjust: (id: number, amount: number, reason: string) =>
     request<StoreCreditDto>(`/api/customers/${id}/credit`, { method: 'POST', body: JSON.stringify({ amount, reason }) }),
 
+  // Counter checkout (Sales ▸ Counter)
+  counterStock: (q: string, siteId?: number) =>
+    request<CounterStockDto[]>(`/api/counter/stock${qs({ q, siteId })}`),
+  counterCarts: (siteId?: number) => request<CounterDraftDto[]>(`/api/counter/carts${qs({ siteId })}`),
+  counterCartCreate: (siteId?: number) =>
+    request<CounterCartDto>('/api/counter/carts', { method: 'POST', body: JSON.stringify({ siteId }) }),
+  counterCart: (id: number) => request<CounterCartDto>(`/api/counter/carts/${id}`),
+  counterAdd: (id: number, lotId: number, quantity = 1) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/lines`, { method: 'POST', body: JSON.stringify({ lotId, quantity }) }),
+  counterLineUpdate: (id: number, lineId: number, body: CounterLineUpdateRequest) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/lines/${lineId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  counterLineRemove: (id: number, lineId: number) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/lines/${lineId}`, { method: 'DELETE' }),
+  /** `customerId` null = the walk-in customer. */
+  counterCustomer: (id: number, customerId: number | null) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/customer`, { method: 'PUT', body: JSON.stringify({ customerId }) }),
+  counterCartUpdate: (id: number, body: CounterCartUpdateRequest) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  counterCartDiscard: (id: number) => request<void>(`/api/counter/carts/${id}`, { method: 'DELETE' }),
+  counterComplete: (id: number, expectedTotal: number, payments: CounterPaymentRequest[]) =>
+    request<CounterCompleteResultDto>(`/api/counter/carts/${id}/complete`, {
+      method: 'POST',
+      body: JSON.stringify({ expectedTotal, payments }),
+    }),
+  /** Sell (load) a gift card in the cart; a null code makes a new number. */
+  counterGiftCardAdd: (id: number, code: string | null, amount: number) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/gift-cards`, { method: 'POST', body: JSON.stringify({ code, amount }) }),
+  giftCard: (code: string) => request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}`),
+  giftCardAdjust: (code: string, amount: number, reason: string) =>
+    request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}/adjust`, {
+      method: 'POST',
+      body: JSON.stringify({ amount, reason }),
+    }),
+  giftCardSetDisabled: (code: string, disabled: boolean) =>
+    request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ disabled }),
+    }),
+  counterSettings: () => request<CounterSettingsDto>('/api/counter/settings'),
+  counterSettingsUpdate: (body: CounterSettingsDto) =>
+    request<CounterSettingsDto>('/api/counter/settings', { method: 'PUT', body: JSON.stringify(body) }),
+
   // Intake (buying singles over the counter)
   /** The settings with `siteId`'s intake location (default: the default site). */
   intakeSettings: (siteId?: number) => request<IntakeSettingsDto>(`/api/intake/settings${qs({ siteId })}`),
@@ -1012,6 +1093,19 @@ export const api = {
     request<void>(`/api/inventory/lots/${lotId}`, { method: 'PUT', body: JSON.stringify(body) }),
   inventoryDeleteLot: (lotId: number) =>
     request<void>(`/api/inventory/lots/${lotId}`, { method: 'DELETE' }),
+  inventoryCatalogSearch: (q: string, game?: string, take?: number) =>
+    request<SealedCatalogProductDto[]>(`/api/inventory/catalog${qs({ q, game, take })}`),
+  inventoryUpcLookup: (code: string, game?: string) =>
+    request<UpcLookupDto>(`/api/inventory/catalog/upc/${encodeURIComponent(code)}${qs({ game })}`),
+  inventoryLink: (productId: number, tcgplayerProductId: number | null) =>
+    request<ProductDto>(`/api/inventory/products/${productId}/link`, {
+      method: 'PUT',
+      body: JSON.stringify({ tcgplayerProductId }),
+    }),
+  inventoryLinkSuggestions: (game?: string) =>
+    request<SealedLinkSuggestionDto[]>(`/api/inventory/link-suggestions${qs({ game })}`),
+  inventoryLinkBulk: (links: { productId: number; tcgplayerProductId: number }[]) =>
+    request<{ linked: number }>('/api/inventory/link-bulk', { method: 'POST', body: JSON.stringify({ links }) }),
 
   // Import / Export
   exportUrl: (format: string, game?: string, q?: string) =>
@@ -1214,7 +1308,7 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ game, languages }),
     }),
-  catalogRefresh: (game: string, operation: 'prices' | 'bulk' | 'hashes' | 'images' | 'setcodes') =>
+  catalogRefresh: (game: string, operation: 'prices' | 'bulk' | 'hashes' | 'images' | 'setcodes' | 'sealed') =>
     request<void>('/api/catalog/refresh', {
       method: 'POST',
       body: JSON.stringify({ game, operation }),

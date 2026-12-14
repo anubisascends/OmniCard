@@ -265,7 +265,7 @@ export interface MergeLocationsPreviewDto {
   movedCards: number;
   movedSealedLots: number;
   removed: string[];
-  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins. */
+  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins, soldFrom. */
   repointed: { kind: string; count: number; detail: string | null }[];
 }
 
@@ -781,6 +781,13 @@ export interface OrderDto {
   /** The site the order is sold and fulfilled at. */
   siteId: number;
   siteName?: string | null;
+  /** Counter sales: every discount, the tax charged and who rang it up. */
+  discountTotal?: number;
+  taxTotal?: number;
+  taxLabel?: string | null;
+  pricesIncludeTax?: boolean;
+  cashierName?: string | null;
+  completedAt?: string | null;
 }
 
 /** Result of scanning a shipping label on the Ship page (see `ShipScanResultDto` on the server). */
@@ -829,7 +836,8 @@ export interface OrderImportPreviewDto {
   warnings: string[];
 }
 
-/** A listed-for-sale card the order editor can add; `available` = copies not on an open order. */
+/** A copy (single or sealed) the order editor can add; `available` = copies not on an open order or held
+ *  at the kiosk. `listedPrice`/`status` are the listing's (unlisted: the suggested price and ''). */
 export interface SellableListingDto {
   lotId: number;
   name: string;
@@ -844,6 +852,14 @@ export interface SellableListingDto {
   siteId: number;
   /** Set only when the copy is kept at a site other than the order's. */
   siteName?: string | null;
+  /** 'Single', or the sealed product's category; sealed rows have no condition or finish. */
+  category: string;
+  isListed: boolean;
+  /** The listing's channel when listed. */
+  channel?: string | null;
+  /** Suggested unit price: listed price, else a sealed product's shelf price, else market. */
+  price: number;
+  marketPrice?: number | null;
 }
 
 export interface ActiveListingDto {
@@ -888,6 +904,8 @@ export interface ListingRowDto {
   setCode: string;
   number: string;
   rarity: string;
+  /** 'Single', or the sealed product's category (sealed rows have no condition, language or finish). */
+  category: string;
   condition: string;
   language: string;
   isFoil: boolean;
@@ -1005,6 +1023,8 @@ export interface CustomerDto {
   country?: string | null;
   /** Store credit balance. */
   storeCredit?: number;
+  /** Counter sales to this customer charge no tax. */
+  taxExempt?: boolean;
 }
 
 export interface ProductDto {
@@ -1017,6 +1037,48 @@ export interface ProductDto {
   upc?: string | null;
   lastMarketPrice?: number | null;
   totalQuantity: number;
+  /** The sealed catalog product this product is linked to; its market price then comes from the catalog. */
+  tcgplayerProductId?: number | null;
+  /** The store's shelf price for one unit; null = the market price. */
+  sellPrice?: number | null;
+  imageUri?: string | null;
+  /** ISO-8601 UTC. */
+  priceUpdatedAt?: string | null;
+}
+
+/** A sealed product in the TCGplayer sealed catalog. `category` is a guess from the name. */
+export interface SealedCatalogProductDto {
+  productId: number;
+  game: string;
+  setCode: string;
+  setName: string;
+  name: string;
+  category: string;
+  upc?: string | null;
+  imageUrl?: string | null;
+  url?: string | null;
+  /** yyyy-MM-dd */
+  releasedOn?: string | null;
+  marketPrice?: number | null;
+  lowPrice?: number | null;
+  priceUpdatedAt?: string | null;
+}
+
+/** A looked-up barcode: catalog products carrying it, else a barcode database's title and similar products. */
+export interface UpcLookupDto {
+  upc: string;
+  exact: SealedCatalogProductDto[];
+  title?: string | null;
+  similar: SealedCatalogProductDto[];
+}
+
+export interface SealedLinkSuggestionDto {
+  productId: number;
+  productName: string;
+  productSetCode?: string | null;
+  candidate: SealedCatalogProductDto;
+  score: number;
+  byUpc: boolean;
 }
 
 export interface InventoryValuationDto {
@@ -1037,6 +1099,11 @@ export interface InventoryLotDto {
   siteName?: string | null;
   source?: string | null;
   acquisitionDate?: string | null;
+  /** The lot's active listing, if any. */
+  listingChannel?: string | null;
+  listingStatus?: string | null;
+  listedPrice?: number | null;
+  listedQuantity?: number | null;
 }
 
 /** An owned copy allocated to a decklist entry: which lot to pull, how many copies, and where it is. */
@@ -1747,6 +1814,7 @@ export interface CatalogScheduleDto {
   games: string[];
   updateCards: boolean;
   updatePrices: boolean;
+  updateSealed: boolean;
 }
 
 export interface CatalogScheduleResponse {
@@ -2035,11 +2103,254 @@ export interface OrderLineDto {
   isFoil: boolean;
   quantity: number;
   unitSalePrice: number;
+  /** The copies already left inventory (the order shipped before): the line can't be removed. */
+  stockOut?: boolean;
+  /** Counter sales: the line's discount (its own + its share of the cart discount) and whether it was taxed. */
+  discount?: number;
+  /** Copies of this line that came back. */
+  returned?: number;
+  taxable?: boolean;
 }
 
 export interface OrderDetailDto {
   order: OrderDto;
   lines: OrderLineDto[];
+  /** How a counter sale was paid. */
+  payments?: OrderPaymentDto[];
+  /** Copies that came back, oldest first. */
+  returns?: OrderReturnDto[];
+}
+
+// --- Returns, refunds and voids ---
+
+export interface ReturnLinePreviewDto {
+  orderLineId: number;
+  name: string;
+  set?: string | null;
+  condition?: string | null;
+  isFoil: boolean;
+  language?: string | null;
+  sold: number;
+  returned: number;
+  /** Copies that can still come back (0 with notReturnable saying why). */
+  returnable: number;
+  /** The default refund (tax and discounts included) for 1, 2, … returnable copies. */
+  refundSteps: number[];
+  /** Where the copies go back by default (null = nowhere known). */
+  locationId?: number | null;
+  locationName?: string | null;
+  notReturnable?: string | null;
+}
+
+export interface ReturnPreviewDto {
+  orderId: number;
+  lines: ReturnLinePreviewDto[];
+  /** What can still be refunded (paid less refunds); null when the order has no payments on record. */
+  maxRefund?: number | null;
+  canVoid: boolean;
+  canRefund: boolean;
+  /** The customer's store credit; null for the walk-in customer (no credit refunds). */
+  customerCredit?: number | null;
+  payments: OrderPaymentDto[];
+}
+
+export interface ReturnLineRequest {
+  orderLineId: number;
+  quantity: number;
+  restock: boolean;
+  locationId?: number | null;
+}
+
+export interface ReturnRequest {
+  lines: ReturnLineRequest[];
+  refunds: CounterPaymentRequest[];
+  reason?: string | null;
+}
+
+export interface OrderReturnLineDto {
+  orderLineId: number;
+  name: string;
+  quantity: number;
+  refund: number;
+  restocked: boolean;
+  locationName?: string | null;
+}
+
+export interface OrderReturnDto {
+  id: number;
+  createdAt: string;
+  createdByName: string;
+  reason?: string | null;
+  refundTotal: number;
+  isVoid: boolean;
+  lines: OrderReturnLineDto[];
+  refunds: OrderPaymentDto[];
+}
+
+// --- Counter checkout (Sales ▸ Counter) ---
+
+export type PaymentTender = 'Cash' | 'Card' | 'StoreCredit' | 'GiftCard' | 'Other';
+
+export interface OrderPaymentDto {
+  id: number;
+  tender: PaymentTender;
+  amount: number;
+  tendered?: number | null;
+  reference?: string | null;
+  createdAt: string;
+  createdByName: string;
+  /** A refund (negative) names its return. */
+  returnId?: number | null;
+}
+
+/** A copy the counter can ring up: its free copies, shelf price and where it is kept. */
+export interface CounterStockDto {
+  lotId: number;
+  category: string;
+  name: string;
+  setName: string;
+  setCode: string;
+  collectorNumber?: string | null;
+  condition?: string | null;
+  language?: string | null;
+  isFoil: boolean;
+  foilType?: string | null;
+  available: number;
+  price: number;
+  marketPrice?: number | null;
+  /** Set when the copy is listed (Manual/TcgPlayer/Ebay): selling it here ends the listing. */
+  listingChannel?: string | null;
+  locationName?: string | null;
+  section?: string | null;
+  page?: number | null;
+  slot?: number | null;
+}
+
+export interface CounterLineDto {
+  id: number;
+  lotId?: number | null;
+  /** Single, a sealed category, or GiftCard. */
+  category: string;
+  name: string;
+  set?: string | null;
+  condition?: string | null;
+  language?: string | null;
+  isFoil: boolean;
+  foilType?: string | null;
+  quantity: number;
+  unitPrice: number;
+  priceOverridden: boolean;
+  discount: number;
+  cartShare: number;
+  net: number;
+  taxable: boolean;
+  available: number;
+  locationName?: string | null;
+  section?: string | null;
+  page?: number | null;
+  slot?: number | null;
+  giftCardCode?: string | null;
+  /** The copy had no shelf price: anyone who sells may price it. */
+  unpriced?: boolean;
+}
+
+export interface CounterCartDto {
+  id: number;
+  siteId: number;
+  status: string;
+  customerId: number;
+  customerName: string;
+  walkIn: boolean;
+  customerCredit?: number | null;
+  customerTaxExempt: boolean;
+  taxExempt: boolean;
+  cartDiscountPercent?: number | null;
+  cartDiscountAmount: number;
+  lines: CounterLineDto[];
+  subtotal: number;
+  lineDiscounts: number;
+  cartDiscount: number;
+  taxableAmount: number;
+  tax: number;
+  taxRate: number;
+  taxLabel: string;
+  pricesIncludeTax: boolean;
+  total: number;
+  note?: string | null;
+  cashierName?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+export interface CounterDraftDto {
+  id: number;
+  createdAt: string;
+  customerName: string;
+  walkIn: boolean;
+  items: number;
+  total: number;
+  note?: string | null;
+  cashierName?: string | null;
+}
+
+export interface CounterLineUpdateRequest {
+  quantity?: number;
+  unitPrice?: number;
+  discount?: number;
+  taxable?: boolean;
+}
+
+export interface CounterCartUpdateRequest {
+  discountPercent?: number | null;
+  discountAmount?: number | null;
+  taxExempt?: boolean;
+  note?: string | null;
+}
+
+export interface CounterPaymentRequest {
+  tender: PaymentTender;
+  amount: number;
+  reference?: string | null;
+}
+
+export interface CounterCompleteResultDto {
+  orderId: number;
+  total: number;
+  paid: number;
+  change: number;
+  customerCredit?: number | null;
+}
+
+export interface GiftCardEntryDto {
+  createdAt: string;
+  amount: number;
+  reason: string;
+  createdByName: string;
+  orderId?: number | null;
+}
+
+export interface GiftCardDto {
+  id: number;
+  code: string;
+  balance: number;
+  disabled: boolean;
+  createdAt: string;
+  entries: GiftCardEntryDto[];
+}
+
+export interface CounterSiteTaxDto {
+  siteId: number;
+  siteName: string;
+  ratePercent: number;
+  label: string;
+  pricesIncludeTax: boolean;
+  taxSingles: boolean;
+  taxSealed: boolean;
+}
+
+export interface CounterSettingsDto {
+  sites: CounterSiteTaxDto[];
+  conditionPricePercents: Record<string, number>;
 }
 
 // --- Saved views (Collection / Location pages) ---
@@ -2590,6 +2901,8 @@ export interface IntakeAcceptResultDto {
   tradePaid: number;
   customerCreditBalance?: number | null;
   buyList?: BuyListCommitResultDto | null;
+  /** The seller (null = an anonymous cash buy). */
+  customerId?: number | null;
 }
 
 export interface IntakeSummaryDto {
@@ -2656,6 +2969,8 @@ export interface StoreCreditEntryDto {
   createdByName: string;
   reason: string;
   intakeId?: number | null;
+  /** The sale (or order payment) the entry was spent on or given back from. */
+  orderId?: number | null;
 }
 
 export interface StoreCreditDto {
@@ -2668,6 +2983,7 @@ export interface CatalogGameSummaryDto {
   game: string;
   displayName: string;
   setCount: number;
+  sealedProductCount: number;
 }
 
 /** One OmniCard Personal backup. `kind`: Manual, Daily, or Safety (before a database update or a restore). */

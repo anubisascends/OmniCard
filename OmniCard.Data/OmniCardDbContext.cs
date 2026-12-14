@@ -65,6 +65,11 @@ public class OmniCardDbContext : DbContext
     public DbSet<IntakeRecord> Intakes => Set<IntakeRecord>();
     public DbSet<IntakeLine> IntakeLines => Set<IntakeLine>();
     public DbSet<StoreCreditEntry> StoreCreditEntries => Set<StoreCreditEntry>();
+    public DbSet<OrderPayment> OrderPayments => Set<OrderPayment>();
+    public DbSet<GiftCard> GiftCards => Set<GiftCard>();
+    public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
+    public DbSet<OrderReturn> OrderReturns => Set<OrderReturn>();
+    public DbSet<OrderReturnLine> OrderReturnLines => Set<OrderReturnLine>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
@@ -97,6 +102,7 @@ public class OmniCardDbContext : DbContext
             e.Property(p => p.PriceUpdatedAt);
             e.HasIndex(p => new { p.Game, p.Category });
             e.HasIndex(p => p.Upc);
+            e.HasIndex(p => p.TcgplayerProductId);
             e.HasIndex(p => new { p.Game, p.GameCardId, p.Foil, p.FoilType });
         });
 
@@ -135,6 +141,8 @@ public class OmniCardDbContext : DbContext
             e.HasKey(m => m.Id);
             e.Property(m => m.Id).ValueGeneratedOnAdd();
             e.Property(m => m.Type).HasConversion<string>();
+            // Four places: a discounted line's net price per copy doesn't always divide into whole cents.
+            e.Property(m => m.UnitValue).HasPrecision(18, 4);
             e.HasIndex(m => new { m.ProductId, m.Timestamp });
             e.HasIndex(m => m.OrderLineId);
         });
@@ -379,6 +387,7 @@ public class OmniCardDbContext : DbContext
             e.HasKey(c => c.Id);
             e.Property(c => c.Id).ValueGeneratedOnAdd();
             e.HasIndex(c => c.Name);
+            e.Property(c => c.TaxExempt).HasDefaultValue(false);
         });
 
         modelBuilder.Entity<Order>(e =>
@@ -392,6 +401,17 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.SiteId).HasDefaultValue(Site.DefaultSiteId);
             e.HasOne<Site>().WithMany().HasForeignKey(o => o.SiteId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(o => o.SiteId);
+            // Counter-sale columns. Store defaults (0 / false) so rows from before them read as "none", the same
+            // way on a migrated database and a new one.
+            e.Property(o => o.CartDiscountPercent).HasPrecision(9, 4);
+            e.Property(o => o.CartDiscountAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+            e.Property(o => o.DiscountTotal).HasPrecision(18, 2).HasDefaultValue(0m);
+            e.Property(o => o.TaxTotal).HasPrecision(18, 2).HasDefaultValue(0m);
+            e.Property(o => o.TaxRate).HasPrecision(9, 4).HasDefaultValue(0m);
+            e.Property(o => o.PricesIncludeTax).HasDefaultValue(false);
+            e.Property(o => o.TaxExempt).HasDefaultValue(false);
+            e.Property(o => o.TaxLabel).HasMaxLength(64);
+            e.Property(o => o.CashierName).HasMaxLength(256);
         });
 
         modelBuilder.Entity<OrderLine>(e =>
@@ -399,6 +419,77 @@ public class OmniCardDbContext : DbContext
             e.HasKey(l => l.Id);
             e.Property(l => l.Id).ValueGeneratedOnAdd();
             e.HasIndex(l => l.OrderId);
+            e.Property(l => l.LanguageSnapshot).HasMaxLength(16);
+            e.Property(l => l.FoilTypeSnapshot).HasMaxLength(64);
+            e.Property(l => l.UnitCostSnapshot).HasPrecision(18, 4);
+            e.Property(l => l.ShelfPrice).HasPrecision(18, 2);
+            e.Property(l => l.DiscountAmount).HasPrecision(18, 2).HasDefaultValue(0m);
+            e.Property(l => l.CartDiscountShare).HasPrecision(18, 2).HasDefaultValue(0m);
+            // Lines from before taxes count as taxable. The sentinel is true (the property's own default), so EF
+            // leaves an untouched line to the store default and always writes a false.
+            e.Property(l => l.Taxable).HasDefaultValue(true).HasSentinel(true);
+            e.Property(l => l.SectionSnapshot).HasMaxLength(100);
+        });
+
+        // Tenders on an order (counter sales): append-only, a refund is a negative payment.
+        modelBuilder.Entity<OrderPayment>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).ValueGeneratedOnAdd();
+            e.Property(p => p.Tender).HasConversion<string>().HasMaxLength(16);
+            e.Property(p => p.Amount).HasPrecision(18, 2);
+            e.Property(p => p.Tendered).HasPrecision(18, 2);
+            e.Property(p => p.Reference).HasMaxLength(OrderPayment.MaxReferenceLength);
+            e.Property(p => p.CreatedByName).HasMaxLength(256);
+            e.HasIndex(p => p.OrderId);
+            e.HasOne<Order>().WithMany().HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(p => p.ReturnId);
+        });
+
+        // Returns of shipped/completed orders: the lines that came back and the refund (as negative payments).
+        modelBuilder.Entity<OrderReturn>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.CreatedByName).HasMaxLength(256);
+            e.Property(r => r.Reason).HasMaxLength(OrderReturn.MaxReasonLength);
+            e.Property(r => r.RefundTotal).HasPrecision(18, 2);
+            e.Property(r => r.IsVoid).HasDefaultValue(false);
+            e.HasIndex(r => r.OrderId);
+            e.HasOne<Order>().WithMany().HasForeignKey(r => r.OrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasMany(r => r.Lines).WithOne().HasForeignKey(l => l.ReturnId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<OrderReturnLine>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.Refund).HasPrecision(18, 2);
+            e.Property(l => l.LocationName).HasMaxLength(400);
+            e.HasIndex(l => l.OrderLineId);
+        });
+
+        // Gift cards: a number + an append-only ledger (the balance is the sum), like store credit.
+        modelBuilder.Entity<GiftCard>(e =>
+        {
+            e.HasKey(g => g.Id);
+            e.Property(g => g.Id).ValueGeneratedOnAdd();
+            e.Property(g => g.Code).IsRequired().HasMaxLength(GiftCard.MaxCodeLength);
+            e.HasIndex(g => g.Code).IsUnique();
+            e.Property(g => g.CreatedByName).HasMaxLength(256);
+            e.Property(g => g.Disabled).HasDefaultValue(false);
+        });
+
+        modelBuilder.Entity<GiftCardEntry>(e =>
+        {
+            e.HasKey(g => g.Id);
+            e.Property(g => g.Id).ValueGeneratedOnAdd();
+            e.Property(g => g.Amount).HasPrecision(18, 2);
+            e.Property(g => g.CreatedByName).HasMaxLength(256);
+            e.Property(g => g.Reason).IsRequired().HasMaxLength(GiftCardEntry.MaxReasonLength);
+            e.HasIndex(g => g.GiftCardId);
+            e.HasIndex(g => g.OrderId);
+            e.HasOne<GiftCard>().WithMany().HasForeignKey(g => g.GiftCardId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<OrderEdit>(e =>
@@ -705,6 +796,7 @@ public class OmniCardDbContext : DbContext
             e.Property(c => c.CreatedByName).HasMaxLength(256);
             e.Property(c => c.Reason).IsRequired().HasMaxLength(StoreCreditEntry.MaxReasonLength);
             e.HasIndex(c => c.CustomerId);
+            e.HasIndex(c => c.OrderId);
             e.HasOne<Customer>().WithMany().HasForeignKey(c => c.CustomerId)
                 .OnDelete(DeleteBehavior.Cascade);
         });

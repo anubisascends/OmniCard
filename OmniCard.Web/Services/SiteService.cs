@@ -15,7 +15,8 @@ namespace OmniCard.Web.Services;
 public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, SiteAccessService access,
     OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null,
     OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null,
-    OmniCard.Shared.Intake.IIntakeSettingsService? intakeSettings = null)
+    OmniCard.Shared.Intake.IIntakeSettingsService? intakeSettings = null,
+    OmniCard.Web.Services.Sales.CounterSettingsService? counterSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -136,6 +137,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
                 intakeSettings.Save(intakeSettingsValue);
             }
         }
+        // And its counter tax settings.
+        counterSettings?.MoveSiteTax(id, targetId);
         return true;
     }
 

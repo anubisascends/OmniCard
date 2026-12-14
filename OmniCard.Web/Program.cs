@@ -153,6 +153,8 @@ builder.Services.AddDbContextFactory<CyberpunkDbContext>(storeDb.ConfigureCatalo
 builder.Services.AddDbContextFactory<LorcanaDbContext>(storeDb.ConfigureCatalog<LorcanaDbContext>);
 builder.Services.AddDbContextFactory<StarWarsUnlimitedDbContext>(storeDb.ConfigureCatalog<StarWarsUnlimitedDbContext>);
 builder.Services.AddDbContextFactory<UnionArenaDbContext>(storeDb.ConfigureCatalog<UnionArenaDbContext>);
+// The sealed-product catalog (every game's TCGplayer sealed products, OmniCard_Sealed / catalog-sealed.db).
+builder.Services.AddDbContextFactory<SealedCatalogDbContext>(o => storeDb.ConfigureCatalog(o, SealedCatalogDbContext.Suffix));
 
 // Infrastructure services needed by game services
 builder.Services.AddSingleton<IDataPathService>(new WebDataPathService(dataDir));
@@ -192,6 +194,9 @@ builder.Services.AddSingleton<CollectionRepairService>();
 builder.Services.AddSingleton<WebScanMatchingService>();
 builder.Services.AddSingleton<IScanMatcher>(sp => sp.GetRequiredService<WebScanMatchingService>());
 builder.Services.AddSingleton<CardImageCacheService>();
+builder.Services.AddSingleton<ISealedCatalogService, OmniCard.CardMatching.Sealed.SealedCatalogService>();
+builder.Services.AddSingleton<SealedCatalogLinkService>();
+builder.Services.AddSingleton<IUpcLookupService, UpcLookupService>();
 builder.Services.AddSingleton<CatalogRefreshService>();
 builder.Services.AddSingleton<IDecklistService, DecklistService>();
 builder.Services.AddSingleton<ITradeService, TradeService>();
@@ -422,10 +427,12 @@ if (!edition.IsPersonal)
         sp.GetRequiredService<PermissionService>(), siteAccessService,
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<OmniCard.Web.Services.Transfer.TransferImportService>>()));
-// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations) to the target site.
+// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations, counter tax) to
+// the target site.
 builder.Services.AddSingleton(sp => new SiteService(writableFactory, siteAccessService,
     sp.GetRequiredService<OmniCard.Shared.BuyList.IBuyListSettingsService>(),
-    sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IIntakeSettingsService>()));
+    sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IIntakeSettingsService>(),
+    sp.GetRequiredService<OmniCard.Web.Services.Sales.CounterSettingsService>()));
 // Admin "Reset collection" (Settings ▸ Reset collection): wipes owned cards/locations, keeps sales data.
 builder.Services.AddSingleton(sp => new CollectionResetService(writableFactory,
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IScanFolderSettingsService>(),
@@ -437,6 +444,14 @@ builder.Services.AddScoped(sp => new RequestSiteAccess(
 builder.Services.AddSingleton<IKioskSettingsService, KioskSettingsService>();
 builder.Services.AddSingleton<IKioskCardEnricher, KioskCardEnricher>();
 builder.Services.AddSingleton<KioskService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.SellableStockService>();
+// Counter checkout (Sales ▸ Counter): carts are draft Counter orders; completing one records the payments and
+// takes the stock out through SaleRecorder, the same path as shipping an order.
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CounterSettingsService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.OrderPaymentService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.ReturnService>();
 // Intake (/intake): buying singles over the counter — scan, quote cash/trade from the catalog price with
 // the admin's percentages (intake-settings.json), then buy into the intake location; customers' store
 // credit ledger. Singletons so the credit ledger's write lock is shared.
@@ -473,6 +488,7 @@ builder.Services.AddSingleton(_ =>
         .. CatalogDatabases.All.Select(c => Target(c.Game.ToString(),
             OmniCard.Web.Api.Mapping.DtoMapping.GameDisplayName(c.Game),
             storeDb.CatalogConnectionString(c.Suffix))),
+        Target(SealedCatalogDbContext.Suffix, "Sealed products", storeDb.CatalogConnectionString(SealedCatalogDbContext.Suffix)),
     ]);
 });
 builder.Services.AddSingleton<DashboardDataService>();
@@ -607,6 +623,16 @@ using (var scope = app.Services.CreateScope())
     EnsureCatalog<LorcanaDbContext>();
     EnsureCatalog<StarWarsUnlimitedDbContext>();
     EnsureCatalog<UnionArenaDbContext>();
+    try
+    {
+        using var sealedCatalog = scope.ServiceProvider.GetRequiredService<IDbContextFactory<SealedCatalogDbContext>>().CreateDbContext();
+        sealedCatalog.Database.EnsureCreated();
+        sealedCatalog.ApplySchemaUpgrades();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Failed to ensure the sealed product catalog schema");
+    }
 }
 
 // Personal: a restored backup's match corrections go back into the catalogs, now that they exist.

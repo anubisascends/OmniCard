@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using OmniCard.Api.Contracts;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
+using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Settings;
 using OmniCard.Web.Api.Mapping;
@@ -24,7 +25,8 @@ public sealed class CatalogController(
     CatalogScheduleHostedService scheduler,
     TimeProvider clock,
     IEnumerable<ICardGameService> gameServices,
-    ISetCodeOverrideService setCodeOverrides) : ApiControllerBase
+    ISetCodeOverrideService setCodeOverrides,
+    ISealedCatalogService sealedCatalog) : ApiControllerBase
 {
     /// <summary>A game's catalog sets with TCGplayer's code, the code in use and why (an admin override,
     /// the game's automatic fix, or TCGplayer's own).</summary>
@@ -144,17 +146,23 @@ public sealed class CatalogController(
     /// offers the download when no game has any.</summary>
     [HttpGet("summary")]
     [RequirePermission(Permissions.CatalogView)]
-    public IReadOnlyList<CatalogGameSummaryDto> Summary() =>
-        gameServices
+    public IReadOnlyList<CatalogGameSummaryDto> Summary()
+    {
+        IReadOnlyDictionary<CardGame, int> sealedCounts;
+        try { sealedCounts = sealedCatalog.Counts(); }
+        catch (Exception) { sealedCounts = new Dictionary<CardGame, int>(); }
+        return gameServices
             .OrderBy(s => (int)s.Game)
             .Select(s =>
             {
                 int sets;
                 try { sets = s.GetAvailableSets().Count; }
                 catch (Exception) { sets = 0; } // a catalog never set up reads as empty
-                return new CatalogGameSummaryDto(DtoMapping.GameId(s.Game), DtoMapping.GameDisplayName(s.Game), sets);
+                return new CatalogGameSummaryDto(DtoMapping.GameId(s.Game), DtoMapping.GameDisplayName(s.Game), sets,
+                    sealedCounts.GetValueOrDefault(s.Game));
             })
             .ToList();
+    }
 
     [HttpGet("status")]
     [RequirePermission(Permissions.CatalogView)]
@@ -212,6 +220,7 @@ public sealed class CatalogController(
             Games = games,
             UpdateCards = request.UpdateCards,
             UpdatePrices = request.UpdatePrices,
+            UpdateSealed = request.UpdateSealed,
         };
         if (errors.Count == 0)
             errors.AddRange(schedule.Save(settings));
@@ -227,8 +236,8 @@ public sealed class CatalogController(
     public IActionResult RunScheduleNow()
     {
         var settings = schedule.Get();
-        if (settings.Games.Count == 0 || (!settings.UpdateCards && !settings.UpdatePrices))
-            return BadRequest(new { error = "Pick at least one game and card data and/or prices, then save, before running." });
+        if (settings.Games.Count == 0 || !settings.UpdatesAnything)
+            return BadRequest(new { error = "Pick at least one game and card data, prices or sealed products, then save, before running." });
         if (!scheduler.RequestRun())
             return Conflict(new { error = "A scheduled catalog update is already running." });
         return Accepted(new { started = true });
@@ -248,6 +257,7 @@ public sealed class CatalogController(
                 Games = s.Games.Select(DtoMapping.GameId).ToList(),
                 UpdateCards = s.UpdateCards,
                 UpdatePrices = s.UpdatePrices,
+                UpdateSealed = s.UpdateSealed,
             },
             Iso(next),
             Iso(state.LastRunStartedUtc),

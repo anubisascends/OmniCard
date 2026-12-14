@@ -25,6 +25,7 @@ public static class DataDirectoryFiles
             ["catalog-languages.json"] = TransferRule.Carry,
             ["catalog-languages-discovered.json"] = TransferRule.Carry,
             ["collection-presets.json"] = TransferRule.Carry,
+            ["counter-settings.json"] = TransferRule.Carry,
             ["ebay-selling.json"] = TransferRule.Carry,
             ["intake-settings.json"] = TransferRule.Carry,
             ["kiosk-settings.json"] = TransferRule.Carry,

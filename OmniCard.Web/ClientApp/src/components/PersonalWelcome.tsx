@@ -63,6 +63,8 @@ function WelcomeDialog({
         games: picked,
         updateCards: true,
         updatePrices: true,
+        // Sealed product prices are a shop's need; a first run stays quick (Settings ▸ Catalog data turns it on).
+        updateSealed: false,
       });
       await api.catalogRunSchedule();
     },

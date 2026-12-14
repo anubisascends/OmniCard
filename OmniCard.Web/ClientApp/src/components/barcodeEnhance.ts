@@ -18,6 +18,9 @@ const ONE_D = [
   BarcodeFormat.CODABAR,
 ];
 
+/** Retail product barcodes (the UPC / EAN on a sealed box or pack). */
+export const RETAIL_FORMATS = [BarcodeFormat.UPC_A, BarcodeFormat.UPC_E, BarcodeFormat.EAN_13, BarcodeFormat.EAN_8];
+
 /** Source rows averaged into one scanline: bars are vertical, so this cancels sensor noise without
  *  smearing them (and tolerates a few degrees of tilt). */
 const BAND = 8;
@@ -59,10 +62,10 @@ export class EnhancedBarcodeDecoder {
   private canvas: HTMLCanvasElement | null = null;
   private pass = 0;
 
-  constructor() {
+  constructor(extraFormats: BarcodeFormat[] = []) {
     this.reader.setHints(
       new Map<DecodeHintType, unknown>([
-        [DecodeHintType.POSSIBLE_FORMATS, ONE_D],
+        [DecodeHintType.POSSIBLE_FORMATS, [...extraFormats, ...ONE_D]],
         [DecodeHintType.TRY_HARDER, true],
       ]),
     );
