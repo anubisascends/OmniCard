@@ -37,6 +37,12 @@ public static class TransferColumns
         new(typeof(KioskSession), nameof(KioskSession.ClaimedByUserId)),
         new(typeof(IntakeRecord), nameof(IntakeRecord.CreatedByUserId)),
         new(typeof(StoreCreditEntry), nameof(StoreCreditEntry.CreatedByUserId)),
+        new(typeof(Order), nameof(Order.CashierUserId)),
+        new(typeof(OrderLine), nameof(OrderLine.PriceOverriddenByUserId)),
+        new(typeof(OrderPayment), nameof(OrderPayment.CreatedByUserId)),
+        new(typeof(GiftCard), nameof(GiftCard.CreatedByUserId)),
+        new(typeof(GiftCardEntry), nameof(GiftCardEntry.CreatedByUserId)),
+        new(typeof(OrderReturn), nameof(OrderReturn.CreatedByUserId)),
     ];
 
     /// <summary>Columns that may hold a full path into the data folder (older rows; trade photos). A path

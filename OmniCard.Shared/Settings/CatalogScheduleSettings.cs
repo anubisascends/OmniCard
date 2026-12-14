@@ -26,6 +26,11 @@ public sealed class CatalogScheduleSettings
 
     /// <summary>Run each game's price update.</summary>
     public bool UpdatePrices { get; set; } = true;
+    /// <summary>Refresh the sealed product catalog (and the prices of products linked to it).</summary>
+    public bool UpdateSealed { get; set; } = true;
+
+    /// <summary>Whether the schedule updates anything at all.</summary>
+    public bool UpdatesAnything => UpdateCards || UpdatePrices || UpdateSealed;
 
     /// <summary>When the schedule was last saved (UTC). Slots before it never count as missed, so
     /// turning the schedule on doesn't immediately run a slot from earlier today.</summary>

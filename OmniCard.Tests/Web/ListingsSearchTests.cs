@@ -104,6 +104,40 @@ public class ListingsSearchTests : IDisposable
         r.Items.Where(i => i.Listing is not null).Select(i => i.Listing!.Name).ToList();
 
     [Fact]
+    public void SealedListings_AreRows_WithTheirMarketPrice_AndNoCondition()
+    {
+        List("Lightning Bolt", "bolt", 3m);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var box = new Product
+            {
+                Game = CardGame.Mtg, Category = ProductCategory.Box, Name = "Duskmourn Play Booster Box",
+                SetCode = "DSK", SetName = "Duskmourn", LastMarketPrice = 120m,
+            };
+            ctx.Products.Add(box);
+            ctx.SaveChanges();
+            var lot = new InventoryLot { ProductId = box.Id, Quantity = 3, LocationId = 1 };
+            ctx.Lots.Add(lot);
+            ctx.SaveChanges();
+            ctx.Listings.Add(new Listing
+            {
+                LotId = lot.Id, Channel = SalesChannel.TcgPlayer, Status = ListingStatus.Listed, ListedPrice = 130m,
+                Quantity = 3, ListedAt = DateTime.UtcNow,
+            });
+            ctx.SaveChanges();
+        }
+
+        var row = Search("duskmourn").Items.Single().Listing!;
+        Assert.Equal("Box", row.Category);
+        Assert.Equal(120m, row.MarketPrice);
+        Assert.Equal("", row.Condition);
+        Assert.Equal("Home box", row.ContainerName);
+        Assert.Equal("Single", Search("bolt").Items.Single().Listing!.Category);
+        Assert.Equal(2, Search().Listings);
+        Assert.Empty(Search("channel:manual duskmourn").Items);
+    }
+
+    [Fact]
     public void Rows_CarryMarketPrice_AndTotalsCoverEveryMatch()
     {
         List("Lightning Bolt", "bolt", 3m, quantity: 2);

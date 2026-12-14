@@ -29,7 +29,8 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   Server for true multi-user concurrency (shadow `rowversion` tokens on the edited entities). EF
   migrations under `Migrations/` are applied automatically at startup.
 - **Per-game catalogs on SQL Server** — one database per game (`OmniCard_Scryfall`, `OmniCard_Optcg`,
-  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`). They're
+  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`), plus
+  `OmniCard_Sealed`, every game's TCGplayer sealed products for the Inventory page's catalog links. They're
   disposable reference caches (refresh wipes + reloads), so they use `EnsureCreated` at startup, not
   migrations. Refreshed in-place via the catalog "refresh" operations (Settings → Catalog data).
 - **Per-user accounts + granular permissions** — two-step sign-in (username **or email**, then
@@ -195,7 +196,7 @@ The same app runs as **OmniCard Personal** with `--edition personal` (or `"Editi
 dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db "<data folder>"
 ```
 
-- Data lives in SQLite files under `<data folder>/db` (`omnicard.db` + `catalog-<game>.db`); the default
+- Data lives in SQLite files under `<data folder>/db` (`omnicard.db` + `catalog-<game>.db` + `catalog-sealed.db`); the default
   data folder is `%LOCALAPPDATA%\OmniCard Personal`, which holds its own `appsettings.json` (Personal never
   reads Server's `%LOCALAPPDATA%\OmniCard`). No connection string is needed.
 - No sign-in: only requests from this PC (loopback address, loopback `Host`, the app's own `Origin`) are

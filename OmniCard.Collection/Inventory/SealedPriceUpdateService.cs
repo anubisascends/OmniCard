@@ -40,7 +40,9 @@ public class SealedPriceUpdateService : ISealedPriceUpdateService
         }
 
         using var ctx = _dbContextFactory.CreateDbContext();
-        var sealedProducts = ctx.Products.Where(p => p.Category != ProductCategory.Single).ToList();
+        // Products linked to the sealed catalog take TCGplayer's price from it (SealedCatalogLinkService).
+        var sealedProducts = ctx.Products
+            .Where(p => p.Category != ProductCategory.Single && p.TcgplayerProductId == null).ToList();
 
         var total = sealedProducts.Count;
         var updated = 0;

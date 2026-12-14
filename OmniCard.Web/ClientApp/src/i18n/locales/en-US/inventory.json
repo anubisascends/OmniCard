@@ -16,7 +16,8 @@
       "set": "Set",
       "qty": "Qty",
       "market": "Market",
-      "upc": "UPC"
+      "upc": "UPC",
+      "shelfPrice": "Shelf price"
     },
     "stats": {
       "totalUnits": "Total Units",
@@ -28,7 +29,16 @@
       "newTitle": "New sealed product",
       "setName": "Set name",
       "setCode": "Set code",
-      "upc": "UPC"
+      "upc": "UPC",
+      "openExisting": "Open it",
+      "findInCatalog": "Find in catalog",
+      "linkedToCatalog": "Linked to the sealed catalog. The market price comes from TCGplayer.",
+      "change": "Change",
+      "unlink": "Unlink",
+      "fromCatalog": "From TCGplayer",
+      "fromCatalogOn": "From TCGplayer, {{date}}",
+      "shelfPrice": "Shelf price (optional)",
+      "shelfPriceHelp": "What you sell one for. Leave blank to sell at the market price."
     },
     "lotDialog": {
       "editTitle": "Edit lot",
@@ -51,7 +61,45 @@
         "cost": "Cost",
         "location": "Location",
         "source": "Source"
-      }
+      },
+      "market": "Market: {{price}}",
+      "shelfPrice": "Shelf price: {{price}}",
+      "linked": "Price from the sealed catalog",
+      "linkedUpdated": "Price from the sealed catalog, updated {{date}}",
+      "notLinked": "Not linked to the sealed catalog: the market price is the one you entered.",
+      "listForSale": "List for sale",
+      "listedChip": "{{channel}}: {{count}} at {{price}}"
+    },
+    "hiddenByFilter": {
+      "message": "\"{{name}}\" is saved. It's a {{game}} product, so the game filter is hiding it.",
+      "show": "Show {{game}}"
+    },
+    "linkToCatalog": "Link to catalog",
+    "linked": "Linked to the sealed catalog",
+    "catalogPicker": {
+      "title": "Find in sealed catalog",
+      "search": "Search",
+      "searchPlaceholder": "Name, set or barcode",
+      "scanBarcode": "Scan the barcode with the camera",
+      "noPrice": "No price",
+      "noMatches": "No sealed products match.",
+      "empty": "No sealed products for this game yet. An administrator downloads them in Administration ▸ Catalog Data with Sealed products.",
+      "barcodeKnownAs": "This barcode isn't in the catalog. A barcode database calls it \"{{title}}\". Similar products:",
+      "barcodeUnknown": "This barcode isn't in the catalog. Search by name instead.",
+      "similarHeading": "Similar products"
+    },
+    "linkDialog": {
+      "title": "Link products to the sealed catalog",
+      "description": "Each of your products below has a likely match in the sealed catalog. Linked products take TCGplayer's market price, updated with every sealed product update. Untick any wrong match.",
+      "yourProduct": "Your product",
+      "catalogProduct": "Catalog product",
+      "sameBarcode": "Same barcode",
+      "nameMatch": "Name {{percent}}",
+      "none": "No suggestions: every product is linked, or nothing in the catalog matches. Link a product on its own with Find in catalog.",
+      "link_one": "Link {{count}} product",
+      "link_other": "Link {{count}} products",
+      "done_one": "Linked {{count}} product.",
+      "done_other": "Linked {{count}} products."
     }
   }
 }

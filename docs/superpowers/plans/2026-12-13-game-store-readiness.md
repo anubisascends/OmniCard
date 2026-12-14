@@ -117,7 +117,39 @@ store credit and profit staying correct. Sealed products come from a catalog wit
 
 Work in this order; each step is a mergeable PR.
 
-#### 1a. Sealed catalog + automatic sealed prices
+#### 1a. Sealed catalog + automatic sealed prices (built 2026-12-13, branch `feat/game-store-phase1`)
+
+**Built:** as planned below, with these choices: the catalog database is **not** in `CatalogDatabases.All`
+(its entries are keyed by game) but wired on its own (`SealedCatalogDbContext.Suffix`: DI, startup
+`EnsureCreated`, Personal WAL prep, a "Sealed products" dashboard SQL target). Sealed = no `Number` and no
+`Rarity` in extendedData (puzzle inserts and code cards carry a rarity). TCGplayer's extendedData carries a
+**UPC** for many products (MTG, Yu-Gi-Oh!), so a scanned box barcode finds the exact catalog product; a
+barcode the catalog lacks goes to `UpcLookupService` (UPCitemdb, now registered) and the catalog is ranked
+by word overlap with its title. Set code = the game catalog's code for the set by name, then by code,
+else TCGplayer's abbreviation. Prices are fetched only for groups that have sealed products. Linked
+products' `LastMarketPrice` belongs to the catalog (the API ignores a typed one while linked);
+`SealedPriceUpdateService` (eBay) now skips linked products. The camera `BarcodeScanner` gained `retail`
+(UPC/EAN). Personal's first-run welcome saves the schedule with sealed off (keeps the first download quick).
+Tests: `SealedCategoryGuesserTests`, `SealedCatalogServiceTests`, `SealedCatalogLinkServiceTests`,
+`InventoryCatalogLinkTests`, schedule runner; fast suite 3400/3400 before the SPA work.
+
+**Verified live** (Personal on an empty scratch folder): `sealed` for Lorcana stored 188 products in ~1 s,
+MTG 3,847 in 13 s; search, barcode with a leading zero, create-linked (typed market price replaced by
+TCGplayer's), suggestions + bulk link all as designed. SPA type-checks and builds; **not yet clicked
+through in a browser**, and the `inventory-new-product.png` help screenshot is now out of date (no
+Find in catalog button) and needs re-shooting on HelpDemo.
+
+
+**Fixes from the user's testing on gizmo (2026-12-13):** one product per item: create/edit/link refuse a
+catalog product another product is linked to, or a barcode another product has (UPC key), with a 409 carrying
+`duplicateProductId/Name/Game` (`SealedCatalogLinkService.FindDuplicate`, `DuplicateProductException`; an edit
+checks only a changed link/barcode); suggestions skip catalog products already linked, bulk link skips clashes.
+The scanned barcode (not the catalog's) is kept when a product is picked from a barcode search. The New
+product / Add lot dialogs start empty each time. The drawer shows delete errors (they were silent). After a
+save the product opens, and when the game filter hides it the page says so with **Show {game}**.
+"Can't delete" was the desktop top bar (`zIndex.drawer + 1`, above the permanent sidebar) covering every
+right-hand side panel's header, so its Delete click hit the account icon; temporary drawers now sit at
+`zIndex.drawer + 2` (`theme.ts`, `MuiDrawer` root override; card editor + order panel had the same hidden strip).
 
 - **`SealedCatalogContext`**, a new catalog database (`OmniCard_Sealed` / `catalog-sealed.db`), added to
   `CatalogDatabases` as a non-game slot (check DI, the dashboard runner's catalog targets, Personal
@@ -147,7 +179,39 @@ Work in this order; each step is a mergeable PR.
   shows the price source and age.
 - Tests: guesser, refresh mapping (fixture JSON), linking, price precedence. Help: `inventory.md`.
 
-#### 1b. Sellable stock: one availability rule for singles and sealed
+#### 1b. Sellable stock: one availability rule for singles and sealed (built 2026-12-13, same branch)
+
+**Built:** `StockAvailability` (Collection/Sales) is the one rule: `OpenLines` (open-order lines whose stock
+hasn't gone out) → `CommittedCopies`, plus `ExternallyListedCopies`; the kiosk, `LocationBulkService` and
+`ListingService.GetActiveListings` use it. `SellableStockService` (Web/Services/Sales) adds kiosk holds
+(`ReservedCopies`), `Available(lotId)` and `Search` (name/set code/set name words, collector number, UPC 8+
+digits by key, a card label's `…/card/{id}` link; singles + sealed; listed-only or every copy in stock;
+preferred site first in SQL; suggested price = listed price, else sealed `SellPrice`, else market).
+`OrdersController.Sellable` takes `inStock`; `AddLine` takes `Quantity`, sells any free copy (listed or not;
+409 past what's free) and refuses a shipped/cancelled order. **Re-ship fix is per line, not per order:**
+`OrderLine.StockRecordedAt` (migration `AddOrderLineStockRecorded`, both providers, backfilled for lines of
+Shipped/Completed orders and lines with a Sell movement). Entering Shipped sells only unrecorded lines; a
+recorded line reserves nothing, can't be removed (409) and blocks deleting its order; `EditCompletedOrder`'s
+added lines are recorded. `ListingService.MarkSold` now shrinks a listing to the copies left (unlisted copies
+sell first) and marks it Sold only when the lot is empty. `ListForSaleSplitting` accepts sealed lots and won't
+list copies on open orders; `POST /api/listings/ebay` refuses sealed. The Listings grid adds sealed listings
+(`SealedListedCards`, matched in memory with `CollectionCardMatcher`; `ListingRowDto.Category`; rarity
+column shows the category, foil blank). Inventory lots carry their listing (`InventoryLotDto.Listing*`) and a
+**List for sale** button (`ListForSaleDialog` `sealed` hides eBay). SPA order editor: **Listed only / In
+stock** toggle, **Qty** per result, listed channel chip, disabled delete on `stockOut` lines. Help: `sales.md`
+(add search, ship-once, move back), `inventory.md` ▸ Sell sealed product. Tests: `OrdersSellableTests`,
+`OrderServiceTests` (re-ship, multi-unit listing shrink), `ListingServiceTests` (MarkSold, sealed split,
+open-order guard), `ListingsSearchTests` (sealed rows); fast suite 3409/3409.
+
+**Verified live** (Personal, scratch folder): migration applied to an existing SQLite store; in-stock search
+by name, UPC and label link; add 2 units (409 for 5 of 4 free); list 3 on TCGplayer (split); ship → lot −2;
+back to Created → line not removable, order not deletable, its units not reserved; add a listed unit, ship
+again → only that unit sold, listing 3 → 2. Not clicked through in a browser.
+
+**Not done / later:** kiosk still singles-only (sealed storefront is Phase 3); plain lot-id barcodes (the
+label's Code 128 `cardId`) aren't searched, only the QR link; bulk `ListForSale` (whole lots) doesn't check
+open orders.
+
 
 - **`SellableStockService`** (Web): search in-stock copies by name / set code / set name / collector
   number / UPC / label code, for singles **and** sealed, scoped to writable sites. Availability = lot qty
@@ -164,6 +228,26 @@ Work in this order; each step is a mergeable PR.
   returns (1e). Migration + update the warning in `sales.md`.
 
 #### 1c. Counter checkout
+
+**Status (2026-12-14): built, uncommitted.** As planned, with these changes:
+- **Gift cards added** (owner's call): `GiftCard` + `GiftCardEntry` ledger (`GiftCardService`), sold as an
+  untaxed, undiscounted cart line (pre-printed number scanned/typed, or a generated 16-character one),
+  loaded when the sale completes, spent as tender `GiftCard` (code in `Reference`, stored masked
+  `••••XXXX`), top-ups, no expiry; admins adjust (with a reason) or disable. Refunds to a gift card are 1e.
+- Settings live in their own `CounterSettings` (`counter-settings.json`, Administration ▸ **Counter**),
+  not `SalesSettings`; the walk-in customer id is kept there too.
+- Taking tax off (cart or line) needs `sales.counter.discount`, like a discount; putting it back doesn't.
+- Staff preset gets `sales.counter.sell`; admins hold every permission anyway.
+- Movement `UnitValue` precision is now (18,4) so a sell movement records the exact net unit price.
+- Help: `counter.md` (Selling group), `sales.md`, `administration.md`. Tests: `CheckoutMathTests`,
+  `CheckoutServiceTests` (20).
+
+**Verified live** (Server, scratch SQL Server DB, headless Chromium): UPC scan straight into the cart, name
+search + Add, gift card (new number), 10% cart discount, 8.25% tax → $210.75; card $100 + cash $120 →
+change $9.25; receipt HTML lines/totals/payments/change; order panel summary; Administration ▸ Counter.
+
+**Not done / later:** Kiosk tab **Open at counter**; Help screenshots on HelpDemo; the counter on a
+phone was not checked.
 
 - **Model** (migrations, both providers):
   - `SalesChannel.Counter`.
@@ -207,11 +291,41 @@ Work in this order; each step is a mergeable PR.
 
 #### 1d. Store credit everywhere
 
+**Status (2026-12-14): built, uncommitted.** Manual orders (kiosk orders included) record payments on the
+order panel (`OrderPaymentService`, `/api/orders/{id}/payments`, Server-only): any tender incl. store credit
+and gift cards, never more than is due, removable while Created/Packed (credit / gift card money goes
+back), and an order with payments can't be deleted; receipts print **Balance due**. The credit history links
+sale entries to their order (`StoreCreditEntryDto.OrderId`, opens the order panel). Intake's success
+message has **Start a sale** (`/counter?customer=<id>`; `IntakeAcceptResultDto.CustomerId`). Also fixed: a
+stale walk-in id (settings kept across a database swap) made a real customer "walk-in"; the id is now
+checked with the customer's creation time (`CounterSettings.WalkInCustomerCreatedAt`). Tests:
+`OrderPaymentServiceTests` (5) + a checkout walk-in test; verified live headless (credit + cash split,
+delete refused, history link, Start a sale).
+
 - Store credit as a tender on counter sales (1c) **and** on manual orders (order panel ▸ payments).
 - Customer credit history shows sale entries with a link to the order.
 - Intake **Buy** can end with **Start a sale** (the trade-in-at-register flow in Phase 3 builds on it).
 
 #### 1e. Returns, refunds and voids
+
+**Status (2026-12-14): built (uncommitted).** `ReturnService` + `OrderReturnsController` (Server-only), `OrderReturn` /
+`OrderReturnLine` + `OrderPayment.ReturnId` + `OrderLine.LocationIdSnapshot`/`SectionSnapshot` (migration
+`AddOrderReturns`, both providers), `MovementType.Return` (restocked) and `Refund` (money only, cost stays realized),
+`GetRealized` nets both. Refund default = the copies' share of the line's net + its tax share (cents add up per line);
+capped by what the lines paid and by payments less refunds. Void = same-day counter sale, nothing returned yet, every
+payment back to its tender, gift card loads taken back off. Return receipt (`ReceiptDocument.IsReturn`/`Title`); the
+sale receipt shows **Refunded**. SPA: Return dialog on the order panel, **Return or void** on the Counter banner.
+Permission `sales.counter.refund`. Tests: `ReturnServiceTests` (6); verified live headless (return → credit, receipt,
+void from the banner).
+
+**Follow-up after the HelpDemo walkthrough (uncommitted):** realized cost was short for copies whose lot has no Acquire
+movement (scan commits, imports, splits — most demo lots), so `GetRealized` now costs each Sell/Return at its order
+line's `UnitCostSnapshot` (refreshed when `SaleRecorder` takes the copies out), falling back to the lot's Acquire
+average, then its unit cost. eBay-sync Sells still have no order line (they use the fallback). A binder copy now goes
+back into its old pocket while it's free: `OrderLine.PageSnapshot`/`SlotSnapshot` (migration
+`AddOrderLinePocketSnapshot`, both providers), moved by binder sheet insert/move/remove and shift
+(`StorageContainerService.RemapSoldPockets`), cleared by a location merge. Test:
+`ABinderCopy_GoesBackIntoItsPocket_ThatFollowsPageEdits_UnlessTheSpotIsTaken`.
 
 - **Return** (any Completed/Shipped order): pick lines + quantities → restock location (default: the
   copy's last location if it still exists and accepts the game, else the site's intake location) → new

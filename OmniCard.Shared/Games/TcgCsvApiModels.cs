@@ -30,7 +30,14 @@ public sealed class TcgCsvProduct
     public int? ImageCount { get; set; }
     public int GroupId { get; set; }
     public string? Url { get; set; }
+    public TcgCsvPresaleInfo? PresaleInfo { get; set; }
     public List<TcgCsvExtendedData> ExtendedData { get; set; } = [];
+}
+
+public sealed class TcgCsvPresaleInfo
+{
+    public bool IsPresale { get; set; }
+    public DateTime? ReleasedOn { get; set; }
 }
 
 public sealed class TcgCsvExtendedData

@@ -4,6 +4,7 @@ using OmniCard.Shared.Binder;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
 
@@ -552,10 +553,23 @@ public sealed class StorageContainerService(IDbContextFactory<OmniCardDbContext>
 
         // Dividers follow their page the same way (a removed page hands its divider to the next page).
         BinderDividerService.ApplyRemap(context, containerId, pageRemap, newLayout.TotalPages);
+        RemapSoldPockets(context, containerId, p => pageRemap.TryGetValue(p, out var to) ? to : p);
 
         container.SheetSides = newLayout.Serialize();
         container.TotalPages = newLayout.TotalPages;
         context.SaveChanges();
+    }
+
+    /// <summary>Moves the pocket a sold copy came from (<see cref="OrderLine.PageSnapshot"/>) along with its page,
+    /// so a return still puts it back between its neighbours. A page mapped to null forgets the pocket.</summary>
+    private static void RemapSoldPockets(OmniCardDbContext context, int containerId, Func<int, int?> map)
+    {
+        foreach (var line in context.OrderLines.Where(l => l.LocationIdSnapshot == containerId && l.PageSnapshot != null))
+        {
+            var page = map(line.PageSnapshot!.Value);
+            line.PageSnapshot = page;
+            if (page is null) line.SlotSnapshot = null;
+        }
     }
 
     public void ShiftPage(int containerId, int page, int deltaPages, BinderShiftScope scope)
@@ -618,6 +632,7 @@ public sealed class StorageContainerService(IDbContextFactory<OmniCardDbContext>
 
         // A divider on a shifted page goes with its cards, so its section still starts where they are.
         BinderDividerService.ApplyShift(context, containerId, IsMoving, deltaPages, totalPages);
+        RemapSoldPockets(context, containerId, p => IsMoving(p) ? p + deltaPages : p);
 
         context.SaveChanges();
     }

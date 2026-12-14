@@ -38,7 +38,10 @@ public class InventoryCustomerWriteTests : IDisposable
             new OmniCard.Web.Services.Intake.StoreCreditService(_factory));
         _inventoryController = new InventoryController(new InventoryService(_factory), _factory,
             new OmniCard.Web.Services.RequestSiteAccess(new Microsoft.AspNetCore.Http.HttpContextAccessor(),
-                new OmniCard.Web.Services.SiteAccessService(_factory), _factory));
+                new OmniCard.Web.Services.SiteAccessService(_factory), _factory),
+            new OmniCard.Tests.Fakes.FakeSealedCatalog(),
+            new SealedCatalogLinkService(_factory, new OmniCard.Tests.Fakes.FakeSealedCatalog()),
+            new OmniCard.Tests.Fakes.FakeUpcLookup());
     }
 
     public void Dispose() => _conn.Dispose();

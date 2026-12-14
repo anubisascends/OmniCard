@@ -106,6 +106,16 @@ public static class Permissions
     /// <summary>Claim, edit, cancel kiosk pick lists and turn them into orders.</summary>
     public const string SalesKioskFulfill = "sales.kiosk.fulfill";
 
+    // Sales · Counter (the register). No "view": the Viewer baseline must not ring up sales.
+    /// <summary>Ring up and take payment for counter sales (at the shelf price).</summary>
+    public const string SalesCounterSell = "sales.counter.sell";
+    /// <summary>Give line and cart discounts at the counter.</summary>
+    public const string SalesCounterDiscount = "sales.counter.discount";
+    /// <summary>Change a price away from the shelf price at the counter.</summary>
+    public const string SalesCounterPrice = "sales.counter.price";
+    /// <summary>Void a same-day counter sale, and refund money on any return of a counter sale.</summary>
+    public const string SalesCounterRefund = "sales.counter.refund";
+
     // Intake (buying singles over the counter). Deliberately no "view" action: the Viewer baseline
     // (every *.view) must not be able to quote or see what was paid.
     /// <summary>Scan a seller's cards and see the cash / trade quote.</summary>
@@ -233,6 +243,13 @@ public static class Permissions
         [
             new(SalesKioskView, "view", "View pick-list queue"),
             new(SalesKioskFulfill, "fulfill", "Fulfill pick lists"),
+        ]),
+        new("sales.counter", "Sales · Counter",
+        [
+            new(SalesCounterSell, "sell", "Ring up sales"),
+            new(SalesCounterDiscount, "discount", "Give discounts"),
+            new(SalesCounterPrice, "price", "Change prices"),
+            new(SalesCounterRefund, "refund", "Void sales and refund counter returns"),
         ]),
         new("intake", "Intake",
         [

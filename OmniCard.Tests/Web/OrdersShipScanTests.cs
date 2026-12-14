@@ -1,3 +1,4 @@
+using OmniCard.Web.Services.Sales;
 using OmniCard.Web.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -40,7 +41,8 @@ public class OrdersShipScanTests : IDisposable
         _orders = new OrderService(factory, new ListingService(factory, settings), new FakeEbayListingService(),
             NullLogger<OrderService>.Instance);
         _controller = new OrdersController(_orders, new CustomerService(factory), settings, null!, null!, factory,
-            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(factory), factory));
+            new RequestSiteAccess(new HttpContextAccessor(), new SiteAccessService(factory), factory),
+            new SellableStockService(factory));
     }
 
     public void Dispose() => _conn.Dispose();

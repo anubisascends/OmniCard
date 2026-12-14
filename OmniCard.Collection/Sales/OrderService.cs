@@ -15,6 +15,8 @@ public class OrderService(
     IEbayListingService ebayListingService,
     ILogger<OrderService> logger) : IOrderService
 {
+    private readonly SaleRecorder recorder = new(listingService, ebayListingService, logger);
+
     public List<Order> GetOrders(IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
@@ -51,6 +53,12 @@ public class OrderService(
     {
         using var ctx = dbContextFactory.CreateDbContext();
         return ctx.OrderLines.AsNoTracking().Where(l => l.OrderId == orderId).ToList();
+    }
+
+    public List<OrderPayment> GetPayments(int orderId)
+    {
+        using var ctx = dbContextFactory.CreateDbContext();
+        return ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == orderId).OrderBy(p => p.Id).ToList();
     }
 
     public List<OrderLineSummary> GetOrderLineSummaries()
@@ -91,25 +99,16 @@ public class OrderService(
         ctx.SaveChanges();
     }
 
-    public OrderLine AddLine(int orderId, int lotId, decimal unitSalePrice)
+    public OrderLine AddLine(int orderId, int lotId, decimal unitSalePrice, int quantity = 1)
     {
+        if (quantity < 1)
+            throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be at least 1.");
         using var ctx = dbContextFactory.CreateDbContext();
         var lot = ctx.Lots.AsNoTracking().FirstOrDefault(l => l.Id == lotId)
                   ?? throw new InvalidOperationException($"Lot {lotId} not found.");
         var product = ctx.Products.AsNoTracking().FirstOrDefault(p => p.Id == lot.ProductId);
 
-        var line = new OrderLine
-        {
-            OrderId = orderId,
-            LotId = lotId,
-            ProductId = lot.ProductId,
-            NameSnapshot = product?.Name ?? "",
-            SetSnapshot = product?.SetName,
-            ConditionSnapshot = lot.Condition,
-            IsFoilSnapshot = product?.Foil ?? false,
-            Quantity = 1,
-            UnitSalePrice = unitSalePrice,
-        };
+        var line = OrderLineFactory.For(orderId, lot, product, quantity, unitSalePrice);
         AdoptSiteOfFirstCopy(ctx, orderId, [lot]);
         ctx.OrderLines.Add(line);
         ctx.SaveChanges();
@@ -145,18 +144,7 @@ public class OrderService(
                 throw new InvalidOperationException($"Lot {lotId} not found.");
             var product = products.GetValueOrDefault(lot.ProductId);
 
-            lines.Add(new OrderLine
-            {
-                OrderId = orderId,
-                LotId = lotId,
-                ProductId = lot.ProductId,
-                NameSnapshot = product?.Name ?? "",
-                SetSnapshot = product?.SetName,
-                ConditionSnapshot = lot.Condition,
-                IsFoilSnapshot = product?.Foil ?? false,
-                Quantity = 1,
-                UnitSalePrice = unitSalePrice,
-            });
+            lines.Add(OrderLineFactory.For(orderId, lot, product, 1, unitSalePrice));
         }
 
         AdoptSiteOfFirstCopy(ctx, orderId, ids.Select(id => lots[id]).ToList());
@@ -170,6 +158,9 @@ public class OrderService(
         using var ctx = dbContextFactory.CreateDbContext();
         var line = ctx.OrderLines.FirstOrDefault(l => l.Id == orderLineId);
         if (line is null) return;
+        if (line.StockRecordedAt is not null)
+            throw new InvalidOperationException(
+                $"'{line.NameSnapshot}' has already left inventory with this order, so it can't be removed.");
         ctx.OrderLines.Remove(line);
         ctx.SaveChanges();
     }
@@ -180,73 +171,28 @@ public class OrderService(
         var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId);
         if (order is null) return;
 
-        var shipping = status == OrderStatus.Shipped && order.Status != OrderStatus.Shipped
-                       && order.Status != OrderStatus.Completed && order.Status != OrderStatus.Cancelled;
+        // Entering Shipped takes out the copies of every line that hasn't gone out yet. A line keeps its
+        // StockRecordedAt, so moving a shipped order back and shipping it again records nothing twice.
+        var shipping = status == OrderStatus.Shipped && order.Status != OrderStatus.Shipped;
 
         order.Status = status;
         order.StageKey = stageKey ?? status.ToString().ToLowerInvariant();
 
-        if (!shipping)
+        var lines = shipping
+            ? ctx.OrderLines.Where(l => l.OrderId == orderId && l.StockRecordedAt == null).ToList()
+            : [];
+        if (shipping)
+            order.ShippedAt = DateTime.UtcNow;
+        if (lines.Count == 0)
         {
             await ctx.SaveChangesAsync();
             return;
         }
 
-        order.ShippedAt = DateTime.UtcNow;
-        var lines = ctx.OrderLines.Where(l => l.OrderId == orderId).ToList();
-        var lotIds = lines.Where(l => l.LotId is not null).Select(l => l.LotId!.Value).ToList();
-
-        // Capture active eBay listings BEFORE the lots are removed — removing a lot
-        // cascade-deletes its EbayListing row, so we must grab them first.
-        var ebayToEnd = ctx.EbayListings.AsNoTracking()
-            .Where(e => lotIds.Contains(e.LotId) && e.Status == EbayListingStatus.Active)
-            .ToList();
-
-        foreach (var line in lines)
-        {
-            if (line.LotId is not int lotId) continue;
-            var lot = ctx.Lots.FirstOrDefault(l => l.Id == lotId);
-            if (lot is null) continue;
-
-            // Record the sale first (scalar values survive the lot removal below).
-            ctx.Movements.Add(new InventoryMovement
-            {
-                ProductId = lot.ProductId,
-                LotId = lot.Id,
-                OrderLineId = line.Id,
-                Type = MovementType.Sell,
-                Quantity = line.Quantity,
-                UnitValue = line.UnitSalePrice,
-                Timestamp = DateTime.UtcNow,
-                Note = order.OrderNumber ?? $"Order {order.Id}",
-            });
-
-            lot.Quantity -= line.Quantity;
-            if (lot.Quantity <= 0)
-                ctx.Lots.Remove(lot);
-        }
+        // Stock out through the one sale path (shared with counter checkout), then listings + eBay.
+        var sale = recorder.TakeOut(ctx, order, lines, DateTime.UtcNow);
         await ctx.SaveChangesAsync();
-
-        // Mark each sold lot's active listing Sold (separate context inside the service).
-        foreach (var line in lines.Where(l => l.LotId is not null))
-            listingService.MarkSold(line.LotId!.Value, line.Id);
-
-        // Auto-end any active eBay listing for the sold lots so it can't double-sell.
-        // Best-effort: a failure never blocks the sale — it's logged with the item id so
-        // the still-live listing can be ended manually on eBay.
-        foreach (var listing in ebayToEnd)
-        {
-            try
-            {
-                var ended = await ebayListingService.EndListingAsync(listing);
-                if (!ended)
-                    logger.LogError("Auto-end of eBay listing {ItemId} (lot {LotId}) after sale FAILED — end it manually on eBay.", listing.EbayItemId, listing.LotId);
-            }
-            catch (Exception ex)
-            {
-                logger.LogError(ex, "Auto-end of eBay listing {ItemId} (lot {LotId}) after sale threw — end it manually on eBay.", listing.EbayItemId, listing.LotId);
-            }
-        }
+        await recorder.FinishAsync(sale);
     }
 
     public void DeleteOrder(int orderId)
@@ -259,6 +205,12 @@ public class OrderService(
                 $"Can't delete a {order.Status} order (its sale is recorded and inventory removed).");
 
         var lines = ctx.OrderLines.Where(l => l.OrderId == orderId).ToList();
+        if (lines.Any(l => l.StockRecordedAt is not null))
+            throw new InvalidOperationException(
+                "Can't delete this order: it was shipped before, so its sale is recorded and inventory removed.");
+        // Deleting would take the payments with it (and the store credit or gift card money they spent).
+        if (ctx.OrderPayments.Any(p => p.OrderId == orderId))
+            throw new InvalidOperationException("Can't delete this order: it has payments. Take them off first.");
         ctx.OrderLines.RemoveRange(lines);
         ctx.Orders.Remove(order);
         ctx.SaveChanges();
@@ -298,6 +250,13 @@ public class OrderService(
                 throw new InvalidOperationException(
                     $"Line '{currentLines[id].NameSnapshot}': quantity can't be increased on an existing line — add a new line instead.");
         }
+
+        // A line with copies returned is settled by its returns: editing it would unbalance them.
+        var editedIds = toRemoveIds.Concat(toChangeIds).Distinct().ToList();
+        var returnedIds = ctx.OrderReturnLines.Where(r => editedIds.Contains(r.OrderLineId)).Select(r => r.OrderLineId).ToHashSet();
+        foreach (var id in editedIds.Where(returnedIds.Contains))
+            throw new InvalidOperationException(
+                $"Line '{currentLines[id].NameSnapshot}' has copies returned: it can't be changed or removed.");
 
         var linkedMovements = new Dictionary<int, InventoryMovement>();
         foreach (var id in toRemoveIds.Concat(toChangeIds).Distinct())
@@ -388,18 +347,8 @@ public class OrderService(
         {
             var lot = resolvedLots[added];
             var product = ctx.Products.AsNoTracking().FirstOrDefault(p => p.Id == lot.ProductId);
-            var newLine = new OrderLine
-            {
-                OrderId = orderId,
-                LotId = lot.Id,
-                ProductId = lot.ProductId,
-                NameSnapshot = product?.Name ?? "",
-                SetSnapshot = product?.SetName,
-                ConditionSnapshot = lot.Condition,
-                IsFoilSnapshot = product?.Foil ?? false,
-                Quantity = 1,
-                UnitSalePrice = added.UnitSalePrice,
-            };
+            var newLine = OrderLineFactory.For(orderId, lot, product, 1, added.UnitSalePrice);
+            newLine.StockRecordedAt = DateTime.UtcNow;
             ctx.OrderLines.Add(newLine);
             lot.Quantity -= 1;
             if (lot.Quantity <= 0) ctx.Lots.Remove(lot);

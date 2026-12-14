@@ -32,10 +32,42 @@ public class ReceiptDocument
     public decimal GrandTotal { get; set; }
     public string? FooterText { get; set; }
 
+    // Counter sales: no ship-to block; discounts, tax, how it was paid and who rang it up.
+    public bool IsCounterSale { get; set; }
+    public decimal DiscountTotal { get; set; }
+    public decimal TaxTotal { get; set; }
+    /// <summary>E.g. "Sales tax 8.25%"; null when the sale carried no tax.</summary>
+    public string? TaxLine { get; set; }
+    /// <summary>The tax is already in the prices (printed as "incl."), not added on top.</summary>
+    public bool PricesIncludeTax { get; set; }
+    public IReadOnlyList<ReceiptPayment> Payments { get; set; } = [];
+    public decimal Change { get; set; }
+    /// <summary>What's still owed on an order that has been part paid (0 = nothing, or no payments yet).</summary>
+    public decimal BalanceDue { get; set; }
+    public string? CashierName { get; set; }
+
+    // Returns. On a sale's receipt: money given back since (refunds aren't listed as payments).
+    public decimal RefundedTotal { get; set; }
+    /// <summary>A return receipt: the lines are the copies that came back (at their refund), the total is the
+    /// refund and <see cref="Payments"/> are where the money went.</summary>
+    public bool IsReturn { get; set; }
+    /// <summary>Printed under the header, e.g. "RETURN" or "VOID".</summary>
+    public string? Title { get; set; }
+    public string? ReturnReason { get; set; }
+
     // Layout
     public double WidthMm { get; set; }
     public double MarginMm { get; set; }
     public double FontPointSize { get; set; }
+}
+
+public class ReceiptPayment
+{
+    /// <summary>"Cash", "Card", "Store credit" or "Other".</summary>
+    public string Tender { get; set; } = "";
+    /// <summary>What the customer handed over (cash before change), else the amount paid.</summary>
+    public decimal Amount { get; set; }
+    public string? Reference { get; set; }
 }
 
 public class ReceiptLine

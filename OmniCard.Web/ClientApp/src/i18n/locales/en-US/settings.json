@@ -19,6 +19,7 @@
       "components": "Components",
       "kiosk": "Kiosk",
       "intake": "Intake",
+      "counter": "Counter",
       "backup": "Backup",
       "moveToServer": "Move to OmniCard Server",
       "importPersonal": "Import from OmniCard Personal"
@@ -75,7 +76,8 @@
         "bulk": "Download catalog",
         "hashes": "Recompute hashes",
         "images": "Download artwork",
-        "setcodes": "Apply set codes"
+        "setcodes": "Apply set codes",
+        "sealed": "Sealed products"
       },
       "running": "{{game}} · {{operation}} — running",
       "recentHeading": "Recent",
@@ -116,7 +118,8 @@
         "lastRun": "Last run: {{when}}, {{succeeded}} of {{total}} updates succeeded.",
         "lastRunUnfinished": "Last run started {{when}} and did not finish (the server stopped).",
         "neverRun": "No automatic update has run yet.",
-        "failuresHeading": "Failed updates"
+        "failuresHeading": "Failed updates",
+        "updateSealed": "Sealed products and their prices"
       }
     },
     "setCodes": {

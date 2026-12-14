@@ -107,6 +107,17 @@ public class AnalyticsService : IAnalyticsService
                          select new { lot.Id, container.SiteId })
             .ToDictionary(x => x.Id, x => x.SiteId);
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+        // What one copy cost, as each order line recorded it when the copy sold (lots made by scans, imports and
+        // splits carry no Acquire movement, so the line is the reliable record of their cost).
+        var lineCosts = ctx.OrderLines.AsNoTracking()
+            .Where(l => l.UnitCostSnapshot != null)
+            .Select(l => new { l.Id, Cost = l.UnitCostSnapshot!.Value })
+            .ToDictionary(x => x.Id, x => x.Cost);
+        // Lots still in stock: their own unit cost, the last resort for a sale with neither.
+        var lotCosts = ctx.Lots.AsNoTracking()
+            .Where(l => l.UnitCost != null)
+            .Select(l => new { l.Id, Cost = l.UnitCost!.Value })
+            .ToDictionary(x => x.Id, x => x.Cost);
 
         var soldLots = new List<(CardGame? Game, int Site, int Quantity, decimal Proceeds, decimal Cost)>();
 
@@ -114,22 +125,34 @@ public class AnalyticsService : IAnalyticsService
         {
             var site = siteOfLot.TryGetValue(lotGroup.Key, out var lotSite) ? lotSite : Site.DefaultSiteId;
             if (siteIds is not null && !siteIds.Contains(site)) continue;
-            var sells = lotGroup.Where(m => m.Type == MovementType.Sell
-                && (!since.HasValue || m.Timestamp >= since.Value)).ToList();
-            if (sells.Count == 0) continue; // unsold lot, or no sales within the period: excluded
+            // Sales, and money given back on them, within the period. A Return also takes its copies off the sold
+            // count (they're back in stock); a Refund only takes the money (the copies stayed gone, so their cost
+            // is still realized). A return in a later period than its sale shows there as a negative.
+            var inPeriod = lotGroup.Where(m => !since.HasValue || m.Timestamp >= since.Value).ToList();
+            var sells = inPeriod.Where(m => m.Type == MovementType.Sell).ToList();
+            var returns = inPeriod.Where(m => m.Type == MovementType.Return).ToList();
+            var refunds = inPeriod.Where(m => m.Type == MovementType.Refund).ToList();
+            if (sells.Count == 0 && returns.Count == 0 && refunds.Count == 0)
+                continue; // unsold lot, or no sales within the period: excluded
 
-            var quantity = sells.Sum(m => m.Quantity);
-            var proceeds = sells.Sum(m => m.Quantity * (m.UnitValue ?? 0m));
+            static decimal Value(IEnumerable<InventoryMovement> ms) => ms.Sum(m => m.Quantity * (m.UnitValue ?? 0m));
+            var quantity = sells.Sum(m => m.Quantity) - returns.Sum(m => m.Quantity);
+            var proceeds = Value(sells) - Value(returns) - Value(refunds);
 
-            // Prorate cost to the sold quantity: a partially-sold lot (e.g. qty-2 lot, 1 unit
-            // sold) must only realize the cost of the units actually sold, not the whole lot's
-            // acquire cost — the remaining unit's cost still belongs to held inventory and would
-            // otherwise be double-counted (once here, once in GetHoldings).
+            // Cost per copy actually sold (never the whole lot's: the copies left still belong to held inventory,
+            // and would otherwise be counted twice, once here and once in GetHoldings). A sale through an order uses
+            // the cost its line recorded; otherwise the lot's Acquire movements (averaged), else the lot's own unit
+            // cost while it still exists. Copies that came back (Return) take their cost back off; a Refund leaves
+            // it counted.
             var acquires = lotGroup.Where(m => m.Type == MovementType.Acquire).ToList();
             var acquiredQuantity = acquires.Sum(m => m.Quantity);
             var acquiredCost = acquires.Sum(m => m.Quantity * (m.UnitValue ?? 0m));
-            var perUnitAcquireCost = acquiredQuantity == 0 ? 0m : acquiredCost / acquiredQuantity;
-            var cost = quantity * perUnitAcquireCost;
+            var fallbackUnitCost = acquiredQuantity > 0
+                ? acquiredCost / acquiredQuantity
+                : lotCosts.GetValueOrDefault(lotGroup.Key);
+            decimal UnitCostOf(InventoryMovement m) =>
+                m.OrderLineId is int lineId && lineCosts.TryGetValue(lineId, out var lineCost) ? lineCost : fallbackUnitCost;
+            var cost = sells.Sum(m => m.Quantity * UnitCostOf(m)) - returns.Sum(m => m.Quantity * UnitCostOf(m));
 
             var productId = lotGroup.First().ProductId;
             var game = products.TryGetValue(productId, out var product) ? product.Game : (CardGame?)null;

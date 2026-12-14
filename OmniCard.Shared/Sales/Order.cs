@@ -39,6 +39,35 @@ public class Order
     /// <summary>Buyer-paid product subtotal from a TCGPlayer import (null for non-imported orders).</summary>
     public decimal? ImportedProductValue { get; set; }
 
+    // ── Counter sales (Sales ▸ Counter). Zero / null on every other order. ──
+
+    /// <summary>A discount on the whole cart as a percentage of its lines (after their own discounts); when null,
+    /// <see cref="CartDiscountAmount"/> is the cart discount instead.</summary>
+    public decimal? CartDiscountPercent { get; set; }
+    /// <summary>A fixed discount on the whole cart (used when <see cref="CartDiscountPercent"/> is null).</summary>
+    public decimal CartDiscountAmount { get; set; }
+    /// <summary>Every discount on the order: line discounts plus the cart discount.</summary>
+    public decimal DiscountTotal { get; set; }
+    /// <summary>Sales tax on the order (included in the line prices when <see cref="PricesIncludeTax"/>).</summary>
+    public decimal TaxTotal { get; set; }
+    /// <summary>The tax rate (percent) applied, from the site's tax settings when the sale was rung up.</summary>
+    public decimal TaxRate { get; set; }
+    /// <summary>What the receipt calls the tax (e.g. "Sales tax", "VAT").</summary>
+    public string? TaxLabel { get; set; }
+    /// <summary>Whether the line prices already include the tax (VAT-style), rather than adding it on top.</summary>
+    public bool PricesIncludeTax { get; set; }
+    /// <summary>No tax on this sale (a tax-exempt customer, or the cashier's choice).</summary>
+    public bool TaxExempt { get; set; }
+    /// <summary>Who rang the sale up.</summary>
+    public int? CashierUserId { get; set; }
+    public string? CashierName { get; set; }
+    /// <summary>When a counter sale was paid for and its stock left (null while it is still a cart).</summary>
+    public DateTime? CompletedAt { get; set; }
+
+    /// <summary>What the buyer pays: the lines after discounts, plus tax unless prices include it, plus shipping.</summary>
+    public decimal GrandTotal(IEnumerable<OrderLine> lines) =>
+        lines.Sum(l => l.NetTotal) + (PricesIncludeTax ? 0m : TaxTotal) + ShippingChargedToBuyer;
+
     // ── Display-only fields (not persisted) hydrated for the kanban cards in OrdersViewModel.Load ──
 
     /// <summary>Customer name, resolved for card display.</summary>

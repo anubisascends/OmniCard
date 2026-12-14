@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Alert, Box, Button, CircularProgress, Stack, Typography } from '@mui/material';
+import { useEdition } from '../context/useEdition';
 import HistoryIcon from '@mui/icons-material/History';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
@@ -21,6 +22,7 @@ export function IntakePage() {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const { can } = usePermissions();
+  const { isPersonal } = useEdition();
   // Cards are bought at the site picked in the top bar (with one site, always that one).
   const { siteId, sites, multiSite } = useSite();
   const intakeSite = siteId ?? (multiSite ? undefined : sites.find((s) => s.isDefault)?.id);
@@ -74,11 +76,24 @@ export function IntakePage() {
           severity="success"
           onClose={() => setBought(null)}
           action={
-            can('intake.history') ? (
-              <Button color="inherit" size="small" component={RouterLink} to={`/intake/history?id=${bought.result.intakeId}`}>
-                {t('intake.buy.viewHistory')}
-              </Button>
-            ) : undefined
+            <Stack direction="row" spacing={1}>
+              {/* Trade credit is often spent at once: open the counter with the seller already on the sale. */}
+              {!isPersonal && can('sales.counter.sell') && bought.result.customerId != null && (
+                <Button
+                  color="inherit"
+                  size="small"
+                  component={RouterLink}
+                  to={`/counter?customer=${bought.result.customerId}`}
+                >
+                  {t('intake.buy.startSale')}
+                </Button>
+              )}
+              {can('intake.history') && (
+                <Button color="inherit" size="small" component={RouterLink} to={`/intake/history?id=${bought.result.intakeId}`}>
+                  {t('intake.buy.viewHistory')}
+                </Button>
+              )}
+            </Stack>
           }
         >
           {t('intake.buy.done', {

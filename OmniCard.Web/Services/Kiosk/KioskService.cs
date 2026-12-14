@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
+using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
@@ -668,7 +669,7 @@ public sealed class KioskService(
             var lots = ctx.Lots.AsNoTracking().Where(l => lotIds.Contains(l.Id)).ToDictionary(l => l.Id);
             var productIds = lots.Values.Select(l => l.ProductId).Distinct().ToList();
             var products = ctx.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionary(p => p.Id);
-            var committed = CommittedCopies(ctx);
+            var committed = StockAvailability.CommittedCopies(ctx);
             var outOfStock = holds
                 .Where(h => !lots.TryGetValue(h.LotId, out var lot) || lot.Quantity - committed.GetValueOrDefault(h.LotId) < h.Quantity)
                 .Select(h => lots.TryGetValue(h.LotId, out var lot) && products.TryGetValue(lot.ProductId, out var p) ? p.Name : $"lot {h.LotId}")
@@ -712,18 +713,7 @@ public sealed class KioskService(
             {
                 var lot = lots[hold.LotId];
                 var product = products.GetValueOrDefault(lot.ProductId);
-                ctx.OrderLines.Add(new OrderLine
-                {
-                    OrderId = order.Id,
-                    LotId = lot.Id,
-                    ProductId = lot.ProductId,
-                    NameSnapshot = product?.Name ?? "",
-                    SetSnapshot = product?.SetName,
-                    ConditionSnapshot = lot.Condition,
-                    IsFoilSnapshot = product?.Foil ?? false,
-                    Quantity = hold.Quantity,
-                    UnitSalePrice = hold.UnitPrice,
-                });
+                ctx.OrderLines.Add(OrderLineFactory.For(order.Id, lot, product, hold.Quantity, hold.UnitPrice));
             }
 
             Close(ctx, session, KioskSessionStatus.Completed);
@@ -866,30 +856,9 @@ public sealed class KioskService(
     private Dictionary<int, int> UnavailableCopies(OmniCardDbContext ctx, KioskSettings settings)
     {
         var result = HeldCopies(ctx);
-        foreach (var (lotId, qty) in CommittedCopies(ctx))
-            result[lotId] = result.GetValueOrDefault(lotId) + qty;
-        foreach (var (lotId, qty) in ExternallyListedCopies(ctx))
-            result[lotId] = result.GetValueOrDefault(lotId) + qty;
-        return result;
+        StockAvailability.Add(result, StockAvailability.CommittedCopies(ctx));
+        return StockAvailability.Add(result, StockAvailability.ExternallyListedCopies(ctx));
     }
-
-    /// <summary>Copies per lot on an open (Created/Packed) order — they leave inventory when it ships.</summary>
-    private static Dictionary<int, int> CommittedCopies(OmniCardDbContext ctx) =>
-        (from line in ctx.OrderLines.AsNoTracking()
-         join order in ctx.Orders.AsNoTracking() on line.OrderId equals order.Id
-         where line.LotId != null && (order.Status == OrderStatus.Created || order.Status == OrderStatus.Packed)
-         group line by line.LotId!.Value into g
-         select new { LotId = g.Key, Quantity = g.Sum(l => l.Quantity) })
-        .ToDictionary(x => x.LotId, x => x.Quantity);
-
-    /// <summary>Copies per lot actively listed on TCGplayer or eBay, which could sell there at any moment.
-    /// In-store (Manual) listings stay sellable at the kiosk.</summary>
-    private static Dictionary<int, int> ExternallyListedCopies(OmniCardDbContext ctx) =>
-        ctx.Listings.AsNoTracking()
-            .Where(l => (l.Status == ListingStatus.Listed || l.Status == ListingStatus.Picked) && l.Channel != SalesChannel.Manual)
-            .GroupBy(l => l.LotId)
-            .Select(g => new { LotId = g.Key, Quantity = g.Sum(l => l.Quantity) })
-            .ToDictionary(x => x.LotId, x => x.Quantity);
 
     private static Dictionary<int, int> HeldBySession(OmniCardDbContext ctx, int sessionId) =>
         ctx.KioskHolds.AsNoTracking().Where(h => h.SessionId == sessionId)

@@ -9,12 +9,14 @@ import {
   Button,
   Card,
   CardContent,
+  Checkbox,
   Chip,
   CircularProgress,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   Link,
   Paper,
@@ -47,6 +49,7 @@ import { ListingsTab } from '../components/sales/ListingsTab';
 
 import { SelectField } from '../components/SelectField';
 import { useSite } from '../context/SiteContext';
+import { useEdition } from '../context/useEdition';
 function laneOf(order: OrderDto, lanes: WorkflowLaneDto[]): string {
   const byKey = lanes.find((l) => l.key === order.stageKey);
   if (byKey) return byKey.key;
@@ -229,7 +232,12 @@ function OrdersBoard() {
                     <Stack direction="row" justifyContent="space-between" sx={{ mt: 0.5 }}>
                       <Typography variant="caption">{t('sales.orders.itemCount', { count: o.lineItemCount })}</Typography>
                       <Typography variant="caption" fontWeight={600}>
-                        {fmt.money(o.lineTotal)}
+                        {fmt.money(
+                          // A counter sale shows what the customer paid (after discounts, with tax).
+                          o.channel === 'Counter'
+                            ? o.lineTotal - (o.discountTotal ?? 0) + (o.pricesIncludeTax ? 0 : (o.taxTotal ?? 0)) + o.shippingChargedToBuyer
+                            : o.lineTotal,
+                        )}
                       </Typography>
                     </Stack>
                   </CardContent>
@@ -281,6 +289,7 @@ function CustomerDialog({
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const { isPersonal } = useEdition();
   const [fields, setFields] = useState<CustomerFields>(EMPTY_CUSTOMER);
 
   // Reset the form whenever the dialog opens for a different customer (or for "new").
@@ -300,6 +309,7 @@ function CustomerDialog({
             state: initial.state ?? '',
             postalCode: initial.postalCode ?? '',
             country: initial.country ?? '',
+            taxExempt: initial.taxExempt ?? false,
           }
         : EMPTY_CUSTOMER,
     );
@@ -337,6 +347,25 @@ function CustomerDialog({
             <TextField label={t('sales.customers.postalCode')} value={fields.postalCode ?? ''} onChange={set('postalCode')} sx={{ width: 140 }} />
             <TextField label={t('sales.customers.country')} value={fields.country ?? ''} onChange={set('country')} fullWidth />
           </Stack>
+          {/* Only the counter charges tax, and the counter is Server-only. */}
+          {!isPersonal && (
+            <FormControlLabel
+              control={
+                <Checkbox
+                  checked={!!fields.taxExempt}
+                  onChange={(e) => setFields((f) => ({ ...f, taxExempt: e.target.checked }))}
+                />
+              }
+              label={
+                <Box>
+                  <Typography variant="body2">{t('sales.customers.taxExempt')}</Typography>
+                  <Typography variant="caption" color="text.secondary">
+                    {t('sales.customers.taxExemptHint')}
+                  </Typography>
+                </Box>
+              }
+            />
+          )}
           {save.error && <Typography color="error" variant="body2">{(save.error as Error).message}</Typography>}
         </Stack>
       </DialogContent>
@@ -401,7 +430,12 @@ function CustomersTable() {
           <TableBody>
             {data.map((c) => (
               <TableRow key={c.id} hover>
-                <TableCell>{c.name}</TableCell>
+                <TableCell>
+                  {c.name}
+                  {c.taxExempt && (
+                    <Chip size="small" variant="outlined" label={t('sales.customers.taxExempt')} sx={{ ml: 1 }} />
+                  )}
+                </TableCell>
                 <TableCell>{c.email}</TableCell>
                 <TableCell>{c.phone}</TableCell>
                 <TableCell>{[c.city, c.state].filter(Boolean).join(', ')}</TableCell>

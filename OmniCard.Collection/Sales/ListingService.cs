@@ -58,10 +58,17 @@ public class ListingService(
         int targetLotId;
         using (var ctx = dbContextFactory.CreateDbContext())
         {
-            var lot = ctx.Lots.FirstOrDefault(l => l.Id == lotId && l.Product.Category == ProductCategory.Single);
+            // Singles and sealed product alike (a sealed lot lists its units).
+            var lot = ctx.Lots.FirstOrDefault(l => l.Id == lotId);
             if (lot is null) return 0;
             if (quantity < 1 || quantity > lot.Quantity)
                 throw new ArgumentOutOfRangeException(nameof(quantity), "Quantity must be between 1 and the lot's quantity.");
+            // Copies already on an open order are promised: only the rest can be listed (a split must leave the
+            // order's copies in the lot it points at).
+            var onOrders = StockAvailability.CommittedCopies(ctx, [lotId]).GetValueOrDefault(lotId);
+            if (quantity > lot.Quantity - onOrders)
+                throw new ArgumentOutOfRangeException(nameof(quantity),
+                    $"Only {Math.Max(0, lot.Quantity - onOrders)} of these copies can be listed: the rest are on open orders.");
 
             // Reject re-listing a lot that already has an active listing (Listed or Picked). Without this
             // the split path below would carve off a fresh sibling lot and create a *second* active listing
@@ -312,13 +319,7 @@ public class ListingService(
         // order, and the second ship would silently drop it. Cancelled orders free the lot;
         // Shipped/Completed orders already flip the listing to Sold (excluded by
         // ActiveStatuses below), so only Created/Packed need to be excluded here.
-        var committedLotIds = (
-            from line in ctx.OrderLines.AsNoTracking()
-            join order in ctx.Orders.AsNoTracking() on line.OrderId equals order.Id
-            where line.LotId != null
-                  && (order.Status == OrderStatus.Created || order.Status == OrderStatus.Packed)
-            select line.LotId!.Value
-        ).ToHashSet();
+        var committedLotIds = StockAvailability.OpenLines(ctx).Select(l => l.LotId!.Value).ToHashSet();
 
         var query =
             from listing in ctx.Listings.AsNoTracking()
@@ -395,6 +396,20 @@ public class ListingService(
             .OrderByDescending(l => l.Status)
             .FirstOrDefault();
         if (listing is null) return;
+
+        // Copies left in the lot after the sale: a listing never covers more than that. The unlisted copies
+        // of a lot go first, so a listing only shrinks once the sale reaches into it; it is Sold when the lot
+        // has none left.
+        var left = ctx.Lots.Where(l => l.Id == lotId).Select(l => (int?)l.Quantity).FirstOrDefault() ?? 0;
+        if (left > 0)
+        {
+            if (listing.Quantity > left)
+            {
+                listing.Quantity = left;
+                ctx.SaveChanges();
+            }
+            return;
+        }
         listing.Status = ListingStatus.Sold;
         listing.OrderLineId = orderLineId;
         ctx.SaveChanges();

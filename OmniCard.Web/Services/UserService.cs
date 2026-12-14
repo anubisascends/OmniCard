@@ -72,6 +72,7 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         Permissions.SalesCustomersCreate, Permissions.SalesCustomersEdit,
         Permissions.SalesListingsCreate, Permissions.SalesListingsEdit, Permissions.SalesListingsPick,
         Permissions.IntakeQuote, Permissions.IntakeBuy,
+        Permissions.SalesCounterSell,
     ];
 
     public async Task<List<User>> ListAsync()

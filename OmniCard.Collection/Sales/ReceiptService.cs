@@ -39,6 +39,13 @@ public class ReceiptService(
             }).ToList();
 
         var itemsTotal = receiptLines.Sum(l => l.LineTotal);
+        var counter = order.Channel == SalesChannel.Counter;
+        // Refunds (negative payments of a return) print on the return's own receipt; here only their total.
+        var allPayments = orderService.GetPayments(orderId);
+        var payments = allPayments.Where(p => p.ReturnId is null).ToList();
+        var refunded = -allPayments.Where(p => p.ReturnId is not null).Sum(p => p.Amount);
+        var discount = lines.Sum(l => l.DiscountAmount + l.CartDiscountShare);
+        var change = payments.Where(p => p.Tendered is not null).Sum(p => p.Tendered!.Value - p.Amount);
 
         string? logoAbs = null;
         if (!string.IsNullOrWhiteSpace(company.LogoPath))
@@ -60,23 +67,42 @@ public class ReceiptService(
             CompanyEmail = company.Email,
             CompanyPhone = company.Phone,
 
-            OrderNumber = order.OrderNumber,
+            OrderNumber = order.OrderNumber ?? (counter ? $"#{order.Id}" : null),
             Channel = ChannelDisplay(order.Channel),
             OrderDate = order.OrderDate,
             TrackingNumber = order.TrackingNumber,
             Carrier = order.Carrier,
 
             CustomerName = customer?.Name ?? "",
-            CustomerAddressBlock = customer is null ? null : JoinBlock(
+            CustomerAddressBlock = customer is null || counter ? null : JoinBlock(
                 customer.AddressLine1, customer.AddressLine2,
                 JoinInline(customer.City, customer.State, customer.PostalCode), customer.Country),
 
             Lines = receiptLines,
-            ShowPrices = receipt.ShowPrices,
+            // A counter receipt is the customer's proof of what they paid, so it always shows prices.
+            ShowPrices = receipt.ShowPrices || counter,
             ItemsTotal = itemsTotal,
             Shipping = order.ShippingChargedToBuyer,
-            GrandTotal = itemsTotal + order.ShippingChargedToBuyer,
+            GrandTotal = order.GrandTotal(lines),
             FooterText = receipt.FooterText,
+
+            IsCounterSale = counter,
+            DiscountTotal = discount,
+            TaxTotal = order.TaxTotal,
+            TaxLine = order.TaxTotal == 0m && order.TaxRate == 0m
+                ? null
+                : $"{(string.IsNullOrWhiteSpace(order.TaxLabel) ? "Tax" : order.TaxLabel)} {order.TaxRate.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}%",
+            PricesIncludeTax = order.PricesIncludeTax,
+            Payments = payments.Select(p => new ReceiptPayment
+            {
+                Tender = TenderDisplay(p.Tender),
+                Amount = p.Tendered ?? p.Amount,
+                Reference = p.Reference,
+            }).ToList(),
+            Change = change,
+            RefundedTotal = refunded,
+            BalanceDue = payments.Count > 0 ? Math.Max(0m, order.GrandTotal(lines) - payments.Sum(p => p.Amount)) : 0m,
+            CashierName = order.CashierName,
 
             WidthMm = receipt.WidthMm,
             MarginMm = receipt.MarginMm,
@@ -90,7 +116,15 @@ public class ReceiptService(
         SalesChannel.TcgPlayer => "TCGplayer",
         SalesChannel.Ebay => "eBay",
         SalesChannel.Manual => "Manual",
+        SalesChannel.Counter => "In store",
         _ => channel.ToString(),
+    };
+
+    private static string TenderDisplay(PaymentTender tender) => tender switch
+    {
+        PaymentTender.StoreCredit => "Store credit",
+        PaymentTender.GiftCard => "Gift card",
+        _ => tender.ToString(),
     };
 
     /// <summary>Joins non-empty parts with newlines (multi-line address block).</summary>

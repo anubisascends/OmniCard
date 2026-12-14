@@ -25,6 +25,15 @@ export function buildTheme(mode: 'light' | 'dark', fontSize = 13) {
       h5: { [phone]: { fontSize: '1.3rem' } },
     },
     components: {
+      MuiDrawer: {
+        styleOverrides: {
+          // A side panel (card editor, order, product…) opens over the top bar, which on desktop sits one
+          // step above the permanent sidebar (zIndex.drawer + 1) and would otherwise cover the panel's
+          // header and its buttons. Still under dialogs (zIndex.modal) opened from the panel.
+          root: ({ ownerState }: { ownerState: { variant?: string } }) =>
+            (ownerState.variant ?? 'temporary') === 'temporary' ? { zIndex: base.zIndex.drawer + 2 } : {},
+        },
+      },
       MuiTabs: {
         defaultProps: { variant: 'scrollable', scrollButtons: 'auto', allowScrollButtonsMobile: true },
       },

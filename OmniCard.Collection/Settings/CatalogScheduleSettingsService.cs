@@ -82,7 +82,7 @@ public sealed class CatalogScheduleSettingsService : ICatalogScheduleSettingsSer
             if (s.Times.Count == 0) errors.Add("Add at least one run time.");
             if (s.Days.Count == 0) errors.Add("Pick at least one day.");
             if (s.Games.Count == 0) errors.Add("Pick at least one game.");
-            if (!s.UpdateCards && !s.UpdatePrices) errors.Add("Pick card data, prices, or both.");
+            if (!s.UpdatesAnything) errors.Add("Pick card data, prices or sealed products.");
         }
         return errors;
     }

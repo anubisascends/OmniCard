@@ -27,6 +27,8 @@ export interface ListForSaleTarget {
   name: string;
   quantity: number;
   marketPrice: number;
+  /** A sealed-product lot: listed in store or on TCGplayer (eBay listing from here is for singles). */
+  sealed?: boolean;
 }
 
 /**
@@ -119,6 +121,7 @@ export function ListForSaleDialog({
     qc.invalidateQueries({ queryKey: ['location-cards'] });
     qc.invalidateQueries({ queryKey: ['locations'] });
     qc.invalidateQueries({ queryKey: ['dashboard'] });
+    qc.invalidateQueries({ queryKey: ['inventory-lots'] });
   };
 
   const list = useMutation({
@@ -203,7 +206,7 @@ export function ListForSaleDialog({
             autoFocus={!target || target.quantity <= 1}
           />
           <SelectField label={t('common.labels.channel')} value={channel} onChange={(e) => setChannel(e.target.value)}>
-            {CHANNELS.map((c) => (
+            {CHANNELS.filter((c) => !(target?.sealed && c === 'Ebay')).map((c) => (
               <MenuItem key={c} value={c}>{t(`common.channels.${c}`)}</MenuItem>
             ))}
           </SelectField>

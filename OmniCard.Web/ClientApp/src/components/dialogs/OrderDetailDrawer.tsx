@@ -25,6 +25,8 @@ import {
   TableHead,
   TableRow,
   TextField,
+  ToggleButton,
+  ToggleButtonGroup,
   Tooltip,
   Typography,
 } from '@mui/material';
@@ -33,8 +35,12 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import { api } from '../../api/client';
-import type { SellableListingDto } from '../../api/types';
+import type { OrderDetailDto, SellableListingDto } from '../../api/types';
 import { useSite } from '../../context/SiteContext';
+import { useEdition } from '../../context/useEdition';
+import { usePermissions } from '../../context/usePermissions';
+import { OrderPaymentsSection } from './OrderPaymentsSection';
+import { OrderReturnsSection, ReturnButton } from './OrderReturns';
 import { useGame } from '../../context/GameContext';
 import { useFormatters } from '../../i18n/format';
 
@@ -57,9 +63,11 @@ interface HeaderForm {
   siteId: number;
 }
 
-/** Add-line search: find a card that's listed for sale (the rest of the collection isn't offered),
- *  set a sale price (defaults to the listed price), add it to the order. Copies at the order's site
- *  come first; copies at other sites are marked with their site, or left out with "Only this site". */
+/** Add-line search: find a copy to sell (singles and sealed product), set a quantity and a sale price
+ *  (defaults to the listed price, else a sealed product's shelf price, else market) and add it to the order.
+ *  "Listed only" (the default) offers copies listed for sale; "In stock" offers every copy, listed ones marked.
+ *  The box also takes a UPC or a scanned card label. Copies at the order's site come first; copies at other
+ *  sites are marked with their site, or left out with "Only this site". */
 function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?: number; onAdded: () => void }) {
   const { t } = useTranslation();
   const { game } = useGame();
@@ -67,19 +75,28 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
   const qc = useQueryClient();
   const [q, setQ] = useState('');
   const [onlySite, setOnlySite] = useState(false);
+  const [inStock, setInStock] = useState(false);
   const [debounced, setDebounced] = useState('');
   useEffect(() => {
     const h = setTimeout(() => setDebounced(q.trim()), 250);
     return () => clearTimeout(h);
   }, [q]);
   const search = useQuery({
-    queryKey: ['order-sellable', game, debounced, siteId, onlySite && multiSite],
+    queryKey: ['order-sellable', game, debounced, siteId, onlySite && multiSite, inStock],
     queryFn: () =>
-      api.orderSellable({ game, q: debounced, take: 20, siteId, onlySite: (onlySite && multiSite) || undefined }),
+      api.orderSellable({
+        game,
+        q: debounced,
+        take: 20,
+        siteId,
+        onlySite: (onlySite && multiSite) || undefined,
+        inStock: inStock || undefined,
+      }),
     enabled: debounced.length >= 2,
   });
   const add = useMutation({
-    mutationFn: ({ lotId, price }: { lotId: number; price: number }) => api.orderAddLine(orderId, lotId, price),
+    mutationFn: ({ lotId, price, quantity }: { lotId: number; price: number; quantity: number }) =>
+      api.orderAddLine(orderId, lotId, price, quantity),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['order-sellable'] });
       onAdded();
@@ -88,13 +105,28 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
 
   return (
     <Box>
-      <TextField
-        size="small"
-        fullWidth
-        label={t('sales.orderDetail.addCard')}
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-      />
+      <Stack direction="row" spacing={1} alignItems="center">
+        <TextField
+          size="small"
+          fullWidth
+          label={inStock ? t('sales.orderDetail.addInStock') : t('sales.orderDetail.addCard')}
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+        />
+        <ToggleButtonGroup
+          size="small"
+          exclusive
+          value={inStock ? 'stock' : 'listed'}
+          onChange={(_, v) => v && setInStock(v === 'stock')}
+        >
+          <ToggleButton value="listed" sx={{ whiteSpace: 'nowrap' }}>
+            {t('sales.orderDetail.listedOnly')}
+          </ToggleButton>
+          <ToggleButton value="stock" sx={{ whiteSpace: 'nowrap' }}>
+            {t('sales.orderDetail.inStock')}
+          </ToggleButton>
+        </ToggleButtonGroup>
+      </Stack>
       {multiSite && siteId != null && (
         <FormControlLabel
           control={<Checkbox size="small" checked={onlySite} onChange={(e) => setOnlySite(e.target.checked)} />}
@@ -108,13 +140,20 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
       )}
       {search.data && search.data.length === 0 && (
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          {t('sales.orderDetail.noListedMatches', { q: debounced })}
+          {inStock
+            ? t('sales.orderDetail.noStockMatches', { q: debounced })
+            : t('sales.orderDetail.noListedMatches', { q: debounced })}
         </Typography>
       )}
       {search.data && search.data.length > 0 && (
-        <Stack spacing={0.5} sx={{ mt: 1, maxHeight: 220, overflowY: 'auto' }}>
+        <Stack spacing={0.5} sx={{ mt: 1, maxHeight: 260, overflowY: 'auto' }}>
           {search.data.map((c) => (
-            <AddLineRow key={c.lotId} card={c} onAdd={(price) => add.mutate({ lotId: c.lotId, price })} />
+            <AddLineRow
+              key={c.lotId}
+              card={c}
+              showListing={inStock}
+              onAdd={(price, quantity) => add.mutate({ lotId: c.lotId, price, quantity })}
+            />
           ))}
         </Stack>
       )}
@@ -122,9 +161,19 @@ function AddLineSearch({ orderId, siteId, onAdded }: { orderId: number; siteId?:
   );
 }
 
-function AddLineRow({ card, onAdd }: { card: SellableListingDto; onAdd: (price: number) => void }) {
+function AddLineRow({
+  card,
+  showListing,
+  onAdd,
+}: {
+  card: SellableListingDto;
+  showListing: boolean;
+  onAdd: (price: number, quantity: number) => void;
+}) {
   const { t } = useTranslation();
-  const [price, setPrice] = useState(card.listedPrice || 0);
+  const [price, setPrice] = useState(card.price ?? card.listedPrice ?? 0);
+  const [quantity, setQuantity] = useState(1);
+  const sealed = card.category != null && card.category !== 'Single';
   const details = [
     card.setCode?.toUpperCase(),
     card.collectorNumber && `#${card.collectorNumber}`,
@@ -133,11 +182,33 @@ function AddLineRow({ card, onAdd }: { card: SellableListingDto; onAdd: (price: 
     card.available > 1 && t('sales.orderDetail.availableCopies', { n: card.available }),
     card.siteName && t('sales.orderDetail.atSite', { site: card.siteName }),
   ].filter(Boolean);
+  const qty = Math.min(Math.max(1, quantity), card.available);
   return (
     <Stack direction="row" spacing={1} alignItems="center">
-      <Typography variant="body2" sx={{ flexGrow: 1 }} noWrap>
+      <Typography variant="body2" sx={{ flexGrow: 1, minWidth: 0 }} noWrap>
         {[card.name, ...details].join(' · ')}
       </Typography>
+      {sealed && <Chip size="small" variant="outlined" label={t(`inventory.categories.${card.category}`)} />}
+      {showListing && card.isListed && (
+        <Tooltip title={t('sales.orderDetail.listedHint')}>
+          <Chip
+            size="small"
+            color="info"
+            label={card.channel ? t(`common.channels.${card.channel}`) : t('sales.orderDetail.listed')}
+          />
+        </Tooltip>
+      )}
+      {card.available > 1 && (
+        <TextField
+          size="small"
+          type="number"
+          label={t('sales.listings.qty')}
+          value={quantity}
+          onChange={(e) => setQuantity(Number(e.target.value))}
+          slotProps={{ htmlInput: { min: 1, max: card.available } }}
+          sx={{ width: 72 }}
+        />
+      )}
       <TextField
         size="small"
         type="number"
@@ -145,7 +216,7 @@ function AddLineRow({ card, onAdd }: { card: SellableListingDto; onAdd: (price: 
         onChange={(e) => setPrice(Number(e.target.value))}
         sx={{ width: 90 }}
       />
-      <IconButton size="small" color="primary" onClick={() => onAdd(price)}>
+      <IconButton size="small" color="primary" onClick={() => onAdd(price, qty)}>
         <AddIcon fontSize="small" />
       </IconButton>
     </Stack>
@@ -172,11 +243,60 @@ function ScanLabelDialog({ open, onClose, onCode }: { open: boolean; onClose: ()
   );
 }
 
+/** A completed counter sale: who rang it up, its totals as the receipt prints them, and how it was paid. */
+function CounterSaleSummary({ detail }: { detail: OrderDetailDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  const o = detail.order;
+  const items = detail.lines.reduce((sum, l) => sum + l.unitSalePrice * l.quantity, 0);
+  const discount = o.discountTotal ?? 0;
+  const tax = o.taxTotal ?? 0;
+  const total = items - discount + (o.pricesIncludeTax ? 0 : tax) + o.shippingChargedToBuyer;
+  const row = (label: string, value: string, bold = false) => (
+    <Stack direction="row" justifyContent="space-between">
+      <Typography variant="body2" fontWeight={bold ? 600 : undefined}>{label}</Typography>
+      <Typography variant="body2" fontWeight={bold ? 600 : undefined}>{value}</Typography>
+    </Stack>
+  );
+  return (
+    <Stack spacing={0.5}>
+      <Typography variant="body2" color="text.secondary">
+        {t('sales.orderDetail.counterSale', {
+          when: o.completedAt ? fmt.dateTime(o.completedAt) : fmt.date(o.orderDate),
+          cashier: o.cashierName || t('sales.orderDetail.unknownCashier'),
+        })}
+      </Typography>
+      {row(t('sales.orderDetail.itemsTotal'), fmt.money(items))}
+      {discount > 0 && row(t('sales.orderDetail.discount'), fmt.money(-discount))}
+      {tax > 0 && !o.pricesIncludeTax && row(o.taxLabel || t('sales.orderDetail.tax'), fmt.money(tax))}
+      {row(t('sales.orderDetail.total'), fmt.money(total), true)}
+      {tax > 0 && o.pricesIncludeTax &&
+        row(t('sales.orderDetail.includedTax', { label: o.taxLabel || t('sales.orderDetail.tax') }), fmt.money(tax))}
+      {(detail.payments ?? []).filter((p) => p.returnId == null).map((p) => (
+        <Stack key={p.id} direction="row" justifyContent="space-between">
+          <Typography variant="body2" color="text.secondary">
+            {t(`counter.tenders.${p.tender}`)}
+            {p.reference ? ` · ${p.reference}` : ''}
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {fmt.money(p.amount)}
+            {p.tendered != null && p.tendered > p.amount
+              ? ` ${t('sales.orderDetail.tenderedChange', { tendered: fmt.money(p.tendered), change: fmt.money(p.tendered - p.amount) })}`
+              : ''}
+          </Typography>
+        </Stack>
+      ))}
+    </Stack>
+  );
+}
+
 export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null; onClose: () => void }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
   const { sites, multiSite } = useSite();
+  const { isPersonal } = useEdition();
+  const { can } = usePermissions();
   const open = orderId != null;
   const detail = useQuery({
     queryKey: ['order', orderId],
@@ -257,7 +377,10 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
   });
 
   const status = detail.data?.order.status;
-  const editable = status === 'Created' || status === 'Packed';
+  // A counter sale is finished when it shows up here (open carts live on the Counter page): it has no
+  // shipping header to edit, but shows its discounts, tax and payments.
+  const isCounter = detail.data?.order.channel === 'Counter';
+  const editable = !isCounter && (status === 'Created' || status === 'Packed');
 
   const set = (k: keyof HeaderForm) => (e: { target: { value: string } }) =>
     setForm((f) => (f ? { ...f, [k]: e.target.value } : f));
@@ -281,13 +404,16 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
               {detail.data.order.customerName ?? t('sales.orders.customerFallback', { id: detail.data.order.customerId })}
             </Typography>
 
-            {!editable && (
+            {!editable && !isCounter && (
               <Alert severity="info">
                 {t('sales.orderDetail.locked', { status: status?.toLowerCase() })}
               </Alert>
             )}
 
+            {isCounter && <CounterSaleSummary detail={detail.data} />}
+
             {/* Header */}
+            {!isCounter && (<>
             <Stack direction="row" spacing={2}>
               <SelectField size="small" label={t('common.labels.channel')} value={form.channel} onChange={set('channel')} disabled={!editable} sx={{ minWidth: 130 }}>
                 {CHANNELS.map((c) => (
@@ -347,6 +473,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
               </Button>
             )}
             {save.error && <Alert severity="error">{(save.error as Error).message}</Alert>}
+            </>)}
 
             <Divider />
 
@@ -376,13 +503,37 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                         {l.set ? ` · ${l.set}` : ''}
                         {l.condition ? ` · ${l.condition}` : ''}
                       </TableCell>
-                      <TableCell align="right">{l.quantity}</TableCell>
-                      <TableCell align="right">{fmt.money(l.unitSalePrice)}</TableCell>
+                      <TableCell align="right">
+                        {l.quantity}
+                        {!!l.returned && (
+                          <Typography variant="caption" color="warning.main" component="div">
+                            {t('sales.orderDetail.returns.lineReturned', { n: fmt.number(l.returned) })}
+                          </Typography>
+                        )}
+                      </TableCell>
+                      <TableCell align="right">
+                        {fmt.money(l.unitSalePrice)}
+                        {!!l.discount && (
+                          <Typography variant="caption" color="text.secondary" component="div">
+                            {t('sales.orderDetail.lineDiscount', { amount: fmt.money(l.discount) })}
+                          </Typography>
+                        )}
+                      </TableCell>
                       {editable && (
                         <TableCell align="right">
-                          <IconButton size="small" onClick={() => removeLine.mutate(l.id)}>
-                            <DeleteIcon fontSize="small" />
-                          </IconButton>
+                          {l.stockOut ? (
+                            <Tooltip title={t('sales.orderDetail.lineStockOut')}>
+                              <span>
+                                <IconButton size="small" disabled>
+                                  <DeleteIcon fontSize="small" />
+                                </IconButton>
+                              </span>
+                            </Tooltip>
+                          ) : (
+                            <IconButton size="small" onClick={() => removeLine.mutate(l.id)}>
+                              <DeleteIcon fontSize="small" />
+                            </IconButton>
+                          )}
                         </TableCell>
                       )}
                     </TableRow>
@@ -390,7 +541,32 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
                 </TableBody>
               </Table>
             )}
+            {removeLine.error && <Alert severity="error">{(removeLine.error as Error).message}</Alert>}
             {editable && <AddLineSearch orderId={orderId!} siteId={detail.data.order.siteId} onAdded={invalidate} />}
+
+            {/* Manual orders record how they were paid (store credit and gift cards spend from their balance). */}
+            {!isPersonal && detail.data.order.channel === 'Manual' && status !== 'Cancelled' && (
+              <>
+                <Divider />
+                <OrderPaymentsSection
+                  orderId={orderId!}
+                  detail={detail.data}
+                  editable={status === 'Created' || status === 'Packed'}
+                  canEdit={can('sales.orders.edit')}
+                  onChanged={invalidate}
+                />
+              </>
+            )}
+
+            {/* Shipped / completed orders take returns (OmniCard Server). */}
+            {!isPersonal && (status === 'Shipped' || status === 'Completed') && (
+              <>
+                <OrderReturnsSection orderId={orderId!} detail={detail.data} />
+                {(can('sales.orders.edit') || (isCounter && can('sales.counter.refund'))) && (
+                  <ReturnButton key={orderId} orderId={orderId!} isCounter={isCounter} />
+                )}
+              </>
+            )}
 
             <Divider />
             <Stack direction="row" justifyContent="space-between" alignItems="center">
