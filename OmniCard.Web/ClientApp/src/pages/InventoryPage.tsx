@@ -54,6 +54,7 @@ import type { TFunction } from 'i18next';
 
 import { SelectField } from '../components/SelectField';
 import { PriceHistoryChart } from '../components/prices/PriceHistoryChart';
+import { ReorderPointsSection } from '../components/purchasing/ReorderPointsSection';
 // Sealed categories (Single is managed in the Collection). Server identifiers — not translated.
 const CATEGORIES = ['Case', 'Box', 'Pack', 'Deck', 'Bundle', 'Other'];
 
@@ -119,7 +120,7 @@ interface DuplicateProduct {
   duplicateGame: string;
 }
 
-function ProductDialog({
+export function ProductDialog({
   open,
   initial,
   defaultGame,
@@ -540,7 +541,7 @@ function ProductDrawer({
   const qc = useQueryClient();
   const { game } = useGame();
   const { siteId, multiSite } = useSite();
-  const { can } = usePermissions();
+  const { can, canAny } = usePermissions();
   const lots = useQuery({
     queryKey: ['inventory-lots', product.id, siteId ?? null],
     queryFn: () => api.inventoryLots(product.id, siteId),
@@ -630,6 +631,12 @@ function ProductDrawer({
             <Typography variant="subtitle2">{t('collection.prices.title')}</Typography>
             <PriceHistoryChart target={{ productId: product.id }} height={180} />
           </Box>
+        )}
+        {product.category !== 'Single' && canAny('purchasing.view', 'purchasing.manage') && (
+          <>
+            <Divider sx={{ my: 2 }} />
+            <ReorderPointsSection productId={product.id} />
+          </>
         )}
 
         <Divider sx={{ my: 2 }} />

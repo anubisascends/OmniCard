@@ -625,7 +625,7 @@ export interface DashboardDto {
 
 // --- Dashboard widgets (mirror OmniCard.Api.Contracts DashboardLayoutDto & co.) ---
 
-export type DashboardWidgetType = 'metric' | 'breakdown' | 'search' | 'sql' | 'note' | 'movers';
+export type DashboardWidgetType = 'metric' | 'breakdown' | 'search' | 'sql' | 'note' | 'movers' | 'lowStock';
 export type DashboardDisplay = 'stat' | 'table' | 'chart';
 export type DashboardChart = 'bar' | 'horizontalBar' | 'line' | 'area' | 'pie';
 export type DashboardFormat = 'number' | 'money' | 'percent' | 'text' | 'date';
@@ -694,6 +694,7 @@ export interface DashboardStateDto {
   canEditDefault: boolean;
   canWriteSql: boolean;
   canSearchCollection: boolean;
+  canSeeLowStock: boolean;
   sqlDatabases: DashboardSqlDatabaseDto[];
 }
 
@@ -3435,4 +3436,180 @@ export interface RegisterShiftReportDto {
   paidIn: number;
   paidOut: number;
   expectedCash: number | null;
+}
+
+// ── Purchasing (suppliers, purchase orders, receiving, reorder points) ────────────────────────────────
+
+export type PurchaseOrderStatus = 'Draft' | 'Ordered' | 'PartlyReceived' | 'Received' | 'Cancelled';
+
+export interface SupplierDto {
+  id: number;
+  name: string;
+  contactName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  accountNumber?: string | null;
+  notes?: string | null;
+  /** Draft, ordered and partly received orders from this supplier. */
+  openOrders: number;
+}
+
+export interface SupplierRequest {
+  name: string;
+  contactName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  accountNumber?: string | null;
+  notes?: string | null;
+}
+
+/** A purchase order in the list. `total` = subtotal + shipping + fees. Dates are ISO-8601 UTC. */
+export interface PurchaseOrderSummaryDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  supplierId: number;
+  supplierName: string;
+  status: PurchaseOrderStatus;
+  reference?: string | null;
+  createdAt: string;
+  orderedAt?: string | null;
+  expectedAt?: string | null;
+  receivedAt?: string | null;
+  lines: number;
+  quantityOrdered: number;
+  quantityReceived: number;
+  subtotal: number;
+  total: number;
+}
+
+export interface PurchaseOrderLineDto {
+  id: number;
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  upc?: string | null;
+  game?: string | null;
+  category?: string | null;
+  imageUri?: string | null;
+  quantityOrdered: number;
+  quantityReceived: number;
+  unitCost: number;
+  /** Unit cost with the order's shipping and fees shared in by value: what received copies cost. */
+  landedUnitCost: number;
+  /** False when the product was deleted after it was ordered. */
+  productExists: boolean;
+}
+
+export interface PurchaseReceiptDto {
+  id: number;
+  lineId: number;
+  name: string;
+  quantity: number;
+  landedUnitCost: number;
+  lotId?: number | null;
+  locationId?: number | null;
+  locationName?: string | null;
+  receivedAt: string;
+  receivedByName: string;
+}
+
+export interface PurchaseOrderDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  supplierId: number;
+  supplierName: string;
+  status: PurchaseOrderStatus;
+  reference?: string | null;
+  createdAt: string;
+  createdByName: string;
+  orderedAt?: string | null;
+  expectedAt?: string | null;
+  receivedAt?: string | null;
+  receivingLocationId?: number | null;
+  receivingLocationName?: string | null;
+  shipping: number;
+  fees: number;
+  notes?: string | null;
+  subtotal: number;
+  total: number;
+  lines: PurchaseOrderLineDto[];
+  receipts: PurchaseReceiptDto[];
+  /** The user may change this order (it's at a site they can write to). */
+  canWrite: boolean;
+}
+
+export interface PurchaseOrderFields {
+  supplierId: number;
+  receivingLocationId?: number | null;
+  reference?: string | null;
+  /** ISO-8601 date. */
+  expectedAt?: string | null;
+  shipping: number;
+  fees: number;
+  notes?: string | null;
+}
+
+export interface PurchaseReceiveRequest {
+  lineId?: number | null;
+  upc?: string | null;
+  quantity: number;
+  locationId?: number | null;
+  allowOver: boolean;
+}
+
+export interface PurchaseReceiveResultDto {
+  order: PurchaseOrderDto;
+  receipt: PurchaseReceiptDto;
+}
+
+export interface ReorderPointDto {
+  siteId: number;
+  siteName: string;
+  /** Null = no reorder point at this site. */
+  reorderAt?: number | null;
+  orderUpTo?: number | null;
+  supplierId?: number | null;
+  supplierName?: string | null;
+  onHand: number;
+  onOrder: number;
+}
+
+export interface LowStockRowDto {
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  category: string;
+  imageUri?: string | null;
+  siteId: number;
+  siteName: string;
+  onHand: number;
+  onOrder: number;
+  reorderAt: number;
+  orderUpTo: number;
+  /** Order up to − on hand − on order (never below 0). */
+  suggested: number;
+  supplierId?: number | null;
+  supplierName?: string | null;
+  lastUnitCost?: number | null;
+}
+
+export interface PurchasableProductDto {
+  id: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  category: string;
+  upc?: string | null;
+  imageUri?: string | null;
+  lastUnitCost?: number | null;
+}
+
+export interface ReorderResultDto {
+  orderIds: number[];
+  lines: number;
+  /** Products left out for having no supplier. */
+  noSupplier: string[];
 }

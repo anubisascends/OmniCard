@@ -137,6 +137,8 @@ public sealed class CollectionResetService(
         db.SavedViewDefaults.Where(d => (d.ContainerId != null && doomedContainers.Contains(d.ContainerId.Value))
                                         || doomedViews.Any(v => v.Id == d.SavedViewId)).ExecuteDelete();
         doomedViews.ExecuteDelete();
+        db.PurchaseOrders.Where(p => p.ReceivingLocationId != null && doomedContainers.Contains(p.ReceivingLocationId.Value))
+            .ExecuteUpdate(s => s.SetProperty(p => p.ReceivingLocationId, (int?)null));
         var locations = db.StorageContainers.Where(c => doomedContainers.Contains(c.Id)).ExecuteDelete();
         db.StorageContainers.Where(c => c.CoverCardId != null && !db.Lots.Any(l => l.Id == c.CoverCardId))
             .ExecuteUpdate(s => s.SetProperty(c => c.CoverCardId, (int?)null));
@@ -203,6 +205,8 @@ public sealed class CollectionResetService(
             .Select(c => c.Id).ToList();
 
         var keptSiteIds = keptContainers.Select(c => c.SiteId).ToHashSet();
+        // Purchase orders are business records, like sales: their sites stay.
+        keptSiteIds.UnionWith(db.PurchaseOrders.AsNoTracking().Select(p => p.SiteId).Distinct().ToList());
         var doomedSiteIds = db.Sites.AsNoTracking()
             .Where(s => !s.IsDefault && s.Id != Site.DefaultSiteId)
             .Select(s => s.Id).ToList()

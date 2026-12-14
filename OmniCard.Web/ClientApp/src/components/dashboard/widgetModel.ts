@@ -95,6 +95,10 @@ export function defaultTitle(w: DashboardWidgetDto, t: TFunction, games: GameDto
       const dir = w.direction === 'up' ? 'Up' : w.direction === 'down' ? 'Down' : '';
       return t(`dashboard.titles.movers${dir}${game ? '' : 'All'}`, { game, days: w.days ?? 7 });
     }
+    case 'lowStock': {
+      const game = games.find((g) => g.id === w.game)?.displayName;
+      return t(`dashboard.titles.lowStock${game ? '' : 'All'}`, { game });
+    }
     case 'sql':
       return t('dashboard.titles.sql');
     case 'note':
@@ -179,7 +183,8 @@ export function displaysFor(w: DashboardWidgetDto): readonly DashboardWidgetDto[
   if (w.type === 'note') return [];
   if (w.type === 'metric') return ['stat'];
   if (w.type === 'search' && w.output === 'summary') return ['stat', 'table'];
-  if (w.type === 'search' || w.type === 'breakdown' || w.type === 'movers') return ['table', 'chart'];
+  if (w.type === 'search' || w.type === 'breakdown' || w.type === 'movers' || w.type === 'lowStock')
+    return ['table', 'chart'];
   return DISPLAYS;
 }
 
@@ -204,7 +209,7 @@ export interface WidgetPreset {
   key: string;
   section: PresetSection;
   /** Which permission the preset needs beyond viewing the Dashboard. */
-  needs?: 'sql' | 'search';
+  needs?: 'sql' | 'search' | 'lowStock';
   widget: Omit<DashboardWidgetDto, 'id' | 'x' | 'y'>;
 }
 
@@ -272,6 +277,12 @@ export const PRESETS: WidgetPreset[] = [
     section: 'search',
     needs: 'search',
     widget: { type: 'movers', days: 7, minPercent: 10, direction: 'both', limit: 10, display: 'table', w: 30, h: 12 },
+  },
+  {
+    key: 'lowStock',
+    section: 'other',
+    needs: 'lowStock',
+    widget: { type: 'lowStock', limit: 10, display: 'table', w: 30, h: 12 },
   },
   { key: 'note', section: 'other', widget: { type: 'note', text: '## ', w: 30, h: 4 } },
 ];

@@ -62,7 +62,8 @@
       "search": "Card search",
       "sql": "SQL query",
       "note": "Note",
-      "movers": "Price movers"
+      "movers": "Price movers",
+      "lowStock": "Low stock"
     },
     "metrics": {
       "holdings": "Holdings",
@@ -154,7 +155,13 @@
         "now": "Now",
         "change": "Change",
         "copies": "Copies",
-        "listedAt": "Listed at"
+        "listedAt": "Listed at",
+        "site": "Site",
+        "onHand": "On hand",
+        "onOrder": "On order",
+        "reorderAt": "Reorder at",
+        "suggested": "Suggested",
+        "supplier": "Supplier"
       }
     },
     "titles": {
@@ -171,7 +178,9 @@
       "moversUp": "{{game}} prices going up ({{days}} days)",
       "moversUpAll": "Prices going up ({{days}} days)",
       "moversDown": "{{game}} prices going down ({{days}} days)",
-      "moversDownAll": "Prices going down ({{days}} days)"
+      "moversDownAll": "Prices going down ({{days}} days)",
+      "lowStock": "Low {{game}} stock",
+      "lowStockAll": "Low stock"
     },
     "directions": {
       "both": "Up or down",
@@ -198,6 +207,7 @@
         "sqlOrders": { "name": "Orders per month", "description": "An example SQL widget: a line chart of orders by month." },
         "sqlAdded": { "name": "Cards added per month", "description": "An example SQL widget: a column chart of cards added by month." },
         "movers": { "name": "Price movers", "description": "Cards and sealed products you hold whose market price moved most lately." },
+        "lowStock": { "name": "Low stock", "description": "Sealed products at or below their reorder level, with how many to order." },
         "note": { "name": "Note", "description": "Text for headings, reminders or links (Markdown)." }
       }
     },
@@ -222,6 +232,7 @@
       "days": "Over the last (days)",
       "minPercent": "Smallest move (%)",
       "moversHint": "Compares the market price from before the window with the latest one, for what you hold. Prices are recorded after each catalog price update.",
+      "lowStockHint": "Sealed products whose stock at a site is at or below the reorder level set on the product. Suggested = order up to level minus on hand and on order.",
       "database": "Database",
       "sql": "SQL",
       "sqlHint": "One read-only SELECT. Up to {{rows}} rows are returned; queries stop after {{seconds}} seconds.",

@@ -1013,6 +1013,21 @@ per site: **Open register to sell** (`counter-settings.json`) refuses counter pa
 while the register is closed. Shifts are listed on Reports ▸ Register shifts. API: `/api/counter/shifts`
 (`current`, `open`, `{id}/cash`, `{id}/close`, `{id}`).
 
+## Purchasing (suppliers, purchase orders, receiving)
+
+**Purchasing** (`/purchasing`, both editions; permissions `purchasing.view`, `purchasing.manage`,
+`purchasing.receive`) orders sealed product from distributors. Suppliers are shared; a purchase order
+belongs to a site (top-bar site picker, site grants apply) and goes Draft → Ordered → Partly received →
+Received (or Cancelled / closed short). Receiving (by line, or by scanning a UPC; leading zeros ignored)
+puts the copies into the order's receiving location or another place at its site as a lot costed at
+**landed cost** — unit cost plus shipping and fees shared by ordered value — with an Acquire movement and
+tag rules. More than ordered needs a confirmation. **Reorder levels** (per sealed product and site:
+reorder at, order up to, optional supplier) feed **Low stock** (suggested = order up to − on hand − on
+order) and **Reorder**, which fills one draft per site + supplier at the last price paid. A **Low stock**
+dashboard widget shows the same list. API: `/api/purchasing/suppliers`, `orders` (+ `{id}/lines`,
+`ordered`, `cancel`, `close`, `receive`), `products`, `products/{id}/reorder/{siteId}`, `low-stock`,
+`reorder`.
+
 ## Dashboard widgets
 
 The Dashboard is a grid of widgets each user can arrange: **Customize** → add, drag, resize, edit,
@@ -1028,6 +1043,7 @@ follow the site picked there (`POST /api/dashboard/data?siteId=`); SQL widgets d
 | **Breakdown** | Holdings by game or category, or sales by game. |
 | **Card search** | Owned singles (not traded away) matching a Scryfall-style search in one game or all, as totals, top cards, or totals grouped by set / rarity / condition / language / foil / game / location / listing status. Needs `collection.view`; only the user's readable sites. |
 | **SQL query** | One read-only `SELECT` over the main store or one game's catalog. |
+| **Low stock** | Sealed products at or below their reorder level (Purchasing). Needs `purchasing.view` or `purchasing.manage`; follows the top-bar site. |
 | **Note** | Markdown text (the Help center's subset). |
 
 Every data widget can be drawn as a number, a table or a chart (columns, bars, line, area, pie; MUI X
@@ -1418,7 +1434,7 @@ different currency.
   `common` (shared actions/labels/conditions/channels/statuses), `nav`, `auth`, `account`, `dashboard`,
   `collection`, `locations`, `binder`, `sets`, `scan`, `sales`, `inventory`, `importing`, `lists`,
   `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`, `intake`, `buylist`,
-  `counter`, `reports`. Each file is keyed by its namespace object
+  `counter`, `reports`, `purchasing`. Each file is keyed by its namespace object
   and spread into the bundle in `index.ts`.
 - **In-app help:** the **Help** item pinned to the bottom of the sidebar opens `/help`. Topics are
   Markdown files, one per topic per culture, in `ClientApp/src/help/<culture>/<topic-id>.md`; each topic

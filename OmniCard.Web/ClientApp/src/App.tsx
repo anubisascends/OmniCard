@@ -32,6 +32,9 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 // Ship carries the barcode decoder, so it's split out too.
 const ShipPage = lazy(() => import('./pages/ShipPage').then((m) => ({ default: m.ShipPage })));
+const PURCHASING_PERMS = ['purchasing.view', 'purchasing.manage', 'purchasing.receive'];
+const PurchasingPage = lazy(() => import('./pages/PurchasingPage').then((m) => ({ default: m.PurchasingPage })));
+const PurchaseOrderPage = lazy(() => import('./pages/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 
 export function App() {
@@ -53,6 +56,8 @@ export function App() {
         <Route path="/binder/:id" element={<RequirePermission anyOf={['binder.view', 'binder.edit']}><BinderPage /></RequirePermission>} />
         <Route path="/sets" element={<RequirePermission anyOf={['sets.view']}><SetsPage /></RequirePermission>} />
         <Route path="/inventory" element={<RequirePermission anyOf={['inventory.view']}><InventoryPage /></RequirePermission>} />
+        <Route path="/purchasing" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
+        <Route path="/purchasing/orders/:id" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchaseOrderPage /></Suspense></RequirePermission>} />
         <Route path="/import" element={<RequirePermission anyOf={['import.run']}><ImportPage /></RequirePermission>} />
         <Route path="/lists" element={<RequirePermission anyOf={['lists.view']}><ListsPage /></RequirePermission>} />
         <Route path="/buy-list" element={<BuyListPage />} />

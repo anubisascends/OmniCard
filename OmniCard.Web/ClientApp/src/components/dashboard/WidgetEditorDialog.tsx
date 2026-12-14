@@ -237,6 +237,8 @@ function SourceFields({
       return <SearchFields draft={draft} set={set} games={games} />;
     case 'movers':
       return <MoverFields draft={draft} set={set} games={games} />;
+    case 'lowStock':
+      return <LowStockFields draft={draft} set={set} games={games} />;
     case 'sql':
       return <SqlFields draft={draft} set={set} state={state} locked={sqlLocked} onRun={onRunSql} />;
     case 'note':
@@ -419,6 +421,43 @@ function MoverFields({ draft, set, games }: { draft: DashboardWidgetDto; set: Se
       </Stack>
       <Typography variant="caption" color="text.secondary">
         {t('dashboard.editor.moversHint')}
+      </Typography>
+    </>
+  );
+}
+
+function LowStockFields({ draft, set, games }: { draft: DashboardWidgetDto; set: Setter; games: GameDto[] }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <Stack direction="row" spacing={2}>
+        <SelectField
+          label={t('dashboard.editor.game')}
+          value={draft.game ?? ''}
+          onChange={(e) => set({ game: e.target.value || null })}
+          size="small"
+          sx={{ flex: 1 }}
+          slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
+        >
+          <MenuItem value="">{t('dashboard.editor.allGames')}</MenuItem>
+          {games.map((g) => (
+            <MenuItem key={g.id} value={g.id}>
+              {g.displayName}
+            </MenuItem>
+          ))}
+        </SelectField>
+        <TextField
+          type="number"
+          label={t('dashboard.editor.limit')}
+          value={draft.limit ?? 10}
+          onChange={(e) => set({ limit: Math.max(1, Math.min(100, Number(e.target.value) || 1)) })}
+          size="small"
+          sx={{ width: 110 }}
+          slotProps={{ htmlInput: { min: 1, max: 100 } }}
+        />
+      </Stack>
+      <Typography variant="caption" color="text.secondary">
+        {t('dashboard.editor.lowStockHint')}
       </Typography>
     </>
   );

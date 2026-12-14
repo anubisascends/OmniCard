@@ -204,6 +204,17 @@ import type {
   WorkflowLaneDto,
   KioskCreateOrderResultDto,
   KioskDeviceDto,
+  LowStockRowDto,
+  PurchasableProductDto,
+  PurchaseOrderDto,
+  PurchaseOrderFields,
+  PurchaseOrderSummaryDto,
+  PurchaseReceiveRequest,
+  PurchaseReceiveResultDto,
+  ReorderPointDto,
+  ReorderResultDto,
+  SupplierDto,
+  SupplierRequest,
   KioskQueueCountDto,
   KioskQueueEntryDto,
   KioskSettingsDto,
@@ -1777,4 +1788,48 @@ export const api = {
     request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   kioskDeviceRevoke: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}/revoke`, { method: 'POST' }),
   kioskDeviceDelete: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'DELETE' }),
+
+  // Purchasing: suppliers, purchase orders, receiving, reorder points, low stock
+  purchasingSuppliers: () => request<SupplierDto[]>('/api/purchasing/suppliers'),
+  purchasingSupplierSave: (id: number | null, body: SupplierRequest) =>
+    request<SupplierDto>(id == null ? '/api/purchasing/suppliers' : `/api/purchasing/suppliers/${id}`, {
+      method: id == null ? 'POST' : 'PUT',
+      body: JSON.stringify(body),
+    }),
+  purchasingSupplierDelete: (id: number) => request<void>(`/api/purchasing/suppliers/${id}`, { method: 'DELETE' }),
+  purchaseOrders: (siteId?: number, status?: string, supplierId?: number) =>
+    request<PurchaseOrderSummaryDto[]>(`/api/purchasing/orders${qs({ siteId, status, supplierId })}`),
+  purchaseOrder: (id: number) => request<PurchaseOrderDto>(`/api/purchasing/orders/${id}`),
+  purchaseOrderCreate: (siteId: number | undefined, body: PurchaseOrderFields) =>
+    request<PurchaseOrderDto>('/api/purchasing/orders', { method: 'POST', body: JSON.stringify({ siteId, ...body }) }),
+  purchaseOrderUpdate: (id: number, body: PurchaseOrderFields) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  purchaseOrderDelete: (id: number) => request<void>(`/api/purchasing/orders/${id}`, { method: 'DELETE' }),
+  purchaseOrderAddLine: (id: number, productId: number, quantity: number, unitCost: number) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/lines`, {
+      method: 'POST',
+      body: JSON.stringify({ productId, quantity, unitCost }),
+    }),
+  purchaseOrderUpdateLine: (id: number, lineId: number, quantity: number, unitCost: number) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/lines/${lineId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ quantity, unitCost }),
+    }),
+  purchaseOrderRemoveLine: (id: number, lineId: number) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/lines/${lineId}`, { method: 'DELETE' }),
+  purchaseOrderAction: (id: number, action: 'ordered' | 'cancel' | 'close') =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/${action}`, { method: 'POST' }),
+  purchaseOrderReceive: (id: number, body: PurchaseReceiveRequest) =>
+    request<PurchaseReceiveResultDto>(`/api/purchasing/orders/${id}/receive`, { method: 'POST', body: JSON.stringify(body) }),
+  purchasableProducts: (q: string, game?: string) =>
+    request<PurchasableProductDto[]>(`/api/purchasing/products${qs({ q, game })}`),
+  reorderPoints: (productId: number) => request<ReorderPointDto[]>(`/api/purchasing/products/${productId}/reorder`),
+  reorderPointSet: (productId: number, siteId: number, body: { reorderAt: number; orderUpTo: number; supplierId: number | null } | null) =>
+    request<ReorderPointDto[]>(`/api/purchasing/products/${productId}/reorder/${siteId}`, {
+      method: body ? 'PUT' : 'DELETE',
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+  lowStock: (siteId?: number, game?: string) => request<LowStockRowDto[]>(`/api/purchasing/low-stock${qs({ siteId, game })}`),
+  reorder: (siteId: number | undefined, picks: { productId: number; siteId: number }[] | null) =>
+    request<ReorderResultDto>('/api/purchasing/reorder', { method: 'POST', body: JSON.stringify({ siteId, picks }) }),
 };

@@ -495,6 +495,32 @@ Shifts:
 
 #### 2e. Receiving sealed stock
 
+**Design decisions (2026-12-14, made by me; the user can overturn them).** Built in two parts: purchasing first, then pre-orders.
+
+Part 1 (purchasing):
+- **Suppliers are shared by every site.** A purchase order belongs to one site (site grants apply: unreadable → 404, read-only → 403).
+- **Lines snapshot** name, set code and UPC. `ProductId` has no FK, so deleting a product leaves the line readable, and such a line can't be received.
+- **Only sealed products** go on orders and take reorder points. Singles come in through intake and scanning.
+- **Landed cost** = unit cost × (1 + (shipping + fees) / subtotal by ordered value), so every copy pays the same percentage whenever it arrives. With a zero subtotal, extras are shared per copy. Rounded to cents (lot cost is decimal(18,2)). Changing shipping or fees after copies arrived only affects later receipts.
+- **Receiving:** by line or by UPC (leading zeros ignored; the product's barcode or the one it had when ordered).
+  - Copies go into the order's receiving location or a chosen place at its site. The section comes from `LanePlacer`, and the game rule holds.
+  - Each receipt writes an Acquire movement at landed cost and runs tag rules on new lots.
+  - More copies of a line into the same place top up the lot its last receipt made, while that lot is still there at the same cost.
+  - Over-receipt answers 409 `overReceipt`; the user confirms and it's sent again with `AllowOver`.
+  - Receiving on a Draft marks it ordered.
+- **Status** follows receipts: Partly received, then Received. **Close** finishes a partly received order (the rest stops counting as on order). **Cancel** and **Delete** need nothing received. Delete is for Draft or Cancelled. Once Received, only notes change. The supplier changes only in Draft.
+- **Stock figures:**
+  - On hand = lots not missing or traded, at their location's site (no location = default site).
+  - On order = draft, ordered and partly received lines' ordered − received.
+  - Low when on hand ≤ reorder at. Suggested = order up to − on hand − on order (never below 0).
+- **Reorder** goes per (site, supplier): the reorder point's supplier, else the last purchase's. It adds to an open draft for that pair or makes one that delivers where that supplier's last order at the site went, at the last unit cost paid. Products with no supplier are named and left out. The SPA sends picks as (product, site) pairs.
+- **Permissions:** `purchasing.view` (orders, low stock, suppliers), `purchasing.manage` (suppliers, orders, reorder points, Reorder), `purchasing.receive` (receive, close). All in both editions.
+- **Housekeeping:**
+  - Site delete moves orders and reorder points; a reorder-point clash keeps the target's.
+  - Location merge repoints receiving locations and receipt locations.
+  - Collection reset keeps sites that have orders and clears doomed receiving locations.
+  - A deleted receiving location reads as unset.
+
 - `Supplier` (name, contact, account no., notes), `PurchaseOrder` (site, supplier, status Draft / Ordered /
   Partly received / Received / Cancelled, expected date, shipping, fees, notes), `PurchaseOrderLine`
   (product, qty ordered, qty received, unit cost). **Receive** screen: scan a UPC (or pick) → increments the
@@ -504,6 +530,14 @@ Shifts:
 - **Pre-orders:** a pre-order `Order` (customer, product, qty, deposit = `OrderPayment`), allocated from the
   PO receipt in booking order (reserving copies like an open order), picked up through the counter (the
   deposit counts as paid). Help: `inventory.md` ▸ Purchase orders.
+
+**Status (2026-12-14): 2e part 1 (purchasing) built, uncommitted.**
+- **Model and server:** `Supplier`/`PurchaseOrder`/`PurchaseOrderLine`/`PurchaseReceipt`/`ReorderPoint`, migration `AddPurchasing` (both providers); `PurchasingMath`, `PurchasingService`, and `PurchasingController` (`/api/purchasing`).
+- **SPA:** `/purchasing` (Purchase orders, Low stock, Suppliers) and `/purchasing/orders/:id` (header, lines, receive by line or barcode/camera, deliveries). Reorder levels sit in the Inventory product drawer, and there is a `lowStock` dashboard widget.
+- **Help:** new topic `purchasing`.
+- **Tests:** `PurchasingServiceTests` (16), plus merge, dashboard and sanitize tests.
+
+Part 2 (pre-orders) is next.
 
 #### 2f. Staff controls
 

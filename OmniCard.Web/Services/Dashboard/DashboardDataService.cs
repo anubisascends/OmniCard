@@ -37,7 +37,8 @@ public sealed class DashboardDataService(
     IEnumerable<ICardGameService> gameServices,
     DashboardSqlRunner sql,
     TimeProvider time,
-    PriceHistoryService? priceHistory = null)
+    PriceHistoryService? priceHistory = null,
+    Purchasing.PurchasingService? purchasing = null)
 {
     public static readonly TimeSpan AnalyticsTtl = TimeSpan.FromSeconds(30);
 
@@ -54,6 +55,7 @@ public sealed class DashboardDataService(
             "search" => Search(widget, siteIds),
             "sql" => await sql.RunAsync(widget.Database, widget.Sql, ct),
             "movers" => Movers(widget, siteIds),
+            "lowStock" => LowStock(widget, siteIds),
             _ => throw new DashboardException(DashboardErrorKind.BadRequest, "This widget has no data."),
         };
 
@@ -83,6 +85,27 @@ public sealed class DashboardDataService(
             {
                 m.Name, m.SetCode ?? m.SetName, m.Key.Foil, m.OldPrice, m.NewPrice, m.ChangePercent / 100m,
                 m.Copies, m.ListedPrice,
+            }).ToList(),
+        };
+    }
+
+    // --- low stock ----------------------------------------------------------------------------------
+
+    /// <summary>Sealed products at or below their reorder level (<see cref="Purchasing.PurchasingService.LowStock"/>).</summary>
+    private DashboardDataDto LowStock(DashboardWidgetDto widget, IReadOnlyCollection<int>? siteIds)
+    {
+        if (purchasing is null) throw new DashboardException(DashboardErrorKind.BadRequest, "Purchasing isn't available.");
+        var rows = purchasing.LowStock(siteIds, widget.Game).Take(widget.Limit ?? 10).ToList();
+        return new DashboardDataDto
+        {
+            Columns =
+            [
+                new("name", "text"), new("set", "text"), new("site", "text"), new("onHand", "number"), new("onOrder", "number"),
+                new("reorderAt", "number"), new("suggested", "number"), new("supplier", "text"),
+            ],
+            Rows = rows.Select(r => new List<object?>
+            {
+                r.Name, r.SetCode, r.SiteName, r.OnHand, r.OnOrder, r.ReorderAt, r.Suggested, r.SupplierName,
             }).ToList(),
         };
     }

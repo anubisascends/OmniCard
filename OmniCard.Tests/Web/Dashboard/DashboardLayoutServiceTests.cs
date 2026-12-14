@@ -140,6 +140,18 @@ public class DashboardLayoutServiceTests : IDisposable
     }
 
     [Fact]
+    public void Sanitize_LowStock_KeepsGameAndRows()
+    {
+        var clean = DashboardLayoutService.Sanitize(Layout(
+            new DashboardWidgetDto { Id = "l", Type = "lowStock", Game = "mtg", Limit = 9000, Query = "x", Days = 3 }));
+
+        var low = Assert.Single(clean.Widgets);
+        Assert.Equal(("Mtg", DashboardLayoutService.MaxLimit, "table"), (low.Game, low.Limit, low.Display));
+        Assert.Null(low.Query);
+        Assert.Null(low.Days);
+    }
+
+    [Fact]
     public void WithoutSqlPermission_OnlyTheDefaultsSqlCanBeKept()
     {
         const string adminSql = "SELECT COUNT(*) AS Cards FROM Lots";

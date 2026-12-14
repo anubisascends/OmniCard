@@ -35,6 +35,7 @@ import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 import ShoppingCartCheckoutIcon from '@mui/icons-material/ShoppingCartCheckout';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import AssessmentIcon from '@mui/icons-material/Assessment';
+import LocalMallIcon from '@mui/icons-material/LocalMall';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
@@ -76,6 +77,7 @@ const NAV: { to: string; labelKey: string; icon: ReactNode; perm?: string[]; bad
   { to: '/locations', labelKey: 'locations', icon: <GridViewIcon />, perm: ['locations.view'] },
   { to: '/sets', labelKey: 'sets', icon: <ChecklistIcon />, perm: ['sets.view'] },
   { to: '/inventory', labelKey: 'inventory', icon: <Inventory2Icon />, perm: ['inventory.view'] },
+  { to: '/purchasing', labelKey: 'purchasing', icon: <LocalMallIcon />, perm: ['purchasing.view', 'purchasing.manage', 'purchasing.receive'] },
   { to: '/lists', labelKey: 'lists', icon: <FormatListBulletedIcon />, perm: ['lists.view'] },
   { to: '/buy-list', labelKey: 'buyList', icon: <TrackChangesIcon /> },
   { to: '/intake', labelKey: 'intake', icon: <RequestQuoteIcon />, perm: ['intake.quote', 'intake.history'] },

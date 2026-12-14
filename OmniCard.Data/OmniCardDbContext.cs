@@ -10,6 +10,7 @@ using OmniCard.Shared.Labels;
 using OmniCard.Shared.Lists;
 using OmniCard.Shared.Matching;
 using OmniCard.Shared.Pricing;
+using OmniCard.Shared.Purchasing;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
@@ -76,6 +77,11 @@ public class OmniCardDbContext : DbContext
     public DbSet<RepriceRun> RepriceRuns => Set<RepriceRun>();
     public DbSet<RegisterShift> RegisterShifts => Set<RegisterShift>();
     public DbSet<CashMovement> CashMovements => Set<CashMovement>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
+    public DbSet<ReorderPoint> ReorderPoints => Set<ReorderPoint>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
@@ -454,6 +460,66 @@ public class OmniCardDbContext : DbContext
         });
 
         // Register shifts (Sales ▸ Counter): one open per site (kept by RegisterShiftService), cash in/out of the drawer.
+        // Purchasing (receiving sealed stock): suppliers, purchase orders and what arrived; reorder points.
+        modelBuilder.Entity<Supplier>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Name).HasMaxLength(Supplier.MaxNameLength).IsRequired();
+            e.Property(x => x.ContactName).HasMaxLength(200);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.Phone).HasMaxLength(50);
+            e.Property(x => x.AccountNumber).HasMaxLength(100);
+            e.Property(x => x.Notes).HasMaxLength(Supplier.MaxNotesLength);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<PurchaseOrder>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reference).HasMaxLength(PurchaseOrder.MaxReferenceLength);
+            e.Property(x => x.Notes).HasMaxLength(PurchaseOrder.MaxNotesLength);
+            e.Property(x => x.CreatedByName).HasMaxLength(256);
+            e.Property(x => x.Shipping).HasPrecision(18, 2);
+            e.Property(x => x.Fees).HasPrecision(18, 2);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.SiteId, x.Status });
+            e.HasIndex(x => x.SupplierId);
+        });
+
+        modelBuilder.Entity<PurchaseOrderLine>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.NameSnapshot).HasMaxLength(500);
+            e.Property(x => x.SetCodeSnapshot).HasMaxLength(50);
+            e.Property(x => x.UpcSnapshot).HasMaxLength(50);
+            e.Property(x => x.UnitCost).HasPrecision(18, 2);
+            e.HasIndex(x => x.ProductId);
+        });
+
+        modelBuilder.Entity<PurchaseReceipt>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.LandedUnitCost).HasPrecision(18, 2);
+            e.Property(x => x.ReceivedByName).HasMaxLength(256);
+            e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.PurchaseOrderLineId);
+        });
+
+        modelBuilder.Entity<ReorderPoint>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ProductId, x.SiteId }).IsUnique();
+            e.HasIndex(x => x.SiteId);
+        });
+
         modelBuilder.Entity<RegisterShift>(e =>
         {
             e.HasKey(r => r.Id);

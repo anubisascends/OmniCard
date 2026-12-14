@@ -69,9 +69,10 @@ To go back to the dashboard everyone else sees, click **Customize**, then **Use 
 | **Cards by set** | Cards matching a search, totaled per group. |
 | **SQL query** | Your own query over the database (see [SQL widgets](#sql-widgets)). **Orders per month** and **Cards added per month** are ready-made examples. |
 | **Price movers** | Cards and sealed products you hold whose market price moved most lately (see [Price movers widgets](#price-movers-widgets)). |
+| **Low stock** | Sealed products at or below their reorder level, with how many to order (see [Low stock widgets](#low-stock-widgets)). |
 | **Note** | Your own text, such as a heading, a reminder or links. |
 
-Card search widgets need permission to view the Collection, and SQL widgets need **Write SQL widgets**. You only see the starting points you can use.
+Card search widgets need permission to view the Collection, low stock needs a Purchasing permission, and SQL widgets need **Write SQL widgets**. You only see the starting points you can use.
 
 ## Edit a widget
 
@@ -110,6 +111,13 @@ Card searches only count cards in sites you can see, and leave out cards you've 
 - **Rows**: how many items to list, biggest moves first.
 
 The table shows **Name**, **Set**, **Foil**, **Was**, **Now**, **Change**, **Copies** and **Listed at**. Like card searches, it needs permission to view the Collection and follows the site picked in the top bar. See [Price history and price movers](help:collection#price-history-and-price-movers) for where the prices come from.
+
+### Low stock widgets
+
+- **Game**: one game, or **All games**.
+- **Rows**: how many products to list, fewest on hand first.
+
+The table shows **Name**, **Set**, **Site**, **On hand**, **On order**, **Reorder at**, **Suggested** and **Supplier** for sealed products at or below their reorder level. It needs a Purchasing permission and follows the site picked in the top bar. See [Purchasing](help:purchasing#low-stock-and-reorder).
 
 ## SQL widgets
 

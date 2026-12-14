@@ -127,6 +127,10 @@ In the product's details panel, each lot shows its **Qty**, **Cost**, **Location
 
 When the order ships, the units leave the lot. A listing stays up for the units that are left.
 
+## Order more from a supplier
+
+To order sealed product from a distributor, receive it at what it really cost, and see what's running low, use [Purchasing](help:purchasing). A product's details panel shows its **Reorder levels** when you have a Purchasing permission.
+
 ## Edit or delete a product
 
 At the top of a product's details panel:

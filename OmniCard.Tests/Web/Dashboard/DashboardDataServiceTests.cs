@@ -47,7 +47,8 @@ public class DashboardDataServiceTests : IDisposable
             [new RealizedLine("Pokemon", 2, 50m, 20m)], TotalFees: 5m));
 
         var sql = new DashboardSqlRunner([new DashboardSqlTarget(DashboardSqlRunner.MainDatabase, "OmniCard", () => _conn)]);
-        _data = new DashboardDataService(_analytics.Object, new Factory(_opts), cards.Object, [], sql, TimeProvider.System);
+        _data = new DashboardDataService(_analytics.Object, new Factory(_opts), cards.Object, [], sql, TimeProvider.System,
+            purchasing: new OmniCard.Web.Services.Purchasing.PurchasingService(new Factory(_opts)));
 
         _shop = AddSite("Shop");
         _homeBinder = AddLocation("Binder", Site.DefaultSiteId);
@@ -180,6 +181,32 @@ public class DashboardDataServiceTests : IDisposable
         var result = await Get(new() { Type = "sql", Sql = "SELECT COUNT(*) AS Lots FROM Lots" });
 
         Assert.Equal(5L, result.Rows.Single()[0]);
+    }
+
+    [Fact]
+    public async Task LowStock_ListsSealedProductsAtTheirReorderLevel_ForTheSite()
+    {
+        int box;
+        using (var db = Db())
+        {
+            var p = new Product { Game = CardGame.Mtg, Category = ProductCategory.Box, Name = "Play Booster Box", SetCode = "BLB" };
+            db.Products.Add(p);
+            db.SaveChanges();
+            box = p.Id;
+            db.Lots.Add(new InventoryLot { ProductId = box, Quantity = 1, UnitCost = 90m, LocationId = _homeBinder });
+            db.ReorderPoints.Add(new OmniCard.Shared.Purchasing.ReorderPoint { ProductId = box, SiteId = Site.DefaultSiteId, ReorderAt = 2, OrderUpTo = 6 });
+            db.ReorderPoints.Add(new OmniCard.Shared.Purchasing.ReorderPoint { ProductId = box, SiteId = _shop, ReorderAt = 0, OrderUpTo = 4 });
+            db.SaveChanges();
+        }
+
+        var all = await _data.GetAsync(new DashboardWidgetDto { Type = "lowStock", Limit = 10 }, null, CancellationToken.None);
+        Assert.Equal(["name", "set", "site", "onHand", "onOrder", "reorderAt", "suggested", "supplier"], all.Columns.Select(c => c.Key));
+        Assert.Equal(2, all.Rows.Count);
+        Assert.Equal(0, all.Rows[0][3]); // fewest on hand first: the shop has none
+
+        var home = await _data.GetAsync(new DashboardWidgetDto { Type = "lowStock", Limit = 10 }, [Site.DefaultSiteId], CancellationToken.None);
+        var row = Assert.Single(home.Rows);
+        Assert.Equal(("Play Booster Box", 1, 5), ((string)row[0]!, (int)row[3]!, (int)row[6]!));
     }
 
     private sealed class Factory(DbContextOptions<OmniCardDbContext> options) : IDbContextFactory<OmniCardDbContext>

@@ -119,6 +119,15 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // Its closed register shifts are kept for the record, under the target site.
         foreach (var shift in db.RegisterShifts.Where(r => r.SiteId == id))
             shift.SiteId = targetId;
+        // Its purchase orders now buy for the target site; a reorder point the target already has for the product wins.
+        foreach (var po in db.PurchaseOrders.Where(p => p.SiteId == id))
+            po.SiteId = targetId;
+        var targetReorder = db.ReorderPoints.Where(r => r.SiteId == targetId).Select(r => r.ProductId).ToHashSet();
+        foreach (var point in db.ReorderPoints.Where(r => r.SiteId == id))
+        {
+            if (targetReorder.Add(point.ProductId)) point.SiteId = targetId;
+            else db.ReorderPoints.Remove(point);
+        }
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();

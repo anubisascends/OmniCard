@@ -458,6 +458,7 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingRuleService>(
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.RepriceService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.SalesReportService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.RegisterShiftService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.OrderPaymentService>();

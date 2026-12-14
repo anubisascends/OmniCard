@@ -52,6 +52,14 @@ public static class Permissions
     public const string InventoryEdit = "inventory.edit";
     public const string InventoryDelete = "inventory.delete";
 
+    // Purchasing (buying sealed stock from suppliers). View shows purchase orders with their costs, like the
+    // Inventory page shows lot costs.
+    public const string PurchasingView = "purchasing.view";
+    /// <summary>Suppliers, purchase orders, reorder points and Reorder.</summary>
+    public const string PurchasingManage = "purchasing.manage";
+    /// <summary>Receive deliveries into stock.</summary>
+    public const string PurchasingReceive = "purchasing.receive";
+
     // Lists
     public const string ListsView = "lists.view";
     public const string ListsCreate = "lists.create";
@@ -196,6 +204,12 @@ public static class Permissions
             new(InventoryCreate, "create", "Create"),
             new(InventoryEdit, "edit", "Edit"),
             new(InventoryDelete, "delete", "Delete"),
+        ]),
+        new("purchasing", "Purchasing",
+        [
+            new(PurchasingView, "view", "View purchase orders and low stock"),
+            new(PurchasingManage, "manage", "Manage suppliers, purchase orders and reorder points"),
+            new(PurchasingReceive, "receive", "Receive deliveries"),
         ]),
         new("lists", "Lists",
         [

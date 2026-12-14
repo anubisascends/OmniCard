@@ -32,6 +32,7 @@ import intake from './locales/en-US/intake.json';
 import counter from './locales/en-US/counter.json';
 import buyList from './locales/en-US/buylist.json';
 import reports from './locales/en-US/reports.json';
+import purchasing from './locales/en-US/purchasing.json';
 
 const enUS = {
   ...common,
@@ -60,6 +61,7 @@ const enUS = {
   ...counter,
   ...buyList,
   ...reports,
+  ...purchasing,
 };
 
 export const FALLBACK_LNG = 'en-US';

@@ -58,6 +58,8 @@
         "intakes_other": "{{countText}} intakes",
         "scanBatches_one": "{{countText}} scan batch",
         "scanBatches_other": "{{countText}} scan batches",
+        "purchaseOrders_one": "{{countText}} purchase order's receiving location",
+        "purchaseOrders_other": "{{countText}} purchase orders' receiving location",
         "deckOrigins_one": "{{countText}} deck card's way back",
         "deckOrigins_other": "{{countText}} deck cards' way back",
         "soldFrom_one": "{{countText}} sold card's way back (for returns)",

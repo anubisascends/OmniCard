@@ -3313,6 +3313,8 @@ public sealed record DashboardStateDto
     public bool CanEditDefault { get; init; }
     public bool CanWriteSql { get; init; }
     public bool CanSearchCollection { get; init; }
+    /// <summary>May see the low-stock widget (<c>purchasing.view</c> or <c>purchasing.manage</c>).</summary>
+    public bool CanSeeLowStock { get; init; }
     public List<DashboardSqlDatabaseDto> SqlDatabases { get; init; } = [];
 }
 
@@ -3712,3 +3714,72 @@ public sealed record RegisterShiftReportDto(
 public sealed record ShiftOpenRequest(int? SiteId, decimal OpeningFloat);
 public sealed record CashMovementRequest(string Type, decimal Amount, string? Reason);
 public sealed record ShiftCloseRequest(decimal CountedCash, string? Notes);
+
+// ── Purchasing (Inventory ▸ Purchasing) ──────────────────────────────────────────────────────────────
+
+public sealed record SupplierDto(
+    int Id, string Name, string? ContactName, string? Email, string? Phone, string? AccountNumber, string? Notes, int OpenOrders);
+
+public sealed record SupplierRequest(
+    string Name, string? ContactName, string? Email, string? Phone, string? AccountNumber, string? Notes);
+
+/// <summary>A purchase order in the list. <see cref="Total"/> = subtotal + shipping + fees.</summary>
+public sealed record PurchaseOrderSummaryDto(
+    int Id, int SiteId, string SiteName, int SupplierId, string SupplierName, string Status, string? Reference,
+    DateTime CreatedAt, DateTime? OrderedAt, DateTime? ExpectedAt, DateTime? ReceivedAt,
+    int Lines, int QuantityOrdered, int QuantityReceived, decimal Subtotal, decimal Total);
+
+public sealed record PurchaseOrderLineDto(
+    int Id, int ProductId, string Name, string? SetCode, string? Upc, string? Game, string? Category, string? ImageUri,
+    int QuantityOrdered, int QuantityReceived, decimal UnitCost, decimal LandedUnitCost, bool ProductExists);
+
+public sealed record PurchaseReceiptDto(
+    int Id, int LineId, string Name, int Quantity, decimal LandedUnitCost, int? LotId, int? LocationId, string? LocationName,
+    DateTime ReceivedAt, string ReceivedByName);
+
+public sealed record PurchaseOrderDto(
+    int Id, int SiteId, string SiteName, int SupplierId, string SupplierName, string Status, string? Reference,
+    DateTime CreatedAt, string CreatedByName, DateTime? OrderedAt, DateTime? ExpectedAt, DateTime? ReceivedAt,
+    int? ReceivingLocationId, string? ReceivingLocationName, decimal Shipping, decimal Fees, string? Notes,
+    decimal Subtotal, decimal Total, IReadOnlyList<PurchaseOrderLineDto> Lines, IReadOnlyList<PurchaseReceiptDto> Receipts,
+    bool CanWrite);
+
+public sealed record PurchaseOrderCreateRequest(
+    int? SiteId, int SupplierId, int? ReceivingLocationId, string? Reference, DateTime? ExpectedAt,
+    decimal Shipping, decimal Fees, string? Notes);
+
+public sealed record PurchaseOrderUpdateRequest(
+    int SupplierId, int? ReceivingLocationId, string? Reference, DateTime? ExpectedAt, decimal Shipping, decimal Fees, string? Notes);
+
+public sealed record PurchaseOrderLineRequest(int ProductId, int Quantity, decimal UnitCost);
+public sealed record PurchaseOrderLineUpdateRequest(int Quantity, decimal UnitCost);
+
+/// <summary>Receive copies of a line (by id, or by scanning the product's UPC). Over the quantity ordered needs
+/// <see cref="AllowOver"/>; <see cref="LocationId"/> overrides the order's receiving location.</summary>
+public sealed record PurchaseReceiveRequest(int? LineId, string? Upc, int Quantity, int? LocationId, bool AllowOver);
+
+public sealed record PurchaseReceiveResultDto(PurchaseOrderDto Order, PurchaseReceiptDto Receipt);
+
+/// <summary>A product's reorder point at a site, with what the site holds now.</summary>
+public sealed record ReorderPointDto(
+    int SiteId, string SiteName, int? ReorderAt, int? OrderUpTo, int? SupplierId, string? SupplierName, int OnHand, int OnOrder);
+
+public sealed record ReorderPointRequest(int ReorderAt, int OrderUpTo, int? SupplierId);
+
+public sealed record LowStockRowDto(
+    int ProductId, string Name, string? SetCode, string Game, string Category, string? ImageUri,
+    int SiteId, string SiteName, int OnHand, int OnOrder, int ReorderAt, int OrderUpTo, int Suggested,
+    int? SupplierId, string? SupplierName, decimal? LastUnitCost);
+
+/// <summary>A sealed product that can go on a purchase order, with the last price paid for it.</summary>
+public sealed record PurchasableProductDto(
+    int Id, string Name, string? SetCode, string Game, string Category, string? Upc, string? ImageUri, decimal? LastUnitCost);
+
+/// <summary>Reorder what's low at the site (null = every writable site); <see cref="Picks"/> narrows it to those
+/// products at those sites.</summary>
+public sealed record ReorderRequest(int? SiteId, IReadOnlyList<ReorderPick>? Picks);
+
+public sealed record ReorderPick(int ProductId, int SiteId);
+
+/// <summary>What Reorder did: the draft orders it made or added to, and products left out for having no supplier.</summary>
+public sealed record ReorderResultDto(IReadOnlyList<int> OrderIds, int Lines, IReadOnlyList<string> NoSupplier);
