@@ -1,0 +1,325 @@
+# Game store readiness: selling singles + sealed at the counter and online
+
+OmniCard is strong at getting cards **in** (scan identification for 10 games, scan batches, intake
+quotes, Buy List) and at knowing **where every copy is** (sites, locations, lanes, binder pockets,
+audits, labels). It is not yet something a trading card game store can run its sales floor on: it has no
+counter checkout, it can't sell sealed product at all, and it has no tax, payment types, discounts,
+returns or spendable store credit. Marketplace selling (TCGplayer) is a CSV export plus an order import
+with no cards on it.
+
+Goal: a store can receive, price and sell **singles and sealed product** at the counter and online with
+OmniCard as the system of record, in three phases:
+
+1. **Usable at the counter:** sealed catalog + automatic sealed prices, sealed product sellable, counter
+   checkout with tax/payment types/discounts/store credit, returns and voids.
+2. **Running the business:** TCGplayer inventory + order sync, pricing rules + repricing, price history,
+   reports + end of day, receiving sealed stock from distributors, staff controls.
+3. **Pulling ahead:** open sealed into singles with cost flow, trade-in at the register, reserve online
+   and pick up in store, customer want lists with back-in-stock alerts.
+
+Every phase ships on its own and leaves the app consistent; later phases build on earlier ones but
+nothing in Phase 1 waits for Phase 2.
+
+## Decisions (proposed 2026-12-13, confirm before Phase 1 starts)
+
+- **Payments are recorded, not processed (v1).** The counter records tenders (cash, card, store credit,
+  other) and the amount; card payments run on the store's existing terminal. No card data ever touches
+  OmniCard (no PCI scope). An integrated processor (Stripe Terminal / Square) can come later behind the
+  same `OrderPayment` model.
+- **Tax: one rate per site**, a taxable flag per product category (singles / sealed / other, all on by
+  default), a per-line override, and a tax-exempt flag on the customer. Tax is computed on the sale's
+  taxable total and rounded once, half away from zero, to the cent. Prices are tax-exclusive by default
+  with a per-site "prices include tax" switch for stores outside the US. No external tax service.
+- **A counter sale is an `Order`** (new channel `Counter`), not a new kind of record. Receipts, history,
+  analytics, site scoping and permissions already work on orders. The cart is a **draft order** on the
+  server (so copies in it are reserved through the existing `ReservedCopies`, and a cart can be parked
+  and resumed); drafts stay off the Orders board.
+- **One sale path.** Counter checkout and an order reaching a shipped lane both go through one
+  `SaleRecorder` (stock out, Sell movements, listings sold, eBay ended, kiosk holds released), so a
+  counter sale and a shipped order end identically.
+- **The counter can sell listed copies.** Selling a copy that's listed marks the listing sold and ends a
+  live eBay listing (as shipping does today). Copies listed on TCGplayer are flagged so the Phase 2 sync
+  takes them down there.
+- **Store features stay Server-only**, like Intake, Kiosk and store credit today:
+  `AppEdition.ServerOnlyPermissions` + `[ServerEditionOnly]`. (Revisit if a one-person shop on Personal
+  becomes a target.)
+- **Sealed catalog = TCGplayer products via TCGCSV**, in one new shared catalog database (below), for all
+  ten games including MTG. eBay median pricing stays only as the fallback for unlinked products.
+- **Counter shelf price for singles (until Phase 2 pricing rules):** listed price if listed, else the
+  catalog market price for the copy's finish × a condition multiplier (a sell-side table shaped like
+  `IntakeSettings.ConditionPercents`, not the buy percentages themselves); editable
+  per line with permission. Sealed: the product's new `SellPrice`, else its market price.
+- **TCGplayer integration is CSV-based** (Seller Portal exports/imports). No API access is assumed.
+
+## Findings (from the 2026-12-13 review)
+
+- **Selling requires a listing.** The order add-card search only returns active listings
+  (`OrdersController.Sellable` → `ActiveListings`), so a card must be listed before it can be sold.
+- **Sealed product can't be sold at all.** `ListingService.ListForSaleSplitting` only accepts
+  `ProductCategory.Single` lots, `Sellable` only searches listings, and the kiosk only shows singles
+  (`KioskService` `p.Category == ProductCategory.Single`).
+- **Stock only goes down when an order reaches a shipped lane** (`OrderService.SetStatusAsync`).
+  `AddLine`/`AddLines` always write `Quantity = 1` (one line per copy); the ship path already subtracts
+  `line.Quantity`, so multi-unit lines (sealed) need only the add side changed.
+- **Re-shipping double-records a sale.** `SetStatusAsync` records the sale whenever an order enters
+  Shipped from Created/Packed, so moving a shipped order back and forward again subtracts stock twice
+  (documented as a warning in `help/en-US/sales.md`). Moving it back never restores stock.
+- **No tax, payment, discount, refund or return code exists** anywhere in Shared/Collection/Web.
+- **Store credit can't be spent.** `StoreCreditService` is used by intake (earn) and the manual adjust
+  (permission `sales.customers.credit`); no order path debits it.
+- **Sealed products have no catalog.** Every product is typed in. `SealedPriceUpdateService` prices
+  them only from an eBay median and only when eBay is connected. `Product.LastMarketPrice` /
+  `PriceUpdatedAt` exist; `Product.GameCardId`/`ImageUri` are unused for sealed.
+- **TCGCSV already serves sealed products with prices.** `TcgCsvGameService` downloads every product in
+  every group, so sealed rows already land in the seven `TcgCsvCard` catalogs with
+  `CollectorNumber == ""` (the hash index already skips them). `OptcgService` and `RiftboundService` map
+  only numbered products (sealed skipped). MTG already reads TCGCSV (low prices by
+  `Card.TcgplayerId`), but Scryfall has no sealed products. A shared sealed catalog avoids changing seven catalog schemas and
+  covers MTG/One Piece/Riftbound the same way.
+- **UPC lookup isn't in the web app.** `UpcLookupService` (UPCitemdb) exists from the desktop era but no
+  controller or SPA code calls it.
+- **Opening sealed exists but isn't exposed.** `InventoryService.OpenUnits` writes an `Open` movement;
+  no endpoint calls it.
+- **Realized profit** (`AnalyticsService.GetRealized`) prorates each sold lot's cost from its Acquire
+  movements; a returned copy must reverse proceeds on the **original** lot id for this to stay right.
+- **Receipts** (`ReceiptDocument`) carry items total, shipping and grand total only: no tax, discount,
+  tenders or change.
+- **Labels** already print QR/barcodes that resolve to `/card/:id`, so a scanned label can be decoded to a
+  lot at the counter.
+- **Kiosk** already computes availability as lot qty − other holds − open-order copies − TCGplayer/eBay
+  listed copies; the counter's availability should be the same rule in one place.
+
+## Cross-cutting rules (from CLAUDE.md; apply in every phase)
+
+- Store model change → migrations in **both** `OmniCard.Web/Migrations` and `OmniCard.Migrations.Sqlite`
+  (`StoreMigrationsTests`).
+- New column holding a user id (cashier, approver, receiver) → `TransferColumns.UserIds`.
+- New settings file → `DataDirectoryFiles.Settings` with its rule. New per-site setting → moved by
+  `SiteService.Delete`, repointed by `LocationMergeService` if it stores a location id.
+- New path that creates an order → sets its site. New path that sells or reserves copies → subtracts
+  `KioskService.HeldCopies`. New card-in path (returns, receiving, opening) → `LocationGameGuard.ValidateIncoming`,
+  `LanePlacer.SectionFor`, `TagRuleService.ApplyToNewLots` for new lots, `DeckOrigin.BeforeMove` if it
+  moves an existing lot.
+- New endpoints that read/write cards or locations → site access (`[RequireSiteAccess]`, `ScopeTo`).
+- Hand-built search expressions → `QueryValue.Of(...)`, never `Expression.Constant`.
+- SPA: every string through `t()`, every number/money/date through `useFormatters()`, every dropdown a
+  `SelectField`, new query boxes get the Query builder + autocomplete with the right context.
+- Help topic for every user-visible feature (exact en-US labels), README for config/setup changes.
+- Concurrency: load-then-patch through the DB factory (rowversion on SQL Server).
+
+## Phases
+
+### Phase 1: usable at the counter
+
+Deliverable: a store can find any in-stock single or sealed item, ring it up with tax, discounts and
+mixed payment (including store credit), print a receipt, and later return or void it, with stock,
+store credit and profit staying correct. Sealed products come from a catalog with automatic prices.
+
+Work in this order; each step is a mergeable PR.
+
+#### 1a. Sealed catalog + automatic sealed prices
+
+- **`SealedCatalogContext`**, a new catalog database (`OmniCard_Sealed` / `catalog-sealed.db`), added to
+  `CatalogDatabases` as a non-game slot (check DI, the dashboard runner's catalog targets, Personal
+  backups and the transfer code, which all walk that list). Disposable like the other catalogs:
+  `EnsureCreated`, refresh rewrites. Table `SealedCatalogProducts`: `ProductId` (TCGplayer, PK), `Game`,
+  `GroupId`, `SetCode`, `SetName`, `Name`, `CleanName`, `Category` (guessed), `ImageUrl`, `Url`,
+  `MarketPrice`, `LowPrice`, `PriceUpdatedAt`, `ExtendedDataJson`.
+- **Refresh job `sealed`** in `CatalogRefreshService` (bulk + prices), per game with a TCGCSV category
+  (MTG 1, One Piece 68, Riftbound 89 + the seven TCGCSV games): fetch groups → products with no
+  `Number` in extendedData → prices (`TcgCsvCatalogClient`). Set code: the game catalog's code for that
+  `GroupId` where it has one (TCGCSV games), else the group abbreviation through the game's
+  `SetCodeResolver` rules; MTG: group abbreviation lower-cased, matched to Scryfall set codes where they
+  agree. Add `sealed` to the catalog schedule options (`CatalogScheduleSettings`).
+- **Category guess** (`SealedCategoryGuesser`, unit-tested on real names): Case / Booster Box / Pack /
+  Deck / Bundle (Bundle, Elite Trainer Box, Gift Box, Collection) / Other. A guess only; the user can
+  change it.
+- **`Product.TcgplayerProductId int?`** (migration, both providers) + `Product.SellPrice decimal?` (the
+  store's shelf price) + `Product.ImageUri` filled from the catalog.
+- **Linking:** New/Edit product gets **Find in catalog** (search by name/set code, filtered by game;
+  pick → fills name, set, category, image, link). **UPC:** expose `UpcLookupService` (`GET
+  /api/inventory/upc/{code}`) and, on a UPC scan, search the sealed catalog by the returned title. A
+  linked product's UPC is remembered on the product as today.
+- **Bulk link** (Inventory ▸ Link to catalog): suggests a catalog product for each unlinked product
+  (name + set similarity), the user confirms per row.
+- **Prices:** `SealedPriceUpdateService` takes the linked catalog price (no eBay needed) and falls back to
+  the eBay median only for unlinked products. Runs after each `sealed` prices job. The Inventory page
+  shows the price source and age.
+- Tests: guesser, refresh mapping (fixture JSON), linking, price precedence. Help: `inventory.md`.
+
+#### 1b. Sellable stock: one availability rule for singles and sealed
+
+- **`SellableStockService`** (Web): search in-stock copies by name / set code / set name / collector
+  number / UPC / label code, for singles **and** sealed, scoped to writable sites. Availability = lot qty
+  − open-order copies (`ReservedCopies`) − kiosk holds (`KioskService.HeldCopies`); listed copies are
+  returned with their listing (channel, price) so the caller can decide. `OrdersController.Sellable` and
+  the kiosk availability move onto it (the kiosk keeps excluding listed copies).
+- Orders: the add-card search gets **In stock / Listed only** (default Listed only, as today) and
+  `AddLine(orderId, lotId, price, quantity)` accepts a quantity (sealed units, a stack of singles), still
+  one line per lot.
+- Allow listing sealed lots (`ListForSaleSplitting` drops the Single-only check; condition/foil columns
+  blank for sealed in `ListingGrid` and the Listings tab). Kiosk sealed browsing is Phase 3 (storefront).
+- Fix **re-shipping**: `Order.StockRecordedAt` set the first time stock goes out; the ship path skips an
+  order that has it. Moving a shipped order back keeps its stock out; giving stock back goes through
+  returns (1e). Migration + update the warning in `sales.md`.
+
+#### 1c. Counter checkout
+
+- **Model** (migrations, both providers):
+  - `SalesChannel.Counter`.
+  - `Order`: `DiscountTotal`, `TaxTotal`, `TaxRate`, `TaxExempt`, `CashierUserId` (→
+    `TransferColumns.UserIds`), `CompletedAt`.
+  - `OrderLine`: `LanguageSnapshot`, `FoilTypeSnapshot`, `UnitCostSnapshot` (lot cost at sale, for
+    returns and margin reports), `DiscountAmount`, `Taxable`, `PriceOverriddenByUserId` (→ UserIds).
+  - `OrderPayment`: `OrderId`, `Tender` (Cash, Card, StoreCredit, Other), `Amount` (negative = refund),
+    `Reference`, `CreatedAt`, `CreatedByUserId` (→ UserIds).
+  - `StoreCreditEntry.OrderId` (spend/refund entries point at their sale).
+  - `Customer.TaxExempt`.
+  - Tax settings in `SalesSettings`: `SiteTax` (site → rate %, label, prices include tax, taxable
+    categories). Per-site → `SiteService.Delete` moves it. Also `ConditionPricePercents` (NM 100, LP
+    90, … the shelf-price multipliers) in `SalesSettings`, edited on Administration ▸ Sales.
+- **`SaleRecorder`** (Collection/Sales): the stock-out half of `SetStatusAsync` moved into one service:
+  Sell movements, lot decrement/removal, listings sold, eBay end (best-effort, logged), kiosk holds
+  released, `StockRecordedAt`. Used by shipping and by checkout.
+- **`CheckoutService`** (Web): draft cart = `Order` with `Channel = Counter`, `Status = Created` at the
+  counter's site; add/remove/quantity lines through `SellableStockService`; price per line (shelf price
+  rule above; overrides need `sales.counter.price`); line and cart discounts ($ or %, need
+  `sales.counter.discount`); tax per site settings; `Complete(orderId, payments)` in **one transaction**:
+  re-validates availability and totals (409 if they moved, like `IntakeService.Accept`), checks tenders
+  cover the total (cash may overpay → change due), debits store credit through `StoreCreditService`'s
+  lock (409 on insufficient balance), writes payments, runs `SaleRecorder`, sets `Completed`. Park /
+  resume / abandon drafts; abandoned drafts older than a day are purged (releases their reservation).
+- **API** `CounterController` (`/api/counter/*`, `[ServerEditionOnly]`): stock search, cart CRUD,
+  totals preview, complete, drafts list. Permissions `sales.counter.sell`, `.discount`, `.price`
+  (+ `.refund` in 1e), all in `ServerOnlyPermissions`, seeded onto Admin.
+- **SPA `/counter`** (nav item under Sales, mobile-friendly): one search box that takes typing, a USB
+  barcode scanner (UPC or label code) and the camera (existing barcode capture); results with stock,
+  location (pocket/lane), price and a listed badge; the cart with quantity, price, discount and taxable
+  toggles; customer picker (optional; quick add; shows store credit + tax-exempt); **Pay** dialog with
+  split tenders, store-credit balance, cash given → change due; **Complete** → receipt. Parked carts
+  list. Kiosk tab gets **Open at counter** next to Create order (pick list → draft cart).
+- **Receipts:** `ReceiptDocument` gains discount, tax (label + rate), tenders, change due, cashier;
+  `ReceiptHtmlRenderer` + QuestPDF exporter updated; counter receipts print without addresses.
+- Tests: checkout totals (tax rounding, inclusive tax, exempt, discounts), concurrency (two carts, one
+  copy), store-credit race, listed-copy sale ends listing, site scoping, permissions, migrations.
+  Help: new `counter.md` (Sales group), `sales.md`, `administration.md` (tax settings), screenshots on
+  HelpDemo. i18n: new `counter` namespace.
+
+#### 1d. Store credit everywhere
+
+- Store credit as a tender on counter sales (1c) **and** on manual orders (order panel ▸ payments).
+- Customer credit history shows sale entries with a link to the order.
+- Intake **Buy** can end with **Start a sale** (the trade-in-at-register flow in Phase 3 builds on it).
+
+#### 1e. Returns, refunds and voids
+
+- **Return** (any Completed/Shipped order): pick lines + quantities → restock location (default: the
+  copy's last location if it still exists and accepts the game, else the site's intake location) → new
+  lot from the line snapshots (condition, language, foil type, cost = `UnitCostSnapshot`), placed through
+  `LocationGameGuard` + `LanePlacer`, tag rules applied (`ApplyToNewLots`). Optional **Don't restock**
+  (damaged / not returned).
+- **Refund:** negative `OrderPayment`s by tender (cash, card, store credit → credit entry). The refund
+  total defaults to what was paid for the returned lines (incl. their tax and discount share).
+- **Movements:** new `MovementType.Return` on the **original** lot id (quantity, refund per unit) so
+  `GetRealized` subtracts proceeds and cost; the restocked lot gets its own Acquire at the original cost.
+  Update `GetRealized`, `GetMovements`, dashboard breakdowns.
+- **Void** (same-day counter sale, `sales.counter.refund`): a full return + full refund in one step.
+- `OrderReturn` / `OrderReturnLine` records (who, when, reason) shown on the order and the receipt
+  ("Return receipt" print).
+- Tests: realized profit after partial return, restock lane/game rules, refund to credit, void.
+  Help: `counter.md` ▸ Returns, `sales.md` (replaces the "moving back doesn't restore" warning).
+
+**Phase 1 done when:** a HelpDemo store can receive a linked sealed product, sell it plus two singles
+(one listed on eBay) at the counter with tax, a discount and cash + store credit, print the receipt,
+return one single to stock, and the dashboard's realized profit, store credit and stock all agree.
+
+### Phase 2: running the business
+
+Detailed design happens at the start of the phase; scope and the shape of each piece:
+
+#### 2a. TCGplayer inventory + order sync (CSV)
+
+- **Needs from the store first:** a current Seller Portal pricing/inventory export, a pull sheet and a
+  packing-slip export (formats change; pin them with fixture files in tests).
+- **Inventory export** in Seller Portal format, keyed by TCGplayer product id (MTG `Card.TcgplayerId` /
+  `TcgplayerEtchedId`, TCGCSV `ProductId`, sealed `TcgplayerProductId`) + condition/printing → SKU
+  columns, quantity = copies listed on the TCGplayer channel, price = listing price.
+- **Delta export:** only what changed since the last export (counter sales of TCGplayer-listed copies
+  become negative "Add to Quantity"), so TCGplayer stays in step without a full re-upload. Last-export
+  state per site.
+- **Order import with lines:** pull sheet / packing slip → orders with lines matched to TCGplayer-listed
+  lots (product id + condition + language + price), unmatched lines reported; the pick list then gives
+  pocket-level locations. Extends `OrderCsvImportService` / templates.
+- **Oversell guard:** copies listed on TCGplayer are excluded from counter/kiosk availability unless the
+  user sells them anyway (then flagged for the next delta).
+
+#### 2b. Pricing rules + repricer
+
+- `PricingRule` per game (+ optional site): scope = search query (`pricingRule` query context, strict
+  validator like tag rules), base (market / low / higher of the two), % of base, floor, ceiling,
+  rounding ladder (.49/.99, nearest quarter), condition multipliers, foil handling; sealed rules on
+  `Product.SellPrice`. First matching rule wins (ordered).
+- **Reprice preview:** old → new per listing/product, filters, apply selected. `Listing.PriceLocked`
+  keeps a hand price. Optional automatic reprice after each scheduled price refresh with a max-change
+  guard. Counter shelf price uses the rules.
+
+#### 2c. Price history
+
+- In the **store** (catalog refreshes rewrite rows): `PriceSnapshot` (game, card id, finish, date,
+  market, low) only for printings the store owns or lists + linked sealed products, written when the
+  price moved, so size tracks inventory not the catalog. Charts on card details / product drawer;
+  **movers** list + dashboard widget (± X% over N days) feeding the repricer.
+
+#### 2d. Reports + end of day
+
+- Reports page: sales by day/week/month × channel / tender / site / game / category, tax collected,
+  discounts, returns, margin (from `UnitCostSnapshot`), inventory value and **aging** (unlisted copies
+  by acquisition date), sealed stock levels. CSV export of a daily journal for the accountant.
+- **Register shifts:** `RegisterShift` per site (opened by, float, cash sales/refunds/payouts,
+  expected vs counted, over/short, closed by); Z-report PDF.
+
+#### 2e. Receiving sealed stock
+
+- `Supplier`, `PurchaseOrder` (site, supplier, status, expected date, shipping/fees), `PurchaseOrderLine`
+  (product, qty ordered/received, unit cost). **Receive** screen: scan UPC → increments the line → lot at
+  the receiving location with landed cost (shipping/fees spread by line value). Partial receipts.
+- Reorder point per product + site, low-stock list and dashboard widget, "reorder" → draft PO.
+- **Pre-orders:** customer, product, qty, deposit (an `OrderPayment` on a pre-order `Order`), allocation
+  from the PO receipt in order of booking, pick-up via the counter.
+
+#### 2f. Staff controls
+
+- Counter **PIN switch** (`User.PinHash`; locks the counter to the cashier; full sign-in stays for
+  everything else).
+- `AuditEvent` log for money-sensitive actions: price override, discount over a threshold, void, refund,
+  store-credit adjust, register over/short. Settings ▸ Audit log viewer. Optional manager approval
+  (PIN of a user with the permission) for voids/overrides.
+
+### Phase 3: pulling ahead
+
+- **3a. Open sealed into singles:** expose `InventoryService.OpenUnits`; **Open box** starts a scan session
+  (Scan page in an `opening` mode, like intake) for the pulls; commit allocates the opened units' cost
+  across the pulls (by market share; bulk at zero, configurable) through `ScanCommitService`, and an
+  `OpeningSession` links the Open movement to the new lots. Report: value pulled vs cost per product and
+  set (the store's real "expected value").
+- **3b. Trade-in at the register:** intake quote → **Apply to sale**: buys the cards to store credit and
+  opens the counter cart with that credit as a tender (builds on 1d).
+- **3c. Reserve online, pick up in store:** a public, read-only storefront (`/shop`) on the kiosk engine
+  (holds, availability, per-site locations) plus linked sealed products; customer name + email/phone,
+  longer holds, staff confirm → **Ready for pickup** → counter cart. No online payment in v1. Rate
+  limiting and a separate cookie scheme like `KioskAuth`.
+- **3d. Customer want lists + back in stock:** `CustomerWant` (matching like `BuyListMatcher`: name or
+  pinned printing, condition floor, max price); new lots (scan commit, intake, import, receiving,
+  returns) are checked; matches go to a **Call list** (and email once SMTP settings exist).
+- **3e. Events + prize support** (optional): events that draw prize packs from sealed lots (Adjust
+  movements with the event as reason), entry fees as counter sales.
+- **3f. Outside the US** (optional): currency setting per install (today fixed USD), Cardmarket CSV
+  export/import.
+
+## Open questions for the store
+
+- Which tenders besides cash/card/store credit (gift cards, checks)? Gift cards would be a tender plus a
+  liability ledger like store credit.
+- Does the store have TCGplayer Pro / Seller Portal access, and can it share sample exports (2a)?
+- Tax: any category exempt in the store's state (e.g. sealed vs singles), or one rate for everything?
+- Should a counter sale require a customer (for credit history) or default to "Walk-in"?
