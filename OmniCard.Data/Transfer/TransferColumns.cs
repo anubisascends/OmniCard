@@ -3,6 +3,7 @@ using OmniCard.Shared.Dashboard;
 using OmniCard.Shared.Intake;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Kiosk;
+using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
@@ -43,6 +44,7 @@ public static class TransferColumns
         new(typeof(GiftCard), nameof(GiftCard.CreatedByUserId)),
         new(typeof(GiftCardEntry), nameof(GiftCardEntry.CreatedByUserId)),
         new(typeof(OrderReturn), nameof(OrderReturn.CreatedByUserId)),
+        new(typeof(RepriceRun), nameof(RepriceRun.UserId)),
     ];
 
     /// <summary>Columns that may hold a full path into the data folder (older rows; trade photos). A path

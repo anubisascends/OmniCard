@@ -100,6 +100,11 @@ public static class Permissions
     public const string SalesListingsDelete = "sales.listings.delete";
     public const string SalesListingsPick = "sales.listings.pick";
 
+    // Sales · Pricing
+    /// <summary>Edit pricing rules and the automatic reprice, and run a reprice (apply rule prices to listings and
+    /// sealed shelf prices).</summary>
+    public const string SalesPricing = "sales.pricing.manage";
+
     // Sales · Kiosk
     /// <summary>See the customer kiosk's pick-list queue.</summary>
     public const string SalesKioskView = "sales.kiosk.view";
@@ -238,6 +243,10 @@ public static class Permissions
             new(SalesListingsEdit, "edit", "Edit"),
             new(SalesListingsDelete, "delete", "Delete"),
             new(SalesListingsPick, "pick", "Pick / mark picked"),
+        ]),
+        new("sales.pricing", "Sales · Pricing",
+        [
+            new(SalesPricing, "manage", "Pricing rules and reprice"),
         ]),
         new("sales.kiosk", "Sales · Kiosk",
         [

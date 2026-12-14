@@ -14,6 +14,7 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Receipts** | Store details and layout for printed receipts | People with the Settings view permission (only administrators can change it) |
 | **Scan Badges** | Value badges on the Scan page, plus watched scan folders | People with the Settings view permission (badges and folders can only be changed by administrators) |
 | **Tag Rules** | Searches that tag matching cards when they're scanned or imported | Administrators only |
+| **Pricing Rules** | Rules that price listings, sealed shelf prices and the counter's unlisted singles; the automatic reprice ([Pricing rules](help:pricing-rules)) | Pricing rules and reprice |
 | **Labels** | Label templates for printing card-holder labels | People with the Print labels or Manage label templates permission (only Manage label templates can change them) |
 | **Deck Types** | Deck formats and their rules | People with the Deck Types view permission |
 | **Appearance** | Card preview size | Everyone |
@@ -131,6 +132,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Orders | View, Create, Edit, Delete, Import orders, Ship (scan labels) |
 | Sales · Customers | View, Create, Edit, Delete, Adjust store credit |
 | Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
+| Sales · Pricing | Pricing rules and reprice ([Pricing rules](help:pricing-rules)) |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
 | Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns ([Counter](help:counter)) |
 | Intake | Scan and quote, Buy cards, View history |

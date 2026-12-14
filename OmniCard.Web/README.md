@@ -974,6 +974,26 @@ and market value over every match.
   `groupBy`, `collapsedByDefault`, `toggled` → `ListingSearchResultDto`), needs `sales.listings.view`.
   `GET /api/listings/details` (the old flat list) is still served.
 
+## Pricing rules and reprice
+
+**Settings ▸ Pricing Rules** (permission `sales.pricing.manage`, both editions) holds per-game rules
+that turn market / low prices into selling prices: percent, condition and foil adjustments, floor and
+ceiling, a price ending. The first matching rule decides. **Reprice** on Sales ▸ Listings and
+Inventory previews the changes, then applies the ticked ones:
+
+- **eBay** prices are pushed with the Inventory API's `bulk_update_price_quantity` (price only, no new
+  scope needed); auctions are skipped.
+- **TCGplayer** listings change in OmniCard only. TCGplayer has no seller API for new apps, so the run
+  lists them to type in on TCGplayer by hand.
+- A price set by hand is **locked** and left alone unless the reprice is told to include locked prices.
+- **Automatic reprice** (`pricing-settings.json`, carried in Personal backups and transfers) runs after
+  each scheduled catalog update for the ticked sites: Manual + eBay listings and optionally sealed shelf
+  prices, never locked prices, each move capped at the set maximum change (20% by default). Every run
+  is logged under **Recent reprices**.
+- The counter prices unlisted singles with the rules (falling back to market × condition).
+- API: `/api/pricing/rules`, `/rules/order`, `/rules/preview`, `/settings`, `/reprice/preview`,
+  `/reprice/apply`, `/runs`.
+
 ## Dashboard widgets
 
 The Dashboard is a grid of widgets each user can arrange: **Customize** → add, drag, resize, edit,

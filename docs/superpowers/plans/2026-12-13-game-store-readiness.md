@@ -50,6 +50,8 @@ nothing in Phase 1 waits for Phase 2.
   `IntakeSettings.ConditionPercents`, not the buy percentages themselves); editable
   per line with permission. Sealed: the product's new `SellPrice`, else its market price.
 - **TCGplayer integration is CSV-based** (Seller Portal exports/imports). No API access is assumed.
+  *Update 2026-12-14:* the store's seller level has no Seller Portal pricing/inventory exports, and
+  TCGplayer's API is closed to new applications, so 2a is set aside (see 2a).
 
 ## Findings (from the 2026-12-13 review)
 
@@ -351,12 +353,11 @@ return one single to stock, and the dashboard's realized profit, store credit an
 
 Deliverable: the store prices its stock by rules instead of by hand, sees how prices and sales move, closes
 the register each day, receives distributor orders against purchase orders, controls what staff can do at
-the counter, and keeps TCGplayer in step without retyping.
+the counter. (Keeping TCGplayer in step, 2a, is set aside: see 2a.)
 
-**Order of work (decided 2026-12-14):** 2c → 2b → 2d → 2e → 2f, then 2a. Price history comes first because the
-repricer's movers and guards read it; reports and shifts next because Phase 1 now produces the data; 2a last
-because it is blocked on the store's own Seller Portal files (formats change and must be pinned by
-fixtures, never guessed). Each step is a mergeable PR on its own branch.
+**Order of work (decided 2026-12-14):** 2c → 2b → 2d → 2e → 2f. Price history comes first because the
+repricer's movers and guards read it; reports and shifts next because Phase 1 now produces the data. 2a is
+set aside: the store has neither Seller Portal exports nor TCGplayer API access. Each step is a mergeable PR on its own branch.
 
 **Phase 2 decisions (proposed 2026-12-14; I made these, the user can overturn them):**
 - Price history is keyed by **price identity**, not by store product: singles by game + catalog card id +
@@ -405,6 +406,29 @@ yet seen with a real price refresh writing rows (the demo shares the real catalo
 
 #### 2b. Pricing rules + repricer
 
+**Status (2026-12-14): built (uncommitted).** As designed below, with these details and choices:
+- The permission is `sales.pricing.manage` (group `sales.pricing`); a product reprice also needs `inventory.edit`.
+- `PriceRuleEngine` lives in `OmniCard.Collection/Pricing`. Rounding goes **up** to the ending; None rounds to the cent.
+- The `pricingRule` query context also allows `loc:`, `site:`, `lane:` and `date:`. An empty query means everything.
+- The first matching rule decides even when it can't price the item, so a rule can fence stock off.
+- Sealed shelf prices have no site of their own, so they use every-site rules only.
+- Typing a price locks it: `ListingService.UpdateListing` does this unless it is told otherwise. Applying a reprice unlocks it.
+- eBay prices go through a new price-only `UpdatePriceAsync` (`bulk_update_price_quantity`). This has not been run against real eBay. Auctions are skipped.
+- The automatic reprice works as follows:
+  - Settings: `pricing-settings.json` (the sites, sealed on/off, maximum change).
+  - It runs after `CatalogScheduleHostedService` updates prices, cards or sealed stock.
+  - It never reprices TCGplayer listings, because nobody would type those in.
+  - Every run is logged in `RepriceRun` (with its lines as JSON).
+- Migration `AddPricingRules` for both providers.
+- Help: new topic `pricing-rules.md`; `sales.md`, `counter.md`, `inventory.md` and `administration.md` link to it.
+
+Tests:
+- `PriceRuleEngineTests`
+- `RepriceServiceTests` (8): validation, preview, apply (eBay / manual / stale), eBay errors, read-only sites, site rules, sealed, automatic, counter
+- `EbayPriceUpdateTests` (4)
+
+The fast suite passes (3,498). Checked live on SQL Server (HelpDemo): the migration applies; rule validation, preview, apply, the stale-price guard, locks and sealed shelf prices work through the API and the UI; help screenshots taken from it; demo rules, runs and prices restored afterwards. The automatic reprice was not run live: it needs a scheduled catalog update, and the demo shares the real catalogs.
+
 - **Model:** `PricingRule` (store): `Id`, `Game`, `SiteId?` (null = every site), `Position`, `Name`, `Query`
   (search language; new query context `pricingRule` with a strict validator like tag rules, except that
   `tag:` and `price:` are allowed: stores price tagged stock and price bands), `Applies` (`Singles` | `Sealed`), `Base` (`Market` | `Low` | `HigherOfMarketAndLow` |
@@ -423,7 +447,7 @@ yet seen with a real price refresh writing rows (the demo shares the real catalo
 - `Listing.PriceLocked` (set when a user types a price, clearable), `Product.SellPriceLocked`. Permission
   `sales.pricing` (rules + reprice; both editions, since Personal sellers list and reprice too).
 - **eBay:** applying a new price to an eBay listing goes through the existing revise path; TCGplayer prices
-  leave through 2a's export.
+  are shown as "update on TCGplayer" (old → new) for the seller to type in by hand, since 2a is set aside.
 - Tests: engine table (base/percent/round/clamp/condition), first-match order, preview vs apply, lock,
   max-change guard. Help: `sales.md` ▸ Pricing rules, Settings topic.
 
@@ -462,7 +486,15 @@ yet seen with a real price refresh writing rows (the demo shares the real catalo
   run. Settings ▸ **Audit log** viewer with filters + CSV. Optional **manager approval** (PIN of a user with
   the permission) for voids, overrides and discounts over the threshold.
 
-#### 2a. TCGplayer inventory + order sync (CSV) (last; blocked on the store's files)
+#### 2a. TCGplayer inventory + order sync (CSV) (SET ASIDE 2026-12-14)
+
+**Set aside:** the store's TCGplayer seller level has no Seller Portal pricing/inventory export or import,
+and TCGplayer no longer grants API access to new applications. What already covers the gap: TCGplayer is a
+listing channel (listed copies are tracked, sold through `ListingService.MarkSold`, and kiosk availability
+leaves them out), counter sales of listed copies shrink the listing, and TCGplayer orders come in through
+the column-mapping order CSV import (`OrderCsvImportService`) from whatever order export the account has.
+Revisit if the store reaches a seller level with the exports (or gets API access); the design below stands.
+
 
 - **Needs from the store first:** a current Seller Portal pricing/inventory export, a pull sheet and a
   packing-slip export (formats change; pin them with fixture files in tests).
@@ -503,6 +535,6 @@ yet seen with a real price refresh writing rows (the demo shares the real catalo
 
 - Which tenders besides cash/card/store credit (gift cards, checks)? Gift cards would be a tender plus a
   liability ledger like store credit.
-- Does the store have TCGplayer Pro / Seller Portal access, and can it share sample exports (2a)?
+- ~~Does the store have TCGplayer Pro / Seller Portal access (2a)?~~ No (2026-12-14): no exports, no API; 2a set aside.
 - Tax: any category exempt in the store's state (e.g. sealed vs singles), or one rate for everything?
 - Should a counter sale require a customer (for credit history) or default to "Walk-in"?

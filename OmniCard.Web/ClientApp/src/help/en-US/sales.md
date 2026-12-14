@@ -122,7 +122,10 @@ Click a row to edit the listing. Right-click a row and choose **View on TCGplaye
 
 1. Click the listing's row, or its **Edit** button.
 2. In **Edit listing**, change the **Price**, **Channel**, **Quantity** or **Note**. The card's market price shows under **Price** for reference.
-3. Click **Save**.
+3. A price you type in is kept when you reprice: **Keep this price when repricing** turns on. Turn it off to let [pricing rules](help:pricing-rules) set this listing's price again.
+4. Click **Save**.
+
+To set many listing prices at once from rules, use **Reprice**. See [Pricing rules and reprice](help:pricing-rules#reprice-your-listings).
 
 > [!NOTE]
 > Editing a listing changes it in OmniCard only. To change a card that's live on eBay, use **Update on eBay**.

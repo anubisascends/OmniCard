@@ -1027,6 +1027,8 @@ public sealed record ListingRowDto
     public string Channel { get; init; } = "";
     public string Status { get; init; } = "";
     public decimal ListedPrice { get; init; }
+    /// <summary>The price was set by hand: a reprice leaves it alone.</summary>
+    public bool PriceLocked { get; init; }
     public int Quantity { get; init; }
     public decimal MarketPrice { get; init; }
     public string? Note { get; init; }
@@ -1073,6 +1075,8 @@ public sealed record UpdateListingRequest
     public string Channel { get; init; } = "Manual";
     public int Quantity { get; init; } = 1;
     public string? Note { get; init; }
+    /// <summary>Lock or unlock the price against reprices; null = lock it when the price changes.</summary>
+    public bool? PriceLocked { get; init; }
 }
 
 /// <summary>List a single lot for sale. When <see cref="Quantity"/> is less than the lot's quantity the
@@ -1256,6 +1260,8 @@ public sealed record ProductDto
     public int? TcgplayerProductId { get; init; }
     /// <summary>The store's shelf price for one unit; null = the market price.</summary>
     public decimal? SellPrice { get; init; }
+    /// <summary>The shelf price was set by hand: a reprice leaves it alone.</summary>
+    public bool SellPriceLocked { get; init; }
     public string? ImageUri { get; init; }
     /// <summary>When the market price was last updated (ISO-8601 UTC).</summary>
     public string? PriceUpdatedAt { get; init; }
@@ -1356,6 +1362,8 @@ public sealed record ProductUpsertRequest
     /// <summary>The sealed catalog product to link to; null = not linked (unlinks an edited product).</summary>
     public int? TcgplayerProductId { get; init; }
     public decimal? SellPrice { get; init; }
+    /// <summary>Lock or unlock the shelf price against reprices; null = lock it when the shelf price changes.</summary>
+    public bool? SellPriceLocked { get; init; }
 }
 
 /// <summary>Add or edit an inventory lot (owned quantity of a product at a location).</summary>
@@ -3578,3 +3586,65 @@ public sealed record PriceMoverDto(
     string Kind, string Game, string ItemId, bool Foil, int ProductId, string Name, string? SetCode, string? SetName,
     string? CollectorNumber, string? ImageUri, decimal OldPrice, DateOnly OldDate, decimal NewPrice, DateOnly NewDate,
     decimal ChangePercent, int Copies, int ListedCopies, decimal? ListedPrice);
+
+// ---- Pricing rules + reprice (Phase 2b) ----
+
+/// <summary>A pricing rule. <see cref="ConditionPercents"/> null = the counter's table.</summary>
+public sealed record PricingRuleDto(
+    int Id, string Game, int? SiteId, string? SiteName, int Position, string Name, string Query, string Applies,
+    string Base, decimal Percent, decimal? Floor, decimal? Ceiling, string Rounding,
+    IReadOnlyDictionary<string, decimal>? ConditionPercents, decimal? FoilPercent, bool Enabled, DateTime UpdatedAt);
+
+/// <summary>A pricing rule as saved from the editor.</summary>
+public sealed record PricingRuleInput(
+    string Game, int? SiteId, string Name, string Query, string Applies, string Base, decimal Percent,
+    decimal? Floor, decimal? Ceiling, string Rounding, Dictionary<string, decimal>? ConditionPercents,
+    decimal? FoilPercent, bool Enabled);
+
+/// <summary>The rules of one game in their new order (ids, first tried first).</summary>
+public sealed record PricingRuleOrderRequest(string Game, IReadOnlyList<int> Ids);
+
+/// <summary>What a (possibly unsaved) rule would price: how many held copies (singles) or held products (sealed)
+/// its search matches, and a sample priced by the rule alone.</summary>
+public sealed record PricingRulePreviewDto(IReadOnlyList<string> Errors, int MatchCount, IReadOnlyList<PricingRuleSampleDto> Sample);
+
+public sealed record PricingRuleSampleDto(
+    string Name, string? SetCode, string? Number, string? Condition, bool Foil, decimal? Market, decimal? Low, decimal? Price);
+
+/// <summary>The automatic reprice's settings.</summary>
+public sealed record PricingSettingsDto(IReadOnlyList<int> AutoRepriceSiteIds, bool AutoRepriceSealed, decimal MaxChangePercent);
+
+/// <summary>What to reprice: active listings (of <see cref="Channels"/>; all when empty) and/or held sealed
+/// products' shelf prices, of a game (all when null) in a site (the readable ones when null).</summary>
+public sealed record RepriceRequest(
+    string? Game, int? SiteId, bool Listings, bool Products, IReadOnlyList<string>? Channels, bool IncludeLocked);
+
+/// <summary>One price a reprice would change. <see cref="Kind"/> is <c>listing</c> (<see cref="Id"/> = listing id)
+/// or <c>product</c> (<see cref="Id"/> = product id, whose shelf price changes). <see cref="ChangePercent"/> is a
+/// fraction. <see cref="Manual"/>: a TCGplayer listing, whose new price must be typed in on TCGplayer.</summary>
+public sealed record RepriceCandidateDto(
+    string Kind, int Id, int? LotId, int ProductId, string Game, string Name, string? SetCode, string? Number,
+    string? Condition, string? Language, bool Foil, string? Channel, string? SiteName, int Quantity,
+    decimal OldPrice, decimal NewPrice, decimal ChangePercent, decimal? Market, decimal? Low,
+    int RuleId, string RuleName, string BaseUsed, bool Locked, bool Manual, string? ImageUri);
+
+/// <summary>A reprice preview: the prices that would change, and how many were left alone and why.</summary>
+public sealed record RepricePreviewDto(
+    IReadOnlyList<RepriceCandidateDto> Changes, int Unchanged, int NoRule, int NoPrice, int Locked, int Auctions);
+
+/// <summary>One price to set: <see cref="OldPrice"/> is the price the preview showed (a price changed since is not
+/// touched).</summary>
+public sealed record RepriceApplyItem(string Kind, int Id, decimal OldPrice, decimal NewPrice);
+
+public sealed record RepriceApplyRequest(IReadOnlyList<RepriceApplyItem> Items);
+
+/// <summary>One line of an applied reprice; <see cref="Outcome"/> is <c>changed</c>, <c>manual</c> (type it in on
+/// TCGplayer) or <c>failed</c>.</summary>
+public sealed record RepriceRunLineDto(
+    string Kind, int Id, string Name, string? SetCode, string? Number, string? Condition, bool Foil, string? Channel,
+    int Quantity, decimal OldPrice, decimal NewPrice, string Outcome, string? Error, string? RuleName);
+
+/// <summary>An applied reprice. <see cref="Lines"/> is empty in the list of runs.</summary>
+public sealed record RepriceRunDto(
+    long Id, DateTime At, string? UserName, bool Automatic, int Changed, int Failed, int ManualUpdates,
+    IReadOnlyList<RepriceRunLineDto> Lines);

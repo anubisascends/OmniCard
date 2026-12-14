@@ -14,7 +14,8 @@ public sealed class CatalogScheduleHostedService(
     ICatalogScheduleSettingsService settingsService,
     CatalogRefreshService refresh,
     TimeProvider clock,
-    ILogger<CatalogScheduleHostedService> logger) : BackgroundService
+    ILogger<CatalogScheduleHostedService> logger,
+    OmniCard.Web.Services.Pricing.RepriceService? reprice = null) : BackgroundService
 {
     internal static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(30);
 
@@ -120,6 +121,20 @@ public sealed class CatalogScheduleHostedService(
                         state.FailedCount++;
                         state.Failures.Add($"{game} {operation}: {job.Message}");
                     }
+                }
+            }
+
+            // New prices: the automatic reprice (off unless a site is ticked in Settings ▸ Pricing rules).
+            if (reprice is not null && (settings.UpdatePrices || settings.UpdateCards || settings.UpdateSealed))
+            {
+                try
+                {
+                    await reprice.RunAutomaticAsync();
+                }
+                catch (Exception ex)
+                {
+                    logger.LogError(ex, "The automatic reprice failed");
+                    state.Failures.Add($"Automatic reprice: {ex.Message}");
                 }
             }
 

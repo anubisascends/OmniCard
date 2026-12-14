@@ -47,4 +47,8 @@ public class Product
 
     /// <summary>The store's own shelf price for one unit; null = sell at the market price.</summary>
     public decimal? SellPrice { get; set; }
+
+    /// <summary><see cref="SellPrice"/> was set by hand: a reprice leaves it alone unless asked to include locked
+    /// prices (and applying one then unlocks it).</summary>
+    public bool SellPriceLocked { get; set; }
 }

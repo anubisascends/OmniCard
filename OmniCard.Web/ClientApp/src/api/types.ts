@@ -57,7 +57,14 @@ export type SearchValueKind =
   | 'site';
 
 /** Which search bar a query is for — each understands a different set of fields. */
-export type SearchContext = 'collection' | 'listings' | 'tagRule' | 'laneRule' | 'scanValidation' | 'catalog';
+export type SearchContext =
+  | 'collection'
+  | 'listings'
+  | 'tagRule'
+  | 'laneRule'
+  | 'scanValidation'
+  | 'catalog'
+  | 'pricingRule';
 
 export interface SearchSchemaDto {
   game: string; // enum name, or "all" for the core schema
@@ -921,6 +928,8 @@ export interface ListingRowDto {
   channel: string;
   status: string;
   listedPrice: number;
+  /** The price was set by hand: a reprice leaves it alone. */
+  priceLocked?: boolean;
   quantity: number;
   marketPrice: number;
   note?: string | null;
@@ -1045,6 +1054,8 @@ export interface ProductDto {
   tcgplayerProductId?: number | null;
   /** The store's shelf price for one unit; null = the market price. */
   sellPrice?: number | null;
+  /** The shelf price was set by hand: a reprice leaves it alone. */
+  sellPriceLocked?: boolean;
   imageUri?: string | null;
   /** ISO-8601 UTC. */
   priceUpdatedAt?: string | null;
@@ -3121,4 +3132,154 @@ export interface PriceMoversParams {
   direction?: 'Both' | 'Up' | 'Down';
   limit?: number;
   siteId?: number | null;
+}
+
+// ---- Pricing rules + reprice (Phase 2b) ----
+
+export type PricingTarget = 'Singles' | 'Sealed';
+export type PriceBase = 'Market' | 'Low' | 'HigherOfMarketAndLow' | 'LowerOfMarketAndLow';
+export type PriceRounding = 'None' | 'Cents99' | 'Cents49And99' | 'Quarter' | 'WholeDollar';
+
+/** A pricing rule. `conditionPercents` null = the counter's table. */
+export interface PricingRuleDto {
+  id: number;
+  game: string;
+  siteId?: number | null;
+  siteName?: string | null;
+  position: number;
+  name: string;
+  query: string;
+  applies: PricingTarget;
+  base: PriceBase;
+  percent: number;
+  floor?: number | null;
+  ceiling?: number | null;
+  rounding: PriceRounding;
+  conditionPercents?: Record<string, number> | null;
+  foilPercent?: number | null;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+export interface PricingRuleInput {
+  game: string;
+  siteId?: number | null;
+  name: string;
+  query: string;
+  applies: PricingTarget;
+  base: PriceBase;
+  percent: number;
+  floor?: number | null;
+  ceiling?: number | null;
+  rounding: PriceRounding;
+  conditionPercents?: Record<string, number> | null;
+  foilPercent?: number | null;
+  enabled: boolean;
+}
+
+export interface PricingRuleSampleDto {
+  name: string;
+  setCode?: string | null;
+  number?: string | null;
+  condition?: string | null;
+  foil: boolean;
+  market?: number | null;
+  low?: number | null;
+  price?: number | null;
+}
+
+export interface PricingRulePreviewDto {
+  errors: string[];
+  matchCount: number;
+  sample: PricingRuleSampleDto[];
+}
+
+export interface PricingSettingsDto {
+  autoRepriceSiteIds: number[];
+  autoRepriceSealed: boolean;
+  maxChangePercent: number;
+}
+
+export interface RepriceRequest {
+  game?: string | null;
+  siteId?: number | null;
+  listings: boolean;
+  products: boolean;
+  channels?: string[] | null;
+  includeLocked: boolean;
+}
+
+/** One price a reprice would change. `kind` 'listing' (id = listing id) or 'product' (id = product id, its shelf
+ * price). `changePercent` is a fraction. `manual`: a TCGplayer listing, typed in on TCGplayer by hand. */
+export interface RepriceCandidateDto {
+  kind: 'listing' | 'product';
+  id: number;
+  lotId?: number | null;
+  productId: number;
+  game: string;
+  name: string;
+  setCode?: string | null;
+  number?: string | null;
+  condition?: string | null;
+  language?: string | null;
+  foil: boolean;
+  channel?: string | null;
+  siteName?: string | null;
+  quantity: number;
+  oldPrice: number;
+  newPrice: number;
+  changePercent: number;
+  market?: number | null;
+  low?: number | null;
+  ruleId: number;
+  ruleName: string;
+  baseUsed: PriceBase;
+  locked: boolean;
+  manual: boolean;
+  imageUri?: string | null;
+}
+
+export interface RepricePreviewDto {
+  changes: RepriceCandidateDto[];
+  unchanged: number;
+  noRule: number;
+  noPrice: number;
+  locked: number;
+  auctions: number;
+}
+
+export interface RepriceApplyItem {
+  kind: 'listing' | 'product';
+  id: number;
+  oldPrice: number;
+  newPrice: number;
+}
+
+/** One line of an applied reprice; `outcome` 'changed', 'manual' (type it in on TCGplayer) or 'failed'. */
+export interface RepriceRunLineDto {
+  kind: 'listing' | 'product';
+  id: number;
+  name: string;
+  setCode?: string | null;
+  number?: string | null;
+  condition?: string | null;
+  foil: boolean;
+  channel?: string | null;
+  quantity: number;
+  oldPrice: number;
+  newPrice: number;
+  outcome: 'changed' | 'manual' | 'failed';
+  error?: string | null;
+  ruleName?: string | null;
+}
+
+export interface RepriceRunDto {
+  id: number;
+  at: string;
+  userName?: string | null;
+  automatic: boolean;
+  changed: number;
+  failed: number;
+  manualUpdates: number;
+  lines: RepriceRunLineDto[];
 }

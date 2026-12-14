@@ -1,4 +1,12 @@
 import type {
+  PricingRuleDto,
+  PricingRuleInput,
+  PricingRulePreviewDto,
+  PricingSettingsDto,
+  RepriceRequest,
+  RepricePreviewDto,
+  RepriceApplyItem,
+  RepriceRunDto,
   PriceHistoryDto,
   PriceMoverDto,
   PriceMoversParams,
@@ -212,6 +220,8 @@ export interface ListingFields {
   channel: string;
   quantity: number;
   note?: string | null;
+  /** Lock/unlock the price against reprices; left out = locked when the price changes. */
+  priceLocked?: boolean | null;
 }
 export interface CreateListingBody {
   lotId: number;
@@ -258,6 +268,8 @@ export interface ProductFields {
   lastMarketPrice?: number | null;
   tcgplayerProductId?: number | null;
   sellPrice?: number | null;
+  /** Lock/unlock the shelf price against reprices; left out = locked when the shelf price changes. */
+  sellPriceLocked?: boolean | null;
 }
 export interface LotFields {
   quantity: number;
@@ -922,6 +934,27 @@ export const api = {
   priceHistory: (p: { productId?: number; game?: string; cardId?: string; foil?: boolean }) =>
     request<PriceHistoryDto>(`/api/prices/history${qs(p)}`),
   priceMovers: (p: PriceMoversParams) => request<PriceMoverDto[]>(`/api/prices/movers${qs({ ...p })}`),
+
+  // Pricing rules + reprice (Phase 2b)
+  pricingRules: (game?: string) => request<PricingRuleDto[]>(`/api/pricing/rules${qs({ game })}`),
+  pricingRuleCreate: (body: PricingRuleInput) =>
+    request<PricingRuleDto>('/api/pricing/rules', { method: 'POST', body: JSON.stringify(body) }),
+  pricingRuleUpdate: (id: number, body: PricingRuleInput) =>
+    request<PricingRuleDto>(`/api/pricing/rules/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  pricingRuleDelete: (id: number) => request<void>(`/api/pricing/rules/${id}`, { method: 'DELETE' }),
+  pricingRuleOrder: (game: string, ids: number[]) =>
+    request<void>('/api/pricing/rules/order', { method: 'PUT', body: JSON.stringify({ game, ids }) }),
+  pricingRulePreview: (body: PricingRuleInput) =>
+    request<PricingRulePreviewDto>('/api/pricing/rules/preview', { method: 'POST', body: JSON.stringify(body) }),
+  pricingSettings: () => request<PricingSettingsDto>('/api/pricing/settings'),
+  pricingSettingsSave: (body: PricingSettingsDto) =>
+    request<PricingSettingsDto>('/api/pricing/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  repricePreview: (body: RepriceRequest) =>
+    request<RepricePreviewDto>('/api/pricing/reprice/preview', { method: 'POST', body: JSON.stringify(body) }),
+  repriceApply: (items: RepriceApplyItem[]) =>
+    request<RepriceRunDto>('/api/pricing/reprice/apply', { method: 'POST', body: JSON.stringify({ items }) }),
+  repriceRuns: () => request<RepriceRunDto[]>('/api/pricing/runs'),
+  repriceRun: (id: number) => request<RepriceRunDto>(`/api/pricing/runs/${id}`),
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 

@@ -45,6 +45,7 @@ import { LocationPickerDialog } from '../components/dialogs/LocationPickerDialog
 import { useSite } from '../context/SiteContext';
 import { DeckTypesCard } from '../components/settings/DeckTypesCard';
 import { TagRulesCard } from '../components/settings/TagRulesCard';
+import { PricingRulesCard } from '../components/pricing/PricingRulesCard';
 import { LabelTemplatesCard } from '../components/settings/LabelTemplatesCard';
 import { RolesCard } from '../components/settings/RolesCard';
 import { SitesCard } from '../components/settings/SitesCard';
@@ -1835,6 +1836,7 @@ const TABS: {
     show: (g) => g.can('settings.view'),
   },
   { key: 'tag-rules', labelKey: 'settings.tabs.tagRules', render: () => <TagRulesCard />, show: (g) => g.isAdmin },
+  { key: 'pricing', labelKey: 'settings.tabs.pricing', render: () => <PricingRulesCard />, show: (g) => g.can('sales.pricing.manage') },
   {
     key: 'labels',
     labelKey: 'settings.tabs.labels',

@@ -29,7 +29,7 @@ Type in the search box at the top of the page. It finds singles and sealed produ
 Each result shows where the copy is kept, how many copies are free, and its price:
 
 - A listed copy sells at its listed price. Its row says **Listed on** and the channel; selling it at the counter takes it off that listing.
-- A single that isn't listed sells at its market price, adjusted for its condition (an administrator sets the percentages).
+- A single that isn't listed sells at the price your [pricing rules](help:pricing-rules) give it. With no rule for it, it sells at its market price, adjusted for its condition (an administrator sets the percentages).
 - A sealed product that isn't listed sells at its shelf price, or its market price when it has none.
 - An item with no price at all comes in at $0.00, and anyone who can sell may type its price.
 

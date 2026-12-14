@@ -129,6 +129,8 @@ public sealed class InventoryController(
             Upc = Blank(request.Upc),
             LastMarketPrice = request.LastMarketPrice,
             SellPrice = request.SellPrice,
+            // A shelf price typed in by hand is kept by reprices unless the user says otherwise.
+            SellPriceLocked = request.SellPriceLocked ?? request.SellPrice is not null,
         };
         if (source is not null)
             SealedCatalogLinkService.Apply(product, source, fillBlanks: true);
@@ -175,6 +177,10 @@ public sealed class InventoryController(
         existing.SetName = Blank(request.SetName);
         existing.SetCode = Blank(request.SetCode);
         existing.Upc = Blank(request.Upc);
+        if (request.SellPriceLocked is bool locked)
+            existing.SellPriceLocked = locked && request.SellPrice is not null;
+        else if (request.SellPrice != existing.SellPrice)
+            existing.SellPriceLocked = request.SellPrice is not null;
         existing.SellPrice = request.SellPrice;
         if (request.TcgplayerProductId is null)
         {

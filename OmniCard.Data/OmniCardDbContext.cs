@@ -72,6 +72,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<OrderReturn> OrderReturns => Set<OrderReturn>();
     public DbSet<OrderReturnLine> OrderReturnLines => Set<OrderReturnLine>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
+    public DbSet<PricingRule> PricingRules => Set<PricingRule>();
+    public DbSet<RepriceRun> RepriceRuns => Set<RepriceRun>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
@@ -459,6 +461,37 @@ public class OmniCardDbContext : DbContext
             e.Property(p => p.Market).HasPrecision(18, 2);
             e.Property(p => p.Low).HasPrecision(18, 2);
             e.HasIndex(p => new { p.Kind, p.Game, p.ItemId, p.Foil, p.Date }).IsUnique();
+        });
+
+        // Hand-set prices that a reprice leaves alone (added after the tables had rows: default false).
+        modelBuilder.Entity<Listing>().Property(l => l.PriceLocked).HasDefaultValue(false);
+        modelBuilder.Entity<Product>().Property(p => p.SellPriceLocked).HasDefaultValue(false);
+
+        // Pricing rules (Settings ▸ Pricing rules): first matching enabled rule per game wins.
+        modelBuilder.Entity<PricingRule>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(r => r.Name).IsRequired().HasMaxLength(PricingRule.MaxNameLength);
+            e.Property(r => r.Query).IsRequired().HasMaxLength(PricingRule.MaxQueryLength);
+            e.Property(r => r.Applies).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.Base).HasConversion<string>().HasMaxLength(32);
+            e.Property(r => r.Rounding).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.Percent).HasPrecision(9, 2);
+            e.Property(r => r.FoilPercent).HasPrecision(9, 2);
+            e.Property(r => r.Floor).HasPrecision(18, 2);
+            e.Property(r => r.Ceiling).HasPrecision(18, 2);
+            e.HasIndex(r => new { r.Game, r.Position });
+        });
+
+        // Applied reprices (who, what changed, what to type in on TCGplayer).
+        modelBuilder.Entity<RepriceRun>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.Lines).IsRequired();
+            e.HasIndex(r => r.At);
         });
 
         // Returns of shipped/completed orders: the lines that came back and the refund (as negative payments).

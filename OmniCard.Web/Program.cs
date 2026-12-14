@@ -428,12 +428,13 @@ if (!edition.IsPersonal)
         sp.GetRequiredService<PermissionService>(), siteAccessService,
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<OmniCard.Web.Services.Transfer.TransferImportService>>()));
-// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations, counter tax) to
-// the target site.
+// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations, counter tax,
+// automatic reprice) to the target site.
 builder.Services.AddSingleton(sp => new SiteService(writableFactory, siteAccessService,
     sp.GetRequiredService<OmniCard.Shared.BuyList.IBuyListSettingsService>(),
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IIntakeSettingsService>(),
-    sp.GetRequiredService<OmniCard.Web.Services.Sales.CounterSettingsService>()));
+    sp.GetRequiredService<OmniCard.Web.Services.Sales.CounterSettingsService>(),
+    sp.GetRequiredService<OmniCard.Web.Services.Pricing.PricingSettingsService>()));
 // Admin "Reset collection" (Settings ▸ Reset collection): wipes owned cards/locations, keeps sales data.
 builder.Services.AddSingleton(sp => new CollectionResetService(writableFactory,
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IScanFolderSettingsService>(),
@@ -449,6 +450,11 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Sales.SellableStockService>(
 // Counter checkout (Sales ▸ Counter): carts are draft Counter orders; completing one records the payments and
 // takes the stock out through SaleRecorder, the same path as shipping an order.
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CounterSettingsService>();
+// Pricing rules + reprice (Settings ▸ Pricing rules, Reprice on Sales ▸ Listings and Inventory): rules price listings,
+// sealed shelf prices and the counter's unlisted singles; the automatic reprice runs after scheduled price updates.
+builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingSettingsService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingRuleService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.RepriceService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.OrderPaymentService>();

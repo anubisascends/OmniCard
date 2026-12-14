@@ -257,6 +257,7 @@ public static class DtoMapping
         TotalQuantity = totalQuantity,
         TcgplayerProductId = p.TcgplayerProductId,
         SellPrice = p.SellPrice,
+        SellPriceLocked = p.SellPriceLocked,
         ImageUri = p.ImageUri,
         PriceUpdatedAt = p.PriceUpdatedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc).ToString("o") : null,
     };

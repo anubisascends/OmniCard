@@ -22,8 +22,8 @@ namespace OmniCard.Web.Services.Sales;
 /// <param name="SiteIds">Sites whose copies may be offered (null = every site).</param>
 /// <param name="PreferredSiteId">The sale's site: its copies come first and the others carry their site's name.</param>
 /// <param name="ListedOnly">Only copies listed for sale (the order editor's default); else every copy in stock.</param>
-/// <param name="ConditionPercent">The counter's shelf price of an unlisted single: this percentage (by condition)
-/// of its market price. Null = the market price.</param>
+/// <param name="ConditionPercent">The counter's shelf price of an unlisted single: the price the pricing rules give
+/// it, else this percentage (by condition) of its market price. Null = the market price (no rules).</param>
 public sealed record SellableStockQuery(
     string? Query,
     CardGame? Game,
@@ -36,7 +36,7 @@ public sealed record SellableStockQuery(
 /// <summary>A lot with copies free to sell. <see cref="Available"/> already leaves out copies on open orders
 /// and kiosk holds (and, for a listed-only search, copies beyond the listing). <see cref="Price"/> is the
 /// suggested unit price: the listing's price when listed, else a sealed product's shelf price, else the market
-/// price (for a single, adjusted by its condition when the query says how). <see cref="LocationName"/>,
+/// price (for a single, the pricing rules' price or the market adjusted by its condition when the query says how). <see cref="LocationName"/>,
 /// <see cref="Section"/>, <see cref="Page"/> and <see cref="Slot"/> say where to find the copy.</summary>
 public sealed record SellableStock(
     int LotId,
@@ -66,7 +66,8 @@ public sealed record SellableStock(
 public sealed partial class SellableStockService(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     ICardService? cards = null,
-    KioskService? kiosk = null)
+    KioskService? kiosk = null,
+    OmniCard.Web.Services.Pricing.PricingRuleService? pricing = null)
 {
     /// <summary>Copies per lot that can't be sold again: on open orders or held by kiosk customers.</summary>
     public Dictionary<int, int> ReservedCopies(OmniCardDbContext ctx)
@@ -156,6 +157,11 @@ public sealed partial class SellableStockService(
             .ToDictionary(g => g.Key, g => g.OrderByDescending(l => l.Id).First());
         var reserved = ReservedCopies(ctx);
         var market = SinglesMarketPrices(rows.Where(r => r.Product.Category == ProductCategory.Single).ToList());
+        // The counter's unlisted singles take the pricing rules' price first.
+        var rulePrices = conditionPercent is not null && pricing is not null
+            ? pricing.ShelfPrices(rows.Where(r => r.Product.Category == ProductCategory.Single && !listings.ContainsKey(r.Lot.Id))
+                .Select(r => r.Lot.Id).ToList())
+            : [];
 
         var result = new List<SellableStock>();
         foreach (var r in rows)
@@ -168,9 +174,11 @@ public sealed partial class SellableStockService(
             var single = r.Product.Category == ProductCategory.Single;
             decimal? marketPrice = single ? market.GetValueOrDefault(r.Lot.Id) : r.Product.LastMarketPrice;
             if (marketPrice <= 0) marketPrice = null;
-            var shelf = single && marketPrice is decimal m && conditionPercent is not null
-                ? Math.Round(m * conditionPercent(r.Lot.Condition) / 100m, 2, MidpointRounding.AwayFromZero)
-                : marketPrice;
+            var shelf = single && rulePrices.TryGetValue(r.Lot.Id, out var rulePrice)
+                ? rulePrice
+                : single && marketPrice is decimal m && conditionPercent is not null
+                    ? Math.Round(m * conditionPercent(r.Lot.Condition) / 100m, 2, MidpointRounding.AwayFromZero)
+                    : marketPrice;
             var price = listing?.ListedPrice ?? (single ? null : r.Product.SellPrice) ?? shelf ?? 0m;
 
             result.Add(new SellableStock(

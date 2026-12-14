@@ -16,7 +16,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
     OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null,
     OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null,
     OmniCard.Shared.Intake.IIntakeSettingsService? intakeSettings = null,
-    OmniCard.Web.Services.Sales.CounterSettingsService? counterSettings = null)
+    OmniCard.Web.Services.Sales.CounterSettingsService? counterSettings = null,
+    OmniCard.Web.Services.Pricing.PricingSettingsService? pricingSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -108,6 +109,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
             device.SiteId = targetId;
         foreach (var intake in db.Intakes.Where(i => i.SiteId == id))
             intake.SiteId = targetId;
+        // Its pricing rules now price the target site's copies (after the target's own, by position).
+        foreach (var rule in db.PricingRules.Where(r => r.SiteId == id))
+            rule.SiteId = targetId;
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();
@@ -139,6 +143,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         }
         // And its counter tax settings.
         counterSettings?.MoveSiteTax(id, targetId);
+        // And its automatic reprice.
+        pricingSettings?.MoveSite(id, targetId);
         return true;
     }
 

@@ -68,7 +68,7 @@ The catalog is downloaded per game on the **Administration** page, **Catalog Dat
    - Type or scan the barcode on the package. Click the barcode button to scan it with your camera, or use a USB barcode scanner in the **Search** box.
    - Change **Game** to search another game.
 3. Click the product. OmniCard fills in the **Name**, **Type**, set details and **UPC**, and shows the product's market price. When you found it by scanning, the barcode you scanned is the one kept.
-4. Optionally enter a **Shelf price (optional)**: what you sell one for. Leave it blank to sell at the market price.
+4. Optionally enter a **Shelf price (optional)**: what you sell one for. Leave it blank to sell at the market price. A shelf price you type in is kept when you [reprice](help:pricing-rules#reprice-sealed-shelf-prices) unless you turn off **Keep this shelf price when repricing**.
 5. Click **Save**.
 
 ![The New sealed product dialog](inventory-new-product.png)

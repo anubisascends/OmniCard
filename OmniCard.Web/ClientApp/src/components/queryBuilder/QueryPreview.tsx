@@ -64,7 +64,8 @@ export function QueryPreview({
   }, [query]);
 
   const catalog = context === 'catalog';
-  const needsGame = catalog || context === 'tagRule' || context === 'laneRule' || context === 'scanValidation';
+  const needsGame =
+    catalog || context === 'tagRule' || context === 'laneRule' || context === 'scanValidation' || context === 'pricingRule';
   const enabled = !blocked && (!needsGame || !!game) && (!catalog || settled.length > 0);
 
   const preview = useQuery({

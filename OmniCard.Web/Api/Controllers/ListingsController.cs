@@ -170,6 +170,7 @@ public sealed class ListingsController(
                 Channel = i.Listing.Channel.ToString(),
                 Status = i.Listing.Status.ToString(),
                 ListedPrice = i.Listing.ListedPrice,
+                PriceLocked = i.Listing.PriceLocked,
                 Quantity = i.Listing.Quantity,
                 MarketPrice = c.MarketPrice,
                 Note = i.Listing.Note,
@@ -204,7 +205,7 @@ public sealed class ListingsController(
 
         try
         {
-            listings.UpdateListing(listingId, req.ListedPrice, channel, req.Quantity, req.Note);
+            listings.UpdateListing(listingId, req.ListedPrice, channel, req.Quantity, req.Note, req.PriceLocked);
         }
         catch (InvalidOperationException ex)
         {

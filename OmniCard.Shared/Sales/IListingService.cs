@@ -29,6 +29,8 @@ public interface IListingService
     List<ListingDetail> GetListingDetails(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null);
 
     /// <summary>Updates the sale properties of an existing Listed/Picked listing in place — does not
-    /// touch inventory location or status. Use <see cref="Unlist"/> to cancel a listing instead.</summary>
-    void UpdateListing(int listingId, decimal price, SalesChannel channel, int quantity, string? note);
+    /// touch inventory location or status. Use <see cref="Unlist"/> to cancel a listing instead.
+    /// <paramref name="priceLocked"/> null locks the price when it changes (a price typed in by hand is kept by
+    /// reprices).</summary>
+    void UpdateListing(int listingId, decimal price, SalesChannel channel, int quantity, string? note, bool? priceLocked = null);
 }
