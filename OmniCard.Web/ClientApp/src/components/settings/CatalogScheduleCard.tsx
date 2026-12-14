@@ -241,6 +241,17 @@ export function CatalogScheduleCard() {
                 />
               }
             />
+            <FormControlLabel
+              label={t('settings.catalog.schedule.updateSealed')}
+              control={
+                <Checkbox
+                  size="small"
+                  checked={form.updateSealed}
+                  disabled={!canEdit}
+                  onChange={(e) => update({ updateSealed: e.target.checked })}
+                />
+              }
+            />
           </Stack>
         </Box>
 

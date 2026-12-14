@@ -76,11 +76,12 @@ import { IntakeSettingsCard } from '../components/intake/IntakeSettingsCard';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
-const OPERATIONS: { key: 'prices' | 'bulk' | 'hashes' | 'images' }[] = [
+const OPERATIONS: { key: 'prices' | 'bulk' | 'hashes' | 'images' | 'sealed' }[] = [
   { key: 'prices' },
   { key: 'bulk' },
   { key: 'hashes' },
   { key: 'images' },
+  { key: 'sealed' },
 ];
 
 /**
@@ -176,7 +177,7 @@ function CatalogCard() {
   });
 
   const refresh = useMutation({
-    mutationFn: ({ op }: { op: 'prices' | 'bulk' | 'hashes' | 'images' }) => api.catalogRefresh(game, op),
+    mutationFn: ({ op }: { op: 'prices' | 'bulk' | 'hashes' | 'images' | 'sealed' }) => api.catalogRefresh(game, op),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['catalog-status'] }),
   });
 

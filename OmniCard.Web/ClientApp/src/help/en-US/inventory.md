@@ -8,7 +8,7 @@ The **Inventory** page (titled **Sealed Inventory**) holds unopened product. Ind
 
 Inventory is organized in two levels:
 
-- A **product** is the thing itself, such as "Bloomburrow Play Booster Box". It has a game, a type, set details, a UPC and a market price.
+- A **product** is the thing itself, such as "Bloomburrow Play Booster Box". It has a game, a type, set details, a UPC, a market price and, if you like, your own shelf price. Link it to the sealed catalog and its market price keeps itself up to date.
 - A **lot** is a batch of that product you own: how many units, what each one cost, where they're stored and where they came from. One product can have many lots, for example a box bought at release and two more bought later at a different price.
 
 Open it from the **Inventory** item in the navigation menu, or go to [Inventory](/inventory).
@@ -36,7 +36,8 @@ Below the totals, the product list shows one row per product:
 | **Type** | Case, Box, Pack, Deck, Bundle or Other |
 | **Set** | The set code |
 | **Qty** | Total units across all of the product's lots |
-| **Market** | The market price of one unit |
+| **Market** | The market price of one unit. A link icon means the price comes from the sealed catalog. |
+| **Shelf price** | What you sell one for, if you set one |
 | **UPC** | The product's barcode number, if you entered one |
 
 Click a column header to sort by it.
@@ -53,20 +54,41 @@ If you can see more than one site, the site selector at the top of the app narro
 
 To change or delete a lot you need write access to its site. Deleting a product deletes its lots in every site, so it needs write access to all of them.
 
+## The sealed catalog
+
+The sealed catalog is TCGplayer's list of sealed products for every game: booster boxes, packs, bundles, decks and cases, with their market prices. Linking one of your products to it fills in the product's details and picture, and keeps its market price current.
+
+The catalog is downloaded per game on the **Administration** page, **Catalog Data** tab, with **Sealed products**. Ask an administrator to run it, and to tick **Sealed products and their prices** under **Automatic updates** so prices stay current. See [Administration](help:administration#catalog-data).
+
 ## Add a new product
 
 1. Click **New product**.
-2. In **New sealed product**, enter a **Name**. It's the only required field.
-3. Choose the **Game** and the **Type** (Case, Box, Pack, Deck, Bundle or Other). The game starts as the one picked in the game selector.
-4. Optionally fill in **Set name**, **Set code**, **UPC** and **Market price**.
+2. Click **Find in catalog**. In **Find in sealed catalog**:
+   - Type part of the name or set, for example `bloomburrow collector`, or
+   - Type or scan the barcode on the package. Click the barcode button to scan it with your camera, or use a USB barcode scanner in the **Search** box.
+   - Change **Game** to search another game.
+3. Click the product. OmniCard fills in the **Name**, **Type**, set details and **UPC**, and shows the product's market price.
+4. Optionally enter a **Shelf price (optional)**: what you sell one for. Leave it blank to sell at the market price.
 5. Click **Save**.
 
 ![The New sealed product dialog](inventory-new-product.png)
 
-A new product has no units yet. Add a lot to record what you own.
+If the product isn't in the catalog, skip **Find in catalog** and fill in the fields yourself: a **Name** is the only required field. Choose the **Game** and the **Type** (Case, Box, Pack, Deck, Bundle or Other), and optionally fill in **Set name**, **Set code**, **UPC** and **Market price**.
 
 > [!TIP]
-> Enter the UPC from the box's barcode. It shows in the **UPC** column, so you can find a product by the number printed on the package.
+> If you scan a barcode the catalog doesn't know, OmniCard looks it up in a public barcode database and lists catalog products with a similar name.
+
+A new product has no units yet. Add a lot to record what you own.
+
+## Link products you already have
+
+Products you added before the catalog was downloaded can be linked in one go.
+
+1. Click **Link to catalog**.
+2. Each of your unlinked products is listed beside the catalog product it most likely is. **Same barcode** means the UPCs match; **Name** and a percentage show how closely the names match. Weaker name matches start unticked.
+3. Untick any wrong match, then click the **Link** button (it shows how many products it will link).
+
+To link or change a single product, open it, click the pencil button (**Edit product**) and use **Find in catalog** or **Change**. **Unlink** stops the catalog from updating its price; the market price then becomes a value you enter again.
 
 ## Add units you own (lots)
 
@@ -98,12 +120,14 @@ In the product's details panel, each lot shows its **Qty**, **Cost**, **Location
 
 At the top of a product's details panel:
 
-- Click the pencil button (**Edit product**) to change the name, game, type, set details, UPC or market price.
+- Click the pencil button (**Edit product**) to change the name, game, type, set details, UPC, market price (only when not linked) or shelf price, or to link the product to the catalog.
 - Click the trash button (**Delete product**) to delete the product. You're asked to confirm, because **this also deletes all of its lots**.
 
 ### Keep market prices current
 
-The **Market price** of a sealed product is a value you enter. To keep the **Market** total meaningful, open **Edit product** and update the price now and then.
+A product linked to the sealed catalog gets TCGplayer's market price every time the catalog's **Sealed products** update runs. Its details panel says when the price was last updated.
+
+The market price of a product that isn't linked is a value you enter. To keep the **Market** total meaningful, link the product, or open **Edit product** and update the price now and then.
 
 ## Tips
 

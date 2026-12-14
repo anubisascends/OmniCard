@@ -195,6 +195,7 @@ OmniCard recognizes and prices cards using a catalog for each game, stored on th
    - **Update prices** refreshes market prices.
    - **Recompute hashes** rebuilds the image fingerprints OmniCard uses to recognize scanned cards. It only processes cards that don't have one yet. **Download catalog** already does this for new cards, so you'll rarely need it on its own.
    - **Download artwork** saves a copy of every card image on the server, so pictures load quickly and don't depend on outside websites.
+   - **Sealed products** downloads the game's sealed products (booster boxes, packs, bundles, decks and cases) with their TCGplayer prices, and updates the market price of every product on the [Inventory](help:inventory) page that's linked to one. Run it once per game before linking products, then keep it current with **Automatic updates**.
 3. Watch the progress message. When it finishes, the job appears under **Recent** with ✓ if it worked or ✗ and an error message if it didn't.
 
 Only one job runs at a time, for all games. While a job is running, the buttons are greyed out. Large catalogs, especially Magic: The Gathering, can take a long time.
@@ -212,10 +213,10 @@ Below the jobs, **Automatic updates** keeps the catalogs current without anyone 
 2. Under **Run at**, pick a time and click **Add time**. Add more than one time if you like. Times are in the server's time zone, which is shown under the times.
 3. Under **On**, tick the days to run.
 4. Under **Games**, tick the games to update.
-5. Under **Update**, tick **Card data (new sets and cards)**, **Prices**, or both.
+5. Under **Update**, tick any of **Card data (new sets and cards)**, **Prices** and **Sealed products and their prices**.
 6. Click **Save schedule**.
 
-At each time, OmniCard updates each ticked game in turn, card data first and then prices. These are the same jobs as **Download catalog** and **Update prices**, and they show under **Recent** marked "(scheduled)". If someone is already running a job, the update waits for it to finish. Below the buttons you can see when the next run is due and whether the last run's updates succeeded. Any update that failed is listed with its error.
+At each time, OmniCard updates each ticked game in turn: card data first, then prices, then sealed products. These are the same jobs as **Download catalog**, **Update prices** and **Sealed products**, and they show under **Recent** marked "(scheduled)". If someone is already running a job, the update waits for it to finish. Below the buttons you can see when the next run is due and whether the last run's updates succeeded. Any update that failed is listed with its error.
 
 To run the update straight away, click **Run now**. It uses the saved games and choices, even if the schedule is turned off.
 

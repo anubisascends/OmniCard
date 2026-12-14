@@ -96,6 +96,7 @@ public sealed class CatalogScheduleHostedService(
             var operations = new List<string>();
             if (settings.UpdateCards) operations.Add("bulk");
             if (settings.UpdatePrices) operations.Add("prices");
+            if (settings.UpdateSealed) operations.Add("sealed");
 
             foreach (var game in settings.Games)
             {

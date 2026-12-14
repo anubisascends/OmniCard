@@ -117,7 +117,28 @@ store credit and profit staying correct. Sealed products come from a catalog wit
 
 Work in this order; each step is a mergeable PR.
 
-#### 1a. Sealed catalog + automatic sealed prices
+#### 1a. Sealed catalog + automatic sealed prices (built 2026-12-13, branch `feat/game-store-phase1`)
+
+**Built:** as planned below, with these choices: the catalog database is **not** in `CatalogDatabases.All`
+(its entries are keyed by game) but wired on its own (`SealedCatalogDbContext.Suffix`: DI, startup
+`EnsureCreated`, Personal WAL prep, a "Sealed products" dashboard SQL target). Sealed = no `Number` and no
+`Rarity` in extendedData (puzzle inserts and code cards carry a rarity). TCGplayer's extendedData carries a
+**UPC** for many products (MTG, Yu-Gi-Oh!), so a scanned box barcode finds the exact catalog product; a
+barcode the catalog lacks goes to `UpcLookupService` (UPCitemdb, now registered) and the catalog is ranked
+by word overlap with its title. Set code = the game catalog's code for the set by name, then by code,
+else TCGplayer's abbreviation. Prices are fetched only for groups that have sealed products. Linked
+products' `LastMarketPrice` belongs to the catalog (the API ignores a typed one while linked);
+`SealedPriceUpdateService` (eBay) now skips linked products. The camera `BarcodeScanner` gained `retail`
+(UPC/EAN). Personal's first-run welcome saves the schedule with sealed off (keeps the first download quick).
+Tests: `SealedCategoryGuesserTests`, `SealedCatalogServiceTests`, `SealedCatalogLinkServiceTests`,
+`InventoryCatalogLinkTests`, schedule runner; fast suite 3400/3400 before the SPA work.
+
+**Verified live** (Personal on an empty scratch folder): `sealed` for Lorcana stored 188 products in ~1 s,
+MTG 3,847 in 13 s; search, barcode with a leading zero, create-linked (typed market price replaced by
+TCGplayer's), suggestions + bulk link all as designed. SPA type-checks and builds; **not yet clicked
+through in a browser**, and the `inventory-new-product.png` help screenshot is now out of date (no
+Find in catalog button) and needs re-shooting on HelpDemo.
+
 
 - **`SealedCatalogContext`**, a new catalog database (`OmniCard_Sealed` / `catalog-sealed.db`), added to
   `CatalogDatabases` as a non-game slot (check DI, the dashboard runner's catalog targets, Personal

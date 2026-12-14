@@ -1,4 +1,7 @@
 import type {
+  SealedCatalogProductDto,
+  SealedLinkSuggestionDto,
+  UpcLookupDto,
   BuyListEntryCreateRequest,
   CatalogSetCodesDto,
   BuyListEntryDto,
@@ -235,6 +238,8 @@ export interface ProductFields {
   setCode?: string | null;
   upc?: string | null;
   lastMarketPrice?: number | null;
+  tcgplayerProductId?: number | null;
+  sellPrice?: number | null;
 }
 export interface LotFields {
   quantity: number;
@@ -1012,6 +1017,19 @@ export const api = {
     request<void>(`/api/inventory/lots/${lotId}`, { method: 'PUT', body: JSON.stringify(body) }),
   inventoryDeleteLot: (lotId: number) =>
     request<void>(`/api/inventory/lots/${lotId}`, { method: 'DELETE' }),
+  inventoryCatalogSearch: (q: string, game?: string, take?: number) =>
+    request<SealedCatalogProductDto[]>(`/api/inventory/catalog${qs({ q, game, take })}`),
+  inventoryUpcLookup: (code: string, game?: string) =>
+    request<UpcLookupDto>(`/api/inventory/catalog/upc/${encodeURIComponent(code)}${qs({ game })}`),
+  inventoryLink: (productId: number, tcgplayerProductId: number | null) =>
+    request<ProductDto>(`/api/inventory/products/${productId}/link`, {
+      method: 'PUT',
+      body: JSON.stringify({ tcgplayerProductId }),
+    }),
+  inventoryLinkSuggestions: (game?: string) =>
+    request<SealedLinkSuggestionDto[]>(`/api/inventory/link-suggestions${qs({ game })}`),
+  inventoryLinkBulk: (links: { productId: number; tcgplayerProductId: number }[]) =>
+    request<{ linked: number }>('/api/inventory/link-bulk', { method: 'POST', body: JSON.stringify({ links }) }),
 
   // Import / Export
   exportUrl: (format: string, game?: string, q?: string) =>
@@ -1214,7 +1232,7 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ game, languages }),
     }),
-  catalogRefresh: (game: string, operation: 'prices' | 'bulk' | 'hashes' | 'images' | 'setcodes') =>
+  catalogRefresh: (game: string, operation: 'prices' | 'bulk' | 'hashes' | 'images' | 'setcodes' | 'sealed') =>
     request<void>('/api/catalog/refresh', {
       method: 'POST',
       body: JSON.stringify({ game, operation }),

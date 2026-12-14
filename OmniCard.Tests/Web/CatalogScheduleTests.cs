@@ -154,6 +154,7 @@ public class CatalogScheduleTests : IDisposable
             Games = [],
             UpdateCards = false,
             UpdatePrices = false,
+            UpdateSealed = false,
         });
 
         Assert.Equal(4, errors.Count); // bad time, no day, no game, nothing to update
@@ -177,17 +178,22 @@ public class CatalogScheduleTests : IDisposable
     // === Background runner ===
 
     private (CatalogScheduleHostedService Scheduler, CatalogScheduleSettingsService Settings, TestClock Clock, List<string> Log)
-        Scheduler(params RecordingGameService[] games)
+        Scheduler(params RecordingGameService[] games) => Scheduler(null, games);
+
+    private (CatalogScheduleHostedService Scheduler, CatalogScheduleSettingsService Settings, TestClock Clock, List<string> Log)
+        Scheduler(OmniCard.Tests.Fakes.FakeSealedCatalog? sealedCatalog, params RecordingGameService[] games)
     {
         var log = new List<string>();
         foreach (var g in games) g.Log = log;
+        if (sealedCatalog is not null) sealedCatalog.Log = log;
         var clock = new TestClock(EasternToUtc(2026, 10, 19, 5, 0), Eastern);
         var settings = SettingsService(clock);
         var dataPath = new Moq.Mock<IDataPathService>();
         dataPath.Setup(d => d.DataDirectory).Returns(_dir);
         var imageCache = new CardImageCacheService(dataPath.Object, new StubHttpClientFactory(),
             NullLogger<CardImageCacheService>.Instance);
-        var refresh = new CatalogRefreshService(games, imageCache, NullLogger<CatalogRefreshService>.Instance);
+        var refresh = new CatalogRefreshService(games, imageCache, NullLogger<CatalogRefreshService>.Instance,
+            sealedCatalog: sealedCatalog);
         var scheduler = new CatalogScheduleHostedService(settings, refresh, clock, NullLogger<CatalogScheduleHostedService>.Instance);
         return (scheduler, settings, clock, log);
     }
@@ -222,6 +228,26 @@ public class CatalogScheduleTests : IDisposable
         clock.UtcNow = clock.UtcNow.AddMinutes(30);
         Assert.False(await scheduler.CheckOnceAsync(CancellationToken.None));
         Assert.Equal(4, log.Count);
+    }
+
+    [Fact]
+    public async Task Runner_RefreshesSealedProductsAfterPrices_UnlessTurnedOff()
+    {
+        var (scheduler, settings, _, log) = Scheduler(new OmniCard.Tests.Fakes.FakeSealedCatalog(),
+            new RecordingGameService(CardGame.Lorcana));
+        Assert.Empty(settings.Save(new CatalogScheduleSettings { Enabled = false, Games = [CardGame.Lorcana] }));
+        Assert.True(scheduler.RequestRun());
+        Assert.True(await scheduler.CheckOnceAsync(CancellationToken.None));
+        Assert.Equal(["Lorcana bulk", "Lorcana prices", "Lorcana sealed"], log);
+
+        log.Clear();
+        Assert.Empty(settings.Save(new CatalogScheduleSettings
+        {
+            Enabled = false, Games = [CardGame.Lorcana], UpdateCards = false, UpdatePrices = false, UpdateSealed = true,
+        }));
+        Assert.True(scheduler.RequestRun());
+        Assert.True(await scheduler.CheckOnceAsync(CancellationToken.None));
+        Assert.Equal(["Lorcana sealed"], log);
     }
 
     [Fact]

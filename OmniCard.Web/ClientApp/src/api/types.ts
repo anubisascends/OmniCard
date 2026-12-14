@@ -1017,6 +1017,48 @@ export interface ProductDto {
   upc?: string | null;
   lastMarketPrice?: number | null;
   totalQuantity: number;
+  /** The sealed catalog product this product is linked to; its market price then comes from the catalog. */
+  tcgplayerProductId?: number | null;
+  /** The store's shelf price for one unit; null = the market price. */
+  sellPrice?: number | null;
+  imageUri?: string | null;
+  /** ISO-8601 UTC. */
+  priceUpdatedAt?: string | null;
+}
+
+/** A sealed product in the TCGplayer sealed catalog. `category` is a guess from the name. */
+export interface SealedCatalogProductDto {
+  productId: number;
+  game: string;
+  setCode: string;
+  setName: string;
+  name: string;
+  category: string;
+  upc?: string | null;
+  imageUrl?: string | null;
+  url?: string | null;
+  /** yyyy-MM-dd */
+  releasedOn?: string | null;
+  marketPrice?: number | null;
+  lowPrice?: number | null;
+  priceUpdatedAt?: string | null;
+}
+
+/** A looked-up barcode: catalog products carrying it, else a barcode database's title and similar products. */
+export interface UpcLookupDto {
+  upc: string;
+  exact: SealedCatalogProductDto[];
+  title?: string | null;
+  similar: SealedCatalogProductDto[];
+}
+
+export interface SealedLinkSuggestionDto {
+  productId: number;
+  productName: string;
+  productSetCode?: string | null;
+  candidate: SealedCatalogProductDto;
+  score: number;
+  byUpc: boolean;
 }
 
 export interface InventoryValuationDto {
@@ -1747,6 +1789,7 @@ export interface CatalogScheduleDto {
   games: string[];
   updateCards: boolean;
   updatePrices: boolean;
+  updateSealed: boolean;
 }
 
 export interface CatalogScheduleResponse {
@@ -2668,6 +2711,7 @@ export interface CatalogGameSummaryDto {
   game: string;
   displayName: string;
   setCount: number;
+  sealedProductCount: number;
 }
 
 /** One OmniCard Personal backup. `kind`: Manual, Daily, or Safety (before a database update or a restore). */

@@ -1,3 +1,4 @@
+using OmniCard.Collection.Inventory;
 using OmniCard.Collection.Sets;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
@@ -19,13 +20,15 @@ namespace OmniCard.Web.Services;
 public sealed class CatalogRefreshService
 {
     public static readonly IReadOnlySet<string> Operations =
-        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "prices", "bulk", "hashes", "images", "setcodes" };
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "prices", "bulk", "hashes", "images", "setcodes", "sealed" };
 
     private readonly Dictionary<CardGame, ICardGameService> _games;
     private readonly CardImageCacheService _imageCache;
     private readonly ICatalogLanguageSettingsService? _languages;
     private readonly ISetCodeOverrideService? _setCodeOverrides;
     private readonly SetCodeChangeService? _setCodeChanges;
+    private readonly ISealedCatalogService? _sealed;
+    private readonly SealedCatalogLinkService? _sealedLinks;
     private readonly ILogger<CatalogRefreshService> _logger;
     private readonly object _lock = new();
     // Held by the running job (released when it completes).
@@ -39,7 +42,9 @@ public sealed class CatalogRefreshService
         ILogger<CatalogRefreshService> logger,
         ICatalogLanguageSettingsService? languages = null,
         ISetCodeOverrideService? setCodeOverrides = null,
-        SetCodeChangeService? setCodeChanges = null)
+        SetCodeChangeService? setCodeChanges = null,
+        ISealedCatalogService? sealedCatalog = null,
+        SealedCatalogLinkService? sealedLinks = null)
     {
         _games = games.ToDictionary(g => g.Game);
         _imageCache = imageCache;
@@ -47,6 +52,8 @@ public sealed class CatalogRefreshService
         _languages = languages;
         _setCodeOverrides = setCodeOverrides;
         _setCodeChanges = setCodeChanges;
+        _sealed = sealedCatalog;
+        _sealedLinks = sealedLinks;
     }
 
     /// <summary>Immutable snapshot of a refresh job for the API.</summary>
@@ -97,7 +104,7 @@ public sealed class CatalogRefreshService
         service = null!;
         if (!Operations.Contains(operation))
         {
-            error = $"Unknown operation '{operation}' (expected prices, bulk, hashes, images, or setcodes)";
+            error = $"Unknown operation '{operation}' (expected prices, bulk, hashes, images, setcodes or sealed)";
             return false;
         }
         if (!_games.TryGetValue(game, out service!))
@@ -108,6 +115,11 @@ public sealed class CatalogRefreshService
         if (operation.Equals("setcodes", StringComparison.OrdinalIgnoreCase) && service is not ISetCodeAware)
         {
             error = $"{game} set codes can't be corrected";
+            return false;
+        }
+        if (operation.Equals("sealed", StringComparison.OrdinalIgnoreCase) && _sealed?.Supports(game) != true)
+        {
+            error = $"{game} has no sealed product catalog";
             return false;
         }
         error = null;
@@ -221,6 +233,7 @@ public sealed class CatalogRefreshService
 
             _logger.LogInformation("Catalog refresh started: {Game} {Operation}", job.Game, job.Operation);
             string? setCodeSummary = null;
+            string? resultMessage = null;
             switch (job.Operation)
             {
                 case "prices":
@@ -240,6 +253,11 @@ public sealed class CatalogRefreshService
                 case "images":
                     await DownloadImagesAsync(service, job.Game, SetMessage, ct);
                     break;
+                case "sealed":
+                    var count = await _sealed!.RefreshAsync(job.Game, new Progress<string>(SetMessage), ct);
+                    var repriced = _sealedLinks?.ApplyCatalogPrices(job.Game) ?? 0;
+                    resultMessage = $"Sealed products updated ({count} products, {repriced} of yours repriced)";
+                    break;
             }
             // A language the source serves that the built-in list doesn't know yet: remember it so it
             // can be downloaded, tagged and searched from now on (and after a restart).
@@ -253,7 +271,7 @@ public sealed class CatalogRefreshService
             // Keep the job's last progress line (e.g. "prices updated (N cards)") as its result.
             string message;
             lock (_lock)
-                message = job.Message is "Starting…" or "" ? "Completed" : job.Message;
+                message = resultMessage ?? (job.Message is "Starting…" or "" ? "Completed" : job.Message);
             if (setCodeSummary is not null)
                 message = job.Operation == "setcodes" ? setCodeSummary : $"{message} {setCodeSummary}";
             Complete(job, "succeeded", message);

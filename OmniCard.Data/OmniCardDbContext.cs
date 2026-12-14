@@ -97,6 +97,7 @@ public class OmniCardDbContext : DbContext
             e.Property(p => p.PriceUpdatedAt);
             e.HasIndex(p => new { p.Game, p.Category });
             e.HasIndex(p => p.Upc);
+            e.HasIndex(p => p.TcgplayerProductId);
             e.HasIndex(p => new { p.Game, p.GameCardId, p.Foil, p.FoilType });
         });
 

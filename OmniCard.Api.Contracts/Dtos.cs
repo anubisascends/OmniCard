@@ -1212,7 +1212,54 @@ public sealed record ProductDto
     public string? Upc { get; init; }
     public decimal? LastMarketPrice { get; init; }
     public int TotalQuantity { get; init; }
+    /// <summary>The sealed catalog product this product is linked to; its market price then comes from
+    /// the catalog (read-only in the editor).</summary>
+    public int? TcgplayerProductId { get; init; }
+    /// <summary>The store's shelf price for one unit; null = the market price.</summary>
+    public decimal? SellPrice { get; init; }
+    public string? ImageUri { get; init; }
+    /// <summary>When the market price was last updated (ISO-8601 UTC).</summary>
+    public string? PriceUpdatedAt { get; init; }
 }
+
+/// <summary>A sealed product in the TCGplayer sealed catalog. <see cref="Category"/> is a guess from the name.</summary>
+public sealed record SealedCatalogProductDto
+{
+    public int ProductId { get; init; }
+    public string Game { get; init; } = "";
+    public string SetCode { get; init; } = "";
+    public string SetName { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Category { get; init; } = "";
+    public string? Upc { get; init; }
+    public string? ImageUrl { get; init; }
+    public string? Url { get; init; }
+    public string? ReleasedOn { get; init; }
+    public decimal? MarketPrice { get; init; }
+    public decimal? LowPrice { get; init; }
+    public string? PriceUpdatedAt { get; init; }
+}
+
+/// <summary>A barcode looked up for a new product: the catalog products carrying it, else the product
+/// title a barcode database knows (<see cref="Title"/>) and catalog products whose name matches it.</summary>
+public sealed record UpcLookupDto(
+    string Upc,
+    IReadOnlyList<SealedCatalogProductDto> Exact,
+    string? Title,
+    IReadOnlyList<SealedCatalogProductDto> Similar);
+
+/// <summary>Link a product to a sealed catalog product (null unlinks).</summary>
+public sealed record LinkProductRequest(int? TcgplayerProductId);
+
+/// <summary>A suggested catalog product for one of the store's unlinked products.</summary>
+public sealed record SealedLinkSuggestionDto(
+    int ProductId, string ProductName, string? ProductSetCode, SealedCatalogProductDto Candidate, double Score, bool ByUpc);
+
+public sealed record BulkLinkItem(int ProductId, int TcgplayerProductId);
+
+public sealed record BulkLinkRequest(IReadOnlyList<BulkLinkItem> Links);
+
+public sealed record BulkLinkResult(int Linked);
 
 public sealed record InventoryLotDto
 {
@@ -1257,7 +1304,11 @@ public sealed record ProductUpsertRequest
     public string? SetName { get; init; }
     public string? SetCode { get; init; }
     public string? Upc { get; init; }
+    /// <summary>Ignored while the product is linked to the catalog (the catalog's price wins).</summary>
     public decimal? LastMarketPrice { get; init; }
+    /// <summary>The sealed catalog product to link to; null = not linked (unlinks an edited product).</summary>
+    public int? TcgplayerProductId { get; init; }
+    public decimal? SellPrice { get; init; }
 }
 
 /// <summary>Add or edit an inventory lot (owned quantity of a product at a location).</summary>
@@ -1441,6 +1492,7 @@ public sealed record CatalogScheduleDto
     public IReadOnlyList<string> Games { get; init; } = [];
     public bool UpdateCards { get; init; } = true;
     public bool UpdatePrices { get; init; } = true;
+    public bool UpdateSealed { get; init; } = true;
 }
 
 /// <summary>The schedule plus its status: the next run (ISO-8601 UTC; null when off), the last run's
@@ -1459,7 +1511,7 @@ public sealed record CatalogScheduleResponse(
     bool CanEdit);
 
 /// <summary>One game's catalog: <see cref="SetCount"/> 0 = no card data downloaded yet.</summary>
-public sealed record CatalogGameSummaryDto(string Game, string DisplayName, int SetCount);
+public sealed record CatalogGameSummaryDto(string Game, string DisplayName, int SetCount, int SealedProductCount = 0);
 
 public sealed record CatalogStatusDto(CatalogJobDto? Running, IReadOnlyList<CatalogJobDto> Recent);
 

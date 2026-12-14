@@ -616,16 +616,24 @@ namespace OmniCard.Web.Migrations
                         .ValueGeneratedOnAddOrUpdate()
                         .HasColumnType("rowversion");
 
+                    b.Property<decimal?>("SellPrice")
+                        .HasColumnType("decimal(18,2)");
+
                     b.Property<string>("SetCode")
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("SetName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("TcgplayerProductId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Upc")
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TcgplayerProductId");
 
                     b.HasIndex("Upc");
 

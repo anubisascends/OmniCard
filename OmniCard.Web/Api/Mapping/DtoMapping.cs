@@ -248,6 +248,27 @@ public static class DtoMapping
         Upc = p.Upc,
         LastMarketPrice = p.LastMarketPrice,
         TotalQuantity = totalQuantity,
+        TcgplayerProductId = p.TcgplayerProductId,
+        SellPrice = p.SellPrice,
+        ImageUri = p.ImageUri,
+        PriceUpdatedAt = p.PriceUpdatedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc).ToString("o") : null,
+    };
+
+    public static SealedCatalogProductDto ToDto(SealedCatalogProduct p) => new()
+    {
+        ProductId = p.ProductId,
+        Game = GameId(p.Game),
+        SetCode = p.SetCode,
+        SetName = p.SetName,
+        Name = p.Name,
+        Category = p.Category.ToString(),
+        Upc = p.Upc,
+        ImageUrl = p.ImageUrl,
+        Url = p.Url,
+        ReleasedOn = p.ReleasedOn?.ToString("yyyy-MM-dd"),
+        MarketPrice = p.MarketPrice,
+        LowPrice = p.LowPrice,
+        PriceUpdatedAt = p.PriceUpdatedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc).ToString("o") : null,
     };
 
     public static InventoryLotDto ToDto(InventoryLot l) => new()

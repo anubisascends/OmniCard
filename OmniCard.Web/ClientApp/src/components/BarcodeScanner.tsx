@@ -5,7 +5,7 @@ import FlashlightOnIcon from '@mui/icons-material/FlashlightOn';
 import FlashlightOffIcon from '@mui/icons-material/FlashlightOff';
 import { BrowserMultiFormatReader, type IScannerControls } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
-import { EnhancedBarcodeDecoder, GUIDE } from './barcodeEnhance';
+import { EnhancedBarcodeDecoder, GUIDE, RETAIL_FORMATS } from './barcodeEnhance';
 
 import { SelectField } from './SelectField';
 const CAMERA_KEY = 'omnicard.barcode.camera';
@@ -53,11 +53,14 @@ export function BarcodeScanner({
   paused = false,
   repeatMs = 4000,
   height = 320,
+  retail = false,
 }: {
   onCode: (code: string) => void;
   paused?: boolean;
   repeatMs?: number;
   height?: number;
+  /** Also read retail product barcodes (UPC / EAN), e.g. on sealed product. */
+  retail?: boolean;
 }) {
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement | null>(null);
@@ -97,7 +100,7 @@ export function BarcodeScanner({
     let cancelled = false;
     let enhancedTimer: number | undefined;
     const hints = new Map<DecodeHintType, unknown>([
-      [DecodeHintType.POSSIBLE_FORMATS, FORMATS],
+      [DecodeHintType.POSSIBLE_FORMATS, retail ? [...RETAIL_FORMATS, ...FORMATS] : FORMATS],
       [DecodeHintType.TRY_HARDER, true],
     ]);
     const reader = new BrowserMultiFormatReader(hints, { delayBetweenScanAttempts: 120, delayBetweenScanSuccess: 300 });
@@ -127,7 +130,7 @@ export function BarcodeScanner({
         if (track && focusModes?.includes('continuous')) {
           track.applyConstraints({ advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet] }).catch(() => {});
         }
-        const enhanced = new EnhancedBarcodeDecoder();
+        const enhanced = new EnhancedBarcodeDecoder(retail ? RETAIL_FORMATS : []);
         enhancedTimer = window.setInterval(() => {
           if (pausedRef.current || !videoRef.current) return;
           const text = enhanced.decode(videoRef.current);
@@ -159,7 +162,7 @@ export function BarcodeScanner({
       controlsRef.current?.stop();
       controlsRef.current = null;
     };
-  }, [deviceId, handleResult, t]);
+  }, [deviceId, handleResult, t, retail]);
 
   const toggleTorch = async () => {
     const next = !torch;

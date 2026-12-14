@@ -92,7 +92,10 @@ public class InventorySiteScopeTests : IDisposable
         if (userId is int id)
             http.User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, id.ToString())], "test"));
         var request = new RequestSiteAccess(new HttpContextAccessor { HttpContext = http }, _access, _factory);
-        return new InventoryController(new InventoryService(_factory), _factory, request);
+        var catalog = new OmniCard.Tests.Fakes.FakeSealedCatalog();
+        return new InventoryController(new InventoryService(_factory), _factory, request, catalog,
+            new OmniCard.Collection.Inventory.SealedCatalogLinkService(_factory, catalog),
+            new OmniCard.Tests.Fakes.FakeUpcLookup());
     }
 
     private static T Value<T>(ActionResult<T> r) => r.Result is ObjectResult o ? (T)o.Value! : r.Value!;

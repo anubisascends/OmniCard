@@ -153,6 +153,8 @@ builder.Services.AddDbContextFactory<CyberpunkDbContext>(storeDb.ConfigureCatalo
 builder.Services.AddDbContextFactory<LorcanaDbContext>(storeDb.ConfigureCatalog<LorcanaDbContext>);
 builder.Services.AddDbContextFactory<StarWarsUnlimitedDbContext>(storeDb.ConfigureCatalog<StarWarsUnlimitedDbContext>);
 builder.Services.AddDbContextFactory<UnionArenaDbContext>(storeDb.ConfigureCatalog<UnionArenaDbContext>);
+// The sealed-product catalog (every game's TCGplayer sealed products, OmniCard_Sealed / catalog-sealed.db).
+builder.Services.AddDbContextFactory<SealedCatalogDbContext>(o => storeDb.ConfigureCatalog(o, SealedCatalogDbContext.Suffix));
 
 // Infrastructure services needed by game services
 builder.Services.AddSingleton<IDataPathService>(new WebDataPathService(dataDir));
@@ -192,6 +194,9 @@ builder.Services.AddSingleton<CollectionRepairService>();
 builder.Services.AddSingleton<WebScanMatchingService>();
 builder.Services.AddSingleton<IScanMatcher>(sp => sp.GetRequiredService<WebScanMatchingService>());
 builder.Services.AddSingleton<CardImageCacheService>();
+builder.Services.AddSingleton<ISealedCatalogService, OmniCard.CardMatching.Sealed.SealedCatalogService>();
+builder.Services.AddSingleton<SealedCatalogLinkService>();
+builder.Services.AddSingleton<IUpcLookupService, UpcLookupService>();
 builder.Services.AddSingleton<CatalogRefreshService>();
 builder.Services.AddSingleton<IDecklistService, DecklistService>();
 builder.Services.AddSingleton<ITradeService, TradeService>();
@@ -473,6 +478,7 @@ builder.Services.AddSingleton(_ =>
         .. CatalogDatabases.All.Select(c => Target(c.Game.ToString(),
             OmniCard.Web.Api.Mapping.DtoMapping.GameDisplayName(c.Game),
             storeDb.CatalogConnectionString(c.Suffix))),
+        Target(SealedCatalogDbContext.Suffix, "Sealed products", storeDb.CatalogConnectionString(SealedCatalogDbContext.Suffix)),
     ]);
 });
 builder.Services.AddSingleton<DashboardDataService>();
@@ -607,6 +613,16 @@ using (var scope = app.Services.CreateScope())
     EnsureCatalog<LorcanaDbContext>();
     EnsureCatalog<StarWarsUnlimitedDbContext>();
     EnsureCatalog<UnionArenaDbContext>();
+    try
+    {
+        using var sealedCatalog = scope.ServiceProvider.GetRequiredService<IDbContextFactory<SealedCatalogDbContext>>().CreateDbContext();
+        sealedCatalog.Database.EnsureCreated();
+        sealedCatalog.ApplySchemaUpgrades();
+    }
+    catch (Exception ex)
+    {
+        app.Logger.LogWarning(ex, "Failed to ensure the sealed product catalog schema");
+    }
 }
 
 // Personal: a restored backup's match corrections go back into the catalogs, now that they exist.

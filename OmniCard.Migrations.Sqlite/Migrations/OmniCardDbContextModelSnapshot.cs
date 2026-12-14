@@ -631,6 +631,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<double?>("SellPrice")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("SetCode")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
@@ -639,11 +642,16 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<int?>("TcgplayerProductId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Upc")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TcgplayerProductId");
 
                     b.HasIndex("Upc");
 

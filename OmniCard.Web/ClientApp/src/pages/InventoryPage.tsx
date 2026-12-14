@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
+  Alert,
   Box,
   Button,
   Card,
@@ -28,8 +29,14 @@ import { DataGrid, type GridColDef, type GridRowParams } from '@mui/x-data-grid'
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
+import LinkIcon from '@mui/icons-material/Link';
+import LinkOffIcon from '@mui/icons-material/LinkOff';
+import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import { api, type LotFields, type ProductFields } from '../api/client';
-import type { InventoryLotDto, ProductDto } from '../api/types';
+import type { InventoryLotDto, ProductDto, SealedCatalogProductDto } from '../api/types';
+import { SealedCatalogPicker, SealedCatalogRow } from '../components/inventory/SealedCatalogPicker';
+import { LinkToCatalogDialog } from '../components/inventory/LinkToCatalogDialog';
+import { usePermissions } from '../context/usePermissions';
 import { LocationPickerField } from '../components/LocationPickerField';
 import { useGame } from '../context/GameContext';
 import { useSite } from '../context/SiteContext';
@@ -59,6 +66,21 @@ function buildColumns(
     {
       field: 'lastMarketPrice',
       headerName: t('inventory.columns.market'),
+      width: 130,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: (p) => (
+        <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end" sx={{ height: '100%' }}>
+          {p.row.tcgplayerProductId != null && (
+            <LinkIcon fontSize="inherit" color="action" titleAccess={t('inventory.linked')} />
+          )}
+          <span>{fmt.money(p.row.lastMarketPrice)}</span>
+        </Stack>
+      ),
+    },
+    {
+      field: 'sellPrice',
+      headerName: t('inventory.columns.shelfPrice'),
       width: 120,
       align: 'right',
       headerAlign: 'right',
@@ -93,6 +115,7 @@ function ProductDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const fmt = useFormatters();
   const qc = useQueryClient();
   const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const [fields, setFields] = useState<ProductFields>({
@@ -100,6 +123,10 @@ function ProductDialog({
     category: 'Box',
     name: '',
   });
+  const [picking, setPicking] = useState(false);
+  // The catalog product picked in this dialog (for its picture and price); an already linked product
+  // shows its own stored picture and price until another is picked.
+  const [picked, setPicked] = useState<SealedCatalogProductDto | null>(null);
 
   const key = initial?.id ?? 'new';
   const [formKey, setFormKey] = useState<string | number>(key);
@@ -115,10 +142,33 @@ function ProductDialog({
             setCode: initial.setCode ?? '',
             upc: initial.upc ?? '',
             lastMarketPrice: initial.lastMarketPrice ?? null,
+            tcgplayerProductId: initial.tcgplayerProductId ?? null,
+            sellPrice: initial.sellPrice ?? null,
           }
         : { game: defaultGame, category: 'Box', name: '' },
     );
+    setPicked(null);
   }
+
+  // Picking a catalog product links it: a new product takes its name and type too; set details and
+  // barcode fill only what's blank (the server does the same).
+  const applyPick = (p: SealedCatalogProductDto) => {
+    setPicked(p);
+    setFields((f) => ({
+      ...f,
+      game: p.game,
+      tcgplayerProductId: p.productId,
+      name: initial && f.name.trim() ? f.name : p.name,
+      category: initial ? f.category : CATEGORIES.includes(p.category) ? p.category : 'Other',
+      setName: f.setName?.trim() ? f.setName : p.setName,
+      setCode: f.setCode?.trim() ? f.setCode : p.setCode,
+      upc: f.upc?.trim() ? f.upc : (p.upc ?? ''),
+      lastMarketPrice: p.marketPrice ?? f.lastMarketPrice,
+    }));
+  };
+  const linked = fields.tcgplayerProductId != null;
+  const linkedPrice = picked ? picked.marketPrice : initial?.lastMarketPrice;
+  const linkedUpdated = picked ? picked.priceUpdatedAt : initial?.priceUpdatedAt;
 
   const save = useMutation({
     mutationFn: async () => {
@@ -139,6 +189,45 @@ function ProductDialog({
       </DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
+          {linked ? (
+            <Alert
+              severity="success"
+              icon={<LinkIcon />}
+              action={
+                <Stack direction="row" spacing={0.5}>
+                  <Button size="small" color="inherit" onClick={() => setPicking(true)}>
+                    {t('inventory.productDialog.change')}
+                  </Button>
+                  <Button
+                    size="small"
+                    color="inherit"
+                    startIcon={<LinkOffIcon />}
+                    onClick={() => {
+                      setPicked(null);
+                      setFields((f) => ({ ...f, tcgplayerProductId: null }));
+                    }}
+                  >
+                    {t('inventory.productDialog.unlink')}
+                  </Button>
+                </Stack>
+              }
+            >
+              {picked ? (
+                <SealedCatalogRow product={picked} />
+              ) : (
+                <Typography variant="body2">{t('inventory.productDialog.linkedToCatalog')}</Typography>
+              )}
+            </Alert>
+          ) : (
+            <Button
+              variant="outlined"
+              startIcon={<TravelExploreIcon />}
+              onClick={() => setPicking(true)}
+              sx={{ alignSelf: 'flex-start' }}
+            >
+              {t('inventory.productDialog.findInCatalog')}
+            </Button>
+          )}
           <TextField
             label={t('common.labels.name')}
             required
@@ -193,19 +282,43 @@ function ProductDialog({
               onChange={(e) => setFields((f) => ({ ...f, upc: e.target.value }))}
               fullWidth
             />
-            <TextField
-              label={t('common.labels.marketPrice')}
-              type="number"
-              value={fields.lastMarketPrice ?? ''}
-              onChange={(e) =>
-                setFields((f) => ({
-                  ...f,
-                  lastMarketPrice: e.target.value === '' ? null : Number(e.target.value),
-                }))
-              }
-              sx={{ width: 140 }}
-            />
+            {linked ? (
+              <TextField
+                label={t('common.labels.marketPrice')}
+                value={linkedPrice != null ? fmt.money(linkedPrice) : ''}
+                helperText={
+                  linkedUpdated
+                    ? t('inventory.productDialog.fromCatalogOn', { date: fmt.date(linkedUpdated) })
+                    : t('inventory.productDialog.fromCatalog')
+                }
+                slotProps={{ input: { readOnly: true } }}
+                sx={{ width: 160 }}
+              />
+            ) : (
+              <TextField
+                label={t('common.labels.marketPrice')}
+                type="number"
+                value={fields.lastMarketPrice ?? ''}
+                onChange={(e) =>
+                  setFields((f) => ({
+                    ...f,
+                    lastMarketPrice: e.target.value === '' ? null : Number(e.target.value),
+                  }))
+                }
+                sx={{ width: 160 }}
+              />
+            )}
           </Stack>
+          <TextField
+            label={t('inventory.productDialog.shelfPrice')}
+            type="number"
+            value={fields.sellPrice ?? ''}
+            onChange={(e) =>
+              setFields((f) => ({ ...f, sellPrice: e.target.value === '' ? null : Number(e.target.value) }))
+            }
+            helperText={t('inventory.productDialog.shelfPriceHelp')}
+            slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
+          />
           {save.error && (
             <Typography color="error" variant="body2">
               {(save.error as Error).message}
@@ -223,6 +336,13 @@ function ProductDialog({
           {save.isPending ? t('common.states.saving') : t('common.actions.save')}
         </Button>
       </DialogActions>
+      <SealedCatalogPicker
+        open={picking}
+        game={fields.game}
+        initialQuery={fields.upc?.trim() || (initial ? fields.name : '')}
+        onClose={() => setPicking(false)}
+        onPick={applyPick}
+      />
     </Dialog>
   );
 }
@@ -380,10 +500,37 @@ function ProductDrawer({ product, onClose }: { product: ProductDto; onClose: () 
             <DeleteIcon />
           </IconButton>
         </Stack>
-        <Typography variant="body2" color="text.secondary">
-          {product.game} · {product.category}
-          {product.setCode ? ` · ${product.setCode}` : ''} · {fmt.money(product.lastMarketPrice)}
-        </Typography>
+        <Stack direction="row" spacing={2} alignItems="flex-start" sx={{ mt: 1 }}>
+          {product.imageUri && (
+            <Box
+              component="img"
+              src={product.imageUri}
+              alt=""
+              sx={{ width: 96, maxHeight: 120, objectFit: 'contain', borderRadius: 1, flexShrink: 0 }}
+            />
+          )}
+          <Box sx={{ minWidth: 0 }}>
+            <Typography variant="body2" color="text.secondary">
+              {product.game} · {t(`inventory.categories.${product.category}`, { defaultValue: product.category })}
+              {product.setCode ? ` · ${product.setCode}` : ''}
+            </Typography>
+            <Typography variant="body2">
+              {t('inventory.drawer.market', { price: fmt.money(product.lastMarketPrice) })}
+            </Typography>
+            {product.sellPrice != null && (
+              <Typography variant="body2">
+                {t('inventory.drawer.shelfPrice', { price: fmt.money(product.sellPrice) })}
+              </Typography>
+            )}
+            <Typography variant="caption" color="text.secondary" component="div">
+              {product.tcgplayerProductId != null
+                ? product.priceUpdatedAt
+                  ? t('inventory.drawer.linkedUpdated', { date: fmt.date(product.priceUpdatedAt) })
+                  : t('inventory.drawer.linked')
+                : t('inventory.drawer.notLinked')}
+            </Typography>
+          </Box>
+        </Stack>
 
         <Divider sx={{ my: 2 }} />
 
@@ -476,9 +623,13 @@ export function InventoryPage() {
     queryKey: ['inventory-valuation', siteId ?? null],
     queryFn: () => api.inventoryValuation(siteId),
   });
-  const [selected, setSelected] = useState<ProductDto | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
+  const [linking, setLinking] = useState(false);
   const isPhone = useIsPhone();
+  const { can } = usePermissions();
+  // The drawer follows the list, so a save or link shows at once.
+  const selected = products.data?.find((p) => p.id === selectedId) ?? null;
 
   return (
     <Stack spacing={2} sx={{ height: { xs: 'auto', sm: 'calc(100vh - 120px)' } }}>
@@ -486,6 +637,11 @@ export function InventoryPage() {
         <Typography variant="h4" sx={{ flexGrow: 1 }}>
           {t('inventory.title')}
         </Typography>
+        {can('inventory.edit') && (
+          <Button variant="outlined" startIcon={<LinkIcon />} onClick={() => setLinking(true)}>
+            {t('inventory.linkToCatalog')}
+          </Button>
+        )}
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
           {t('inventory.newProduct')}
         </Button>
@@ -515,15 +671,18 @@ export function InventoryPage() {
             // Phone: the page scrolls, so the grid takes its rows' height; type, set and UPC make room for the name.
             autoHeight={isPhone}
             disableColumnMenu={isPhone}
-            columnVisibilityModel={isPhone ? { category: false, setCode: false, upc: false } : undefined}
+            columnVisibilityModel={
+              isPhone ? { category: false, setCode: false, upc: false, sellPrice: false } : undefined
+            }
             disableRowSelectionOnClick
-            onRowClick={(p: GridRowParams<ProductDto>) => setSelected(p.row)}
+            onRowClick={(p: GridRowParams<ProductDto>) => setSelectedId(p.row.id)}
             sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' } }}
           />
         )}
       </Box>
 
-      {selected && <ProductDrawer product={selected} onClose={() => setSelected(null)} />}
+      {selected && <ProductDrawer product={selected} onClose={() => setSelectedId(null)} />}
+      <LinkToCatalogDialog open={linking} game={game} onClose={() => setLinking(false)} />
       <ProductDialog
         open={creating}
         initial={null}
