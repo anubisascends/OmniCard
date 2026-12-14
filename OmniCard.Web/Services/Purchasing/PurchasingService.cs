@@ -35,7 +35,8 @@ public sealed record Purchaser(int? UserId, string Name);
 public sealed class PurchasingService(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     TagRuleService? tagRules = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    OmniCard.Web.Services.Sales.PreOrderService? preOrders = null)
 {
     public const int MaxQuantity = 100_000;
     public const decimal MaxMoney = 10_000_000m;
@@ -411,7 +412,7 @@ public sealed class PurchasingService(
     public PurchaseReceiveResultDto Receive(int id, PurchaseReceiveRequest request, SiteAccess access, Purchaser who)
     {
         var quantity = Quantity(request.Quantity);
-        int newLotId;
+        int newLotId, lotId, productId, siteId;
         PurchaseReceiveResultDto result;
         lock (_lock)
         {
@@ -484,10 +485,14 @@ public sealed class PurchasingService(
             tx.Commit();
 
             newLotId = created ? lot.Id : 0;
+            (lotId, productId, siteId) = (lot.Id, product.Id, order.SiteId);
             var dto = ToDto(ctx, order, access);
             result = new PurchaseReceiveResultDto(dto, dto.Receipts.First(r => r.Id == receipt.Id));
         }
         if (newLotId != 0) tagRules?.ApplyToNewLots([newLotId]);
+        // Customers who pre-ordered this product here get their copies first, in booking order.
+        if (preOrders is not null)
+            result = result with { PreOrders = preOrders.AllocateReceived(productId, siteId, lotId) };
         return result;
     }
 
@@ -600,6 +605,7 @@ public sealed class PurchasingService(
         var products = ctx.Products.AsNoTracking().Where(p => productIds.Contains(p.Id)).ToDictionary(p => p.Id);
         var onHand = OnHand(ctx, productIds);
         var onOrder = OnOrder(ctx, productIds);
+        var preOrdered = OmniCard.Web.Services.Sales.PreOrderService.PreOrdered(ctx, productIds);
         var sites = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         var suppliers = ctx.Suppliers.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         var last = LastPurchases(ctx, productIds);
@@ -610,14 +616,17 @@ public sealed class PurchasingService(
             .Select(p =>
             {
                 var product = products[p.ProductId];
-                var have = onHand.GetValueOrDefault((p.ProductId, p.SiteId));
+                // Copies promised to pre-orders aren't there to sell: what's left is what counts.
+                var promised = preOrdered.GetValueOrDefault((p.ProductId, p.SiteId));
+                var have = onHand.GetValueOrDefault((p.ProductId, p.SiteId)) - promised;
                 var coming = onOrder.GetValueOrDefault((p.ProductId, p.SiteId));
                 var previous = last.GetValueOrDefault(p.ProductId);
                 var supplierId = p.SupplierId ?? previous?.SupplierId;
                 return (Have: have, Row: new LowStockRowDto(product.Id, product.Name, product.SetCode, product.Game.ToString(),
                     product.Category.ToString(), product.ImageUri, p.SiteId, sites.GetValueOrDefault(p.SiteId) ?? $"#{p.SiteId}",
-                    have, coming, p.ReorderAt, p.OrderUpTo, PurchasingMath.Suggested(have, coming, p.OrderUpTo),
-                    supplierId, supplierId is int sid ? suppliers.GetValueOrDefault(sid) : null, previous?.UnitCost));
+                    have + promised, coming, p.ReorderAt, p.OrderUpTo, PurchasingMath.Suggested(have, coming, p.OrderUpTo),
+                    supplierId, supplierId is int sid ? suppliers.GetValueOrDefault(sid) : null, previous?.UnitCost)
+                    { PreOrdered = promised });
             })
             .Where(x => x.Have <= x.Row.ReorderAt)
             .OrderBy(x => x.Have).ThenBy(x => x.Row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(x => x.Row.SiteName)

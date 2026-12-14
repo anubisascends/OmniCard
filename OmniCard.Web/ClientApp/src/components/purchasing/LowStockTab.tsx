@@ -142,6 +142,7 @@ export function LowStockTab() {
                 <TableCell>{t('purchasing.lowStock.columns.product')}</TableCell>
                 {multiSite && <TableCell>{t('purchasing.lowStock.columns.site')}</TableCell>}
                 <TableCell align="right">{t('purchasing.lowStock.columns.onHand')}</TableCell>
+                <TableCell align="right">{t('purchasing.lowStock.columns.preOrdered')}</TableCell>
                 <TableCell align="right">{t('purchasing.lowStock.columns.onOrder')}</TableCell>
                 <TableCell align="right">{t('purchasing.lowStock.columns.reorderAt')}</TableCell>
                 <TableCell align="right">{t('purchasing.lowStock.columns.orderUpTo')}</TableCell>
@@ -179,6 +180,7 @@ export function LowStockTab() {
                       {fmt.number(r.onHand)}
                     </Typography>
                   </TableCell>
+                  <TableCell align="right">{r.preOrdered ? fmt.number(r.preOrdered) : ''}</TableCell>
                   <TableCell align="right">{fmt.number(r.onOrder)}</TableCell>
                   <TableCell align="right">{fmt.number(r.reorderAt)}</TableCell>
                   <TableCell align="right">{fmt.number(r.orderUpTo)}</TableCell>

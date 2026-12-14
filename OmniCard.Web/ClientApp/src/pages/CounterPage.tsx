@@ -25,6 +25,7 @@ import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
 import PaymentsIcon from '@mui/icons-material/Payments';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import SearchIcon from '@mui/icons-material/Search';
+import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../api/client';
 import type {
@@ -34,6 +35,7 @@ import type {
   CounterDraftDto,
   CounterLineUpdateRequest,
   CounterStockDto,
+  PreOrderPickUpResultDto,
 } from '../api/types';
 import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
@@ -44,6 +46,8 @@ import { PayDialog } from '../components/counter/PayDialog';
 import { GiftCardLookupDialog, SellGiftCardDialog } from '../components/counter/GiftCardDialogs';
 import { ReturnDialog } from '../components/dialogs/OrderReturns';
 import { RegisterBar } from '../components/counter/RegisterBar';
+import { PickUpDialog } from '../components/preorders/PickUpDialog';
+import { PreOrderStatusChip } from '../components/preorders/PreOrderParts';
 
 /** The cart this browser is working on, per site (a per-browser convenience: carts themselves are on the server). */
 const cartKey = (siteId: number) => `omnicard.counter.cart.${siteId}`;
@@ -93,6 +97,15 @@ export function CounterPage() {
   const [done, setDone] = useState<CounterCompleteResultDto | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returned, setReturned] = useState<{ orderId: number; isVoid: boolean } | null>(null);
+  const [preOrdersOpen, setPreOrdersOpen] = useState(false);
+  const [pickUpId, setPickUpId] = useState<number | null>(null);
+  const [pickedUp, setPickedUp] = useState<PreOrderPickUpResultDto | null>(null);
+  const preOrdersReady = useQuery({
+    queryKey: ['preorders', site ?? null, 'ready'],
+    queryFn: () => api.preOrders(site, 'ready'),
+    enabled: site !== undefined && can('sales.counter.sell'),
+  });
+  const readyPreOrders = preOrdersReady.data ?? [];
 
   const setCartId = (id: number | null) => {
     setCartIdState(id);
@@ -278,6 +291,18 @@ export function CounterPage() {
         >
           {t('counter.parked.button')}
         </Button>
+        {can('sales.counter.sell') && (
+          <Button
+            startIcon={
+              <Badge badgeContent={readyPreOrders.length} color="secondary">
+                <EventAvailableIcon />
+              </Badge>
+            }
+            onClick={() => setPreOrdersOpen(true)}
+          >
+            {t('preorders.counter.button')}
+          </Button>
+        )}
         <Button variant="outlined" startIcon={<AddIcon />} onClick={newSale} disabled={cartId == null && !done}>
           {t('counter.newSale')}
         </Button>
@@ -321,6 +346,18 @@ export function CounterPage() {
             {t('counter.done.sale', { id: done.orderId })}
             {done.customerCredit != null && ` · ${t('counter.done.creditLeft', { amount: fmt.money(done.customerCredit) })}`}
           </Typography>
+        </Alert>
+      )}
+
+      {done && pickedUp && done.orderId === pickedUp.orderId && (pickedUp.restOrderId != null || pickedUp.givenBack > 0) && (
+        <Alert severity="info" onClose={() => setPickedUp(null)}>
+          {[
+            t('preorders.pickUp.done', { id: pickedUp.orderId }),
+            pickedUp.restOrderId != null ? t('preorders.pickUp.rest', { id: pickedUp.restOrderId }) : null,
+            pickedUp.givenBack > 0 ? t('preorders.pickUp.givenBack', { amount: fmt.money(pickedUp.givenBack) }) : null,
+          ]
+            .filter(Boolean)
+            .join(' ')}
         </Alert>
       )}
 
@@ -430,10 +467,12 @@ export function CounterPage() {
 
       {current && (
         <PayDialog
-          cart={current}
+          amount={current.total}
+          walkIn={current.walkIn}
+          customerCredit={current.customerCredit}
           open={payOpen}
           onClose={() => setPayOpen(false)}
-          onPaid={onPaid}
+          onSubmit={async (payments) => onPaid(await api.counterComplete(current.id, current.total, payments))}
           onStale={() => void qc.invalidateQueries({ queryKey: ['counter-cart', current.id] })}
         />
       )}
@@ -446,6 +485,65 @@ export function CounterPage() {
       />
       <GiftCardLookupDialog open={lookupGiftOpen} onClose={() => setLookupGiftOpen(false)} />
 
+      <Dialog open={preOrdersOpen} onClose={() => setPreOrdersOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>{t('preorders.counter.title')}</DialogTitle>
+        <DialogContent>
+          {preOrdersReady.isLoading ? (
+            <CircularProgress />
+          ) : readyPreOrders.length === 0 ? (
+            <Typography color="text.secondary">{t('preorders.counter.empty')}</Typography>
+          ) : (
+            <List dense>
+              {readyPreOrders.map((p) => (
+                <ListItemButton
+                  key={p.id}
+                  disabled={!canWriteSite}
+                  onClick={() => {
+                    setPreOrdersOpen(false);
+                    setPickUpId(p.id);
+                  }}
+                >
+                  <ListItemText
+                    primary={`#${p.id} · ${p.customerName}${p.customerPhone ? ` · ${p.customerPhone}` : ''}`}
+                    secondary={t('preorders.counter.line', {
+                      items: p.items,
+                      setAside: fmt.number(p.setAside),
+                      quantity: fmt.number(p.quantity),
+                      paid: fmt.money(p.paid),
+                    })}
+                  />
+                  <PreOrderStatusChip status={p.status} />
+                </ListItemButton>
+              ))}
+            </List>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPreOrdersOpen(false)}>{t('common.actions.close')}</Button>
+        </DialogActions>
+      </Dialog>
+      <PickUpDialog
+        preOrderId={pickUpId}
+        onClose={() => setPickUpId(null)}
+        onDone={(result) => {
+          setPickUpId(null);
+          setError(null);
+          setReturned(null);
+          setDone({
+            orderId: result.orderId,
+            total: result.total,
+            paid: result.paid,
+            change: result.change,
+            customerCredit: result.customerCredit,
+          });
+          setPickedUp(result);
+          void qc.invalidateQueries({ queryKey: ['counter-stock'] });
+          void qc.invalidateQueries({ queryKey: ['customers'] });
+          void qc.invalidateQueries({ queryKey: ['orders'] });
+          void qc.invalidateQueries({ queryKey: ['dashboard'] });
+          void qc.invalidateQueries({ queryKey: ['register-shift'] });
+        }}
+      />
       <Dialog open={parkedOpen} onClose={() => setParkedOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t('counter.parked.title')}</DialogTitle>
         <DialogContent>

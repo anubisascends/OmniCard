@@ -35,6 +35,7 @@ const ShipPage = lazy(() => import('./pages/ShipPage').then((m) => ({ default: m
 const PURCHASING_PERMS = ['purchasing.view', 'purchasing.manage', 'purchasing.receive'];
 const PurchasingPage = lazy(() => import('./pages/PurchasingPage').then((m) => ({ default: m.PurchasingPage })));
 const PurchaseOrderPage = lazy(() => import('./pages/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })));
+const PreOrdersPage = lazy(() => import('./pages/PreOrdersPage').then((m) => ({ default: m.PreOrdersPage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 
 export function App() {
@@ -67,6 +68,7 @@ export function App() {
         <Route path="/ship" element={<RequirePermission anyOf={['sales.orders.ship', 'sales.orders.edit']}><Suspense fallback={<LinearProgress />}><ShipPage /></Suspense></RequirePermission>} />
         <Route path="/reports" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
         <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']}><CounterPage /></RequirePermission>} />
+        <Route path="/preorders" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']}><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
         <Route path="/sales" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
         {/* Administration is always reachable: it hosts self-service password change + the
             always-viewable Components tab. Individual tabs gate themselves. */}

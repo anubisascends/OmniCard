@@ -64,6 +64,18 @@ public class Order
     /// <summary>When a counter sale was paid for and its stock left (null while it is still a cart).</summary>
     public DateTime? CompletedAt { get; set; }
 
+    // ── Pre-orders (Sales ▸ Pre-orders). False / null on every other order. ──
+
+    /// <summary>A customer's pre-order of sealed product: booked at <see cref="OrderDate"/> (its place in the queue),
+    /// lines without a lot wait for stock, picked up at the counter. While it's open (Created) it isn't on the
+    /// Orders board or among the counter's carts; once picked up it's a completed counter sale.</summary>
+    public bool IsPreOrder { get; set; }
+    /// <summary>When the customer was told their pre-order is in (the call list), if anyone noted it.</summary>
+    public DateTime? CustomerToldAt { get; set; }
+
+    /// <summary>Whether this is a pre-order that hasn't been picked up or cancelled yet.</summary>
+    [NotMapped] public bool IsOpenPreOrder => IsPreOrder && Status == OrderStatus.Created;
+
     /// <summary>What the buyer pays: the lines after discounts, plus tax unless prices include it, plus shipping.</summary>
     public decimal GrandTotal(IEnumerable<OrderLine> lines) =>
         lines.Sum(l => l.NetTotal) + (PricesIncludeTax ? 0m : TaxTotal) + ShippingChargedToBuyer;

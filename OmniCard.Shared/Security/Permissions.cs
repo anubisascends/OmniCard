@@ -131,6 +131,12 @@ public static class Permissions
     /// <summary>Open and close a site's register shift, and record cash paid in or out of the drawer.</summary>
     public const string SalesCounterShift = "sales.counter.shift";
 
+    // Sales · Pre-orders (customers reserving sealed product before it arrives; picked up at the counter).
+    /// <summary>See the pre-order list and what's waiting per product.</summary>
+    public const string SalesPreOrdersView = "sales.preorders.view";
+    /// <summary>Book, change and cancel pre-orders, take deposits, allocate stock, mark customers told.</summary>
+    public const string SalesPreOrdersManage = "sales.preorders.manage";
+
     // Intake (buying singles over the counter). Deliberately no "view" action: the Viewer baseline
     // (every *.view) must not be able to quote or see what was paid.
     /// <summary>Scan a seller's cards and see the cash / trade quote.</summary>
@@ -280,6 +286,11 @@ public static class Permissions
             new(SalesCounterPrice, "price", "Change prices"),
             new(SalesCounterRefund, "refund", "Void sales and refund counter returns"),
             new(SalesCounterShift, "shift", "Open and close the register"),
+        ]),
+        new("sales.preorders", "Sales · Pre-orders",
+        [
+            new(SalesPreOrdersView, "view", "View pre-orders"),
+            new(SalesPreOrdersManage, "manage", "Book and manage pre-orders"),
         ]),
         new("intake", "Intake",
         [

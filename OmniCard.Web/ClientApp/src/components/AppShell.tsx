@@ -33,6 +33,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 import ShoppingCartCheckoutIcon from '@mui/icons-material/ShoppingCartCheckout';
+import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import LocalMallIcon from '@mui/icons-material/LocalMall';
@@ -84,6 +85,7 @@ const NAV: { to: string; labelKey: string; icon: ReactNode; perm?: string[]; bad
   { to: '/trades', labelKey: 'trades', icon: <SwapHorizIcon />, perm: ['trades.view'] },
   { to: '/import', labelKey: 'import', icon: <UploadFileIcon />, perm: ['import.run'] },
   { to: '/counter', labelKey: 'counter', icon: <ShoppingCartCheckoutIcon />, perm: ['sales.counter.sell'] },
+  { to: '/preorders', labelKey: 'preorders', icon: <EventAvailableIcon />, perm: ['sales.preorders.view', 'sales.preorders.manage'] },
   { to: '/sales', labelKey: 'sales', icon: <PointOfSaleIcon />, perm: ['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view'], badge: 'kioskQueue' },
   { to: '/ship', labelKey: 'ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
   { to: '/reports', labelKey: 'reports', icon: <AssessmentIcon />, perm: ['reports.read'] },

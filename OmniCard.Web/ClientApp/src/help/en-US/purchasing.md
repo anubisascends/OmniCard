@@ -40,7 +40,7 @@ When a delivery arrives, open the order. You can receive in two ways:
 
 **Put into** starts at the order's receiving location; pick another place to put this delivery somewhere else. The place must be at the order's site and take the product's game; a box with lanes puts it in the right lane.
 
-Each delivery is listed under **Deliveries** with when it arrived, how many, the unit cost, where it went and who received it. The copies become a lot of the product, shown in [Inventory](help:inventory) with the source "PO #" and the supplier. More copies of the same line into the same place join that lot.
+Each delivery is listed under **Deliveries** with when it arrived, how many, the unit cost, where it went and who received it. If customers have [pre-ordered](help:preorders) the product, the delivery's copies are set aside for them in the order they booked, and the page lists who they're for. The copies become a lot of the product, shown in [Inventory](help:inventory) with the source "PO #" and the supplier. More copies of the same line into the same place join that lot.
 
 The order's status moves along by itself: **Partly received** when some copies have arrived, **Received** when all of them have. Receiving on a draft also marks it ordered.
 
@@ -65,7 +65,7 @@ Click **Set** to save, or **Stop watching** to remove the levels for that site. 
 
 ## Low stock and Reorder
 
-The **Low stock** tab lists every sealed product at or below its **Reorder at** level, fewest on hand first. **Suggested** is **Order up to** − **On hand** − **On order**, so copies already on an open order (draft included) aren't ordered twice.
+The **Low stock** tab lists every sealed product at or below its **Reorder at** level, fewest on hand first. **Suggested** is **Order up to** − **On hand** − **On order**, so copies already on an open order (draft included) aren't ordered twice. Copies customers have [pre-ordered](help:preorders) don't count as on hand: the **Pre-ordered** column shows them, and Suggested orders enough for them too.
 
 ![Low stock](purchasing-low-stock.png)
 
@@ -78,5 +78,6 @@ You can also put a **Low stock** widget on the [Dashboard](help:dashboard#add-a-
 ## Related topics
 
 - [Inventory](help:inventory): sealed products, lots and the sealed catalog.
+- [Pre-orders](help:preorders): customers reserving sealed product before it arrives.
 - [Reports](help:reports): sales, margins and sealed stock.
 - [Administration](help:administration#the-permissions): who can do what.

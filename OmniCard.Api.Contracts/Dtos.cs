@@ -3758,7 +3758,11 @@ public sealed record PurchaseOrderLineUpdateRequest(int Quantity, decimal UnitCo
 /// <see cref="AllowOver"/>; <see cref="LocationId"/> overrides the order's receiving location.</summary>
 public sealed record PurchaseReceiveRequest(int? LineId, string? Upc, int Quantity, int? LocationId, bool AllowOver);
 
-public sealed record PurchaseReceiveResultDto(PurchaseOrderDto Order, PurchaseReceiptDto Receipt);
+public sealed record PurchaseReceiveResultDto(PurchaseOrderDto Order, PurchaseReceiptDto Receipt)
+{
+    /// <summary>Copies of this delivery set aside for customers' pre-orders (in booking order).</summary>
+    public IReadOnlyList<PreOrderAllocationDto> PreOrders { get; init; } = [];
+}
 
 /// <summary>A product's reorder point at a site, with what the site holds now.</summary>
 public sealed record ReorderPointDto(
@@ -3769,7 +3773,11 @@ public sealed record ReorderPointRequest(int ReorderAt, int OrderUpTo, int? Supp
 public sealed record LowStockRowDto(
     int ProductId, string Name, string? SetCode, string Game, string Category, string? ImageUri,
     int SiteId, string SiteName, int OnHand, int OnOrder, int ReorderAt, int OrderUpTo, int Suggested,
-    int? SupplierId, string? SupplierName, decimal? LastUnitCost);
+    int? SupplierId, string? SupplierName, decimal? LastUnitCost)
+{
+    /// <summary>Copies promised to open pre-orders (set aside or waiting): taken off on hand for low stock and Reorder.</summary>
+    public int PreOrdered { get; init; }
+}
 
 /// <summary>A sealed product that can go on a purchase order, with the last price paid for it.</summary>
 public sealed record PurchasableProductDto(
@@ -3783,3 +3791,89 @@ public sealed record ReorderPick(int ProductId, int SiteId);
 
 /// <summary>What Reorder did: the draft orders it made or added to, and products left out for having no supplier.</summary>
 public sealed record ReorderResultDto(IReadOnlyList<int> OrderIds, int Lines, IReadOnlyList<string> NoSupplier);
+
+// ── Pre-orders (Sales ▸ Pre-orders) ────────────────────────────────────────────────────────────────────
+
+/// <summary>A pre-order in the list. <see cref="Status"/>: Waiting, PartlyReady, Ready, PickedUp or Cancelled.
+/// <see cref="Total"/> is before tax.</summary>
+public sealed record PreOrderSummaryDto(
+    int Id, int SiteId, string SiteName, int CustomerId, string CustomerName, string? CustomerPhone, string? CustomerEmail,
+    DateTime BookedAt, string Status, string Items, int Quantity, int SetAside, decimal Total, decimal Paid,
+    DateTime? CustomerToldAt, DateTime? CompletedAt, string? Notes);
+
+/// <summary>Where set-aside copies of a pre-ordered product are kept.</summary>
+public sealed record PreOrderPlaceDto(int LotId, int Quantity, string? LocationName, string? Section);
+
+/// <summary>One product on a pre-order: how many, at what price, how many are set aside (and where) and how many
+/// still wait for stock, with what's on order for the site (and when it's expected).</summary>
+public sealed record PreOrderItemDto(
+    int ProductId, string Name, string? SetCode, string? Game, string? Category, string? ImageUri,
+    int Quantity, decimal UnitPrice, int SetAside, int Waiting, IReadOnlyList<PreOrderPlaceDto> Places,
+    int OnOrder, DateTime? ExpectedAt);
+
+/// <summary>Picking up what's set aside now: its total with tax, what's still due after what was paid, the money
+/// that moves on with the rest (<see cref="Partial"/>) or is given back (nothing left waiting).</summary>
+public sealed record PreOrderPickUpDto(int Items, decimal Subtotal, decimal Tax, decimal Total, decimal Due,
+    decimal MovesOn, decimal GivesBack, bool Partial);
+
+public sealed record PreOrderDto(
+    int Id, int SiteId, string SiteName, int CustomerId, string CustomerName, string? CustomerPhone, string? CustomerEmail,
+    decimal? CustomerCredit, DateTime BookedAt, string Status, IReadOnlyList<PreOrderItemDto> Items,
+    decimal Subtotal, decimal Tax, decimal Total, string TaxLabel, bool PricesIncludeTax, bool TaxExempt,
+    decimal Paid, decimal DepositLeft, IReadOnlyList<OrderPaymentDto> Payments, PreOrderPickUpDto? PickUp,
+    DateTime? CustomerToldAt, DateTime CreatedAt, DateTime? CompletedAt, string? Notes, bool CanWrite);
+
+public sealed record PreOrderItemRequest(int ProductId, int Quantity, decimal? UnitPrice);
+
+/// <summary>A sealed product that can be pre-ordered, with its shelf price (null: none yet).</summary>
+public sealed record PreOrderableProductDto(
+    int Id, string Name, string? SetCode, string Game, string Category, string? Upc, string? ImageUri, decimal? ShelfPrice);
+
+public sealed record PreOrderCreateRequest
+{
+    public int? SiteId { get; init; }
+    public int CustomerId { get; init; }
+    public IReadOnlyList<PreOrderItemRequest> Items { get; init; } = [];
+    public string? Notes { get; init; }
+}
+
+/// <summary>A product's new quantity (0 takes it off) and price (null keeps it).</summary>
+public sealed record PreOrderItemUpdateRequest(int Quantity, decimal? UnitPrice);
+
+public sealed record PreOrderUpdateRequest
+{
+    /// <summary>null leaves the notes, "" clears them.</summary>
+    public string? Notes { get; init; }
+    /// <summary>true notes the customer was told it's in, false clears that, null leaves it.</summary>
+    public bool? Told { get; init; }
+}
+
+/// <summary>Pick up what's set aside: <see cref="ExpectedTotal"/> is the pickup total the cashier was shown (409 when it
+/// moved). Overpaid money goes back in <see cref="GiveBackTender"/>.</summary>
+public sealed record PreOrderPickUpRequest
+{
+    public decimal ExpectedTotal { get; init; }
+    public IReadOnlyList<CounterPaymentRequest> Payments { get; init; } = [];
+    public string GiveBackTender { get; init; } = "Cash";
+}
+
+public sealed record PreOrderPickUpResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal GivenBack,
+    decimal? CustomerCredit, int? RestOrderId);
+
+/// <summary>Cancel a pre-order, giving back <see cref="Refund"/> of what was paid in <see cref="Tender"/> (the rest is kept).</summary>
+public sealed record PreOrderCancelRequest
+{
+    public decimal Refund { get; init; }
+    public string Tender { get; init; } = "Cash";
+    public string? Reference { get; init; }
+    public string? Reason { get; init; }
+}
+
+/// <summary>Copies of a product set aside for one pre-order.</summary>
+public sealed record PreOrderAllocationDto(int OrderId, string CustomerName, int ProductId, string ProductName, int Quantity);
+
+/// <summary>Pre-order demand for a product at a site: copies pre-ordered (set aside + waiting), free copies on hand,
+/// copies on open purchase orders and when the first is expected, and how many more are needed.</summary>
+public sealed record PreOrderProductDto(
+    int ProductId, string Name, string? SetCode, string Game, string? ImageUri, int SiteId, string SiteName,
+    int PreOrders, int PreOrdered, int SetAside, int Waiting, int FreeOnHand, int OnOrder, DateTime? ExpectedAt, int Short);

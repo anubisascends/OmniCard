@@ -362,7 +362,7 @@ public sealed class CheckoutService(
     /// </summary>
     public async Task<CounterCompleteResultDto> Complete(int orderId, CounterCompleteRequest request, Cashier cashier)
     {
-        var payments = ParsePayments(request.Payments);
+        var payments = CounterTenders.Parse(request.Payments);
         RecordedSale sale;
         CounterCompleteResultDto result;
         lock (_lock)
@@ -375,7 +375,7 @@ public sealed class CheckoutService(
     }
 
     private (RecordedSale, CounterCompleteResultDto) CompleteLocked(int orderId, decimal expectedTotal,
-        IReadOnlyList<(PaymentTender Tender, decimal Amount, string? Reference)> payments, Cashier cashier)
+        IReadOnlyList<CounterTender> payments, Cashier cashier)
     {
         using var ctx = dbFactory.CreateDbContext();
         using var tx = ctx.Database.BeginTransaction();
@@ -406,46 +406,7 @@ public sealed class CheckoutService(
         if (totals.Total != CheckoutMath.Round(expectedTotal))
             throw new CheckoutException(409, $"The total is now {totals.Total:0.00}. Check the cart and take payment again.");
 
-        var paid = payments.Sum(p => p.Amount);
-        if (paid < totals.Total)
-            throw new CheckoutException(400, $"The payments are {totals.Total - paid:0.00} short of the total.");
-        var change = paid - totals.Total;
-        var cash = payments.Where(p => p.Tender == PaymentTender.Cash).Sum(p => p.Amount);
-        if (change > cash)
-            throw new CheckoutException(400, "Only cash can be more than the total (the rest is given back as change).");
-
         var walkIn = settings.WalkInCustomerId(ctx);
-        var credit = payments.Where(p => p.Tender == PaymentTender.StoreCredit).Sum(p => p.Amount);
-        decimal? balance = null;
-        if (credit > 0 || order.CustomerId != walkIn)
-            balance = StoreCreditService.Balance(ctx, order.CustomerId);
-        if (credit > 0)
-        {
-            if (order.CustomerId == walkIn)
-                throw new CheckoutException(400, "Choose the customer whose store credit pays for this.");
-            if (credit > balance)
-                throw new CheckoutException(409, $"The customer only has {balance:0.00} in store credit.");
-        }
-
-        // Gift cards paying: each must exist, be enabled and hold what's taken from it.
-        var cardSpends = new Dictionary<int, (GiftCard Card, decimal Amount)>();
-        foreach (var p in payments.Where(p => p.Tender == PaymentTender.GiftCard))
-        {
-            var code = GiftCards.Normalize(p.Reference)
-                       ?? throw new CheckoutException(400, "Scan or type the gift card's number.");
-            var card = ctx.GiftCards.AsNoTracking().FirstOrDefault(g => g.Code == code)
-                       ?? throw new CheckoutException(404, $"No gift card {GiftCards.Masked(code)}.");
-            if (card.Disabled)
-                throw new CheckoutException(409, $"Gift card {GiftCards.Masked(code)} is disabled.");
-            cardSpends[card.Id] = (card, cardSpends.GetValueOrDefault(card.Id).Amount + p.Amount);
-        }
-        foreach (var (cardId, (card, amount)) in cardSpends)
-        {
-            var onCard = GiftCardService.Balance(ctx, cardId);
-            if (amount > onCard)
-                throw new CheckoutException(409, $"Gift card {GiftCards.Masked(card.Code)} only has {onCard:0.00} on it.");
-        }
-
         var now = Now;
         order.Status = OrderStatus.Completed;
         order.StageKey = OrderStatus.Completed.ToString().ToLowerInvariant();
@@ -464,44 +425,10 @@ public sealed class CheckoutService(
             lines[i].CartDiscountShare = totals.Lines[i].CartShare;
         }
 
-        // Change comes out of the cash tenders (the last one first).
-        var changeLeft = change;
-        var rows = new List<OrderPayment>();
-        foreach (var p in payments.Reverse())
-        {
-            var applied = p.Amount;
-            decimal? tendered = null;
-            if (p.Tender == PaymentTender.Cash && changeLeft > 0)
-            {
-                var given = Math.Min(changeLeft, p.Amount);
-                applied -= given;
-                changeLeft -= given;
-                tendered = p.Amount;
-            }
-            // A gift card's number is what spends it: only its last four go on record.
-            var giftCard = p.Tender == PaymentTender.GiftCard
-                ? cardSpends.Values.First(c => c.Card.Code == GiftCards.Normalize(p.Reference)).Card
-                : null;
-            rows.Add(new OrderPayment
-            {
-                OrderId = order.Id, Tender = p.Tender, Amount = applied, Tendered = tendered,
-                Reference = giftCard is null ? p.Reference : GiftCards.Masked(giftCard.Code), GiftCardId = giftCard?.Id,
-                CreatedAt = now, CreatedByUserId = cashier.UserId, CreatedByName = cashier.Name, ShiftId = shiftId,
-            });
-        }
-        rows.Reverse();
-        ctx.OrderPayments.AddRange(rows.Where(r => r.Amount != 0m || r.Tendered is not null));
+        var (change, balance) = CounterTenders.Record(ctx, order, totals.Total, payments, walkIn, cashier.UserId, cashier.Name,
+            shiftId, $"Counter sale #{order.Id}", now);
+        var paid = payments.Sum(p => p.Amount);
 
-        if (credit > 0)
-        {
-            var entry = StoreCreditService.NewEntry(order.CustomerId, -credit, $"Counter sale #{order.Id}", cashier.UserId, cashier.Name, intakeId: null);
-            entry.OrderId = order.Id;
-            ctx.StoreCreditEntries.Add(entry);
-            balance -= credit;
-        }
-
-        foreach (var (cardId, (_, amount)) in cardSpends)
-            ctx.GiftCardEntries.Add(GiftCardService.NewEntry(cardId, -amount, $"Counter sale #{order.Id}", cashier.UserId, cashier.Name, order.Id));
         // Gift cards sold in this sale are loaded now that they're paid for.
         foreach (var line in lines.Where(l => l.GiftCardId is not null))
         {
@@ -514,24 +441,6 @@ public sealed class CheckoutService(
         ctx.SaveChanges();
         tx.Commit();
         return (sale, new CounterCompleteResultDto(order.Id, totals.Total, paid, change, balance));
-    }
-
-    private static IReadOnlyList<(PaymentTender Tender, decimal Amount, string? Reference)> ParsePayments(IReadOnlyList<CounterPaymentRequest> requests)
-    {
-        var result = new List<(PaymentTender, decimal, string?)>();
-        foreach (var p in requests ?? [])
-        {
-            if (!Enum.TryParse<PaymentTender>(p.Tender, ignoreCase: true, out var tender) || !Enum.IsDefined(tender))
-                throw new CheckoutException(400, $"Unknown payment type '{p.Tender}'.");
-            var amount = CheckoutMath.Round(p.Amount);
-            if (amount <= 0)
-                throw new CheckoutException(400, "Each payment must be more than zero.");
-            var reference = string.IsNullOrWhiteSpace(p.Reference) ? null : p.Reference.Trim();
-            if (reference is { Length: > OrderPayment.MaxReferenceLength })
-                reference = reference[..OrderPayment.MaxReferenceLength];
-            result.Add((tender, amount, reference));
-        }
-        return result;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -555,15 +464,16 @@ public sealed class CheckoutService(
 
     private static IQueryable<Order> OpenCarts(OmniCardDbContext ctx, bool tracked = false) =>
         (tracked ? ctx.Orders : ctx.Orders.AsNoTracking())
-            .Where(o => o.Channel == SalesChannel.Counter && o.Status == OrderStatus.Created && o.CompletedAt == null);
+            .Where(o => o.Channel == SalesChannel.Counter && o.Status == OrderStatus.Created && o.CompletedAt == null && !o.IsPreOrder);
 
-    /// <summary>Whether an order is a counter cart that hasn't been paid for (the Orders board leaves these out).</summary>
+    /// <summary>Whether an order is a counter cart that hasn't been paid for (the Orders board leaves these out). A
+    /// pre-order waiting to be picked up is a counter order too, but not a cart.</summary>
     public static bool IsOpenCart(Order order) =>
-        order.Channel == SalesChannel.Counter && order.Status == OrderStatus.Created && order.CompletedAt is null;
+        order.Channel == SalesChannel.Counter && order.Status == OrderStatus.Created && order.CompletedAt is null && !order.IsPreOrder;
 
     private static Order OpenCart(OmniCardDbContext ctx, int orderId)
     {
-        var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId && o.Channel == SalesChannel.Counter)
+        var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId && o.Channel == SalesChannel.Counter && !o.IsPreOrder)
                     ?? throw new CheckoutException(404, "That cart no longer exists.");
         if (!IsOpenCart(order))
             throw new CheckoutException(409, "That sale is already complete.");

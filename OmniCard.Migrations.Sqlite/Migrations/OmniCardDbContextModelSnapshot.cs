@@ -1713,6 +1713,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("CustomerToldAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<double>("DiscountTotal")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)
@@ -1724,6 +1727,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
 
                     b.Property<double?>("ImportedProductValue")
                         .HasColumnType("REAL");
+
+                    b.Property<bool>("IsPreOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<double>("MarketplaceFees")
                         .HasColumnType("REAL");
@@ -1799,6 +1807,8 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.HasIndex("SiteId");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("IsPreOrder", "Status");
 
                     b.ToTable("Orders");
                 });

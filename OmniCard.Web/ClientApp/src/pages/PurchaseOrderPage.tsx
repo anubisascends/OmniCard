@@ -68,6 +68,7 @@ function useReceive(order: PurchaseOrderDto) {
       qc.invalidateQueries({ queryKey: ['purchase-orders'] });
       qc.invalidateQueries({ queryKey: ['purchasing-low-stock'] });
       qc.invalidateQueries({ queryKey: ['inventory-products'] });
+      if (res.preOrders?.length) qc.invalidateQueries({ queryKey: ['preorders'] });
       setDone(res);
     },
     onError: (err, body) => {
@@ -410,6 +411,15 @@ function ReceiveFeedback({ r }: { r: ReturnType<typeof useReceive> }) {
             count: r.done.receipt.quantity,
             name: r.done.receipt.name,
             location: r.done.receipt.locationName ?? '—',
+          })}
+        </Alert>
+      )}
+      {!!r.done?.preOrders?.length && (
+        <Alert severity="info" sx={{ mt: 1 }}>
+          {t('preorders.receive.setAside', {
+            list: r.done.preOrders
+              .map((a) => t('preorders.receive.entry', { customer: a.customerName, count: a.quantity, id: a.orderId }))
+              .join(', '),
           })}
         </Alert>
       )}

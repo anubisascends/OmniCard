@@ -1683,6 +1683,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<int>("CustomerId")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("CustomerToldAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<decimal>("DiscountTotal")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)
@@ -1694,6 +1697,11 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<decimal?>("ImportedProductValue")
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<bool>("IsPreOrder")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<decimal>("MarketplaceFees")
                         .HasColumnType("decimal(18,2)");
@@ -1769,6 +1777,8 @@ namespace OmniCard.Web.Migrations
                     b.HasIndex("SiteId");
 
                     b.HasIndex("Status");
+
+                    b.HasIndex("IsPreOrder", "Status");
 
                     b.ToTable("Orders");
                 });

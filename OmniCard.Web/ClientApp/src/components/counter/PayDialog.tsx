@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
   Box,
@@ -17,7 +17,7 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../../api/client';
-import type { CounterCartDto, CounterCompleteResultDto, PaymentTender } from '../../api/types';
+import type { CounterPaymentRequest, PaymentTender } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 
 const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'Other'];
@@ -39,23 +39,34 @@ const amountOf = (row: PaymentRow) => {
 };
 
 /**
- * Take payment for a cart: one or more tenders (split payments), cash may be more than what's due (the rest
- * is change). The cart's total goes along as the expected total, so a price that changed meanwhile is
- * refused instead of charged.
+ * Take payment at the counter (a cart, a pre-order pickup): one or more tenders (split payments), cash may be more
+ * than what's due (the rest is change). The caller sends the amount it showed as the expected total, so a price that
+ * changed meanwhile is refused instead of charged.
  */
 export function PayDialog({
-  cart,
+  amount,
+  walkIn,
+  customerCredit,
   open,
+  title,
+  summary,
   onClose,
-  onPaid,
+  onSubmit,
   onStale,
 }: {
-  cart: CounterCartDto;
+  /** What's due now. */
+  amount: number;
+  walkIn: boolean;
+  customerCredit?: number | null;
   open: boolean;
+  title?: string;
+  /** Shown above the amount (what's being paid for). */
+  summary?: ReactNode;
   onClose: () => void;
-  onPaid: (result: CounterCompleteResultDto) => void;
-  /** The cart moved on the server (a price or copy changed): reload it. */
-  onStale: () => void;
+  /** Sends the payments; throws on failure (the message is shown). */
+  onSubmit: (payments: CounterPaymentRequest[]) => Promise<void>;
+  /** The sale moved on the server (a price or copy changed): reload it. */
+  onStale?: () => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
@@ -71,13 +82,13 @@ export function PayDialog({
     }
   }, [open]);
 
-  const total = cart.total;
+  const total = amount;
   const paid = cents(rows.reduce((s, r) => s + amountOf(r), 0));
   const cashPaid = cents(rows.filter((r) => r.tender === 'Cash').reduce((s, r) => s + amountOf(r), 0));
   const otherPaid = cents(paid - cashPaid);
   const remaining = cents(Math.max(0, total - paid));
   const change = cents(Math.max(0, paid - total));
-  const credit = cart.walkIn ? 0 : (cart.customerCredit ?? 0);
+  const credit = walkIn ? 0 : (customerCredit ?? 0);
 
   const problems: string[] = [];
   if (otherPaid > total) problems.push(t('counter.pay.onlyCashOver'));
@@ -146,17 +157,14 @@ export function PayDialog({
     setBusy(true);
     setError(null);
     try {
-      const result = await api.counterComplete(
-        cart.id,
-        total,
+      await onSubmit(
         rows
           .filter((r) => amountOf(r) > 0)
           .map((r) => ({ tender: r.tender, amount: amountOf(r), reference: r.reference.trim() || null })),
       );
-      onPaid(result);
     } catch (e) {
       setError((e as Error).message);
-      if (e instanceof ApiError && e.status === 409) onStale();
+      if (e instanceof ApiError && e.status === 409) onStale?.();
     } finally {
       setBusy(false);
     }
@@ -173,9 +181,10 @@ export function PayDialog({
 
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle>{t('counter.pay.title')}</DialogTitle>
+      <DialogTitle>{title ?? t('counter.pay.title')}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
+          {summary}
           <Typography variant="h4" textAlign="center">
             {fmt.money(total)}
           </Typography>
@@ -193,7 +202,7 @@ export function PayDialog({
               </Button>
             ))}
           </Stack>
-          {cart.walkIn && (
+          {walkIn && (
             <Typography variant="caption" color="text.secondary" textAlign="center">
               {t('counter.pay.walkInNoCredit')}
             </Typography>

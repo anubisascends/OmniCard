@@ -322,7 +322,7 @@ function CartLine({
 }
 
 /** A quick new customer from the counter: a name, and optionally how to reach them. */
-function NewCustomerDialog({
+export function NewCustomerDialog({
   open,
   onClose,
   onCreated,

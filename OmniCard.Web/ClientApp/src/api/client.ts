@@ -213,6 +213,14 @@ import type {
   PurchaseReceiveResultDto,
   ReorderPointDto,
   ReorderResultDto,
+  PreOrderSummaryDto,
+  PreOrderProductDto,
+  PreOrderableProductDto,
+  PreOrderDto,
+  PreOrderCreateRequest,
+  PreOrderAllocationDto,
+  PreOrderPickUpResultDto,
+  PaymentTender,
   SupplierDto,
   SupplierRequest,
   KioskQueueCountDto,
@@ -1832,4 +1840,33 @@ export const api = {
   lowStock: (siteId?: number, game?: string) => request<LowStockRowDto[]>(`/api/purchasing/low-stock${qs({ siteId, game })}`),
   reorder: (siteId: number | undefined, picks: { productId: number; siteId: number }[] | null) =>
     request<ReorderResultDto>('/api/purchasing/reorder', { method: 'POST', body: JSON.stringify({ siteId, picks }) }),
+
+  // ── Pre-orders (Sales ▸ Pre-orders) ──
+  preOrders: (siteId?: number, status?: string, customerId?: number) =>
+    request<PreOrderSummaryDto[]>(`/api/preorders${qs({ siteId, status, customerId })}`),
+  preOrderProducts: (siteId?: number) => request<PreOrderProductDto[]>(`/api/preorders/products${qs({ siteId })}`),
+  preOrderProductSearch: (q: string) => request<PreOrderableProductDto[]>(`/api/preorders/products/search${qs({ q })}`),
+  preOrder: (id: number) => request<PreOrderDto>(`/api/preorders/${id}`),
+  preOrderCreate: (body: PreOrderCreateRequest) =>
+    request<PreOrderDto>('/api/preorders', { method: 'POST', body: JSON.stringify(body) }),
+  preOrderSetItem: (id: number, productId: number, quantity: number, unitPrice: number | null) =>
+    request<PreOrderDto>(`/api/preorders/${id}/items/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ quantity, unitPrice }),
+    }),
+  preOrderUpdate: (id: number, body: { notes?: string | null; told?: boolean | null }) =>
+    request<PreOrderDto>(`/api/preorders/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  preOrderPaymentAdd: (id: number, body: CounterPaymentRequest) =>
+    request<PreOrderDto>(`/api/preorders/${id}/payments`, { method: 'POST', body: JSON.stringify(body) }),
+  preOrderPaymentRemove: (id: number, paymentId: number) =>
+    request<PreOrderDto>(`/api/preorders/${id}/payments/${paymentId}`, { method: 'DELETE' }),
+  preOrderAllocate: (siteId?: number) =>
+    request<PreOrderAllocationDto[]>(`/api/preorders/allocate${qs({ siteId })}`, { method: 'POST' }),
+  preOrderPickUp: (id: number, expectedTotal: number, payments: CounterPaymentRequest[], giveBackTender: PaymentTender) =>
+    request<PreOrderPickUpResultDto>(`/api/preorders/${id}/pick-up`, {
+      method: 'POST',
+      body: JSON.stringify({ expectedTotal, payments, giveBackTender }),
+    }),
+  preOrderCancel: (id: number, body: { refund: number; tender: PaymentTender; reference?: string | null; reason?: string | null }) =>
+    request<PreOrderDto>(`/api/preorders/${id}/cancel`, { method: 'POST', body: JSON.stringify(body) }),
 };

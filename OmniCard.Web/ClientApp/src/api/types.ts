@@ -3562,6 +3562,8 @@ export interface PurchaseReceiveRequest {
 export interface PurchaseReceiveResultDto {
   order: PurchaseOrderDto;
   receipt: PurchaseReceiptDto;
+  /** Copies of this delivery set aside for customers' pre-orders. */
+  preOrders?: PreOrderAllocationDto[];
 }
 
 export interface ReorderPointDto {
@@ -3589,8 +3591,10 @@ export interface LowStockRowDto {
   onOrder: number;
   reorderAt: number;
   orderUpTo: number;
-  /** Order up to − on hand − on order (never below 0). */
+  /** Order up to − (on hand − pre-ordered) − on order (never below 0). */
   suggested: number;
+  /** Copies promised to open pre-orders: they don't count as on hand for low stock. */
+  preOrdered?: number;
   supplierId?: number | null;
   supplierName?: string | null;
   lastUnitCost?: number | null;
@@ -3612,4 +3616,156 @@ export interface ReorderResultDto {
   lines: number;
   /** Products left out for having no supplier. */
   noSupplier: string[];
+}
+
+// --- Pre-orders (Sales ▸ Pre-orders) ---
+
+export type PreOrderStatus = 'Waiting' | 'PartlyReady' | 'Ready' | 'PickedUp' | 'Cancelled';
+
+export interface PreOrderSummaryDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  customerId: number;
+  customerName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+  bookedAt: string;
+  status: PreOrderStatus;
+  /** "Booster Box ×2, Bundle ×1". */
+  items: string;
+  quantity: number;
+  setAside: number;
+  /** Before tax. */
+  total: number;
+  paid: number;
+  customerToldAt?: string | null;
+  completedAt?: string | null;
+  notes?: string | null;
+}
+
+export interface PreOrderPlaceDto {
+  lotId: number;
+  quantity: number;
+  locationName?: string | null;
+  section?: string | null;
+}
+
+export interface PreOrderItemDto {
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  game?: string | null;
+  category?: string | null;
+  imageUri?: string | null;
+  quantity: number;
+  unitPrice: number;
+  setAside: number;
+  waiting: number;
+  places: PreOrderPlaceDto[];
+  onOrder: number;
+  expectedAt?: string | null;
+}
+
+export interface PreOrderPickUpDto {
+  items: number;
+  subtotal: number;
+  tax: number;
+  total: number;
+  due: number;
+  /** Paid beyond this pickup, moving on with the rest. */
+  movesOn: number;
+  /** Paid beyond this pickup with nothing left waiting: given back. */
+  givesBack: number;
+  partial: boolean;
+}
+
+export interface PreOrderDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  customerId: number;
+  customerName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+  customerCredit?: number | null;
+  bookedAt: string;
+  status: PreOrderStatus;
+  items: PreOrderItemDto[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  taxLabel: string;
+  pricesIncludeTax: boolean;
+  taxExempt: boolean;
+  paid: number;
+  /** How much more deposit can be taken (the price before tax less what's paid). */
+  depositLeft: number;
+  payments: OrderPaymentDto[];
+  pickUp?: PreOrderPickUpDto | null;
+  customerToldAt?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+  notes?: string | null;
+  canWrite: boolean;
+}
+
+export interface PreOrderableProductDto {
+  id: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  category: string;
+  upc?: string | null;
+  imageUri?: string | null;
+  shelfPrice?: number | null;
+}
+
+export interface PreOrderItemRequest {
+  productId: number;
+  quantity: number;
+  unitPrice?: number | null;
+}
+
+export interface PreOrderCreateRequest {
+  siteId?: number;
+  customerId: number;
+  items: PreOrderItemRequest[];
+  notes?: string | null;
+}
+
+export interface PreOrderPickUpResultDto {
+  orderId: number;
+  total: number;
+  paid: number;
+  change: number;
+  givenBack: number;
+  customerCredit?: number | null;
+  restOrderId?: number | null;
+}
+
+export interface PreOrderAllocationDto {
+  orderId: number;
+  customerName: string;
+  productId: number;
+  productName: string;
+  quantity: number;
+}
+
+export interface PreOrderProductDto {
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  imageUri?: string | null;
+  siteId: number;
+  siteName: string;
+  preOrders: number;
+  preOrdered: number;
+  setAside: number;
+  waiting: number;
+  freeOnHand: number;
+  onOrder: number;
+  expectedAt?: string | null;
+  short: number;
 }

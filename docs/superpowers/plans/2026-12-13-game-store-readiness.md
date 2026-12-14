@@ -537,7 +537,48 @@ Part 1 (purchasing):
 - **Help:** new topic `purchasing`.
 - **Tests:** `PurchasingServiceTests` (16), plus merge, dashboard and sanitize tests.
 
-Part 2 (pre-orders) is next.
+**Status (2026-12-14): 2e part 2 (pre-orders) built, uncommitted.** As decided below, with these details:
+- **Server:** `PreOrderService` (singleton, one `_lock`; lock order `_lock` → `StoreCreditService` → `GiftCardService` → `RegisterShiftService`), `PreOrdersController` (`/api/preorders`, Server-only), `CounterTenders` (the counter's tender recording, shared by checkout and pickup; `GiveBack` for refunds). `CheckoutService` carts and the Orders board leave open pre-orders out; the Orders endpoints answer 409 for them. `OrderPaymentService` takes deposits on open pre-orders (cap = pre-tax total − paid). `PurchasingService.Receive` calls `AllocateReceived` (the receipt's lot first) and returns `PreOrders`; Low stock subtracts pre-ordered copies (`PreOrderService.PreOrdered`) and shows a Pre-ordered column.
+- **SPA:** `/preorders` (list with status filter + search, By product tab, Book pre-order, Set aside stock), `PreOrderDrawer` (items, totals, deposits, told, notes, Pick up, Cancel with refund), Counter page **Pre-orders** button (badge = ready count) → `PickUpDialog` (wraps the generalized `PayDialog`), receive feedback on the purchase order page.
+- **Help:** new topic `preorders`; links from `counter`, `purchasing`, `administration`.
+- **Tests:** `PreOrderServiceTests` (7).
+- **Checked live** on HelpDemo (SQL Server; restored afterwards from `OmniCard_HelpDemo_before_2e2_2026-12-14.bak`, taken before `AddPreOrders`): booking (walk-in refused, deposit cap 409), waiting → a PO receipt set 2 + 1 aside in booking order, full pickup (303.08, deposit 50, cash 300 → change 46.92), partial pickup (669.29 paid from a 700 deposit, 30.71 moved to the new pre-order, same booking date), cancel refunding 15 of 20, Orders board hiding open pre-orders + 409, receipt; the SPA list, drawer, By product, Book dialog and the counter's Pick up dialog driven headless (help screenshots `preorders-list|drawer|pickup.png`). Fast suite 3,554 passed.
+
+Next: 2f staff controls.
+
+Part 2 (pre-orders), design decisions (2026-12-14, made by me; the user can overturn them):
+- **A pre-order is an `Order`** with `IsPreOrder` (channel Counter, a named customer, never the walk-in), at one site,
+  for sealed products only. Its lines are the products at a price fixed when booked (the product's shelf price,
+  else market; a different price needs `sales.counter.price` unless there was none). While it's open (Created)
+  it stays off the Orders board and out of the counter's carts, and the Orders endpoints refuse to change it.
+- **Lines and allocation:** a line without a lot is *waiting*; allocating gives it a lot (splitting the line
+  when one lot covers part of it), so allocated copies are reserved like any open order's (`StockAvailability`).
+  Allocation goes in **booking order** (`OrderDate`, then id), from the site's free copies (quantity − open
+  orders − kiosk holds − copies listed on TCGplayer/eBay), oldest lot first. It runs when a pre-order is booked
+  or changed, after every **purchase order receipt** (the receipt's lot first; the receive answer names who got
+  copies), and from an **Allocate** button. A line whose lot is gone, moved to another site or short is released
+  first. The SPA shows a pre-order per product (ordered, set aside + where, waiting); the split lines are internal.
+- **Deposits** are `OrderPayment`s taken through `OrderPaymentService` (any tender, stamped into an open shift,
+  never refused, at most the pre-tax total less what's paid; removable while open). Reports count them as
+  payments when taken; the sale counts when it's picked up.
+- **Pick up** happens at the counter (Counter ▸ Pre-orders, `sales.counter.sell`) and works like checkout: tax at
+  the site's rate then, the deposit counts as paid, the rest in any tenders (cash change), refused while a
+  required register is closed, stock out through `SaleRecorder`, the order Completed (it then is a normal
+  completed counter sale: receipt, returns, void). When only part is here, **Pick up what's here** moves the
+  waiting rest to a new pre-order with the same booking date; money paid beyond what this pickup costs moves
+  with it as a pair of `Other` payments ("Moved to/from pre-order #n"). Overpaid (the price went down) gives the
+  excess back to a chosen tender (needs `sales.counter.refund`).
+- **Cancel** releases the copies and refunds any part of what was paid to a chosen tender (cash, card, store
+  credit, other; a refund needs `sales.counter.refund`; cash refunds need an open register where required);
+  the rest is kept (a forfeited deposit stays a payment on the cancelled order).
+- **Told:** a ready pre-order can be marked as told (`Order.CustomerToldAt`), for the call list.
+- **Stock figures:** Low stock subtracts open pre-orders' copies from on hand (they're promised), so Reorder
+  orders for them too. The Pre-orders page's **By product** view shows per product + site: pre-ordered,
+  set aside, waiting, free on hand, on order (+ expected date) and short.
+- **Permissions:** `sales.preorders.view` (list) and `sales.preorders.manage` (book, change, deposits,
+  allocate, cancel, told), Server only like the counter; pickup is `sales.counter.sell`.
+- **Housekeeping:** site delete already moves orders; nothing stores a location id; migration `AddPreOrders`
+  (both providers): `Order.IsPreOrder`, `Order.CustomerToldAt`.
 
 #### 2f. Staff controls
 

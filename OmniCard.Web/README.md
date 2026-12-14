@@ -1028,6 +1028,19 @@ dashboard widget shows the same list. API: `/api/purchasing/suppliers`, `orders`
 `ordered`, `cancel`, `close`, `receive`), `products`, `products/{id}/reorder/{siteId}`, `low-stock`,
 `reorder`.
 
+## Pre-orders
+
+**Pre-orders** (`/preorders`, OmniCard Server only; permissions `sales.preorders.view`,
+`sales.preorders.manage`) reserve sealed product for a named customer before it arrives. A pre-order is a
+counter order kept off the Orders board until it's picked up. Copies are set aside in booking order when a
+purchase order delivery is received, when a pre-order is booked or changed, or with **Set aside stock**;
+set-aside copies are reserved like any open order's. Deposits are order payments (stamped into the open
+register shift). Pickup happens at the Counter (`sales.counter.sell`): tax at the site's rate then, the rest
+paid like a counter sale, stock out like checkout; what isn't in yet moves to a new pre-order that keeps
+its place. Cancelling can refund part of what was paid (`sales.counter.refund`). Low stock counts
+pre-ordered copies as promised. API: `/api/preorders` (+ `products`, `products/search`, `{id}/items/{productId}`,
+`{id}/payments`, `allocate`, `{id}/pick-up`, `{id}/cancel`).
+
 ## Dashboard widgets
 
 The Dashboard is a grid of widgets each user can arrange: **Customize** → add, drag, resize, edit,
@@ -1434,7 +1447,7 @@ different currency.
   `common` (shared actions/labels/conditions/channels/statuses), `nav`, `auth`, `account`, `dashboard`,
   `collection`, `locations`, `binder`, `sets`, `scan`, `sales`, `inventory`, `importing`, `lists`,
   `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`, `intake`, `buylist`,
-  `counter`, `reports`, `purchasing`. Each file is keyed by its namespace object
+  `counter`, `reports`, `purchasing`, `preorders`. Each file is keyed by its namespace object
   and spread into the bundle in `index.ts`.
 - **In-app help:** the **Help** item pinned to the bottom of the sidebar opens `/help`. Topics are
   Markdown files, one per topic per culture, in `ClientApp/src/help/<culture>/<topic-id>.md`; each topic

@@ -136,6 +136,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Pricing | Pricing rules and reprice ([Pricing rules](help:pricing-rules)) |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
 | Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns, Open and close the register ([Counter](help:counter)) |
+| Sales · Pre-orders | View pre-orders, Book and manage pre-orders ([Pre-orders](help:preorders)) |
 | Intake | Scan and quote, Buy cards, View history |
 | Reports | Sales and stock reports ([Reports](help:reports)) |
 | Settings | View, Edit |
