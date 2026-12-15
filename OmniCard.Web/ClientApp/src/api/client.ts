@@ -1,4 +1,27 @@
 import type {
+  ApprovalDto,
+  AuditFiltersDto,
+  AuditPageDto,
+  AuditQuery,
+  PinPersonDto,
+  RegisterDeviceDto,
+  RegisterInfoDto,
+  RegisterLockDto,
+  SalesReportRequest,
+  SalesReportDto,
+  AgingReportDto,
+  SealedStockRowDto,
+  PricingRuleDto,
+  PricingRuleInput,
+  PricingRulePreviewDto,
+  PricingSettingsDto,
+  RepriceRequest,
+  RepricePreviewDto,
+  RepriceApplyItem,
+  RepriceRunDto,
+  PriceHistoryDto,
+  PriceMoverDto,
+  PriceMoversParams,
   OrderPaymentDto,
   OrderReturnDto,
   ReturnPreviewDto,
@@ -10,6 +33,10 @@ import type {
   CounterLineUpdateRequest,
   CounterPaymentRequest,
   CounterSettingsDto,
+  CashMovementDto,
+  CashMovementType,
+  RegisterShiftDto,
+  RegisterShiftReportDto,
   CounterStockDto,
   GiftCardDto,
   SealedCatalogProductDto,
@@ -185,6 +212,25 @@ import type {
   WorkflowLaneDto,
   KioskCreateOrderResultDto,
   KioskDeviceDto,
+  LowStockRowDto,
+  PurchasableProductDto,
+  PurchaseOrderDto,
+  PurchaseOrderFields,
+  PurchaseOrderSummaryDto,
+  PurchaseReceiveRequest,
+  PurchaseReceiveResultDto,
+  ReorderPointDto,
+  ReorderResultDto,
+  PreOrderSummaryDto,
+  PreOrderProductDto,
+  PreOrderableProductDto,
+  PreOrderDto,
+  PreOrderCreateRequest,
+  PreOrderAllocationDto,
+  PreOrderPickUpResultDto,
+  PaymentTender,
+  SupplierDto,
+  SupplierRequest,
   KioskQueueCountDto,
   KioskQueueEntryDto,
   KioskSettingsDto,
@@ -209,6 +255,8 @@ export interface ListingFields {
   channel: string;
   quantity: number;
   note?: string | null;
+  /** Lock/unlock the price against reprices; left out = locked when the price changes. */
+  priceLocked?: boolean | null;
 }
 export interface CreateListingBody {
   lotId: number;
@@ -255,6 +303,8 @@ export interface ProductFields {
   lastMarketPrice?: number | null;
   tcgplayerProductId?: number | null;
   sellPrice?: number | null;
+  /** Lock/unlock the shelf price against reprices; left out = locked when the shelf price changes. */
+  sellPriceLocked?: boolean | null;
 }
 export interface LotFields {
   quantity: number;
@@ -275,10 +325,31 @@ export class ApiError extends Error {
   }
 }
 
+/** A manager's approval waiting to go out with the next request (see `useManagerApproval`). Sent once. */
+let pendingApproval: string | null = null;
+
+/** Sends `token` (a manager's approval at a register) with the next API request only. */
+export function attachApproval(token: string | null) {
+  pendingApproval = token;
+}
+
+/** The permission a 403 says a manager could approve, if any. */
+export function approvalNeeded(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status !== 403) return null;
+  const approval = (error.body as { approval?: string } | undefined)?.approval;
+  return typeof approval === 'string' ? approval : null;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const approval = pendingApproval;
+  pendingApproval = null;
   const res = await fetch(path, {
     ...init,
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(approval ? { 'X-OmniCard-Approval': approval } : {}),
+      ...(init?.headers ?? {}),
+    },
     // Session cookie carries the passphrase-unlock state.
     credentials: 'same-origin',
   });
@@ -395,6 +466,27 @@ export const api = {
       body: JSON.stringify({ login, setupKey, newPassword, rememberMe }),
     }),
   logout: () => request<AuthStatusDto>('/api/auth/logout', { method: 'POST' }),
+  registerLock: () => request<RegisterLockDto>('/api/auth/register'),
+  pinLogin: (userId: number, pin: string) =>
+    request<AuthStatusDto>('/api/auth/pin-login', { method: 'POST', body: JSON.stringify({ userId, pin }) }),
+  accountSetPin: (currentPassword: string, pin: string) =>
+    request<void>('/api/account/pin', { method: 'PUT', body: JSON.stringify({ currentPassword, pin }) }),
+  accountClearPin: () => request<void>('/api/account/pin', { method: 'DELETE' }),
+  userClearPin: (id: number) => request<void>(`/api/users/${id}/pin`, { method: 'DELETE' }),
+  registers: () => request<RegisterDeviceDto[]>('/api/counter/registers'),
+  registerEnroll: (name: string, siteId?: number) =>
+    request<RegisterInfoDto>('/api/counter/registers/enroll', { method: 'POST', body: JSON.stringify({ name, siteId }) }),
+  registerLeave: () => request<void>('/api/counter/registers/leave', { method: 'POST' }),
+  registerUpdate: (id: number, body: { name?: string; siteId?: number }) =>
+    request<void>(`/api/counter/registers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  registerRevoke: (id: number) => request<void>(`/api/counter/registers/${id}`, { method: 'DELETE' }),
+  approvers: (permission: string) =>
+    request<PinPersonDto[]>(`/api/counter/approvers${qs({ permission })}`),
+  approve: (permission: string, userId: number, pin: string) =>
+    request<ApprovalDto>('/api/counter/approvals', { method: 'POST', body: JSON.stringify({ permission, userId, pin }) }),
+  auditLog: (query: AuditQuery) => request<AuditPageDto>(`/api/audit${qs({ ...query })}`),
+  auditFilters: () => request<AuditFiltersDto>('/api/audit/filters'),
+  auditCsvUrl: (query: AuditQuery) => `/api/audit/audit.csv${qs({ ...query, page: undefined, pageSize: undefined })}`,
   changePassword: (currentPassword: string, newPassword: string) =>
     request<void>('/api/auth/change-password', {
       method: 'POST',
@@ -914,6 +1006,39 @@ export const api = {
   orderVoid: (orderId: number, reason: string | null) =>
     request<OrderReturnDto>(`/api/orders/${orderId}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
   orderReturnReceiptUrl: (orderId: number, returnId: number) => `/api/orders/${orderId}/returns/${returnId}/receipt.html`,
+
+  // Price history (Phase 2c)
+  priceHistory: (p: { productId?: number; game?: string; cardId?: string; foil?: boolean }) =>
+    request<PriceHistoryDto>(`/api/prices/history${qs(p)}`),
+  priceMovers: (p: PriceMoversParams) => request<PriceMoverDto[]>(`/api/prices/movers${qs({ ...p })}`),
+
+  // Pricing rules + reprice (Phase 2b)
+  pricingRules: (game?: string) => request<PricingRuleDto[]>(`/api/pricing/rules${qs({ game })}`),
+  pricingRuleCreate: (body: PricingRuleInput) =>
+    request<PricingRuleDto>('/api/pricing/rules', { method: 'POST', body: JSON.stringify(body) }),
+  pricingRuleUpdate: (id: number, body: PricingRuleInput) =>
+    request<PricingRuleDto>(`/api/pricing/rules/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  pricingRuleDelete: (id: number) => request<void>(`/api/pricing/rules/${id}`, { method: 'DELETE' }),
+  pricingRuleOrder: (game: string, ids: number[]) =>
+    request<void>('/api/pricing/rules/order', { method: 'PUT', body: JSON.stringify({ game, ids }) }),
+  pricingRulePreview: (body: PricingRuleInput) =>
+    request<PricingRulePreviewDto>('/api/pricing/rules/preview', { method: 'POST', body: JSON.stringify(body) }),
+  pricingSettings: () => request<PricingSettingsDto>('/api/pricing/settings'),
+  pricingSettingsSave: (body: PricingSettingsDto) =>
+    request<PricingSettingsDto>('/api/pricing/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  repricePreview: (body: RepriceRequest) =>
+    request<RepricePreviewDto>('/api/pricing/reprice/preview', { method: 'POST', body: JSON.stringify(body) }),
+  repriceApply: (items: RepriceApplyItem[]) =>
+    request<RepriceRunDto>('/api/pricing/reprice/apply', { method: 'POST', body: JSON.stringify({ items }) }),
+  repriceRuns: () => request<RepriceRunDto[]>('/api/pricing/runs'),
+  repriceRun: (id: number) => request<RepriceRunDto>(`/api/pricing/runs/${id}`),
+  reportSales: (req: SalesReportRequest) =>
+    request<SalesReportDto>('/api/reports/sales', { method: 'POST', body: JSON.stringify(req) }),
+  reportAging: (siteId?: number, game?: string, take?: number) =>
+    request<AgingReportDto>(`/api/reports/aging${qs({ siteId, game, take })}`),
+  reportSealed: (siteId?: number, game?: string) =>
+    request<SealedStockRowDto[]>(`/api/reports/sealed${qs({ siteId, game })}`),
+  reportJournalUrl: (from: string, to: string, siteId?: number) => `/api/reports/journal.csv${qs({ from, to, siteId })}`,
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 
@@ -1053,6 +1178,19 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ disabled }),
     }),
+  counterShift: (siteId?: number) =>
+    request<RegisterShiftDto | undefined>(`/api/counter/shifts/current${qs({ siteId })}`).then((r) => r ?? null),
+  counterShiftOpen: (siteId: number | undefined, openingFloat: number) =>
+    request<RegisterShiftDto>('/api/counter/shifts/open', { method: 'POST', body: JSON.stringify({ siteId, openingFloat }) }),
+  counterShiftCash: (id: number, type: CashMovementType, amount: number, reason: string | null) =>
+    request<CashMovementDto>(`/api/counter/shifts/${id}/cash`, { method: 'POST', body: JSON.stringify({ type, amount, reason }) }),
+  counterShiftClose: (id: number, countedCash: number, notes: string | null) =>
+    request<RegisterShiftReportDto>(`/api/counter/shifts/${id}/close`, { method: 'POST', body: JSON.stringify({ countedCash, notes }) }),
+  counterShiftReport: (id: number) => request<RegisterShiftReportDto>(`/api/counter/shifts/${id}`),
+  counterShifts: (from: string, to: string, siteId?: number) =>
+    request<RegisterShiftDto[]>(`/api/counter/shifts${qs({ from, to, siteId })}`),
+  counterShiftReportUrl: (id: number) => `/api/counter/shifts/${id}/report.html`,
+  counterShiftReportPdfUrl: (id: number) => `/api/counter/shifts/${id}/report.pdf`,
   counterSettings: () => request<CounterSettingsDto>('/api/counter/settings'),
   counterSettingsUpdate: (body: CounterSettingsDto) =>
     request<CounterSettingsDto>('/api/counter/settings', { method: 'PUT', body: JSON.stringify(body) }),
@@ -1708,4 +1846,77 @@ export const api = {
     request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   kioskDeviceRevoke: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}/revoke`, { method: 'POST' }),
   kioskDeviceDelete: (id: number) => request<void>(`/api/kiosk-settings/devices/${id}`, { method: 'DELETE' }),
+
+  // Purchasing: suppliers, purchase orders, receiving, reorder points, low stock
+  purchasingSuppliers: () => request<SupplierDto[]>('/api/purchasing/suppliers'),
+  purchasingSupplierSave: (id: number | null, body: SupplierRequest) =>
+    request<SupplierDto>(id == null ? '/api/purchasing/suppliers' : `/api/purchasing/suppliers/${id}`, {
+      method: id == null ? 'POST' : 'PUT',
+      body: JSON.stringify(body),
+    }),
+  purchasingSupplierDelete: (id: number) => request<void>(`/api/purchasing/suppliers/${id}`, { method: 'DELETE' }),
+  purchaseOrders: (siteId?: number, status?: string, supplierId?: number) =>
+    request<PurchaseOrderSummaryDto[]>(`/api/purchasing/orders${qs({ siteId, status, supplierId })}`),
+  purchaseOrder: (id: number) => request<PurchaseOrderDto>(`/api/purchasing/orders/${id}`),
+  purchaseOrderCreate: (siteId: number | undefined, body: PurchaseOrderFields) =>
+    request<PurchaseOrderDto>('/api/purchasing/orders', { method: 'POST', body: JSON.stringify({ siteId, ...body }) }),
+  purchaseOrderUpdate: (id: number, body: PurchaseOrderFields) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  purchaseOrderDelete: (id: number) => request<void>(`/api/purchasing/orders/${id}`, { method: 'DELETE' }),
+  purchaseOrderAddLine: (id: number, productId: number, quantity: number, unitCost: number) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/lines`, {
+      method: 'POST',
+      body: JSON.stringify({ productId, quantity, unitCost }),
+    }),
+  purchaseOrderUpdateLine: (id: number, lineId: number, quantity: number, unitCost: number) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/lines/${lineId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ quantity, unitCost }),
+    }),
+  purchaseOrderRemoveLine: (id: number, lineId: number) =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/lines/${lineId}`, { method: 'DELETE' }),
+  purchaseOrderAction: (id: number, action: 'ordered' | 'cancel' | 'close') =>
+    request<PurchaseOrderDto>(`/api/purchasing/orders/${id}/${action}`, { method: 'POST' }),
+  purchaseOrderReceive: (id: number, body: PurchaseReceiveRequest) =>
+    request<PurchaseReceiveResultDto>(`/api/purchasing/orders/${id}/receive`, { method: 'POST', body: JSON.stringify(body) }),
+  purchasableProducts: (q: string, game?: string) =>
+    request<PurchasableProductDto[]>(`/api/purchasing/products${qs({ q, game })}`),
+  reorderPoints: (productId: number) => request<ReorderPointDto[]>(`/api/purchasing/products/${productId}/reorder`),
+  reorderPointSet: (productId: number, siteId: number, body: { reorderAt: number; orderUpTo: number; supplierId: number | null } | null) =>
+    request<ReorderPointDto[]>(`/api/purchasing/products/${productId}/reorder/${siteId}`, {
+      method: body ? 'PUT' : 'DELETE',
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+  lowStock: (siteId?: number, game?: string) => request<LowStockRowDto[]>(`/api/purchasing/low-stock${qs({ siteId, game })}`),
+  reorder: (siteId: number | undefined, picks: { productId: number; siteId: number }[] | null) =>
+    request<ReorderResultDto>('/api/purchasing/reorder', { method: 'POST', body: JSON.stringify({ siteId, picks }) }),
+
+  // ── Pre-orders (Sales ▸ Pre-orders) ──
+  preOrders: (siteId?: number, status?: string, customerId?: number) =>
+    request<PreOrderSummaryDto[]>(`/api/preorders${qs({ siteId, status, customerId })}`),
+  preOrderProducts: (siteId?: number) => request<PreOrderProductDto[]>(`/api/preorders/products${qs({ siteId })}`),
+  preOrderProductSearch: (q: string) => request<PreOrderableProductDto[]>(`/api/preorders/products/search${qs({ q })}`),
+  preOrder: (id: number) => request<PreOrderDto>(`/api/preorders/${id}`),
+  preOrderCreate: (body: PreOrderCreateRequest) =>
+    request<PreOrderDto>('/api/preorders', { method: 'POST', body: JSON.stringify(body) }),
+  preOrderSetItem: (id: number, productId: number, quantity: number, unitPrice: number | null) =>
+    request<PreOrderDto>(`/api/preorders/${id}/items/${productId}`, {
+      method: 'PUT',
+      body: JSON.stringify({ quantity, unitPrice }),
+    }),
+  preOrderUpdate: (id: number, body: { notes?: string | null; told?: boolean | null }) =>
+    request<PreOrderDto>(`/api/preorders/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  preOrderPaymentAdd: (id: number, body: CounterPaymentRequest) =>
+    request<PreOrderDto>(`/api/preorders/${id}/payments`, { method: 'POST', body: JSON.stringify(body) }),
+  preOrderPaymentRemove: (id: number, paymentId: number) =>
+    request<PreOrderDto>(`/api/preorders/${id}/payments/${paymentId}`, { method: 'DELETE' }),
+  preOrderAllocate: (siteId?: number) =>
+    request<PreOrderAllocationDto[]>(`/api/preorders/allocate${qs({ siteId })}`, { method: 'POST' }),
+  preOrderPickUp: (id: number, expectedTotal: number, payments: CounterPaymentRequest[], giveBackTender: PaymentTender) =>
+    request<PreOrderPickUpResultDto>(`/api/preorders/${id}/pick-up`, {
+      method: 'POST',
+      body: JSON.stringify({ expectedTotal, payments, giveBackTender }),
+    }),
+  preOrderCancel: (id: number, body: { refund: number; tender: PaymentTender; reference?: string | null; reason?: string | null }) =>
+    request<PreOrderDto>(`/api/preorders/${id}/cancel`, { method: 'POST', body: JSON.stringify(body) }),
 };

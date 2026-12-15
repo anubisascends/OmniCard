@@ -9,7 +9,10 @@ using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Labels;
 using OmniCard.Shared.Lists;
 using OmniCard.Shared.Matching;
+using OmniCard.Shared.Pricing;
+using OmniCard.Shared.Purchasing;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Security;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
 using OmniCard.Shared.Sites;
@@ -70,9 +73,21 @@ public class OmniCardDbContext : DbContext
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
     public DbSet<OrderReturn> OrderReturns => Set<OrderReturn>();
     public DbSet<OrderReturnLine> OrderReturnLines => Set<OrderReturnLine>();
+    public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
+    public DbSet<PricingRule> PricingRules => Set<PricingRule>();
+    public DbSet<RepriceRun> RepriceRuns => Set<RepriceRun>();
+    public DbSet<RegisterShift> RegisterShifts => Set<RegisterShift>();
+    public DbSet<CashMovement> CashMovements => Set<CashMovement>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<PurchaseOrder> PurchaseOrders => Set<PurchaseOrder>();
+    public DbSet<PurchaseOrderLine> PurchaseOrderLines => Set<PurchaseOrderLine>();
+    public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
+    public DbSet<ReorderPoint> ReorderPoints => Set<ReorderPoint>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
+    public DbSet<RegisterDevice> RegisterDevices => Set<RegisterDevice>();
+    public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
@@ -412,6 +427,8 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.TaxExempt).HasDefaultValue(false);
             e.Property(o => o.TaxLabel).HasMaxLength(64);
             e.Property(o => o.CashierName).HasMaxLength(256);
+            e.Property(o => o.IsPreOrder).HasDefaultValue(false);
+            e.HasIndex(o => new { o.IsPreOrder, o.Status });
         });
 
         modelBuilder.Entity<OrderLine>(e =>
@@ -444,6 +461,138 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(p => p.OrderId);
             e.HasOne<Order>().WithMany().HasForeignKey(p => p.OrderId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(p => p.ReturnId);
+            e.HasIndex(p => p.ShiftId);
+        });
+
+        // Register shifts (Sales ▸ Counter): one open per site (kept by RegisterShiftService), cash in/out of the drawer.
+        // Purchasing (receiving sealed stock): suppliers, purchase orders and what arrived; reorder points.
+        modelBuilder.Entity<Supplier>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Name).HasMaxLength(Supplier.MaxNameLength).IsRequired();
+            e.Property(x => x.ContactName).HasMaxLength(200);
+            e.Property(x => x.Email).HasMaxLength(200);
+            e.Property(x => x.Phone).HasMaxLength(50);
+            e.Property(x => x.AccountNumber).HasMaxLength(100);
+            e.Property(x => x.Notes).HasMaxLength(Supplier.MaxNotesLength);
+            e.HasIndex(x => x.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<PurchaseOrder>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Reference).HasMaxLength(PurchaseOrder.MaxReferenceLength);
+            e.Property(x => x.Notes).HasMaxLength(PurchaseOrder.MaxNotesLength);
+            e.Property(x => x.CreatedByName).HasMaxLength(256);
+            e.Property(x => x.Shipping).HasPrecision(18, 2);
+            e.Property(x => x.Fees).HasPrecision(18, 2);
+            e.HasOne<Supplier>().WithMany().HasForeignKey(x => x.SupplierId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.SiteId, x.Status });
+            e.HasIndex(x => x.SupplierId);
+        });
+
+        modelBuilder.Entity<PurchaseOrderLine>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.NameSnapshot).HasMaxLength(500);
+            e.Property(x => x.SetCodeSnapshot).HasMaxLength(50);
+            e.Property(x => x.UpcSnapshot).HasMaxLength(50);
+            e.Property(x => x.UnitCost).HasPrecision(18, 2);
+            e.HasIndex(x => x.ProductId);
+        });
+
+        modelBuilder.Entity<PurchaseReceipt>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.LandedUnitCost).HasPrecision(18, 2);
+            e.Property(x => x.ReceivedByName).HasMaxLength(256);
+            e.HasOne<PurchaseOrder>().WithMany().HasForeignKey(x => x.PurchaseOrderId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.PurchaseOrderLineId);
+        });
+
+        modelBuilder.Entity<ReorderPoint>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.ProductId, x.SiteId }).IsUnique();
+            e.HasIndex(x => x.SiteId);
+        });
+
+        modelBuilder.Entity<RegisterShift>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.OpenedByName).HasMaxLength(256);
+            e.Property(r => r.ClosedByName).HasMaxLength(256);
+            e.Property(r => r.OpeningFloat).HasPrecision(18, 2);
+            e.Property(r => r.CountedCash).HasPrecision(18, 2);
+            e.Property(r => r.ExpectedCash).HasPrecision(18, 2);
+            e.Property(r => r.Notes).HasMaxLength(RegisterShift.MaxNotesLength);
+            e.HasIndex(r => new { r.SiteId, r.ClosedAt });
+            e.HasIndex(r => r.OpenedAt);
+            e.HasMany(r => r.Movements).WithOne().HasForeignKey(m => m.ShiftId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CashMovement>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).ValueGeneratedOnAdd();
+            e.Property(m => m.Type).HasConversion<string>().HasMaxLength(16);
+            e.Property(m => m.Amount).HasPrecision(18, 2);
+            e.Property(m => m.Reason).HasMaxLength(CashMovement.MaxReasonLength);
+            e.Property(m => m.CreatedByName).HasMaxLength(256);
+            e.Ignore(m => m.SignedAmount);
+        });
+
+        // Price history of held items (written by PriceHistoryService when a price moves): one row per item per day.
+        modelBuilder.Entity<PriceSnapshot>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).ValueGeneratedOnAdd();
+            e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(p => p.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(p => p.ItemId).IsRequired().HasMaxLength(PriceSnapshot.MaxItemIdLength);
+            e.Property(p => p.Market).HasPrecision(18, 2);
+            e.Property(p => p.Low).HasPrecision(18, 2);
+            e.HasIndex(p => new { p.Kind, p.Game, p.ItemId, p.Foil, p.Date }).IsUnique();
+        });
+
+        // Hand-set prices that a reprice leaves alone (added after the tables had rows: default false).
+        modelBuilder.Entity<Listing>().Property(l => l.PriceLocked).HasDefaultValue(false);
+        modelBuilder.Entity<Product>().Property(p => p.SellPriceLocked).HasDefaultValue(false);
+
+        // Pricing rules (Settings ▸ Pricing rules): first matching enabled rule per game wins.
+        modelBuilder.Entity<PricingRule>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(r => r.Name).IsRequired().HasMaxLength(PricingRule.MaxNameLength);
+            e.Property(r => r.Query).IsRequired().HasMaxLength(PricingRule.MaxQueryLength);
+            e.Property(r => r.Applies).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.Base).HasConversion<string>().HasMaxLength(32);
+            e.Property(r => r.Rounding).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.Percent).HasPrecision(9, 2);
+            e.Property(r => r.FoilPercent).HasPrecision(9, 2);
+            e.Property(r => r.Floor).HasPrecision(18, 2);
+            e.Property(r => r.Ceiling).HasPrecision(18, 2);
+            e.HasIndex(r => new { r.Game, r.Position });
+        });
+
+        // Applied reprices (who, what changed, what to type in on TCGplayer).
+        modelBuilder.Entity<RepriceRun>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.Lines).IsRequired();
+            e.HasIndex(r => r.At);
         });
 
         // Returns of shipped/completed orders: the lines that came back and the refund (as negative payments).
@@ -564,6 +713,9 @@ public class OmniCardDbContext : DbContext
             // Emails are optional but unique when set (SQL Server filters NULLs out of the unique index;
             // the service stores them lower-cased so SQLite's case-sensitive compare agrees).
             e.Property(u => u.Email).HasMaxLength(256);
+            e.Property(u => u.PinHash).HasMaxLength(256);
+            // Added to existing accounts by a migration: the database default keeps SQLite's schema equal to the model's.
+            e.Property(u => u.PinFailedAttempts).HasDefaultValue(0);
             e.HasIndex(u => u.Email).IsUnique();
             e.Property(u => u.Overrides)
                 .HasConversion(overridesConverter)
@@ -671,6 +823,33 @@ public class OmniCardDbContext : DbContext
             e.Property(d => d.CreatedBy).HasMaxLength(256);
             e.Property(d => d.SiteId).HasDefaultValue(Site.DefaultSiteId);
             e.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<RegisterDevice>(e =>
+        {
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Id).ValueGeneratedOnAdd();
+            e.Property(d => d.Name).IsRequired().HasMaxLength(RegisterDevice.MaxNameLength);
+            e.Property(d => d.CreatedBy).HasMaxLength(256);
+            e.Property(d => d.SiteId).HasDefaultValue(Site.DefaultSiteId);
+            e.HasOne<Site>().WithMany().HasForeignKey(d => d.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AuditEvent>(e =>
+        {
+            e.HasKey(a => a.Id);
+            e.Property(a => a.Id).ValueGeneratedOnAdd();
+            e.Property(a => a.Kind).IsRequired().HasMaxLength(40);
+            e.Property(a => a.UserName).HasMaxLength(256);
+            e.Property(a => a.ApprovedByName).HasMaxLength(256);
+            e.Property(a => a.Amount).HasPrecision(18, 2);
+            e.Property(a => a.Summary).HasMaxLength(AuditEvent.MaxSummaryLength);
+            e.Property(a => a.Reason).HasMaxLength(AuditEvent.MaxReasonLength);
+            // No foreign keys: the log outlives the users, orders and customers it names.
+            e.HasIndex(a => a.At);
+            e.HasIndex(a => new { a.Kind, a.At });
+            e.HasIndex(a => a.UserId);
+            e.HasIndex(a => a.OrderId);
         });
 
         modelBuilder.Entity<KioskSession>(e =>

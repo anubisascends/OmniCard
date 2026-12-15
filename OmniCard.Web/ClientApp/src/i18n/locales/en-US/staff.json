@@ -1,0 +1,83 @@
+{
+  "staff": {
+    "pinPad": {
+      "enterFor": "Enter the PIN for {{name}}",
+      "pin": "PIN",
+      "backspace": "Delete the last digit",
+      "ok": "OK",
+      "pickName": "Tap your name to sign in."
+    },
+    "lock": {
+      "title": "Register",
+      "noCashiers": "Nobody can sign in here with a PIN yet. A cashier sets a PIN on their Account page (it needs the right to sell at the counter); until then, sign in with a password.",
+      "usePassword": "Sign in with a password",
+      "usePin": "Sign in with a PIN",
+      "lock": "Lock",
+      "lockAs": "Lock ({{name}})"
+    },
+    "pinSession": {
+      "banner": "You signed in with a PIN, so only the counter is open. Lock the register and sign in with your password for everything else."
+    },
+    "approval": {
+      "title": "Manager approval",
+      "intro": "A manager needs to approve this: {{what}}. Pick who is approving and enter their PIN.",
+      "nobody": "Nobody who can approve this has a PIN. Ask a manager to set one on their Account page.",
+      "returnHint": "Taking money back on this order needs a manager's approval. You'll be asked for their PIN when you confirm.",
+      "what": {
+        "sales_counter_price": "changing a price",
+        "sales_counter_discount": "giving a discount or taking tax off",
+        "sales_counter_largediscount": "a discount over the limit",
+        "sales_counter_refund": "a refund or void"
+      }
+    },
+    "register": {
+      "defaultName": "Register",
+      "chip": "Register: {{name}}",
+      "leaveHint": "This browser stops being a register: the PIN lock screen goes away and anyone using it is signed out. You can set it up again later.",
+      "leave": "Stop using as register",
+      "setUp": "Set up as register",
+      "setUpTitle": "Set up this browser as a register",
+      "setUpHint": "A register shows a lock screen where cashiers sign in with their name and PIN, and it locks itself after a while with nobody using it. A PIN only opens the counter; everything else still needs a password.",
+      "name": "Register name",
+      "setUpConfirm": "Set up"
+    },
+    "audit": {
+      "title": "Audit log",
+      "description": "What staff did that you may want to check: prices changed at the counter, discounts, voids, refunds, store-credit and gift-card changes, register counts, cash in and out, reprices, PIN lockouts and registers. It follows the site picked in the top bar.",
+      "csv": "Download CSV",
+      "from": "From",
+      "to": "To",
+      "kind": "What",
+      "allKinds": "Everything",
+      "person": "Who",
+      "everyone": "Everyone",
+      "order": "Order #",
+      "search": "Search",
+      "empty": "Nothing was logged in this period.",
+      "colWhen": "When",
+      "colWhat": "What",
+      "colWho": "Who",
+      "colDetail": "Detail",
+      "colAmount": "Amount",
+      "details": "Show details",
+      "approvedBy": "approved by {{name}}",
+      "orderRef": "Order #{{id}}",
+      "reason": "Reason: {{reason}}",
+      "kinds": {
+        "PriceOverride": "Price changed",
+        "Discount": "Discount",
+        "Void": "Void",
+        "Refund": "Refund",
+        "StoreCreditAdjust": "Store credit adjusted",
+        "GiftCardAdjust": "Gift card adjusted",
+        "RegisterClose": "Register closed",
+        "CashMovement": "Cash in/out",
+        "Reprice": "Reprice",
+        "PinLockout": "PIN locked out",
+        "PinCleared": "PIN cleared",
+        "RegisterEnrolled": "Register set up",
+        "RegisterRevoked": "Register removed"
+      }
+    }
+  }
+}

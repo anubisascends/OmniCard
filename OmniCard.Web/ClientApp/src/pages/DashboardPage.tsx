@@ -314,6 +314,7 @@ export function DashboardPage() {
         open={addOpen}
         canWriteSql={state.canWriteSql}
         canSearchCollection={state.canSearchCollection}
+        canSeeLowStock={state.canSeeLowStock}
         onPick={addPreset}
         onClose={() => setAddOpen(false)}
       />

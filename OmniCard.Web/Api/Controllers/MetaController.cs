@@ -12,6 +12,7 @@ namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>App metadata for the SPA shell: the list of supported games (for the game selector) and
 /// the third-party software inventory (Administration ▸ Components).</summary>
+[CounterSurface]
 public sealed class MetaController(IEnumerable<ICardGameService> gameServices) : ApiControllerBase
 {
     [HttpGet("games")]

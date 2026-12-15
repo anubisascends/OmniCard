@@ -21,6 +21,7 @@ public sealed class CustomersController(
     StoreCreditService storeCredit) : ApiControllerBase
 {
     [HttpGet]
+    [CounterSurface]
     [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<IReadOnlyList<CustomerDto>> Get()
     {
@@ -31,6 +32,7 @@ public sealed class CustomersController(
     }
 
     [HttpGet("{id:int}")]
+    [CounterSurface]
     [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<CustomerDto> GetOne(int id)
     {
@@ -70,6 +72,7 @@ public sealed class CustomersController(
     }
 
     [HttpPost]
+    [CounterSurface]
     [RequirePermission(Permissions.SalesCustomersCreate, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<CustomerDto> Create([FromBody] CustomerUpsertRequest request)
     {

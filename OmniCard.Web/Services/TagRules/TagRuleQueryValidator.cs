@@ -53,19 +53,43 @@ public static class TagRuleQueryValidator
         if (node is null)
             return ["Enter a search query."];
 
+        return Errors(game, node, schema, allowTags ? TagsOnly : NoExtraFields);
+    }
+
+    /// <summary>Copy fields a pricing rule may use on top of a tag rule's: a reprice looks at stock already in
+    /// place, so where a copy is, how it's tagged, what it's worth and when it came in are all settled.</summary>
+    public static readonly IReadOnlySet<string> PricingFields =
+        new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "location", "site", "lane", "tag", "price", "date" };
+
+    private static readonly IReadOnlySet<string> TagsOnly = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "tag" };
+    private static readonly IReadOnlySet<string> NoExtraFields = new HashSet<string>();
+
+    /// <summary>Problems with a pricing rule's <paramref name="query"/>: the tag-rule checks, except that
+    /// <see cref="PricingFields"/> are allowed and an empty query is a catch-all (every copy of the game).</summary>
+    public static IReadOnlyList<string> ValidatePricing(CardGame game, string? query, SearchSchema schema)
+    {
+        if (string.IsNullOrWhiteSpace(query)) return [];
+        if (query.Length > OmniCard.Shared.Pricing.PricingRule.MaxQueryLength)
+            return [$"The query is too long (max {OmniCard.Shared.Pricing.PricingRule.MaxQueryLength} characters)."];
+        var node = ScryfallQueryParser.ParseFilter(query, schema);
+        return node is null ? [] : Errors(game, node, schema, PricingFields);
+    }
+
+    private static List<string> Errors(CardGame game, FilterNode node, SearchSchema schema, IReadOnlySet<string> allowed)
+    {
         var errors = new List<string>();
         foreach (var f in Fields(node))
         {
-            var error = Check(game, f, schema, allowTags);
+            var error = Check(game, f, schema, allowed);
             if (error is not null && !errors.Contains(error)) errors.Add(error);
         }
         return errors;
     }
 
-    private static string? Check(CardGame game, FieldFilter f, SearchSchema schema, bool allowTags)
+    private static string? Check(CardGame game, FieldFilter f, SearchSchema schema, IReadOnlySet<string> allowed)
     {
-        if (allowTags && f.Field.Equals("tag", StringComparison.OrdinalIgnoreCase))
-            return string.IsNullOrWhiteSpace(f.Value) ? "'tag:' needs a value." : null;
+        if (allowed.Contains(f.Field))
+            return string.IsNullOrWhiteSpace(f.Value) ? $"'{f.Field}:' needs a value." : null;
         if (Disallowed.TryGetValue(f.Field, out var why)) return why;
         if (Directives.Contains(f.Field)) return $"'{f.Field}:' sorts results; it isn't allowed in a rule.";
         if (string.IsNullOrWhiteSpace(f.Value)) return $"'{f.Field}:' needs a value.";

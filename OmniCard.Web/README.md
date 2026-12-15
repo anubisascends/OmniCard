@@ -974,6 +974,73 @@ and market value over every match.
   `groupBy`, `collapsedByDefault`, `toggled` → `ListingSearchResultDto`), needs `sales.listings.view`.
   `GET /api/listings/details` (the old flat list) is still served.
 
+## Pricing rules and reprice
+
+**Settings ▸ Pricing Rules** (permission `sales.pricing.manage`, both editions) holds per-game rules
+that turn market / low prices into selling prices: percent, condition and foil adjustments, floor and
+ceiling, a price ending. The first matching rule decides. **Reprice** on Sales ▸ Listings and
+Inventory previews the changes, then applies the ticked ones:
+
+- **eBay** prices are pushed with the Inventory API's `bulk_update_price_quantity` (price only, no new
+  scope needed); auctions are skipped.
+- **TCGplayer** listings change in OmniCard only. TCGplayer has no seller API for new apps, so the run
+  lists them to type in on TCGplayer by hand.
+- A price set by hand is **locked** and left alone unless the reprice is told to include locked prices.
+- **Automatic reprice** (`pricing-settings.json`, carried in Personal backups and transfers) runs after
+  each scheduled catalog update for the ticked sites: Manual + eBay listings and optionally sealed shelf
+  prices, never locked prices, each move capped at the set maximum change (20% by default). Every run
+  is logged under **Recent reprices**.
+- The counter prices unlisted singles with the rules (falling back to market × condition).
+- API: `/api/pricing/rules`, `/rules/order`, `/rules/preview`, `/settings`, `/reprice/preview`,
+  `/reprice/apply`, `/runs`.
+
+## Reports and register shifts
+
+**Reports** (`/reports`, permission `reports.read` — not a `*.view` permission, so the Viewer role never
+sees costs and margins) reads sales, payments and stock for the top-bar site: net sales before tax, cost,
+margin and profit by day/week/month and by channel/site/game/category/cashier; payments by tender;
+stock aging (30/90/180/365 days); sealed stock; and a **Daily journal** CSV for the accountant. Days split
+at midnight in the server's time zone. A line counts when its stock went out, returns on the day they
+came back, and gift cards sold aren't sales. API: `/api/reports/sales`, `aging`, `sealed`, `journal.csv`.
+
+**Register shifts** (OmniCard Server; permission `sales.counter.shift`): Sales ▸ Counter opens a site's
+register with a cash float, records payouts, drops and cash paid in, and closes it with a blind count of
+the drawer. Every payment taken at the site while it's open (counter sales, manual-order payments,
+refunds) belongs to the shift, so the drawer's expected cash is float + cash taken − cash refunds + paid
+in − payouts − drops. Closing stores the expected and counted cash; the Z report prints on the receipt
+printer (`/api/counter/shifts/{id}/report.html|pdf`, roll width from the Receipts settings). Optional
+per site: **Open register to sell** (`counter-settings.json`) refuses counter payments and cash refunds
+while the register is closed. Shifts are listed on Reports ▸ Register shifts. API: `/api/counter/shifts`
+(`current`, `open`, `{id}/cash`, `{id}/close`, `{id}`).
+
+## Purchasing (suppliers, purchase orders, receiving)
+
+**Purchasing** (`/purchasing`, both editions; permissions `purchasing.view`, `purchasing.manage`,
+`purchasing.receive`) orders sealed product from distributors. Suppliers are shared; a purchase order
+belongs to a site (top-bar site picker, site grants apply) and goes Draft → Ordered → Partly received →
+Received (or Cancelled / closed short). Receiving (by line, or by scanning a UPC; leading zeros ignored)
+puts the copies into the order's receiving location or another place at its site as a lot costed at
+**landed cost** — unit cost plus shipping and fees shared by ordered value — with an Acquire movement and
+tag rules. More than ordered needs a confirmation. **Reorder levels** (per sealed product and site:
+reorder at, order up to, optional supplier) feed **Low stock** (suggested = order up to − on hand − on
+order) and **Reorder**, which fills one draft per site + supplier at the last price paid. A **Low stock**
+dashboard widget shows the same list. API: `/api/purchasing/suppliers`, `orders` (+ `{id}/lines`,
+`ordered`, `cancel`, `close`, `receive`), `products`, `products/{id}/reorder/{siteId}`, `low-stock`,
+`reorder`.
+
+## Pre-orders
+
+**Pre-orders** (`/preorders`, OmniCard Server only; permissions `sales.preorders.view`,
+`sales.preorders.manage`) reserve sealed product for a named customer before it arrives. A pre-order is a
+counter order kept off the Orders board until it's picked up. Copies are set aside in booking order when a
+purchase order delivery is received, when a pre-order is booked or changed, or with **Set aside stock**;
+set-aside copies are reserved like any open order's. Deposits are order payments (stamped into the open
+register shift). Pickup happens at the Counter (`sales.counter.sell`): tax at the site's rate then, the rest
+paid like a counter sale, stock out like checkout; what isn't in yet moves to a new pre-order that keeps
+its place. Cancelling can refund part of what was paid (`sales.counter.refund`). Low stock counts
+pre-ordered copies as promised. API: `/api/preorders` (+ `products`, `products/search`, `{id}/items/{productId}`,
+`{id}/payments`, `allocate`, `{id}/pick-up`, `{id}/cancel`).
+
 ## Dashboard widgets
 
 The Dashboard is a grid of widgets each user can arrange: **Customize** → add, drag, resize, edit,
@@ -989,6 +1056,7 @@ follow the site picked there (`POST /api/dashboard/data?siteId=`); SQL widgets d
 | **Breakdown** | Holdings by game or category, or sales by game. |
 | **Card search** | Owned singles (not traded away) matching a Scryfall-style search in one game or all, as totals, top cards, or totals grouped by set / rarity / condition / language / foil / game / location / listing status. Needs `collection.view`; only the user's readable sites. |
 | **SQL query** | One read-only `SELECT` over the main store or one game's catalog. |
+| **Low stock** | Sealed products at or below their reorder level (Purchasing). Needs `purchasing.view` or `purchasing.manage`; follows the top-bar site. |
 | **Note** | Markdown text (the Help center's subset). |
 
 Every data widget can be drawn as a number, a table or a chart (columns, bars, line, area, pie; MUI X
@@ -1378,7 +1446,8 @@ different currency.
 - **Strings:** `ClientApp/src/i18n/locales/en-US/*.json`, one file per feature area (namespace):
   `common` (shared actions/labels/conditions/channels/statuses), `nav`, `auth`, `account`, `dashboard`,
   `collection`, `locations`, `binder`, `sets`, `scan`, `sales`, `inventory`, `importing`, `lists`,
-  `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`. Each file is keyed by its namespace object
+  `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`, `intake`, `buylist`,
+  `counter`, `reports`, `purchasing`, `preorders`. Each file is keyed by its namespace object
   and spread into the bundle in `index.ts`.
 - **In-app help:** the **Help** item pinned to the bottom of the sidebar opens `/help`. Topics are
   Markdown files, one per topic per culture, in `ClientApp/src/help/<culture>/<topic-id>.md`; each topic

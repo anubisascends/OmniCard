@@ -1,11 +1,13 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection;
+using OmniCard.Collection.Pricing;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Sales;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Api.Mapping;
@@ -34,7 +36,9 @@ public sealed class DashboardDataService(
     ICardService cardService,
     IEnumerable<ICardGameService> gameServices,
     DashboardSqlRunner sql,
-    TimeProvider time)
+    TimeProvider time,
+    PriceHistoryService? priceHistory = null,
+    Purchasing.PurchasingService? purchasing = null)
 {
     public static readonly TimeSpan AnalyticsTtl = TimeSpan.FromSeconds(30);
 
@@ -50,8 +54,61 @@ public sealed class DashboardDataService(
             "breakdown" => Breakdown(widget.GroupBy, siteIds),
             "search" => Search(widget, siteIds),
             "sql" => await sql.RunAsync(widget.Database, widget.Sql, ct),
+            "movers" => Movers(widget, siteIds),
+            "lowStock" => LowStock(widget, siteIds),
             _ => throw new DashboardException(DashboardErrorKind.BadRequest, "This widget has no data."),
         };
+
+    // --- price movers -------------------------------------------------------------------------------
+
+    /// <summary>Held items whose market moved most over the widget's window (<see cref="PriceHistoryService.Movers"/>);
+    /// the change is a fraction (0.25 = +25%) like every percent column.</summary>
+    private DashboardDataDto Movers(DashboardWidgetDto widget, IReadOnlyCollection<int>? siteIds)
+    {
+        if (priceHistory is null) throw new DashboardException(DashboardErrorKind.BadRequest, "Price history isn't available.");
+        var movers = priceHistory.Movers(new PriceMoversQuery
+        {
+            Game = Enum.TryParse<CardGame>(widget.Game, out var g) ? g : null,
+            Days = widget.Days ?? 7,
+            MinPercent = widget.MinPercent ?? 10m,
+            Direction = widget.Direction switch { "up" => PriceMoveDirection.Up, "down" => PriceMoveDirection.Down, _ => PriceMoveDirection.Both },
+            Limit = widget.Limit ?? 10,
+        }, siteIds);
+        return new DashboardDataDto
+        {
+            Columns =
+            [
+                new("name", "text"), new("set", "text"), new("foil", "bool"), new("was", "money"), new("now", "money"), new("change", "percent"),
+                new("copies", "number"), new("listedAt", "money"),
+            ],
+            Rows = movers.Select(m => new List<object?>
+            {
+                m.Name, m.SetCode ?? m.SetName, m.Key.Foil, m.OldPrice, m.NewPrice, m.ChangePercent / 100m,
+                m.Copies, m.ListedPrice,
+            }).ToList(),
+        };
+    }
+
+    // --- low stock ----------------------------------------------------------------------------------
+
+    /// <summary>Sealed products at or below their reorder level (<see cref="Purchasing.PurchasingService.LowStock"/>).</summary>
+    private DashboardDataDto LowStock(DashboardWidgetDto widget, IReadOnlyCollection<int>? siteIds)
+    {
+        if (purchasing is null) throw new DashboardException(DashboardErrorKind.BadRequest, "Purchasing isn't available.");
+        var rows = purchasing.LowStock(siteIds, widget.Game).Take(widget.Limit ?? 10).ToList();
+        return new DashboardDataDto
+        {
+            Columns =
+            [
+                new("name", "text"), new("set", "text"), new("site", "text"), new("onHand", "number"), new("onOrder", "number"),
+                new("reorderAt", "number"), new("suggested", "number"), new("supplier", "text"),
+            ],
+            Rows = rows.Select(r => new List<object?>
+            {
+                r.Name, r.SetCode, r.SiteName, r.OnHand, r.OnOrder, r.ReorderAt, r.Suggested, r.SupplierName,
+            }).ToList(),
+        };
+    }
 
     // --- holdings & sales ---------------------------------------------------------------------------
 

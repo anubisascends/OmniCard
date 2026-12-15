@@ -24,5 +24,10 @@ public interface IEbayListingService
     Task<bool> UpdateQuantityAsync(CollectionCard card, EbayListingOptions options);
 
     Task<bool> EndListingAsync(EbayListing listing);
+
+    /// <summary>Changes only the price of the published fixed-price listing of lot <paramref name="lotId"/> (a
+    /// reprice): the offer's price, nothing else of the listing. Returns null on success, else why it failed.</summary>
+    Task<string?> UpdatePriceAsync(int lotId, decimal price) =>
+        Task.FromResult<string?>("Changing eBay prices isn't available here.");
     Task<List<EbaySellerPolicy>> GetSellerPoliciesAsync(string policyType);
 }

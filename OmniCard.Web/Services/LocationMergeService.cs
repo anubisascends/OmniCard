@@ -157,6 +157,10 @@ public sealed class LocationMergeService(
             intake.LocationId = keep.Id;
         foreach (var batch in context.ScanBatches.Where(b => b.DefaultContainerId != null && sourceIds.Contains(b.DefaultContainerId.Value)))
             batch.DefaultContainerId = keep.Id;
+        foreach (var po in context.PurchaseOrders.Where(p => p.ReceivingLocationId != null && sourceIds.Contains(p.ReceivingLocationId.Value)))
+            po.ReceivingLocationId = keep.Id;
+        foreach (var receipt in context.PurchaseReceipts.Where(r => r.LocationId != null && sourceIds.Contains(r.LocationId.Value)))
+            receipt.LocationId = keep.Id;
         RepointSavedViews(context, keep.Id, sourceIds);
         keep.CoverCardId ??= plan.Sources.Select(s => s.CoverCardId).FirstOrDefault(c => c != null);
 
@@ -350,6 +354,7 @@ public sealed class LocationMergeService(
         Add("listings", context.Listings.Count(l => l.OriginalLocationId != null && sourceIds.Contains(l.OriginalLocationId.Value)));
         Add("intakes", context.Intakes.Count(i => sourceIds.Contains(i.LocationId)));
         Add("scanBatches", context.ScanBatches.Count(b => b.DefaultContainerId != null && sourceIds.Contains(b.DefaultContainerId.Value)));
+        Add("purchaseOrders", context.PurchaseOrders.Count(p => p.ReceivingLocationId != null && sourceIds.Contains(p.ReceivingLocationId.Value)));
         Add("deckOrigins", context.Lots.Count(l => l.OriginLocationId != null && ids.Contains(l.OriginLocationId.Value)));
         Add("soldFrom", context.OrderLines.Count(l => l.LocationIdSnapshot != null && ids.Contains(l.LocationIdSnapshot.Value)));
         return result;

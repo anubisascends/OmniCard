@@ -36,7 +36,8 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
     private const int MaxColumnNameLength = 128;
     private const int MaxValueColumns = 20;
 
-    public static readonly IReadOnlyList<string> Types = ["metric", "breakdown", "search", "sql", "note"];
+    public static readonly IReadOnlyList<string> Types = ["metric", "breakdown", "search", "sql", "note", "movers", "lowStock"];
+    public static readonly IReadOnlyList<string> MoverDirections = ["both", "up", "down"];
 
     /// <summary>Totals a <c>metric</c> widget can show (see <see cref="DashboardDataService"/>).</summary>
     public static readonly IReadOnlyList<string> Metrics =
@@ -242,7 +243,7 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
                     "search" when output == "groups" => CollectionGrouping.Canonicalize([w.GroupBy]).FirstOrDefault() ?? "setCode",
                     _ => null,
                 },
-                Game = type == "search" ? Game(w.Game) : null,
+                Game = type is "search" or "movers" or "lowStock" ? Game(w.Game) : null,
                 Query = type == "search" ? Text(w.Query, MaxQueryLength) : null,
                 Output = output,
                 Sort = output switch
@@ -251,7 +252,10 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
                     "groups" => OneOf(w.Sort, GroupSorts) ?? "value",
                     _ => null,
                 },
-                Limit = output is "cards" or "groups" ? Math.Clamp(w.Limit ?? 10, 1, MaxLimit) : null,
+                Limit = output is "cards" or "groups" || type is "movers" or "lowStock" ? Math.Clamp(w.Limit ?? 10, 1, MaxLimit) : null,
+                Days = type == "movers" ? Math.Clamp(w.Days ?? 7, 1, 365) : null,
+                MinPercent = type == "movers" ? Math.Clamp(w.MinPercent ?? 10m, 0m, 1000m) : null,
+                Direction = type == "movers" ? OneOf(w.Direction, MoverDirections) ?? "both" : null,
                 Sql = type == "sql" ? Truncate(w.Sql?.Trim() ?? "", DashboardSqlValidator.MaxLength) : null,
                 Database = type == "sql" ? Database(w.Database) : null,
                 Text = type == "note" ? Truncate(w.Text ?? "", MaxTextLength) : null,

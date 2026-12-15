@@ -1,0 +1,59 @@
+using System.Text;
+using Microsoft.AspNetCore.Mvc;
+using OmniCard.Api.Contracts;
+using OmniCard.Shared.Security;
+using OmniCard.Web.Api.Infrastructure;
+using OmniCard.Web.Services;
+using OmniCard.Web.Services.Reports;
+
+namespace OmniCard.Web.Api.Controllers;
+
+/// <summary>
+/// Reports (<c>/api/reports</c>): sales by period and breakdown with payments by tender, stock aging, sealed stock
+/// levels and the daily journal CSV. Every report follows the top-bar site (<c>siteId</c>; the readable sites when
+/// none) and needs <see cref="Permissions.ReportsRead"/>.
+/// </summary>
+[RequirePermission(Permissions.ReportsRead)]
+public sealed class ReportsController(SalesReportService reports, RequestSiteAccess siteAccess) : ApiControllerBase
+{
+    [HttpPost("sales")]
+    public ActionResult<SalesReportDto> Sales([FromBody] SalesReportRequest request) =>
+        Run(() => reports.Sales(request, siteAccess.Current.ScopeTo(request.SiteId)));
+
+    [HttpGet("aging")]
+    public ActionResult<AgingReportDto> Aging([FromQuery] int? siteId = null, [FromQuery] string? game = null, [FromQuery] int take = 200) =>
+        Run(() => reports.Aging(siteAccess.Current.ScopeTo(siteId), game, take));
+
+    [HttpGet("sealed")]
+    public ActionResult<IReadOnlyList<SealedStockRowDto>> Sealed([FromQuery] int? siteId = null, [FromQuery] string? game = null) =>
+        Run(() => reports.Sealed(siteAccess.Current.ScopeTo(siteId), game));
+
+    /// <summary>The daily journal: one row per sale, return, payment and refund between two days (both included).</summary>
+    [HttpGet("journal.csv")]
+    public ActionResult Journal([FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] int? siteId = null)
+    {
+        try
+        {
+            var csv = reports.JournalCsv(from, to, siteAccess.Current.ScopeTo(siteId));
+            // A BOM so Excel reads the names as UTF-8.
+            var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+            return File(bytes, "text/csv", $"journal-{from:yyyy-MM-dd}-to-{to:yyyy-MM-dd}.csv");
+        }
+        catch (ReportRequestException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+
+    private ActionResult<T> Run<T>(Func<T> report)
+    {
+        try
+        {
+            return report()!;
+        }
+        catch (ReportRequestException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
+}

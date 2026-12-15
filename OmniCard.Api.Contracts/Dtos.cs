@@ -1027,6 +1027,8 @@ public sealed record ListingRowDto
     public string Channel { get; init; } = "";
     public string Status { get; init; } = "";
     public decimal ListedPrice { get; init; }
+    /// <summary>The price was set by hand: a reprice leaves it alone.</summary>
+    public bool PriceLocked { get; init; }
     public int Quantity { get; init; }
     public decimal MarketPrice { get; init; }
     public string? Note { get; init; }
@@ -1073,6 +1075,8 @@ public sealed record UpdateListingRequest
     public string Channel { get; init; } = "Manual";
     public int Quantity { get; init; } = 1;
     public string? Note { get; init; }
+    /// <summary>Lock or unlock the price against reprices; null = lock it when the price changes.</summary>
+    public bool? PriceLocked { get; init; }
 }
 
 /// <summary>List a single lot for sale. When <see cref="Quantity"/> is less than the lot's quantity the
@@ -1256,6 +1260,8 @@ public sealed record ProductDto
     public int? TcgplayerProductId { get; init; }
     /// <summary>The store's shelf price for one unit; null = the market price.</summary>
     public decimal? SellPrice { get; init; }
+    /// <summary>The shelf price was set by hand: a reprice leaves it alone.</summary>
+    public bool SellPriceLocked { get; init; }
     public string? ImageUri { get; init; }
     /// <summary>When the market price was last updated (ISO-8601 UTC).</summary>
     public string? PriceUpdatedAt { get; init; }
@@ -1356,6 +1362,8 @@ public sealed record ProductUpsertRequest
     /// <summary>The sealed catalog product to link to; null = not linked (unlinks an edited product).</summary>
     public int? TcgplayerProductId { get; init; }
     public decimal? SellPrice { get; init; }
+    /// <summary>Lock or unlock the shelf price against reprices; null = lock it when the shelf price changes.</summary>
+    public bool? SellPriceLocked { get; init; }
 }
 
 /// <summary>Add or edit an inventory lot (owned quantity of a product at a location).</summary>
@@ -2295,7 +2303,14 @@ public sealed record ScannerProfileSaveRequest(
 /// false; the permissions leave out the features Personal doesn't offer).
 /// </summary>
 public sealed record AuthStatusDto(bool AuthRequired, bool Authenticated, string? Username = null, bool IsAdmin = false,
-    IReadOnlyList<string>? Permissions = null, string Edition = "Server");
+    IReadOnlyList<string>? Permissions = null, string Edition = "Server")
+{
+    /// <summary>Signed in with a PIN at a register: only the counter is reachable.</summary>
+    public bool PinSession { get; init; }
+
+    /// <summary>This browser's register, when it is one (it shows the PIN pad and locks when idle).</summary>
+    public RegisterInfoDto? Register { get; init; }
+}
 
 /// <summary>Password sign-in. <see cref="Username"/> accepts the username or the account's email.</summary>
 public sealed record LoginRequest
@@ -2333,7 +2348,11 @@ public sealed record CompleteSetupRequest
 /// by too many wrong tries and the admin must issue another.</summary>
 public sealed record UserDto(int Id, string Username, bool IsSystem, bool IsAdmin, DateTime CreatedAt,
     int? RoleId = null, IReadOnlyList<string>? Grant = null, IReadOnlyList<string>? Deny = null,
-    string? Email = null, bool SetupPending = false);
+    string? Email = null, bool SetupPending = false)
+{
+    /// <summary>The user has a counter PIN.</summary>
+    public bool HasPin { get; init; }
+}
 
 /// <summary>Create an account. There's no password: the admin picks a <see cref="SetupKey"/> (letters and
 /// digits) and gives it to the user, who enters it at their first sign-in to choose a password.</summary>
@@ -2374,7 +2393,11 @@ public sealed record PermissionGroupDto(string Key, string Label, IReadOnlyList<
 public sealed record PermissionItemDto(string Key, string Action, string Label);
 
 /// <summary>The signed-in user's own account details, for the Account page.</summary>
-public sealed record AccountDto(int Id, string Username, string? Email, bool IsAdmin, DateTime CreatedAt);
+public sealed record AccountDto(int Id, string Username, string? Email, bool IsAdmin, DateTime CreatedAt)
+{
+    /// <summary>The user has a counter PIN (Server only).</summary>
+    public bool HasPin { get; init; }
+}
 
 /// <summary>One remembered UI setting of the signed-in user (<c>PUT /api/account/preferences/{key}</c>).
 /// A blank <see cref="Value"/> forgets the setting.</summary>
@@ -3248,6 +3271,10 @@ public sealed record DashboardWidgetDto
     public string? Sql { get; init; }
     public string? Database { get; init; }
     public string? Text { get; init; }
+    /// <summary>Price movers: the window in days, the smallest move in percent, and <c>both</c>/<c>up</c>/<c>down</c>.</summary>
+    public int? Days { get; init; }
+    public decimal? MinPercent { get; init; }
+    public string? Direction { get; init; }
 
     // --- display -------------------------------------------------------------------------------
     /// <summary><c>stat</c>, <c>table</c> or <c>chart</c>.</summary>
@@ -3301,6 +3328,8 @@ public sealed record DashboardStateDto
     public bool CanEditDefault { get; init; }
     public bool CanWriteSql { get; init; }
     public bool CanSearchCollection { get; init; }
+    /// <summary>May see the low-stock widget (<c>purchasing.view</c> or <c>purchasing.manage</c>).</summary>
+    public bool CanSeeLowStock { get; init; }
     public List<DashboardSqlDatabaseDto> SqlDatabases { get; init; } = [];
 }
 
@@ -3494,12 +3523,20 @@ public sealed record GiftCardUpdateRequest
 
 public sealed record CounterCompleteResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal? CustomerCredit);
 
-/// <summary>One site's counter tax.</summary>
+/// <summary>One site's counter tax, and whether its counter sells only while the register is open.</summary>
 public sealed record CounterSiteTaxDto(
-    int SiteId, string SiteName, decimal RatePercent, string Label, bool PricesIncludeTax, bool TaxSingles, bool TaxSealed);
+    int SiteId, string SiteName, decimal RatePercent, string Label, bool PricesIncludeTax, bool TaxSingles, bool TaxSealed,
+    bool RequireShift = false);
 
 /// <summary>Administration ▸ Sales ▸ Counter: each site's tax and the shelf price of unlisted singles by condition.</summary>
-public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents);
+public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, IReadOnlyDictionary<string, decimal> ConditionPricePercents)
+{
+    /// <summary>Minutes without input before a register locks back to the PIN pad (0 = never). Null on a write = unchanged.</summary>
+    public int? IdleLockMinutes { get; init; }
+
+    /// <summary>Discounts over this percentage of a sale need <c>sales.counter.largediscount</c> or a manager (null = no limit).</summary>
+    public decimal? DiscountLimitPercent { get; init; }
+}
 
 /// <summary>A payment on an order (for its panel and receipt). A refund is negative and names its return.</summary>
 public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, decimal? Tendered, string? Reference, DateTime CreatedAt, string CreatedByName)
@@ -3528,7 +3565,11 @@ public sealed record ReturnLinePreviewDto(
 /// <param name="CustomerCredit">The customer's store credit (null for the walk-in customer: no credit refunds).</param>
 public sealed record ReturnPreviewDto(
     int OrderId, IReadOnlyList<ReturnLinePreviewDto> Lines, decimal? MaxRefund, bool CanVoid, bool CanRefund,
-    decimal? CustomerCredit, IReadOnlyList<OrderPaymentDto> Payments);
+    decimal? CustomerCredit, IReadOnlyList<OrderPaymentDto> Payments)
+{
+    /// <summary>Money back (or a void) on this counter sale needs a manager's approval at this register.</summary>
+    public bool RefundNeedsApproval { get; init; }
+}
 
 public sealed record ReturnLineRequest
 {
@@ -3558,3 +3599,364 @@ public sealed record OrderReturnLineDto(int OrderLineId, string Name, int Quanti
 public sealed record OrderReturnDto(
     int Id, DateTime CreatedAt, string CreatedByName, string? Reason, decimal RefundTotal, bool IsVoid,
     IReadOnlyList<OrderReturnLineDto> Lines, IReadOnlyList<OrderPaymentDto> Refunds);
+
+// ── Price history (2c) ──────────────────────────────────────────────────────────────────────────────
+
+/// <summary>One step of a price series (a price holds until the next point).</summary>
+public sealed record PricePointDto(DateOnly Date, decimal? Market, decimal? Low);
+
+/// <summary>An item's stored price history plus its catalog price now (null when the catalog has none). Kind is
+/// <c>Single</c> or <c>Sealed</c>; ItemId is the catalog card id or the TCGplayer product id.</summary>
+public sealed record PriceHistoryDto(
+    string Kind, string Game, string ItemId, bool Foil, IReadOnlyList<PricePointDto> Points, PricePointDto? Current);
+
+/// <summary>A held item whose market price moved over the window.</summary>
+public sealed record PriceMoverDto(
+    string Kind, string Game, string ItemId, bool Foil, int ProductId, string Name, string? SetCode, string? SetName,
+    string? CollectorNumber, string? ImageUri, decimal OldPrice, DateOnly OldDate, decimal NewPrice, DateOnly NewDate,
+    decimal ChangePercent, int Copies, int ListedCopies, decimal? ListedPrice);
+
+// ---- Pricing rules + reprice (Phase 2b) ----
+
+/// <summary>A pricing rule. <see cref="ConditionPercents"/> null = the counter's table.</summary>
+public sealed record PricingRuleDto(
+    int Id, string Game, int? SiteId, string? SiteName, int Position, string Name, string Query, string Applies,
+    string Base, decimal Percent, decimal? Floor, decimal? Ceiling, string Rounding,
+    IReadOnlyDictionary<string, decimal>? ConditionPercents, decimal? FoilPercent, bool Enabled, DateTime UpdatedAt);
+
+/// <summary>A pricing rule as saved from the editor.</summary>
+public sealed record PricingRuleInput(
+    string Game, int? SiteId, string Name, string Query, string Applies, string Base, decimal Percent,
+    decimal? Floor, decimal? Ceiling, string Rounding, Dictionary<string, decimal>? ConditionPercents,
+    decimal? FoilPercent, bool Enabled);
+
+/// <summary>The rules of one game in their new order (ids, first tried first).</summary>
+public sealed record PricingRuleOrderRequest(string Game, IReadOnlyList<int> Ids);
+
+/// <summary>What a (possibly unsaved) rule would price: how many held copies (singles) or held products (sealed)
+/// its search matches, and a sample priced by the rule alone.</summary>
+public sealed record PricingRulePreviewDto(IReadOnlyList<string> Errors, int MatchCount, IReadOnlyList<PricingRuleSampleDto> Sample);
+
+public sealed record PricingRuleSampleDto(
+    string Name, string? SetCode, string? Number, string? Condition, bool Foil, decimal? Market, decimal? Low, decimal? Price);
+
+/// <summary>The automatic reprice's settings.</summary>
+public sealed record PricingSettingsDto(IReadOnlyList<int> AutoRepriceSiteIds, bool AutoRepriceSealed, decimal MaxChangePercent);
+
+/// <summary>What to reprice: active listings (of <see cref="Channels"/>; all when empty) and/or held sealed
+/// products' shelf prices, of a game (all when null) in a site (the readable ones when null).</summary>
+public sealed record RepriceRequest(
+    string? Game, int? SiteId, bool Listings, bool Products, IReadOnlyList<string>? Channels, bool IncludeLocked);
+
+/// <summary>One price a reprice would change. <see cref="Kind"/> is <c>listing</c> (<see cref="Id"/> = listing id)
+/// or <c>product</c> (<see cref="Id"/> = product id, whose shelf price changes). <see cref="ChangePercent"/> is a
+/// fraction. <see cref="Manual"/>: a TCGplayer listing, whose new price must be typed in on TCGplayer.</summary>
+public sealed record RepriceCandidateDto(
+    string Kind, int Id, int? LotId, int ProductId, string Game, string Name, string? SetCode, string? Number,
+    string? Condition, string? Language, bool Foil, string? Channel, string? SiteName, int Quantity,
+    decimal OldPrice, decimal NewPrice, decimal ChangePercent, decimal? Market, decimal? Low,
+    int RuleId, string RuleName, string BaseUsed, bool Locked, bool Manual, string? ImageUri);
+
+/// <summary>A reprice preview: the prices that would change, and how many were left alone and why.</summary>
+public sealed record RepricePreviewDto(
+    IReadOnlyList<RepriceCandidateDto> Changes, int Unchanged, int NoRule, int NoPrice, int Locked, int Auctions);
+
+/// <summary>One price to set: <see cref="OldPrice"/> is the price the preview showed (a price changed since is not
+/// touched).</summary>
+public sealed record RepriceApplyItem(string Kind, int Id, decimal OldPrice, decimal NewPrice);
+
+public sealed record RepriceApplyRequest(IReadOnlyList<RepriceApplyItem> Items);
+
+/// <summary>One line of an applied reprice; <see cref="Outcome"/> is <c>changed</c>, <c>manual</c> (type it in on
+/// TCGplayer) or <c>failed</c>.</summary>
+public sealed record RepriceRunLineDto(
+    string Kind, int Id, string Name, string? SetCode, string? Number, string? Condition, bool Foil, string? Channel,
+    int Quantity, decimal OldPrice, decimal NewPrice, string Outcome, string? Error, string? RuleName);
+
+/// <summary>An applied reprice. <see cref="Lines"/> is empty in the list of runs.</summary>
+public sealed record RepriceRunDto(
+    long Id, DateTime At, string? UserName, bool Automatic, int Changed, int Failed, int ManualUpdates,
+    IReadOnlyList<RepriceRunLineDto> Lines);
+
+// ── Reports ──────────────────────────────────────────────────────────────────────────────────────────
+
+/// <summary>The sales report: from/to are days in the server's time zone (both included); <see cref="Period"/> is
+/// <c>day</c>, <c>week</c> (from Monday), <c>month</c> or <c>total</c>; <see cref="Breakdown"/> is <c>channel</c>,
+/// <c>site</c>, <c>game</c>, <c>category</c>, <c>cashier</c> or null.</summary>
+public sealed record SalesReportRequest(DateOnly From, DateOnly To, string? Period, string? Breakdown, int? SiteId);
+
+/// <summary>One row of the sales report. <see cref="Period"/> is the first day of the period (null for the whole
+/// range); <see cref="Key"/> is the breakdown's value (null = none / "—"). Money is before tax:
+/// <see cref="NetSales"/> = <see cref="Gross"/> − <see cref="Discounts"/> − <see cref="Returns"/>;
+/// <see cref="Margin"/> = net sales − cost; <see cref="Profit"/> = margin + shipping − fees − shipping cost.
+/// <see cref="MarginPercent"/> is a fraction of net sales.</summary>
+public sealed record SalesReportRowDto(
+    DateOnly? Period, string? Key, int Orders, int Items, decimal Gross, decimal Discounts, decimal Returns,
+    decimal NetSales, decimal Tax, decimal Shipping, decimal Fees, decimal ShippingCost, decimal Cost,
+    decimal Margin, decimal? MarginPercent, decimal Profit, decimal GiftCardsSold);
+
+/// <summary>Money taken by one kind of payment: <see cref="Refunded"/> is a positive amount given back.</summary>
+public sealed record TenderReportRowDto(string Tender, int Payments, decimal Taken, decimal Refunded, decimal Net);
+
+public sealed record SalesReportDto(
+    IReadOnlyList<SalesReportRowDto> Rows, SalesReportRowDto Totals, IReadOnlyList<TenderReportRowDto> Tenders);
+
+/// <summary>Unlisted copies in stock by how long ago they came in. <see cref="Bucket"/> 0..4 = 0–30, 31–90,
+/// 91–180, 181–365, over 365 days.</summary>
+public sealed record AgingRowDto(string Game, int Bucket, int Copies, decimal Cost, decimal Market);
+
+public sealed record AgingItemDto(
+    int LotId, string Game, string Category, string Name, string? SetCode, string? Number, string? Condition, bool Foil,
+    string? Location, string? SiteName, DateTime Acquired, int Days, int Copies, decimal? UnitCost, decimal? UnitMarket);
+
+/// <summary>The stock aging report: totals per game and bucket, and the oldest unlisted copies.</summary>
+public sealed record AgingReportDto(IReadOnlyList<AgingRowDto> Rows, IReadOnlyList<AgingItemDto> Oldest);
+
+/// <summary>A sealed product's stock at one site: <see cref="Sold30"/> = copies sold in the last 30 days there.</summary>
+public sealed record SealedStockRowDto(
+    int ProductId, string Game, string Name, string? SetCode, string Category, string? SiteName, int Copies,
+    decimal Cost, decimal? ShelfPrice, decimal? Market, int Sold30, DateTime? LastSold);
+
+// ── Register shifts (Sales ▸ Counter) ─────────────────────────────────────────────────────────────────
+
+/// <summary>A register shift. <see cref="ExpectedCash"/> is null for a cashier while the shift is open (the drawer
+/// is counted blind); <see cref="OverShort"/> = counted − expected, once closed.</summary>
+public sealed record RegisterShiftDto(
+    int Id, int SiteId, string SiteName, DateTime OpenedAt, string OpenedByName, decimal OpeningFloat,
+    DateTime? ClosedAt, string? ClosedByName, decimal? CountedCash, decimal? ExpectedCash, decimal? OverShort,
+    string? Notes, int Sales);
+
+public sealed record CashMovementDto(int Id, string Type, decimal Amount, string? Reason, DateTime CreatedAt, string CreatedByName);
+
+public sealed record ShiftTenderDto(string Tender, int Count, decimal Taken, decimal Refunded, decimal Net);
+
+/// <summary>A shift's X (open) or Z (closed) report: its counter sales, payments by tender and the drawer's cash.
+/// Cash figures are null when the reader may not see the expected cash.</summary>
+public sealed record RegisterShiftReportDto(
+    RegisterShiftDto Shift, int Items, decimal Gross, decimal Discounts, decimal Returns, decimal NetSales, decimal Tax,
+    decimal GiftCardsSold, IReadOnlyList<ShiftTenderDto> Tenders, IReadOnlyList<CashMovementDto> Movements,
+    decimal? CashSales, decimal? CashRefunds, decimal PaidIn, decimal PaidOut, decimal? ExpectedCash);
+
+public sealed record ShiftOpenRequest(int? SiteId, decimal OpeningFloat);
+public sealed record CashMovementRequest(string Type, decimal Amount, string? Reason);
+public sealed record ShiftCloseRequest(decimal CountedCash, string? Notes);
+
+// ── Purchasing (Inventory ▸ Purchasing) ──────────────────────────────────────────────────────────────
+
+public sealed record SupplierDto(
+    int Id, string Name, string? ContactName, string? Email, string? Phone, string? AccountNumber, string? Notes, int OpenOrders);
+
+public sealed record SupplierRequest(
+    string Name, string? ContactName, string? Email, string? Phone, string? AccountNumber, string? Notes);
+
+/// <summary>A purchase order in the list. <see cref="Total"/> = subtotal + shipping + fees.</summary>
+public sealed record PurchaseOrderSummaryDto(
+    int Id, int SiteId, string SiteName, int SupplierId, string SupplierName, string Status, string? Reference,
+    DateTime CreatedAt, DateTime? OrderedAt, DateTime? ExpectedAt, DateTime? ReceivedAt,
+    int Lines, int QuantityOrdered, int QuantityReceived, decimal Subtotal, decimal Total);
+
+public sealed record PurchaseOrderLineDto(
+    int Id, int ProductId, string Name, string? SetCode, string? Upc, string? Game, string? Category, string? ImageUri,
+    int QuantityOrdered, int QuantityReceived, decimal UnitCost, decimal LandedUnitCost, bool ProductExists);
+
+public sealed record PurchaseReceiptDto(
+    int Id, int LineId, string Name, int Quantity, decimal LandedUnitCost, int? LotId, int? LocationId, string? LocationName,
+    DateTime ReceivedAt, string ReceivedByName);
+
+public sealed record PurchaseOrderDto(
+    int Id, int SiteId, string SiteName, int SupplierId, string SupplierName, string Status, string? Reference,
+    DateTime CreatedAt, string CreatedByName, DateTime? OrderedAt, DateTime? ExpectedAt, DateTime? ReceivedAt,
+    int? ReceivingLocationId, string? ReceivingLocationName, decimal Shipping, decimal Fees, string? Notes,
+    decimal Subtotal, decimal Total, IReadOnlyList<PurchaseOrderLineDto> Lines, IReadOnlyList<PurchaseReceiptDto> Receipts,
+    bool CanWrite);
+
+public sealed record PurchaseOrderCreateRequest(
+    int? SiteId, int SupplierId, int? ReceivingLocationId, string? Reference, DateTime? ExpectedAt,
+    decimal Shipping, decimal Fees, string? Notes);
+
+public sealed record PurchaseOrderUpdateRequest(
+    int SupplierId, int? ReceivingLocationId, string? Reference, DateTime? ExpectedAt, decimal Shipping, decimal Fees, string? Notes);
+
+public sealed record PurchaseOrderLineRequest(int ProductId, int Quantity, decimal UnitCost);
+public sealed record PurchaseOrderLineUpdateRequest(int Quantity, decimal UnitCost);
+
+/// <summary>Receive copies of a line (by id, or by scanning the product's UPC). Over the quantity ordered needs
+/// <see cref="AllowOver"/>; <see cref="LocationId"/> overrides the order's receiving location.</summary>
+public sealed record PurchaseReceiveRequest(int? LineId, string? Upc, int Quantity, int? LocationId, bool AllowOver);
+
+public sealed record PurchaseReceiveResultDto(PurchaseOrderDto Order, PurchaseReceiptDto Receipt)
+{
+    /// <summary>Copies of this delivery set aside for customers' pre-orders (in booking order).</summary>
+    public IReadOnlyList<PreOrderAllocationDto> PreOrders { get; init; } = [];
+}
+
+/// <summary>A product's reorder point at a site, with what the site holds now.</summary>
+public sealed record ReorderPointDto(
+    int SiteId, string SiteName, int? ReorderAt, int? OrderUpTo, int? SupplierId, string? SupplierName, int OnHand, int OnOrder);
+
+public sealed record ReorderPointRequest(int ReorderAt, int OrderUpTo, int? SupplierId);
+
+public sealed record LowStockRowDto(
+    int ProductId, string Name, string? SetCode, string Game, string Category, string? ImageUri,
+    int SiteId, string SiteName, int OnHand, int OnOrder, int ReorderAt, int OrderUpTo, int Suggested,
+    int? SupplierId, string? SupplierName, decimal? LastUnitCost)
+{
+    /// <summary>Copies promised to open pre-orders (set aside or waiting): taken off on hand for low stock and Reorder.</summary>
+    public int PreOrdered { get; init; }
+}
+
+/// <summary>A sealed product that can go on a purchase order, with the last price paid for it.</summary>
+public sealed record PurchasableProductDto(
+    int Id, string Name, string? SetCode, string Game, string Category, string? Upc, string? ImageUri, decimal? LastUnitCost);
+
+/// <summary>Reorder what's low at the site (null = every writable site); <see cref="Picks"/> narrows it to those
+/// products at those sites.</summary>
+public sealed record ReorderRequest(int? SiteId, IReadOnlyList<ReorderPick>? Picks);
+
+public sealed record ReorderPick(int ProductId, int SiteId);
+
+/// <summary>What Reorder did: the draft orders it made or added to, and products left out for having no supplier.</summary>
+public sealed record ReorderResultDto(IReadOnlyList<int> OrderIds, int Lines, IReadOnlyList<string> NoSupplier);
+
+// ── Pre-orders (Sales ▸ Pre-orders) ────────────────────────────────────────────────────────────────────
+
+/// <summary>A pre-order in the list. <see cref="Status"/>: Waiting, PartlyReady, Ready, PickedUp or Cancelled.
+/// <see cref="Total"/> is before tax.</summary>
+public sealed record PreOrderSummaryDto(
+    int Id, int SiteId, string SiteName, int CustomerId, string CustomerName, string? CustomerPhone, string? CustomerEmail,
+    DateTime BookedAt, string Status, string Items, int Quantity, int SetAside, decimal Total, decimal Paid,
+    DateTime? CustomerToldAt, DateTime? CompletedAt, string? Notes);
+
+/// <summary>Where set-aside copies of a pre-ordered product are kept.</summary>
+public sealed record PreOrderPlaceDto(int LotId, int Quantity, string? LocationName, string? Section);
+
+/// <summary>One product on a pre-order: how many, at what price, how many are set aside (and where) and how many
+/// still wait for stock, with what's on order for the site (and when it's expected).</summary>
+public sealed record PreOrderItemDto(
+    int ProductId, string Name, string? SetCode, string? Game, string? Category, string? ImageUri,
+    int Quantity, decimal UnitPrice, int SetAside, int Waiting, IReadOnlyList<PreOrderPlaceDto> Places,
+    int OnOrder, DateTime? ExpectedAt);
+
+/// <summary>Picking up what's set aside now: its total with tax, what's still due after what was paid, the money
+/// that moves on with the rest (<see cref="Partial"/>) or is given back (nothing left waiting).</summary>
+public sealed record PreOrderPickUpDto(int Items, decimal Subtotal, decimal Tax, decimal Total, decimal Due,
+    decimal MovesOn, decimal GivesBack, bool Partial);
+
+public sealed record PreOrderDto(
+    int Id, int SiteId, string SiteName, int CustomerId, string CustomerName, string? CustomerPhone, string? CustomerEmail,
+    decimal? CustomerCredit, DateTime BookedAt, string Status, IReadOnlyList<PreOrderItemDto> Items,
+    decimal Subtotal, decimal Tax, decimal Total, string TaxLabel, bool PricesIncludeTax, bool TaxExempt,
+    decimal Paid, decimal DepositLeft, IReadOnlyList<OrderPaymentDto> Payments, PreOrderPickUpDto? PickUp,
+    DateTime? CustomerToldAt, DateTime CreatedAt, DateTime? CompletedAt, string? Notes, bool CanWrite);
+
+public sealed record PreOrderItemRequest(int ProductId, int Quantity, decimal? UnitPrice);
+
+/// <summary>A sealed product that can be pre-ordered, with its shelf price (null: none yet).</summary>
+public sealed record PreOrderableProductDto(
+    int Id, string Name, string? SetCode, string Game, string Category, string? Upc, string? ImageUri, decimal? ShelfPrice);
+
+public sealed record PreOrderCreateRequest
+{
+    public int? SiteId { get; init; }
+    public int CustomerId { get; init; }
+    public IReadOnlyList<PreOrderItemRequest> Items { get; init; } = [];
+    public string? Notes { get; init; }
+}
+
+/// <summary>A product's new quantity (0 takes it off) and price (null keeps it).</summary>
+public sealed record PreOrderItemUpdateRequest(int Quantity, decimal? UnitPrice);
+
+public sealed record PreOrderUpdateRequest
+{
+    /// <summary>null leaves the notes, "" clears them.</summary>
+    public string? Notes { get; init; }
+    /// <summary>true notes the customer was told it's in, false clears that, null leaves it.</summary>
+    public bool? Told { get; init; }
+}
+
+/// <summary>Pick up what's set aside: <see cref="ExpectedTotal"/> is the pickup total the cashier was shown (409 when it
+/// moved). Overpaid money goes back in <see cref="GiveBackTender"/>.</summary>
+public sealed record PreOrderPickUpRequest
+{
+    public decimal ExpectedTotal { get; init; }
+    public IReadOnlyList<CounterPaymentRequest> Payments { get; init; } = [];
+    public string GiveBackTender { get; init; } = "Cash";
+}
+
+public sealed record PreOrderPickUpResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal GivenBack,
+    decimal? CustomerCredit, int? RestOrderId);
+
+/// <summary>Cancel a pre-order, giving back <see cref="Refund"/> of what was paid in <see cref="Tender"/> (the rest is kept).</summary>
+public sealed record PreOrderCancelRequest
+{
+    public decimal Refund { get; init; }
+    public string Tender { get; init; } = "Cash";
+    public string? Reference { get; init; }
+    public string? Reason { get; init; }
+}
+
+/// <summary>Copies of a product set aside for one pre-order.</summary>
+public sealed record PreOrderAllocationDto(int OrderId, string CustomerName, int ProductId, string ProductName, int Quantity);
+
+/// <summary>Pre-order demand for a product at a site: copies pre-ordered (set aside + waiting), free copies on hand,
+/// copies on open purchase orders and when the first is expected, and how many more are needed.</summary>
+public sealed record PreOrderProductDto(
+    int ProductId, string Name, string? SetCode, string Game, string? ImageUri, int SiteId, string SiteName,
+    int PreOrders, int PreOrdered, int SetAside, int Waiting, int FreeOnHand, int OnOrder, DateTime? ExpectedAt, int Short);
+
+// ── Staff controls: registers, PINs, manager approval, audit log ──────────────────────────────────────
+
+/// <summary>This browser's register, when it is one (on <see cref="AuthStatusDto.Register"/>).</summary>
+public sealed record RegisterInfoDto(int Id, string Name, int SiteId, int IdleLockMinutes);
+
+/// <summary>Someone the PIN pad offers: a cashier to sign in, or a manager to approve.</summary>
+public sealed record PinPersonDto(int Id, string Name);
+
+/// <summary>The lock screen of a register: who can sign in with a PIN here.</summary>
+public sealed record RegisterLockDto(RegisterInfoDto Register, IReadOnlyList<PinPersonDto> Cashiers);
+
+public sealed record PinLoginRequest
+{
+    public int UserId { get; init; }
+    public string Pin { get; init; } = "";
+}
+
+public sealed record SetPinRequest
+{
+    public string CurrentPassword { get; init; } = "";
+    public string Pin { get; init; } = "";
+}
+
+/// <summary>A register as Administration ▸ Counter lists it.</summary>
+public sealed record RegisterDeviceDto(int Id, string Name, int SiteId, string? SiteName, DateTime CreatedAt, string? CreatedBy,
+    DateTime? LastSeenAt, DateTime? RevokedAt, bool ThisBrowser);
+
+public sealed record RegisterEnrollRequest
+{
+    public string? Name { get; init; }
+    public int? SiteId { get; init; }
+}
+
+public sealed record RegisterUpdateRequest
+{
+    public string? Name { get; init; }
+    public int? SiteId { get; init; }
+}
+
+public sealed record ApprovalRequest
+{
+    /// <summary>The permission the action needs (from the 403's <c>approval</c>).</summary>
+    public string Permission { get; init; } = "";
+    public int UserId { get; init; }
+    public string Pin { get; init; } = "";
+}
+
+/// <summary>A manager's approval: send <see cref="Token"/> in the <c>X-OmniCard-Approval</c> header with the action.</summary>
+public sealed record ApprovalDto(string Token, string ApprovedBy);
+
+/// <summary>One audit log line.</summary>
+public sealed record AuditEventDto(long Id, DateTime At, string Kind, int? UserId, string UserName, int? ApprovedByUserId,
+    string? ApprovedByName, int? SiteId, string? SiteName, int? OrderId, int? CustomerId, string? CustomerName, decimal? Amount,
+    string Summary, string? Reason, string? Details);
+
+public sealed record AuditPageDto(IReadOnlyList<AuditEventDto> Items, int Total, int Page, int PageSize);

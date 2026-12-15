@@ -7,17 +7,34 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Staff;
+using OmniCard.Shared.Security;
 
 namespace OmniCard.Web.Services.Sales;
 
 /// <summary>A counter request that can't be done; <see cref="StatusCode"/> is the HTTP answer.</summary>
-public sealed class CheckoutException(int statusCode, string message) : Exception(message)
+public sealed class CheckoutException(int statusCode, string message, string? approval = null) : Exception(message)
 {
     public int StatusCode { get; } = statusCode;
+
+    /// <summary>On a 403: the permission a manager could approve for this (see <c>StaffApprovalService</c>).</summary>
+    public string? Approval { get; } = approval;
+
+    /// <summary>The JSON body of the refusal.</summary>
+    public object Body => Approval is null ? new { error = Message } : new { error = Message, approval = Approval };
 }
 
-/// <summary>Who is at the register, and what they may change.</summary>
-public sealed record Cashier(int? UserId, string Name, bool CanDiscount, bool CanOverridePrice);
+/// <summary>Who is at the register, and what they may change. <see cref="Approval"/> is the manager's approval the
+/// request carried (its <c>Permission</c> is one of the rights above that the cashier has only thanks to it).</summary>
+public sealed record Cashier(int? UserId, string Name, bool CanDiscount, bool CanOverridePrice, bool CanGiveLargeDiscount = true,
+    StaffApproval? Approval = null)
+{
+    /// <summary>Who to write in the audit log, with the approver when <paramref name="permission"/> was approved.</summary>
+    public AuditActor Actor(string? permission = null) =>
+        AuditActor.Of(UserId, Name, permission is not null && Approval?.Permission == permission ? Approval : null);
+
+    public bool Approved(string permission) => Approval?.Permission == permission;
+}
 
 /// <summary>
 /// Sales ▸ Counter. A cart is a draft <see cref="Order"/> (<see cref="SalesChannel.Counter"/>, status Created, no
@@ -240,24 +257,42 @@ public sealed class CheckoutService(
                     throw new CheckoutException(400, "A price can't be negative.");
                 // A copy with no price yet (no listing, no market price) can be priced by anyone who sells.
                 if ((line.ShelfPrice ?? 0m) != 0m && !cashier.CanOverridePrice)
-                    throw new CheckoutException(403, "You can't change prices at the counter.");
+                    throw new CheckoutException(403, "You can't change prices at the counter.", Permissions.SalesCounterPrice);
+                var before = line.UnitSalePrice;
                 line.UnitSalePrice = CheckoutMath.Round(price);
                 line.PriceOverriddenByUserId = cashier.UserId;
+                if ((line.ShelfPrice ?? 0m) != 0m)
+                    AuditLog.Add(ctx, AuditKinds.PriceOverride, cashier.Actor(Permissions.SalesCounterPrice),
+                        $"{line.NameSnapshot}: {before:0.00} → {line.UnitSalePrice:0.00} (shelf {line.ShelfPrice:0.00}) on sale #{order.Id}.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: line.UnitSalePrice,
+                        details: new { lineId = line.Id, line.LotId, name = line.NameSnapshot, shelf = line.ShelfPrice, before, after = line.UnitSalePrice },
+                        at: Now);
             }
             if (change.Discount is decimal discount && discount != line.DiscountAmount)
             {
                 if (discount < 0)
                     throw new CheckoutException(400, "A discount can't be negative.");
                 if (!cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't give discounts at the counter.");
+                    throw new CheckoutException(403, "You can't give discounts at the counter.", Permissions.SalesCounterDiscount);
+                var before = line.DiscountAmount;
                 line.DiscountAmount = Math.Min(CheckoutMath.Round(discount), CheckoutMath.Round(line.Quantity * line.UnitSalePrice));
+                if (cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        $"{line.NameSnapshot}: discount {before:0.00} → {line.DiscountAmount:0.00} on sale #{order.Id}.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: line.DiscountAmount,
+                        details: new { lineId = line.Id, name = line.NameSnapshot, before, after = line.DiscountAmount }, at: Now);
             }
             if (change.Taxable is bool taxable && taxable != line.Taxable)
             {
                 // Taking the tax off a line is a discount by another name.
                 if (!taxable && !cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't change the tax at the counter.");
+                    throw new CheckoutException(403, "You can't change the tax at the counter.", Permissions.SalesCounterDiscount);
                 line.Taxable = taxable;
+                if (!taxable && cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        $"{line.NameSnapshot}: tax taken off on sale #{order.Id}.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId,
+                        details: new { lineId = line.Id, name = line.NameSnapshot, taxable }, at: Now);
             }
             // A line's discount never exceeds the line.
             line.DiscountAmount = Math.Min(line.DiscountAmount, CheckoutMath.Round(line.Quantity * line.UnitSalePrice));
@@ -312,21 +347,33 @@ public sealed class CheckoutService(
             if ((change.DiscountPercent is not null || change.DiscountAmount is not null) && discountChanged)
             {
                 if (!cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't give discounts at the counter.");
+                    throw new CheckoutException(403, "You can't give discounts at the counter.", Permissions.SalesCounterDiscount);
                 if (change.DiscountPercent is < 0 or > 100)
                     throw new CheckoutException(400, "A discount percentage is between 0 and 100.");
                 if (change.DiscountAmount is < 0)
                     throw new CheckoutException(400, "A discount can't be negative.");
                 order.CartDiscountPercent = change.DiscountPercent is decimal pct ? Math.Round(pct, 4) : null;
                 order.CartDiscountAmount = change.DiscountPercent is null ? CheckoutMath.Round(change.DiscountAmount ?? 0m) : 0m;
+                if (cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        order.CartDiscountPercent is decimal p
+                            ? $"Sale #{order.Id}: {p:0.##}% off the cart."
+                            : $"Sale #{order.Id}: {order.CartDiscountAmount:0.00} off the cart.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId,
+                        amount: order.CartDiscountPercent is null ? order.CartDiscountAmount : null,
+                        details: new { percent = order.CartDiscountPercent, amount = order.CartDiscountAmount }, at: Now);
             }
             if (change.TaxExempt is bool exempt && exempt != order.TaxExempt)
             {
                 // Taking the tax off is a discount by another name (picking a tax-exempt customer isn't);
                 // putting it back isn't.
                 if (exempt && !cashier.CanDiscount)
-                    throw new CheckoutException(403, "You can't change the tax at the counter.");
+                    throw new CheckoutException(403, "You can't change the tax at the counter.", Permissions.SalesCounterDiscount);
                 order.TaxExempt = exempt;
+                if (exempt && cashier.Approved(Permissions.SalesCounterDiscount))
+                    AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterDiscount),
+                        $"Sale #{order.Id}: tax taken off the whole sale.",
+                        siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, details: new { taxExempt = true }, at: Now);
             }
             if (change.Note is string note)
             {
@@ -362,19 +409,20 @@ public sealed class CheckoutService(
     /// </summary>
     public async Task<CounterCompleteResultDto> Complete(int orderId, CounterCompleteRequest request, Cashier cashier)
     {
-        var payments = ParsePayments(request.Payments);
+        var payments = CounterTenders.Parse(request.Payments);
         RecordedSale sale;
         CounterCompleteResultDto result;
         lock (_lock)
         {
-            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => CompleteLocked(orderId, request.ExpectedTotal, payments, cashier)));
+            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
+                CompleteLocked(orderId, request.ExpectedTotal, payments, cashier))));
         }
         await _recorder.FinishAsync(sale);
         return result;
     }
 
     private (RecordedSale, CounterCompleteResultDto) CompleteLocked(int orderId, decimal expectedTotal,
-        IReadOnlyList<(PaymentTender Tender, decimal Amount, string? Reference)> payments, Cashier cashier)
+        IReadOnlyList<CounterTender> payments, Cashier cashier)
     {
         using var ctx = dbFactory.CreateDbContext();
         using var tx = ctx.Database.BeginTransaction();
@@ -394,52 +442,33 @@ public sealed class CheckoutService(
         if (gone.Count > 0)
             throw new CheckoutException(409, $"No longer in stock: {string.Join(", ", gone)}. Remove them from the cart first.");
 
+        // The payments go into the site's open register shift; a site may sell only while it's open.
+        var shiftId = RegisterShiftService.Stamp(ctx, order.SiteId);
+        if (shiftId is null && settings.Get().RequiresShift(order.SiteId))
+            throw new CheckoutException(409, "Open the register before taking payment.");
+
         var counter = settings.Get();
         var taxRule = TaxRuleFor(ctx, order, counter);
         var totals = Totals(order, lines, taxRule);
         if (totals.Total != CheckoutMath.Round(expectedTotal))
             throw new CheckoutException(409, $"The total is now {totals.Total:0.00}. Check the cart and take payment again.");
 
-        var paid = payments.Sum(p => p.Amount);
-        if (paid < totals.Total)
-            throw new CheckoutException(400, $"The payments are {totals.Total - paid:0.00} short of the total.");
-        var change = paid - totals.Total;
-        var cash = payments.Where(p => p.Tender == PaymentTender.Cash).Sum(p => p.Amount);
-        if (change > cash)
-            throw new CheckoutException(400, "Only cash can be more than the total (the rest is given back as change).");
+        // Discounts over the limit need the right (or a manager), and are written down.
+        var discountable = lines.Where(l => l.GiftCardId is null).Sum(l => CheckoutMath.Round(l.Quantity * l.UnitSalePrice));
+        if (OverLimit(totals.DiscountTotal, discountable, counter.DiscountLimitPercent) is decimal percent)
+        {
+            if (!cashier.CanGiveLargeDiscount)
+                throw new CheckoutException(403,
+                    $"The discounts are {percent:0.#}% of this sale, over the {counter.DiscountLimitPercent:0.#}% limit.",
+                    Permissions.SalesCounterLargeDiscount);
+            AuditLog.Add(ctx, AuditKinds.Discount, cashier.Actor(Permissions.SalesCounterLargeDiscount),
+                $"Sale #{order.Id}: {totals.DiscountTotal:0.00} off {discountable:0.00} ({percent:0.#}%, limit {counter.DiscountLimitPercent:0.#}%).",
+                siteId: order.SiteId, orderId: order.Id, customerId: order.CustomerId, amount: totals.DiscountTotal,
+                details: new { discountable, lineDiscounts = totals.LineDiscounts, cartDiscount = totals.CartDiscount, percent, limit = counter.DiscountLimitPercent },
+                at: Now);
+        }
 
         var walkIn = settings.WalkInCustomerId(ctx);
-        var credit = payments.Where(p => p.Tender == PaymentTender.StoreCredit).Sum(p => p.Amount);
-        decimal? balance = null;
-        if (credit > 0 || order.CustomerId != walkIn)
-            balance = StoreCreditService.Balance(ctx, order.CustomerId);
-        if (credit > 0)
-        {
-            if (order.CustomerId == walkIn)
-                throw new CheckoutException(400, "Choose the customer whose store credit pays for this.");
-            if (credit > balance)
-                throw new CheckoutException(409, $"The customer only has {balance:0.00} in store credit.");
-        }
-
-        // Gift cards paying: each must exist, be enabled and hold what's taken from it.
-        var cardSpends = new Dictionary<int, (GiftCard Card, decimal Amount)>();
-        foreach (var p in payments.Where(p => p.Tender == PaymentTender.GiftCard))
-        {
-            var code = GiftCards.Normalize(p.Reference)
-                       ?? throw new CheckoutException(400, "Scan or type the gift card's number.");
-            var card = ctx.GiftCards.AsNoTracking().FirstOrDefault(g => g.Code == code)
-                       ?? throw new CheckoutException(404, $"No gift card {GiftCards.Masked(code)}.");
-            if (card.Disabled)
-                throw new CheckoutException(409, $"Gift card {GiftCards.Masked(code)} is disabled.");
-            cardSpends[card.Id] = (card, cardSpends.GetValueOrDefault(card.Id).Amount + p.Amount);
-        }
-        foreach (var (cardId, (card, amount)) in cardSpends)
-        {
-            var onCard = GiftCardService.Balance(ctx, cardId);
-            if (amount > onCard)
-                throw new CheckoutException(409, $"Gift card {GiftCards.Masked(card.Code)} only has {onCard:0.00} on it.");
-        }
-
         var now = Now;
         order.Status = OrderStatus.Completed;
         order.StageKey = OrderStatus.Completed.ToString().ToLowerInvariant();
@@ -458,44 +487,10 @@ public sealed class CheckoutService(
             lines[i].CartDiscountShare = totals.Lines[i].CartShare;
         }
 
-        // Change comes out of the cash tenders (the last one first).
-        var changeLeft = change;
-        var rows = new List<OrderPayment>();
-        foreach (var p in payments.Reverse())
-        {
-            var applied = p.Amount;
-            decimal? tendered = null;
-            if (p.Tender == PaymentTender.Cash && changeLeft > 0)
-            {
-                var given = Math.Min(changeLeft, p.Amount);
-                applied -= given;
-                changeLeft -= given;
-                tendered = p.Amount;
-            }
-            // A gift card's number is what spends it: only its last four go on record.
-            var giftCard = p.Tender == PaymentTender.GiftCard
-                ? cardSpends.Values.First(c => c.Card.Code == GiftCards.Normalize(p.Reference)).Card
-                : null;
-            rows.Add(new OrderPayment
-            {
-                OrderId = order.Id, Tender = p.Tender, Amount = applied, Tendered = tendered,
-                Reference = giftCard is null ? p.Reference : GiftCards.Masked(giftCard.Code), GiftCardId = giftCard?.Id,
-                CreatedAt = now, CreatedByUserId = cashier.UserId, CreatedByName = cashier.Name,
-            });
-        }
-        rows.Reverse();
-        ctx.OrderPayments.AddRange(rows.Where(r => r.Amount != 0m || r.Tendered is not null));
+        var (change, balance) = CounterTenders.Record(ctx, order, totals.Total, payments, walkIn, cashier.UserId, cashier.Name,
+            shiftId, $"Counter sale #{order.Id}", now);
+        var paid = payments.Sum(p => p.Amount);
 
-        if (credit > 0)
-        {
-            var entry = StoreCreditService.NewEntry(order.CustomerId, -credit, $"Counter sale #{order.Id}", cashier.UserId, cashier.Name, intakeId: null);
-            entry.OrderId = order.Id;
-            ctx.StoreCreditEntries.Add(entry);
-            balance -= credit;
-        }
-
-        foreach (var (cardId, (_, amount)) in cardSpends)
-            ctx.GiftCardEntries.Add(GiftCardService.NewEntry(cardId, -amount, $"Counter sale #{order.Id}", cashier.UserId, cashier.Name, order.Id));
         // Gift cards sold in this sale are loaded now that they're paid for.
         foreach (var line in lines.Where(l => l.GiftCardId is not null))
         {
@@ -510,25 +505,16 @@ public sealed class CheckoutService(
         return (sale, new CounterCompleteResultDto(order.Id, totals.Total, paid, change, balance));
     }
 
-    private static IReadOnlyList<(PaymentTender Tender, decimal Amount, string? Reference)> ParsePayments(IReadOnlyList<CounterPaymentRequest> requests)
-    {
-        var result = new List<(PaymentTender, decimal, string?)>();
-        foreach (var p in requests ?? [])
-        {
-            if (!Enum.TryParse<PaymentTender>(p.Tender, ignoreCase: true, out var tender) || !Enum.IsDefined(tender))
-                throw new CheckoutException(400, $"Unknown payment type '{p.Tender}'.");
-            var amount = CheckoutMath.Round(p.Amount);
-            if (amount <= 0)
-                throw new CheckoutException(400, "Each payment must be more than zero.");
-            var reference = string.IsNullOrWhiteSpace(p.Reference) ? null : p.Reference.Trim();
-            if (reference is { Length: > OrderPayment.MaxReferenceLength })
-                reference = reference[..OrderPayment.MaxReferenceLength];
-            result.Add((tender, amount, reference));
-        }
-        return result;
-    }
-
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>The discounts as a percentage of what could be discounted, when that is over <paramref name="limit"/>;
+    /// null when there is no limit or it isn't passed.</summary>
+    public static decimal? OverLimit(decimal discounts, decimal discountable, decimal? limit)
+    {
+        if (limit is not decimal max || discounts <= 0m || discountable <= 0m) return null;
+        var percent = Math.Round(discounts * 100m / discountable, 2);
+        return percent > max ? percent : null;
+    }
 
     /// <summary>Drops carts nobody finished within <see cref="AbandonedAfter"/>.</summary>
     public int PurgeAbandoned()
@@ -549,15 +535,16 @@ public sealed class CheckoutService(
 
     private static IQueryable<Order> OpenCarts(OmniCardDbContext ctx, bool tracked = false) =>
         (tracked ? ctx.Orders : ctx.Orders.AsNoTracking())
-            .Where(o => o.Channel == SalesChannel.Counter && o.Status == OrderStatus.Created && o.CompletedAt == null);
+            .Where(o => o.Channel == SalesChannel.Counter && o.Status == OrderStatus.Created && o.CompletedAt == null && !o.IsPreOrder);
 
-    /// <summary>Whether an order is a counter cart that hasn't been paid for (the Orders board leaves these out).</summary>
+    /// <summary>Whether an order is a counter cart that hasn't been paid for (the Orders board leaves these out). A
+    /// pre-order waiting to be picked up is a counter order too, but not a cart.</summary>
     public static bool IsOpenCart(Order order) =>
-        order.Channel == SalesChannel.Counter && order.Status == OrderStatus.Created && order.CompletedAt is null;
+        order.Channel == SalesChannel.Counter && order.Status == OrderStatus.Created && order.CompletedAt is null && !order.IsPreOrder;
 
     private static Order OpenCart(OmniCardDbContext ctx, int orderId)
     {
-        var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId && o.Channel == SalesChannel.Counter)
+        var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId && o.Channel == SalesChannel.Counter && !o.IsPreOrder)
                     ?? throw new CheckoutException(404, "That cart no longer exists.");
         if (!IsOpenCart(order))
             throw new CheckoutException(409, "That sale is already complete.");

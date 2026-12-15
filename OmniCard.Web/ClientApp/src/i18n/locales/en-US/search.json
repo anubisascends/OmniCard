@@ -16,9 +16,11 @@
         "tagRule": "Tag rule",
         "laneRule": "Lane rule",
         "scanValidation": "Scan validation",
-        "catalog": "Card catalog"
+        "catalog": "Card catalog",
+        "pricingRule": "Pricing rule"
       },
       "strictHint": "This is a rule: every field must be one it knows, and fields about where a copy is or what it's worth aren't offered.",
+      "strictHintPricing": "This is a pricing rule: every field must be one it knows. Where a copy is, its tags, its price and when it came in are all allowed.",
       "match": "Match",
       "all": "ALL",
       "any": "ANY",

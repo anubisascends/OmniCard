@@ -20,6 +20,8 @@ import BarChartIcon from '@mui/icons-material/BarChart';
 import StorageIcon from '@mui/icons-material/Storage';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
 import NotesIcon from '@mui/icons-material/Notes';
+import Inventory2Icon from '@mui/icons-material/Inventory2';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
 import type { ReactNode } from 'react';
 import { PRESETS, type PresetSection, type WidgetPreset } from './widgetModel';
 
@@ -33,6 +35,8 @@ const ICONS: Record<string, ReactNode> = {
   sql: <StorageIcon />,
   sqlOrders: <ShowChartIcon />,
   sqlAdded: <BarChartIcon />,
+  movers: <TrendingUpIcon />,
+  lowStock: <Inventory2Icon />,
   note: <NotesIcon />,
 };
 
@@ -43,18 +47,21 @@ export function AddWidgetDialog({
   open,
   canWriteSql,
   canSearchCollection,
+  canSeeLowStock,
   onPick,
   onClose,
 }: {
   open: boolean;
   canWriteSql: boolean;
   canSearchCollection: boolean;
+  canSeeLowStock: boolean;
   onPick: (preset: WidgetPreset) => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const available = PRESETS.filter(
-    (p) => (p.needs !== 'sql' || canWriteSql) && (p.needs !== 'search' || canSearchCollection),
+    (p) => (p.needs !== 'sql' || canWriteSql) && (p.needs !== 'search' || canSearchCollection) &&
+      (p.needs !== 'lowStock' || canSeeLowStock),
   );
   return (
     <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>

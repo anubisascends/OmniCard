@@ -8,6 +8,7 @@ import {
   Button,
   Chip,
   Dialog,
+  FormControlLabel,
   DialogActions,
   DialogContent,
   DialogTitle,
@@ -16,6 +17,7 @@ import {
   Link,
   MenuItem,
   Stack,
+  Switch,
   TextField,
   Tooltip,
   Typography,
@@ -32,6 +34,8 @@ import ChecklistIcon from '@mui/icons-material/Checklist';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import DownloadIcon from '@mui/icons-material/Download';
 import EditIcon from '@mui/icons-material/Edit';
+import LockIcon from '@mui/icons-material/Lock';
+import PriceChangeIcon from '@mui/icons-material/PriceChange';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
@@ -42,11 +46,13 @@ import { api, type ListingFields } from '../../api/client';
 import type { CardGroupDto, ListingRowDto } from '../../api/types';
 import { useGame } from '../../context/GameContext';
 import { useSite } from '../../context/SiteContext';
+import { usePermissions } from '../../context/usePermissions';
 import { useFormatters } from '../../i18n/format';
 import { LanguageChip, languageName } from '../../lib/cardLanguages';
 import { orderColumns, PAGE_SIZES } from '../../lib/savedViews';
 import { CardHoverPreview, type CardHover } from '../CardHoverPreview';
 import { CardContextMenu, useCardMenu } from '../TcgPlayerLink';
+import { RepriceDialog } from '../pricing/RepriceDialog';
 import { EbayReviseDialog, type EbayReviseTarget } from '../dialogs/EbayReviseDialog';
 import { SearchBox } from '../SearchBox';
 import { SelectField } from '../SelectField';
@@ -118,7 +124,13 @@ function ListingDialog({
     setFormKey(key);
     setFields(
       initial
-        ? { listedPrice: initial.listedPrice, channel: initial.channel, quantity: initial.quantity, note: initial.note ?? '' }
+        ? {
+            listedPrice: initial.listedPrice,
+            channel: initial.channel,
+            quantity: initial.quantity,
+            note: initial.note ?? '',
+            priceLocked: initial.priceLocked ?? false,
+          }
         : { listedPrice: 0, channel: 'Manual', quantity: 1, note: '' },
     );
     setPriceText((initial?.listedPrice ?? 0).toFixed(2));
@@ -147,7 +159,8 @@ function ListingDialog({
               const text = e.target.value;
               setPriceText(text);
               const n = Number(text);
-              if (Number.isFinite(n)) setFields((f) => ({ ...f, listedPrice: n }));
+              // A price typed in is kept by reprices.
+              if (Number.isFinite(n)) setFields((f) => ({ ...f, listedPrice: n, priceLocked: true }));
             }}
             onBlur={() => {
               const n = Number(priceText);
@@ -190,6 +203,17 @@ function ListingDialog({
             multiline
             minRows={2}
           />
+          <Tooltip describeChild title={t('sales.pricing.lockHint')}>
+            <FormControlLabel
+              control={
+                <Switch
+                  checked={!!fields.priceLocked}
+                  onChange={(e) => setFields((f) => ({ ...f, priceLocked: e.target.checked }))}
+                />
+              }
+              label={t('sales.pricing.lockPrice')}
+            />
+          </Tooltip>
           {save.error && <Typography color="error" variant="body2">{(save.error as Error).message}</Typography>}
         </Stack>
       </DialogContent>
@@ -222,6 +246,8 @@ export function ListingsTab() {
   // Listings follow the top-bar site (a listing is at its copy's site); the Site column and grouping
   // only appear when there are several sites.
   const { siteId, multiSite } = useSite();
+  const { can } = usePermissions();
+  const [repriceOpen, setRepriceOpen] = useState(false);
   const sv = useSavedViews({ page: 'Listings' });
   const view = sv.state;
   const [search, setSearch] = useState(view.q);
@@ -471,10 +497,22 @@ export function ListingsTab() {
     {
       field: 'listedPrice',
       headerName: t('common.labels.price'),
-      width: 80,
+      width: 90,
       align: 'right',
       headerAlign: 'right',
       valueFormatter: money,
+      // A lock marks a price set by hand, which reprices leave alone.
+      renderCell: (p) =>
+        p.row.group ? null : (
+          <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end" sx={{ width: '100%' }}>
+            {p.row.priceLocked && (
+              <Tooltip title={t('sales.pricing.locked')}>
+                <LockIcon sx={{ fontSize: 14 }} color="action" />
+              </Tooltip>
+            )}
+            <span>{p.formattedValue}</span>
+          </Stack>
+        ),
     },
     {
       field: 'marketPrice',
@@ -611,6 +649,11 @@ export function ListingsTab() {
         <Button variant="outlined" startIcon={<DownloadIcon />} component="a" href={api.pickListPdfUrl(game, siteId)}>
           {t('sales.listings.pickListPdf')}
         </Button>
+        {can('sales.pricing.manage') && (
+          <Button variant="outlined" startIcon={<PriceChangeIcon />} onClick={() => setRepriceOpen(true)}>
+            {t('sales.pricing.reprice.button')}
+          </Button>
+        )}
         <Tooltip describeChild title={t('sales.listings.markAllPickedTooltip')}>
           <span>
             <Button
@@ -806,6 +849,7 @@ export function ListingsTab() {
       <CardHoverPreview hover={hover} onClose={() => setHover(null)} />
       <CardContextMenu menu={cardMenu} />
       <ListingDialog open={editOpen} initial={editing} onClose={() => setEditOpen(false)} />
+      <RepriceDialog open={repriceOpen} onClose={() => setRepriceOpen(false)} mode="listings" game={game} siteId={siteId} />
       <EbayReviseDialog target={reviseTarget} onClose={() => setReviseTarget(null)} />
     </Stack>
   );

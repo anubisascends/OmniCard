@@ -9,6 +9,7 @@ using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.Sales;
+using OmniCard.Web.Services.Staff;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -19,6 +20,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// <c>sales.counter.refund</c>. Write access to the order's site, and to where copies go back, is checked.
 /// </summary>
 [ServerEditionOnly]
+[CounterSurface]
 [Route("api/orders")]
 public sealed class OrderReturnsController(
     ReturnService returns,
@@ -26,7 +28,8 @@ public sealed class OrderReturnsController(
     IReceiptPdfExporter receiptPdf,
     IOrderService orders,
     IDbContextFactory<OmniCardDbContext> dbFactory,
-    PermissionService permissions,
+    StaffRights rights,
+    RegisterDeviceService registers,
     RequestSiteAccess siteAccess) : ApiControllerBase
 {
     [HttpGet("{id:int}/returns/preview")]
@@ -41,8 +44,9 @@ public sealed class OrderReturnsController(
     public async Task<ActionResult<OrderReturnDto>> Return(int id, [FromBody] ReturnRequest request) =>
         await Run(id, who => returns.Return(id, request, siteAccess.Current, who));
 
+    // A cashier without the right can void with a manager's approval: the service refuses it otherwise.
     [HttpPost("{id:int}/void")]
-    [RequirePermission(Permissions.SalesCounterRefund)]
+    [RequirePermission(Permissions.SalesCounterSell, Permissions.SalesCounterRefund)]
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public async Task<ActionResult<OrderReturnDto>> Void(int id, [FromBody] VoidRequest request) =>
         await Run(id, who => returns.Void(id, request.Reason, siteAccess.Current, who));
@@ -74,11 +78,11 @@ public sealed class OrderReturnsController(
     /// <summary>Runs a return action as the signed-in user, mapping refusals to their status.</summary>
     private async Task<ActionResult> Run<T>(int orderId, Func<Returner, T> action)
     {
-        var userId = AppAuthGate.CurrentUserId(HttpContext);
-        var name = AppAuthGate.CurrentUsername(HttpContext) ?? "";
-        // No signed-in user (a passphrase-only site) is unrestricted, like the rest of the API there.
-        var canRefund = userId is not int uid || await permissions.HasPermissionAsync(uid, Permissions.SalesCounterRefund);
-        var canEdit = userId is not int uid2 || await permissions.HasPermissionAsync(uid2, Permissions.SalesOrdersEdit);
+        var userId = rights.UserId;
+        var name = rights.Name;
+        // A manager's approval (X-OmniCard-Approval) stands in for the refund right at a register.
+        var (canRefund, approval) = await rights.CanAsync(Permissions.SalesCounterRefund);
+        var canEdit = await rights.HoldsAsync(Permissions.SalesOrdersEdit);
         if (!canEdit)
         {
             using var ctx = dbFactory.CreateDbContext();
@@ -88,11 +92,12 @@ public sealed class OrderReturnsController(
         }
         try
         {
-            return Ok(action(new Returner(userId, name, canRefund)));
+            var atRegister = registers.Active(await RegisterAuth.DeviceIdAsync(HttpContext)) is not null;
+            return Ok(action(new Returner(userId, name, canRefund, approval, atRegister)));
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 }

@@ -316,6 +316,140 @@
         "torch": "Flashlight",
         "hint": "Hold the barcode flat inside the box. Code 39 (\"3 of 9\" font) barcodes must start and end with an asterisk (*1Z999...*), or no scanner can read them."
       }
+    },
+    "pricing": {
+      "locked": "Price set by hand: reprices leave it alone",
+      "lockPrice": "Keep this price when repricing",
+      "lockShelfPrice": "Keep this shelf price when repricing",
+      "lockHint": "A price you type in is kept: Reprice and the automatic reprice skip it unless you include locked prices.",
+      "targets": {
+        "Singles": "Single cards",
+        "Sealed": "Sealed product"
+      },
+      "bases": {
+        "Market": "Market price",
+        "Low": "Low price",
+        "HigherOfMarketAndLow": "Higher of market and low",
+        "LowerOfMarketAndLow": "Lower of market and low"
+      },
+      "roundings": {
+        "None": "To the cent",
+        "Cents99": "Up to .99",
+        "Cents49And99": "Up to .49 or .99",
+        "Quarter": "Up to the quarter",
+        "WholeDollar": "Up to the whole dollar"
+      },
+      "summary": {
+        "base": "{{base}} × {{percent}}",
+        "foil": "foil × {{percent}}",
+        "ownConditions": "own condition table",
+        "floor": "at least {{price}}",
+        "ceiling": "at most {{price}}"
+      },
+      "rules": {
+        "title": "Pricing rules",
+        "description": "Rules set listing prices and sealed shelf prices when you reprice, and the counter's price for unlisted singles. For each copy the first matching rule wins: rules for the copy's site first, then rules for every site, each in the order below. They never change catalog prices.",
+        "add": "Add rule",
+        "newTitle": "New pricing rule",
+        "editTitle": "Edit pricing rule",
+        "applies": "Prices",
+        "site": "Site",
+        "everySite": "Every site",
+        "queryLabel": "Cards it prices (search)",
+        "queryHelp": "Leave empty to price every card of the game. Tags, locations, sites, prices and dates are allowed here, e.g. tag:premium or price>20.",
+        "base": "Start from",
+        "percent": "Percentage",
+        "rounding": "Rounding",
+        "floor": "Lowest price",
+        "ceiling": "Highest price",
+        "foilPercent": "Foil percentage",
+        "foilHelp": "Extra for foil copies (empty = none)",
+        "ownConditions": "Own condition percentages",
+        "counterConditions": "Uses the counter's condition percentages: {{table}}",
+        "enabled": "Enabled",
+        "previewTitle": "What it would price",
+        "previewCopies_one": "Matches {{formatted}} copy in stock.",
+        "previewCopies_other": "Matches {{formatted}} copies in stock.",
+        "previewProducts_one": "Matches {{formatted}} sealed product in stock.",
+        "previewProducts_other": "Matches {{formatted}} sealed products in stock.",
+        "sampleLine": "Market {{market}} · low {{low}} → {{price}}",
+        "sampleLineNoLow": "Market {{market}} → {{price}}",
+        "noPrice": "no price",
+        "colOrder": "Order",
+        "colQuery": "Search",
+        "colPrice": "Price",
+        "everything": "Every card",
+        "everythingSealed": "Every product",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "orderHint": "The first rule that matches a copy prices it, even when it has no market price for it.",
+        "empty": "No pricing rules for this game yet.",
+        "confirmDelete": "Delete the pricing rule \"{{name}}\"?"
+      },
+      "auto": {
+        "title": "Automatic reprice",
+        "description": "After each scheduled price update, reprice Manual and eBay listings (and sealed shelf prices, if ticked). Prices set by hand are left alone; TCGplayer listings wait for a reprice you run, because their new prices have to be typed in on TCGplayer.",
+        "listings": "Reprice listings",
+        "siteListings": "Reprice listings at {{site}}",
+        "sealed": "Reprice sealed shelf prices",
+        "maxChange": "Largest change per update",
+        "hint": "A bigger move goes this far, and the rest follows at the next update."
+      },
+      "runs": {
+        "title": "Recent reprices",
+        "empty": "No reprices yet.",
+        "when": "When",
+        "by": "By",
+        "changed": "Changed",
+        "byHand": "On TCGplayer",
+        "failed": "Failed",
+        "automatic": "Automatic",
+        "open": "View",
+        "runTitle": "Reprice of {{when}}"
+      },
+      "reprice": {
+        "button": "Reprice",
+        "titleListings": "Reprice listings",
+        "titleProducts": "Reprice sealed shelf prices",
+        "introListings": "What the pricing rules say each active listing should cost (the game and site picked in the top bar). Choose the changes to apply. eBay prices change on eBay; TCGplayer prices change here and you type them in on TCGplayer.",
+        "introProducts": "What the pricing rules for every site say each sealed product in stock should cost on the shelf (the game picked in the top bar). Choose the changes to apply.",
+        "direction": "Show",
+        "directions": {
+          "both": "Up and down",
+          "up": "Only price rises",
+          "down": "Only price drops"
+        },
+        "minChange": "Smallest change",
+        "includeLocked": "Include prices set by hand",
+        "counts": "{{changes}} to change · {{unchanged}} already right · {{noRule}} no rule · {{noPrice}} no market price · {{locked}} set by hand",
+        "auctions_one": "· {{formatted}} eBay auction left out.",
+        "auctions_other": "· {{formatted}} eBay auctions left out.",
+        "nothing": "Nothing to change.",
+        "selectAll": "Select all",
+        "market": "Market",
+        "now": "Now",
+        "new": "New",
+        "was": "Was",
+        "change": "Change",
+        "rule": "Rule",
+        "typeIn": "Type in",
+        "manualHint": "OmniCard can't reach TCGplayer: type the new price in on TCGplayer after applying.",
+        "shelfPrice": "Shelf price",
+        "apply_one": "Apply {{formatted}} change",
+        "apply_other": "Apply {{formatted}} changes",
+        "done_one": "{{formatted}} price changed.",
+        "done_other": "{{formatted}} prices changed.",
+        "failed_one": "{{formatted}} couldn't be changed (see below).",
+        "failed_other": "{{formatted}} couldn't be changed (see below).",
+        "typeIn_one": "Type {{formatted}} new price in on TCGplayer (listed below).",
+        "typeIn_other": "Type these {{formatted}} new prices in on TCGplayer (listed below).",
+        "outcome": "Result",
+        "outcomes": {
+          "changed": "Changed",
+          "manual": "Type in on TCGplayer",
+          "failed": "Failed"
+        }
+      }
     }
   }
 }

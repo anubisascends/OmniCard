@@ -14,6 +14,7 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Receipts** | Store details and layout for printed receipts | People with the Settings view permission (only administrators can change it) |
 | **Scan Badges** | Value badges on the Scan page, plus watched scan folders | People with the Settings view permission (badges and folders can only be changed by administrators) |
 | **Tag Rules** | Searches that tag matching cards when they're scanned or imported | Administrators only |
+| **Pricing Rules** | Rules that price listings, sealed shelf prices and the counter's unlisted singles; the automatic reprice ([Pricing rules](help:pricing-rules)) | Pricing rules and reprice |
 | **Labels** | Label templates for printing card-holder labels | People with the Print labels or Manage label templates permission (only Manage label templates can change them) |
 | **Deck Types** | Deck formats and their rules | People with the Deck Types view permission |
 | **Appearance** | Card preview size | Everyone |
@@ -23,8 +24,9 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Sites** | Major physical places and who can see them | Administrators only |
 | **Kiosk** | The customer kiosk: what customers can browse, and the kiosk devices | Administrators only |
 | **Intake** | Buying singles: cash and trade percentages, condition, bulk, rounding, intake location, customer view | Administrators only |
-| **Counter** | Selling at the till: each site's sales tax, and unlisted singles' price by condition | Administrators only |
-| **Users** | Every account: add, edit, require password resets, delete | Administrators only |
+| **Counter** | Selling at the till: each site's sales tax, unlisted singles' price by condition, register locking, the discount limit and the registers | Administrators only |
+| **Users** | Every account: add, edit, require password resets, clear PINs, delete | Administrators only |
+| **Audit log** | Price changes, discounts, voids, refunds, balance changes, register counts and reprices | **Read the audit log** permission |
 | **Backup** | Back up and restore your collection | OmniCard Personal only |
 | **Move to OmniCard Server** | Make a transfer file to [move to OmniCard Server](help:move-to-server) | OmniCard Personal only |
 | **Import from OmniCard Personal** | Import a transfer file into a new, empty server ([Move to OmniCard Server](help:move-to-server)) | Administrators only (OmniCard Server) |
@@ -40,6 +42,7 @@ Only administrators see this tab. It lists every account, with each person's **U
 - **system** marks the built-in Admin account. It can't be deleted and always has full access, but you can require a password reset for it.
 - **awaiting password** means the person hasn't used their setup key yet, so they can't sign in until they do.
 - **custom** means the person has extra permissions given or taken away on top of their role.
+- **PIN** means the person can sign in at a [register](help:counter#registers-and-pins) with a PIN. Click the clear-PIN button to remove a forgotten PIN; the person sets a new one on their Account page.
 
 ![The Users tab with the list of accounts](administration-users.png)
 
@@ -123,6 +126,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Binder | View, Edit |
 | Sets | View, Export want list |
 | Inventory | View, Create, Edit, Delete |
+| Purchasing | View purchase orders and low stock, Manage suppliers, purchase orders and reorder points, Receive deliveries ([Purchasing](help:purchasing)) |
 | Lists | View, Create, Edit, Delete, Commit to collection |
 | Trades | View, Create, Finalize, Cancel |
 | Labels | Print labels, Manage label templates |
@@ -131,9 +135,13 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Orders | View, Create, Edit, Delete, Import orders, Ship (scan labels) |
 | Sales · Customers | View, Create, Edit, Delete, Adjust store credit |
 | Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
+| Sales · Pricing | Pricing rules and reprice ([Pricing rules](help:pricing-rules)) |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
-| Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns ([Counter](help:counter)) |
+| Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns, Open and close the register, Give discounts over the limit ([Counter](help:counter)) |
+| Sales · Pre-orders | View pre-orders, Book and manage pre-orders ([Pre-orders](help:preorders)) |
 | Intake | Scan and quote, Buy cards, View history |
+| Reports | Sales and stock reports ([Reports](help:reports)) |
+| Audit log | Read the audit log ([Audit Log](#audit-log)) |
 | Settings | View, Edit |
 | Deck Types | View, Edit |
 | Catalog Data | View, Refresh |
@@ -185,7 +193,22 @@ Only administrators see this tab. It sets how [intake](help:intake) prices the c
 
 ## Counter
 
-Only administrators see this tab. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, and whether singles and sealed products are taxed. It also sets the percentage of the market price an unlisted single sells for at the counter, per condition.
+Only administrators see this tab. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, whether singles and sealed products are taxed, and whether the site's counter sells only while its register is open (**Open register to sell**). It also sets the percentage of the market price an unlisted single sells for at the counter, per condition, how soon an idle register locks, the **Discount limit**, and lists the browsers set up as registers. See [Set up the counter](help:counter#set-up-the-counter).
+
+## Audit Log
+
+People with the **Read the audit log** permission see this tab. It records what staff did that you may want to check later:
+
+- **Price changed** and **Discount**: a price changed at the counter, and discounts given with a manager's approval or over the **Discount limit**.
+- **Void** and **Refund**: voided sales, returns that gave money back and refunds on cancelled pre-orders.
+- **Store credit adjusted** and **Gift card adjusted**: balances changed by hand.
+- **Register closed** (with what the drawer was over or short) and **Cash in/out**.
+- **Reprice**: each applied [reprice](help:pricing-rules), by hand or automatic.
+- **PIN locked out**, **PIN cleared**, **Register set up** and **Register removed**.
+
+Each entry shows when it happened, who did it and who approved it, the site, the order and customer, the amount and the reason. Click the arrow at the end of a row for the details.
+
+Pick **From** and **To** days, **What**, **Who** (the person who did it or approved it), an **Order #**, or type in **Search** to narrow the list. It follows the site picked in the top bar. Click **Download CSV** for the same entries as a spreadsheet.
 
 ## Catalog Data
 

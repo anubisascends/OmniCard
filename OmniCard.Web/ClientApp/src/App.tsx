@@ -32,6 +32,11 @@ import { PlaceholderPage } from './pages/PlaceholderPage';
 const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 // Ship carries the barcode decoder, so it's split out too.
 const ShipPage = lazy(() => import('./pages/ShipPage').then((m) => ({ default: m.ShipPage })));
+const PURCHASING_PERMS = ['purchasing.view', 'purchasing.manage', 'purchasing.receive'];
+const PurchasingPage = lazy(() => import('./pages/PurchasingPage').then((m) => ({ default: m.PurchasingPage })));
+const PurchaseOrderPage = lazy(() => import('./pages/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })));
+const PreOrdersPage = lazy(() => import('./pages/PreOrdersPage').then((m) => ({ default: m.PreOrdersPage })));
+const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 
 export function App() {
   const { t } = useTranslation();
@@ -52,6 +57,8 @@ export function App() {
         <Route path="/binder/:id" element={<RequirePermission anyOf={['binder.view', 'binder.edit']}><BinderPage /></RequirePermission>} />
         <Route path="/sets" element={<RequirePermission anyOf={['sets.view']}><SetsPage /></RequirePermission>} />
         <Route path="/inventory" element={<RequirePermission anyOf={['inventory.view']}><InventoryPage /></RequirePermission>} />
+        <Route path="/purchasing" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
+        <Route path="/purchasing/orders/:id" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchaseOrderPage /></Suspense></RequirePermission>} />
         <Route path="/import" element={<RequirePermission anyOf={['import.run']}><ImportPage /></RequirePermission>} />
         <Route path="/lists" element={<RequirePermission anyOf={['lists.view']}><ListsPage /></RequirePermission>} />
         <Route path="/buy-list" element={<BuyListPage />} />
@@ -59,7 +66,9 @@ export function App() {
         <Route path="/intake/history" element={<RequirePermission anyOf={['intake.history']}><IntakeHistoryPage /></RequirePermission>} />
         <Route path="/trades" element={<RequirePermission anyOf={['trades.view']}><TradesPage /></RequirePermission>} />
         <Route path="/ship" element={<RequirePermission anyOf={['sales.orders.ship', 'sales.orders.edit']}><Suspense fallback={<LinearProgress />}><ShipPage /></Suspense></RequirePermission>} />
+        <Route path="/reports" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
         <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']}><CounterPage /></RequirePermission>} />
+        <Route path="/preorders" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']}><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
         <Route path="/sales" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
         {/* Administration is always reachable: it hosts self-service password change + the
             always-viewable Components tab. Individual tabs gate themselves. */}

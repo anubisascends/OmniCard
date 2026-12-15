@@ -1,4 +1,5 @@
 using OmniCard.Collection.Inventory;
+using OmniCard.Collection.Pricing;
 using OmniCard.Collection.Sets;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
@@ -29,6 +30,7 @@ public sealed class CatalogRefreshService
     private readonly SetCodeChangeService? _setCodeChanges;
     private readonly ISealedCatalogService? _sealed;
     private readonly SealedCatalogLinkService? _sealedLinks;
+    private readonly PriceHistoryService? _priceHistory;
     private readonly ILogger<CatalogRefreshService> _logger;
     private readonly object _lock = new();
     // Held by the running job (released when it completes).
@@ -44,7 +46,8 @@ public sealed class CatalogRefreshService
         ISetCodeOverrideService? setCodeOverrides = null,
         SetCodeChangeService? setCodeChanges = null,
         ISealedCatalogService? sealedCatalog = null,
-        SealedCatalogLinkService? sealedLinks = null)
+        SealedCatalogLinkService? sealedLinks = null,
+        PriceHistoryService? priceHistory = null)
     {
         _games = games.ToDictionary(g => g.Game);
         _imageCache = imageCache;
@@ -54,6 +57,7 @@ public sealed class CatalogRefreshService
         _setCodeChanges = setCodeChanges;
         _sealed = sealedCatalog;
         _sealedLinks = sealedLinks;
+        _priceHistory = priceHistory;
     }
 
     /// <summary>Immutable snapshot of a refresh job for the API.</summary>
@@ -238,10 +242,12 @@ public sealed class CatalogRefreshService
             {
                 case "prices":
                     await service.UpdatePricesAsync(new Progress<PriceUpdateProgress>(p => SetMessage(p.Message)), ct);
+                    RecordPriceHistory(() => _priceHistory?.Record(job.Game), job.Game);
                     break;
                 case "bulk":
                     await service.DownloadBulkDataAsync(new Progress<string>(SetMessage), ct);
                     setCodeSummary = await ApplySetCodesAsync(service, job.Game, isBulk: true, ct);
+                    RecordPriceHistory(() => _priceHistory?.Record(job.Game), job.Game); // a download brings prices too
                     break;
                 case "setcodes":
                     setCodeSummary = await ApplySetCodesAsync(service, job.Game, isBulk: false, ct)
@@ -256,6 +262,7 @@ public sealed class CatalogRefreshService
                 case "sealed":
                     var count = await _sealed!.RefreshAsync(job.Game, new Progress<string>(SetMessage), ct);
                     var repriced = _sealedLinks?.ApplyCatalogPrices(job.Game) ?? 0;
+                    RecordPriceHistory(() => _priceHistory?.RecordSealed(job.Game), job.Game);
                     resultMessage = $"Sealed products updated ({count} products, {repriced} of yours repriced)";
                     break;
             }
@@ -323,6 +330,22 @@ public sealed class CatalogRefreshService
                 _running = null;
         }
         _gate.Release();
+    }
+
+    /// <summary>Writes the price history of what the store holds after a job brought new prices. A failure is
+    /// logged, never fails the job (the catalog itself is already updated).</summary>
+    private void RecordPriceHistory(Func<int?> record, CardGame game)
+    {
+        try
+        {
+            var written = record();
+            if (written > 0)
+                _logger.LogInformation("Price history: {Count} {Game} prices recorded", written, game);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Couldn't record {Game} price history", game);
+        }
     }
 
     private sealed class JobState

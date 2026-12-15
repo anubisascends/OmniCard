@@ -783,7 +783,7 @@ public class RecordingListingService : IListingService
     public List<ActiveListing> GetActiveListings(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null) => [];
     public void MarkSold(int lotId, int orderLineId) { }
     public List<ListingDetail> GetListingDetails(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null) => [];
-    public void UpdateListing(int listingId, decimal price, SalesChannel channel, int quantity, string? note) { }
+    public void UpdateListing(int listingId, decimal price, SalesChannel channel, int quantity, string? note, bool? priceLocked = null) { }
 }
 
 public class TestDbContextFactory : IDbContextFactory<OmniCardDbContext>

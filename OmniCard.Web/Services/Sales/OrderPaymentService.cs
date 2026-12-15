@@ -20,8 +20,9 @@ public sealed class OrderPaymentService(
 {
     public const int MaxReferenceLength = 100;
 
-    /// <summary>Whether <paramref name="order"/> takes payments on its panel.</summary>
-    public static bool TakesPayments(Order order) => order.Channel == SalesChannel.Manual && order.Status != OrderStatus.Cancelled;
+    /// <summary>Whether <paramref name="order"/> takes payments on its panel: a manual order, or a pre-order's deposit.</summary>
+    public static bool TakesPayments(Order order) =>
+        (order.Channel == SalesChannel.Manual && order.Status != OrderStatus.Cancelled) || order.IsOpenPreOrder;
 
     /// <summary>What the order comes to and what's been paid so far, both net of returns: a refund takes its amount
     /// off the total and (as a negative payment) off what was paid, so what's due doesn't move.</summary>
@@ -47,22 +48,24 @@ public sealed class OrderPaymentService(
         if (reference is { Length: > MaxReferenceLength })
             reference = reference[..MaxReferenceLength];
 
-        return storeCredit.Locked(() => giftCards.Locked(() =>
+        return storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
         {
             using var ctx = dbFactory.CreateDbContext();
             using var tx = ctx.Database.BeginTransaction();
             var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId)
                         ?? throw new CheckoutException(404, "Order not found.");
             if (!TakesPayments(order))
-                throw new CheckoutException(409, order.Channel == SalesChannel.Manual
-                    ? "A cancelled order takes no payments."
+                throw new CheckoutException(409, order.Channel == SalesChannel.Manual || order.IsPreOrder
+                    ? "A cancelled or finished order takes no payments."
                     : "Only manual orders take payments here.");
             var (total, paid) = Totals(ctx, order);
             var due = total - paid;
             if (amount > due)
                 throw new CheckoutException(409, due <= 0
                     ? "This order is paid in full."
-                    : $"Only {due:0.00} is still due on this order.");
+                    : order.IsPreOrder
+                        ? $"A deposit can be at most {due:0.00} (the pre-order's price before tax, less what's paid)."
+                        : $"Only {due:0.00} is still due on this order.");
 
             var payment = new OrderPayment
             {
@@ -107,11 +110,13 @@ public sealed class OrderPaymentService(
                 }
             }
 
+            // Taken while the site's register is open: it's in that shift's drawer (cash) and on its report.
+            payment.ShiftId = RegisterShiftService.Stamp(ctx, order.SiteId);
             ctx.OrderPayments.Add(payment);
             ctx.SaveChanges();
             tx.Commit();
             return payment;
-        }));
+        })));
     }
 
     /// <summary>Takes a payment off an order that hasn't shipped, giving back store credit or gift card money.
@@ -128,7 +133,7 @@ public sealed class OrderPaymentService(
                           ?? throw new CheckoutException(404, "Payment not found.");
             if (payment.ReturnId is not null)
                 throw new CheckoutException(409, "A refund can't be taken off.");
-            if (order.Channel != SalesChannel.Manual || order.Status is not (OrderStatus.Created or OrderStatus.Packed))
+            if (!order.IsOpenPreOrder && (order.Channel != SalesChannel.Manual || order.Status is not (OrderStatus.Created or OrderStatus.Packed)))
                 throw new CheckoutException(409, "Only a manual order that hasn't shipped can have a payment taken off.");
 
             switch (payment.Tender)

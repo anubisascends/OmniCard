@@ -541,6 +541,72 @@ public class CheckoutServiceTests : IDisposable
 
     // ── Seeding ──────────────────────────────────────────────────────────────────────────────────────
 
+    [Fact]
+    public void PriceOverrides_AreAudited_WithTheApprovingManager()
+    {
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, box, 1, Clerk);
+        var line = cart.Lines[0].Id;
+
+        var refused = Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { UnitPrice = 90m }, Clerk));
+        Assert.Equal(OmniCard.Shared.Security.Permissions.SalesCounterPrice, refused.Approval);
+
+        var approved = Clerk with
+        {
+            CanOverridePrice = true,
+            Approval = new OmniCard.Web.Services.Staff.StaffApproval(9, "Morgan", OmniCard.Shared.Security.Permissions.SalesCounterPrice),
+        };
+        _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { UnitPrice = 90m }, approved);
+        // A price change by someone who may make it is written down too, without an approver.
+        _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { UnitPrice = 85m }, Manager);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        var entries = ctx.AuditEvents.OrderBy(a => a.Id).ToList();
+        Assert.Equal(2, entries.Count);
+        Assert.All(entries, e => Assert.Equal(OmniCard.Shared.Security.AuditKinds.PriceOverride, e.Kind));
+        Assert.Equal(("clerk", "Morgan", 90m), (entries[0].UserName, entries[0].ApprovedByName, entries[0].Amount!.Value));
+        Assert.Equal(("manager", (string?)null, 85m), (entries[1].UserName, entries[1].ApprovedByName, entries[1].Amount!.Value));
+        Assert.Contains("90.00 → 85.00", entries[1].Summary);
+    }
+
+    [Fact]
+    public async Task DiscountsOverTheLimit_NeedTheRight_AndAreAudited()
+    {
+        _settings.Update(s => s.DiscountLimitPercent = 15m);
+        var box = SeedSealed("Play Booster Box", quantity: 2, shelfPrice: 100m);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Manager).Id, box, 2, Manager);
+        // 10 % off the cart is within the limit: no event.
+        cart = _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { DiscountPercent = 10m }, Manager);
+        var cashier = Manager with { CanGiveLargeDiscount = false };
+        // A line discount on top takes the sale to 20 %: over the limit, so paying is refused for a cashier without the right.
+        cart = _checkout.UpdateLine(cart.Id, cart.Lines[0].Id, new CounterLineUpdateRequest { Discount = 22.22m }, Manager);
+        var pay = new CounterCompleteRequest { ExpectedTotal = cart.Total, Payments = [new CounterPaymentRequest { Tender = "Cash", Amount = cart.Total }] };
+        var refused = await Assert.ThrowsAsync<CheckoutException>(() => _checkout.Complete(cart.Id, pay, cashier));
+        Assert.Equal((403, OmniCard.Shared.Security.Permissions.SalesCounterLargeDiscount), (refused.StatusCode, refused.Approval));
+
+        var approved = cashier with
+        {
+            CanGiveLargeDiscount = true,
+            Approval = new OmniCard.Web.Services.Staff.StaffApproval(9, "Morgan", OmniCard.Shared.Security.Permissions.SalesCounterLargeDiscount),
+        };
+        await _checkout.Complete(cart.Id, pay, approved);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        var entry = Assert.Single(ctx.AuditEvents);
+        Assert.Equal((OmniCard.Shared.Security.AuditKinds.Discount, "Morgan", cart.Id), (entry.Kind, entry.ApprovedByName, entry.OrderId!.Value));
+        Assert.Equal(cart.LineDiscounts + cart.CartDiscount, entry.Amount);
+    }
+
+    [Theory]
+    [InlineData(10.0, 100.0, 15.0, null)]
+    [InlineData(20.0, 100.0, 15.0, 20.0)]
+    [InlineData(20.0, 100.0, null, null)]
+    [InlineData(0.0, 100.0, 0.0, null)]
+    public void OverLimit_ComparesAllDiscountsWithWhatCouldBeDiscounted(double discounts, double discountable, double? limit, double? expected) =>
+        Assert.Equal(expected is null ? null : (decimal)expected.Value,
+            CheckoutService.OverLimit((decimal)discounts, (decimal)discountable, limit is null ? null : (decimal)limit.Value));
+
     private int SeedSealed(string name, int quantity, decimal? shelfPrice, decimal? market = null, int? siteId = null)
     {
         using var ctx = new OmniCardDbContext(_opts);

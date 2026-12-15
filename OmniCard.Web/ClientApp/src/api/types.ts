@@ -57,7 +57,14 @@ export type SearchValueKind =
   | 'site';
 
 /** Which search bar a query is for — each understands a different set of fields. */
-export type SearchContext = 'collection' | 'listings' | 'tagRule' | 'laneRule' | 'scanValidation' | 'catalog';
+export type SearchContext =
+  | 'collection'
+  | 'listings'
+  | 'tagRule'
+  | 'laneRule'
+  | 'scanValidation'
+  | 'catalog'
+  | 'pricingRule';
 
 export interface SearchSchemaDto {
   game: string; // enum name, or "all" for the core schema
@@ -618,7 +625,7 @@ export interface DashboardDto {
 
 // --- Dashboard widgets (mirror OmniCard.Api.Contracts DashboardLayoutDto & co.) ---
 
-export type DashboardWidgetType = 'metric' | 'breakdown' | 'search' | 'sql' | 'note';
+export type DashboardWidgetType = 'metric' | 'breakdown' | 'search' | 'sql' | 'note' | 'movers' | 'lowStock';
 export type DashboardDisplay = 'stat' | 'table' | 'chart';
 export type DashboardChart = 'bar' | 'horizontalBar' | 'line' | 'area' | 'pie';
 export type DashboardFormat = 'number' | 'money' | 'percent' | 'text' | 'date';
@@ -645,6 +652,10 @@ export interface DashboardWidgetDto {
   sql?: string | null;
   database?: string | null;
   text?: string | null;
+  /** Price movers: window in days, smallest move in percent, direction. */
+  days?: number | null;
+  minPercent?: number | null;
+  direction?: 'both' | 'up' | 'down' | null;
   display?: DashboardDisplay | null;
   chart?: DashboardChart | null;
   labelColumn?: string | null;
@@ -683,6 +694,7 @@ export interface DashboardStateDto {
   canEditDefault: boolean;
   canWriteSql: boolean;
   canSearchCollection: boolean;
+  canSeeLowStock: boolean;
   sqlDatabases: DashboardSqlDatabaseDto[];
 }
 
@@ -700,6 +712,90 @@ export interface AuthStatusDto {
   permissions?: string[] | null;
   /** `Server` (SQL Server, many users) or `Personal` (one user on one PC, no sign-in). */
   edition?: 'Server' | 'Personal';
+  /** Signed in with a PIN at a register: only the counter is reachable. */
+  pinSession?: boolean;
+  /** This browser's register, when it is one (it shows the PIN pad and locks when idle). */
+  register?: RegisterInfoDto | null;
+}
+
+// --- Staff controls: registers, PINs, manager approval, audit log ---
+
+export interface RegisterInfoDto {
+  id: number;
+  name: string;
+  siteId: number;
+  /** Minutes without input before the register locks (0 = never). */
+  idleLockMinutes: number;
+}
+
+export interface PinPersonDto {
+  id: number;
+  name: string;
+}
+
+export interface RegisterLockDto {
+  register: RegisterInfoDto;
+  cashiers: PinPersonDto[];
+}
+
+export interface RegisterDeviceDto {
+  id: number;
+  name: string;
+  siteId: number;
+  siteName?: string | null;
+  createdAt: string;
+  createdBy?: string | null;
+  lastSeenAt?: string | null;
+  revokedAt?: string | null;
+  thisBrowser: boolean;
+}
+
+export interface ApprovalDto {
+  token: string;
+  approvedBy: string;
+}
+
+export interface AuditEventDto {
+  id: number;
+  at: string;
+  kind: string;
+  userId?: number | null;
+  userName: string;
+  approvedByUserId?: number | null;
+  approvedByName?: string | null;
+  siteId?: number | null;
+  siteName?: string | null;
+  orderId?: number | null;
+  customerId?: number | null;
+  customerName?: string | null;
+  amount?: number | null;
+  summary: string;
+  reason?: string | null;
+  details?: string | null;
+}
+
+export interface AuditPageDto {
+  items: AuditEventDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface AuditFiltersDto {
+  kinds: string[];
+  people: PinPersonDto[];
+}
+
+export interface AuditQuery {
+  from?: string;
+  to?: string;
+  kind?: string;
+  userId?: number;
+  orderId?: number;
+  siteId?: number;
+  q?: string;
+  page?: number;
+  pageSize?: number;
 }
 
 export interface UserDto {
@@ -714,6 +810,8 @@ export interface UserDto {
   email?: string | null;
   /** True while the user still has to sign in with an admin-issued setup key and choose a password. */
   setupPending?: boolean;
+  /** The user has a counter PIN. */
+  hasPin?: boolean;
 }
 
 /** The signed-in user's own account details (Account page). */
@@ -723,6 +821,8 @@ export interface AccountDto {
   email?: string | null;
   isAdmin: boolean;
   createdAt: string;
+  /** The user has a counter PIN (Server only). */
+  hasPin?: boolean;
 }
 
 /** What the sign-in screen asks for after the username/email step. */
@@ -917,6 +1017,8 @@ export interface ListingRowDto {
   channel: string;
   status: string;
   listedPrice: number;
+  /** The price was set by hand: a reprice leaves it alone. */
+  priceLocked?: boolean;
   quantity: number;
   marketPrice: number;
   note?: string | null;
@@ -1041,6 +1143,8 @@ export interface ProductDto {
   tcgplayerProductId?: number | null;
   /** The store's shelf price for one unit; null = the market price. */
   sellPrice?: number | null;
+  /** The shelf price was set by hand: a reprice leaves it alone. */
+  sellPriceLocked?: boolean;
   imageUri?: string | null;
   /** ISO-8601 UTC. */
   priceUpdatedAt?: string | null;
@@ -2149,6 +2253,8 @@ export interface ReturnPreviewDto {
   maxRefund?: number | null;
   canVoid: boolean;
   canRefund: boolean;
+  /** Money back (or a void) on this counter sale needs a manager's approval at this register. */
+  refundNeedsApproval?: boolean;
   /** The customer's store credit; null for the walk-in customer (no credit refunds). */
   customerCredit?: number | null;
   payments: OrderPaymentDto[];
@@ -2346,11 +2452,17 @@ export interface CounterSiteTaxDto {
   pricesIncludeTax: boolean;
   taxSingles: boolean;
   taxSealed: boolean;
+  /** The site's counter sells only while the register is open. */
+  requireShift: boolean;
 }
 
 export interface CounterSettingsDto {
   sites: CounterSiteTaxDto[];
   conditionPricePercents: Record<string, number>;
+  /** Minutes without input before a register locks back to the PIN pad (0 = never). */
+  idleLockMinutes?: number | null;
+  /** Discounts over this percentage of a sale need the right or a manager (null = no limit). */
+  discountLimitPercent?: number | null;
 }
 
 // --- Saved views (Collection / Location pages) ---
@@ -3067,4 +3179,687 @@ export interface TransferImportStatusDto {
   maxBytes: number;
   chunkSize: number;
   latest?: TransferImportDto | null;
+}
+
+// ── Price history (Phase 2c) ──
+
+/** One step of a price series: a price holds until the next point. */
+export interface PricePointDto {
+  date: string; // yyyy-MM-dd
+  market: number | null;
+  low: number | null;
+}
+
+export interface PriceHistoryDto {
+  kind: 'Single' | 'Sealed';
+  game: string;
+  itemId: string;
+  foil: boolean;
+  points: PricePointDto[];
+  current: PricePointDto | null;
+}
+
+/** A held item whose market price moved over the window. */
+export interface PriceMoverDto {
+  kind: 'Single' | 'Sealed';
+  game: string;
+  itemId: string;
+  foil: boolean;
+  productId: number;
+  name: string;
+  setCode: string | null;
+  setName: string | null;
+  collectorNumber: string | null;
+  imageUri: string | null;
+  oldPrice: number;
+  oldDate: string;
+  newPrice: number;
+  newDate: string;
+  changePercent: number;
+  copies: number;
+  listedCopies: number;
+  listedPrice: number | null;
+}
+
+export interface PriceMoversParams {
+  game?: string | null;
+  days?: number;
+  minPercent?: number;
+  minPrice?: number;
+  direction?: 'Both' | 'Up' | 'Down';
+  limit?: number;
+  siteId?: number | null;
+}
+
+// ---- Pricing rules + reprice (Phase 2b) ----
+
+export type PricingTarget = 'Singles' | 'Sealed';
+export type PriceBase = 'Market' | 'Low' | 'HigherOfMarketAndLow' | 'LowerOfMarketAndLow';
+export type PriceRounding = 'None' | 'Cents99' | 'Cents49And99' | 'Quarter' | 'WholeDollar';
+
+/** A pricing rule. `conditionPercents` null = the counter's table. */
+export interface PricingRuleDto {
+  id: number;
+  game: string;
+  siteId?: number | null;
+  siteName?: string | null;
+  position: number;
+  name: string;
+  query: string;
+  applies: PricingTarget;
+  base: PriceBase;
+  percent: number;
+  floor?: number | null;
+  ceiling?: number | null;
+  rounding: PriceRounding;
+  conditionPercents?: Record<string, number> | null;
+  foilPercent?: number | null;
+  enabled: boolean;
+  updatedAt: string;
+}
+
+export interface PricingRuleInput {
+  game: string;
+  siteId?: number | null;
+  name: string;
+  query: string;
+  applies: PricingTarget;
+  base: PriceBase;
+  percent: number;
+  floor?: number | null;
+  ceiling?: number | null;
+  rounding: PriceRounding;
+  conditionPercents?: Record<string, number> | null;
+  foilPercent?: number | null;
+  enabled: boolean;
+}
+
+export interface PricingRuleSampleDto {
+  name: string;
+  setCode?: string | null;
+  number?: string | null;
+  condition?: string | null;
+  foil: boolean;
+  market?: number | null;
+  low?: number | null;
+  price?: number | null;
+}
+
+export interface PricingRulePreviewDto {
+  errors: string[];
+  matchCount: number;
+  sample: PricingRuleSampleDto[];
+}
+
+export interface PricingSettingsDto {
+  autoRepriceSiteIds: number[];
+  autoRepriceSealed: boolean;
+  maxChangePercent: number;
+}
+
+export interface RepriceRequest {
+  game?: string | null;
+  siteId?: number | null;
+  listings: boolean;
+  products: boolean;
+  channels?: string[] | null;
+  includeLocked: boolean;
+}
+
+/** One price a reprice would change. `kind` 'listing' (id = listing id) or 'product' (id = product id, its shelf
+ * price). `changePercent` is a fraction. `manual`: a TCGplayer listing, typed in on TCGplayer by hand. */
+export interface RepriceCandidateDto {
+  kind: 'listing' | 'product';
+  id: number;
+  lotId?: number | null;
+  productId: number;
+  game: string;
+  name: string;
+  setCode?: string | null;
+  number?: string | null;
+  condition?: string | null;
+  language?: string | null;
+  foil: boolean;
+  channel?: string | null;
+  siteName?: string | null;
+  quantity: number;
+  oldPrice: number;
+  newPrice: number;
+  changePercent: number;
+  market?: number | null;
+  low?: number | null;
+  ruleId: number;
+  ruleName: string;
+  baseUsed: PriceBase;
+  locked: boolean;
+  manual: boolean;
+  imageUri?: string | null;
+}
+
+export interface RepricePreviewDto {
+  changes: RepriceCandidateDto[];
+  unchanged: number;
+  noRule: number;
+  noPrice: number;
+  locked: number;
+  auctions: number;
+}
+
+export interface RepriceApplyItem {
+  kind: 'listing' | 'product';
+  id: number;
+  oldPrice: number;
+  newPrice: number;
+}
+
+/** One line of an applied reprice; `outcome` 'changed', 'manual' (type it in on TCGplayer) or 'failed'. */
+export interface RepriceRunLineDto {
+  kind: 'listing' | 'product';
+  id: number;
+  name: string;
+  setCode?: string | null;
+  number?: string | null;
+  condition?: string | null;
+  foil: boolean;
+  channel?: string | null;
+  quantity: number;
+  oldPrice: number;
+  newPrice: number;
+  outcome: 'changed' | 'manual' | 'failed';
+  error?: string | null;
+  ruleName?: string | null;
+}
+
+export interface RepriceRunDto {
+  id: number;
+  at: string;
+  userName?: string | null;
+  automatic: boolean;
+  changed: number;
+  failed: number;
+  manualUpdates: number;
+  lines: RepriceRunLineDto[];
+}
+
+// ── Reports ──────────────────────────────────────────────────────────────────────────────────────────
+
+export type ReportPeriod = 'day' | 'week' | 'month' | 'total';
+export type ReportBreakdown = 'channel' | 'site' | 'game' | 'category' | 'cashier';
+
+export interface SalesReportRequest {
+  from: string;
+  to: string;
+  period: ReportPeriod;
+  breakdown: ReportBreakdown | null;
+  siteId: number | null;
+}
+
+/** Money before tax: netSales = gross − discounts − returns; marginPercent is a fraction. */
+export interface SalesReportRowDto {
+  period: string | null;
+  key: string | null;
+  orders: number;
+  items: number;
+  gross: number;
+  discounts: number;
+  returns: number;
+  netSales: number;
+  tax: number;
+  shipping: number;
+  fees: number;
+  shippingCost: number;
+  cost: number;
+  margin: number;
+  marginPercent: number | null;
+  profit: number;
+  giftCardsSold: number;
+}
+
+export interface TenderReportRowDto {
+  tender: string;
+  payments: number;
+  taken: number;
+  refunded: number;
+  net: number;
+}
+
+export interface SalesReportDto {
+  rows: SalesReportRowDto[];
+  totals: SalesReportRowDto;
+  tenders: TenderReportRowDto[];
+}
+
+export interface AgingRowDto {
+  game: string;
+  bucket: number;
+  copies: number;
+  cost: number;
+  market: number;
+}
+
+export interface AgingItemDto {
+  lotId: number;
+  game: string;
+  category: string;
+  name: string;
+  setCode: string | null;
+  number: string | null;
+  condition: string | null;
+  foil: boolean;
+  location: string | null;
+  siteName: string | null;
+  acquired: string;
+  days: number;
+  copies: number;
+  unitCost: number | null;
+  unitMarket: number | null;
+}
+
+export interface AgingReportDto {
+  rows: AgingRowDto[];
+  oldest: AgingItemDto[];
+}
+
+export interface SealedStockRowDto {
+  productId: number;
+  game: string;
+  name: string;
+  setCode: string | null;
+  category: string;
+  siteName: string | null;
+  copies: number;
+  cost: number;
+  shelfPrice: number | null;
+  market: number | null;
+  sold30: number;
+  lastSold: string | null;
+}
+
+// ── Register shifts (Sales ▸ Counter) ─────────────────────────────────────────
+
+export interface RegisterShiftDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  openedAt: string;
+  openedByName: string;
+  openingFloat: number;
+  closedAt: string | null;
+  closedByName: string | null;
+  countedCash: number | null;
+  /** Null for a cashier while the shift is open (the drawer is counted blind). */
+  expectedCash: number | null;
+  /** Counted − expected, once closed. */
+  overShort: number | null;
+  notes: string | null;
+  sales: number;
+}
+
+export type CashMovementType = 'PaidIn' | 'Payout' | 'Drop';
+
+export interface CashMovementDto {
+  id: number;
+  type: CashMovementType;
+  amount: number;
+  reason: string | null;
+  createdAt: string;
+  createdByName: string;
+}
+
+export interface ShiftTenderDto {
+  tender: string;
+  count: number;
+  taken: number;
+  refunded: number;
+  net: number;
+}
+
+export interface RegisterShiftReportDto {
+  shift: RegisterShiftDto;
+  items: number;
+  gross: number;
+  discounts: number;
+  returns: number;
+  netSales: number;
+  tax: number;
+  giftCardsSold: number;
+  tenders: ShiftTenderDto[];
+  movements: CashMovementDto[];
+  cashSales: number | null;
+  cashRefunds: number | null;
+  paidIn: number;
+  paidOut: number;
+  expectedCash: number | null;
+}
+
+// ── Purchasing (suppliers, purchase orders, receiving, reorder points) ────────────────────────────────
+
+export type PurchaseOrderStatus = 'Draft' | 'Ordered' | 'PartlyReceived' | 'Received' | 'Cancelled';
+
+export interface SupplierDto {
+  id: number;
+  name: string;
+  contactName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  accountNumber?: string | null;
+  notes?: string | null;
+  /** Draft, ordered and partly received orders from this supplier. */
+  openOrders: number;
+}
+
+export interface SupplierRequest {
+  name: string;
+  contactName?: string | null;
+  email?: string | null;
+  phone?: string | null;
+  accountNumber?: string | null;
+  notes?: string | null;
+}
+
+/** A purchase order in the list. `total` = subtotal + shipping + fees. Dates are ISO-8601 UTC. */
+export interface PurchaseOrderSummaryDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  supplierId: number;
+  supplierName: string;
+  status: PurchaseOrderStatus;
+  reference?: string | null;
+  createdAt: string;
+  orderedAt?: string | null;
+  expectedAt?: string | null;
+  receivedAt?: string | null;
+  lines: number;
+  quantityOrdered: number;
+  quantityReceived: number;
+  subtotal: number;
+  total: number;
+}
+
+export interface PurchaseOrderLineDto {
+  id: number;
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  upc?: string | null;
+  game?: string | null;
+  category?: string | null;
+  imageUri?: string | null;
+  quantityOrdered: number;
+  quantityReceived: number;
+  unitCost: number;
+  /** Unit cost with the order's shipping and fees shared in by value: what received copies cost. */
+  landedUnitCost: number;
+  /** False when the product was deleted after it was ordered. */
+  productExists: boolean;
+}
+
+export interface PurchaseReceiptDto {
+  id: number;
+  lineId: number;
+  name: string;
+  quantity: number;
+  landedUnitCost: number;
+  lotId?: number | null;
+  locationId?: number | null;
+  locationName?: string | null;
+  receivedAt: string;
+  receivedByName: string;
+}
+
+export interface PurchaseOrderDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  supplierId: number;
+  supplierName: string;
+  status: PurchaseOrderStatus;
+  reference?: string | null;
+  createdAt: string;
+  createdByName: string;
+  orderedAt?: string | null;
+  expectedAt?: string | null;
+  receivedAt?: string | null;
+  receivingLocationId?: number | null;
+  receivingLocationName?: string | null;
+  shipping: number;
+  fees: number;
+  notes?: string | null;
+  subtotal: number;
+  total: number;
+  lines: PurchaseOrderLineDto[];
+  receipts: PurchaseReceiptDto[];
+  /** The user may change this order (it's at a site they can write to). */
+  canWrite: boolean;
+}
+
+export interface PurchaseOrderFields {
+  supplierId: number;
+  receivingLocationId?: number | null;
+  reference?: string | null;
+  /** ISO-8601 date. */
+  expectedAt?: string | null;
+  shipping: number;
+  fees: number;
+  notes?: string | null;
+}
+
+export interface PurchaseReceiveRequest {
+  lineId?: number | null;
+  upc?: string | null;
+  quantity: number;
+  locationId?: number | null;
+  allowOver: boolean;
+}
+
+export interface PurchaseReceiveResultDto {
+  order: PurchaseOrderDto;
+  receipt: PurchaseReceiptDto;
+  /** Copies of this delivery set aside for customers' pre-orders. */
+  preOrders?: PreOrderAllocationDto[];
+}
+
+export interface ReorderPointDto {
+  siteId: number;
+  siteName: string;
+  /** Null = no reorder point at this site. */
+  reorderAt?: number | null;
+  orderUpTo?: number | null;
+  supplierId?: number | null;
+  supplierName?: string | null;
+  onHand: number;
+  onOrder: number;
+}
+
+export interface LowStockRowDto {
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  category: string;
+  imageUri?: string | null;
+  siteId: number;
+  siteName: string;
+  onHand: number;
+  onOrder: number;
+  reorderAt: number;
+  orderUpTo: number;
+  /** Order up to − (on hand − pre-ordered) − on order (never below 0). */
+  suggested: number;
+  /** Copies promised to open pre-orders: they don't count as on hand for low stock. */
+  preOrdered?: number;
+  supplierId?: number | null;
+  supplierName?: string | null;
+  lastUnitCost?: number | null;
+}
+
+export interface PurchasableProductDto {
+  id: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  category: string;
+  upc?: string | null;
+  imageUri?: string | null;
+  lastUnitCost?: number | null;
+}
+
+export interface ReorderResultDto {
+  orderIds: number[];
+  lines: number;
+  /** Products left out for having no supplier. */
+  noSupplier: string[];
+}
+
+// --- Pre-orders (Sales ▸ Pre-orders) ---
+
+export type PreOrderStatus = 'Waiting' | 'PartlyReady' | 'Ready' | 'PickedUp' | 'Cancelled';
+
+export interface PreOrderSummaryDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  customerId: number;
+  customerName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+  bookedAt: string;
+  status: PreOrderStatus;
+  /** "Booster Box ×2, Bundle ×1". */
+  items: string;
+  quantity: number;
+  setAside: number;
+  /** Before tax. */
+  total: number;
+  paid: number;
+  customerToldAt?: string | null;
+  completedAt?: string | null;
+  notes?: string | null;
+}
+
+export interface PreOrderPlaceDto {
+  lotId: number;
+  quantity: number;
+  locationName?: string | null;
+  section?: string | null;
+}
+
+export interface PreOrderItemDto {
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  game?: string | null;
+  category?: string | null;
+  imageUri?: string | null;
+  quantity: number;
+  unitPrice: number;
+  setAside: number;
+  waiting: number;
+  places: PreOrderPlaceDto[];
+  onOrder: number;
+  expectedAt?: string | null;
+}
+
+export interface PreOrderPickUpDto {
+  items: number;
+  subtotal: number;
+  tax: number;
+  total: number;
+  due: number;
+  /** Paid beyond this pickup, moving on with the rest. */
+  movesOn: number;
+  /** Paid beyond this pickup with nothing left waiting: given back. */
+  givesBack: number;
+  partial: boolean;
+}
+
+export interface PreOrderDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  customerId: number;
+  customerName: string;
+  customerPhone?: string | null;
+  customerEmail?: string | null;
+  customerCredit?: number | null;
+  bookedAt: string;
+  status: PreOrderStatus;
+  items: PreOrderItemDto[];
+  subtotal: number;
+  tax: number;
+  total: number;
+  taxLabel: string;
+  pricesIncludeTax: boolean;
+  taxExempt: boolean;
+  paid: number;
+  /** How much more deposit can be taken (the price before tax less what's paid). */
+  depositLeft: number;
+  payments: OrderPaymentDto[];
+  pickUp?: PreOrderPickUpDto | null;
+  customerToldAt?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+  notes?: string | null;
+  canWrite: boolean;
+}
+
+export interface PreOrderableProductDto {
+  id: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  category: string;
+  upc?: string | null;
+  imageUri?: string | null;
+  shelfPrice?: number | null;
+}
+
+export interface PreOrderItemRequest {
+  productId: number;
+  quantity: number;
+  unitPrice?: number | null;
+}
+
+export interface PreOrderCreateRequest {
+  siteId?: number;
+  customerId: number;
+  items: PreOrderItemRequest[];
+  notes?: string | null;
+}
+
+export interface PreOrderPickUpResultDto {
+  orderId: number;
+  total: number;
+  paid: number;
+  change: number;
+  givenBack: number;
+  customerCredit?: number | null;
+  restOrderId?: number | null;
+}
+
+export interface PreOrderAllocationDto {
+  orderId: number;
+  customerName: string;
+  productId: number;
+  productName: string;
+  quantity: number;
+}
+
+export interface PreOrderProductDto {
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  game: string;
+  imageUri?: string | null;
+  siteId: number;
+  siteName: string;
+  preOrders: number;
+  preOrdered: number;
+  setAside: number;
+  waiting: number;
+  freeOnHand: number;
+  onOrder: number;
+  expectedAt?: string | null;
+  short: number;
 }

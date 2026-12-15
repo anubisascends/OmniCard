@@ -189,6 +189,40 @@
       "listedWarning_one": "{{count}} copy is listed for sale. Moving it to a deck box leaves the listing active.",
       "listedWarning_other": "{{count}} copies are listed for sale. Moving them to a deck box leaves the listings active.",
       "fromOtherDeckBoxes": "Some copies will come out of other deck boxes: {{names}}."
+    },
+    "prices": {
+      "title": "Price history",
+      "showHistory": "Price history",
+      "hideHistory": "Hide price history",
+      "noHistory": "No price history yet. Prices are recorded after each catalog price update while you hold the card.",
+      "since": "Since {{date}}",
+      "change": "{{from}} → {{to}} ({{percent}})",
+      "onlyOne": "{{price}}: no change recorded yet.",
+      "market": "Market",
+      "low": "Low",
+      "movers": "Price movers",
+      "moversTitle": "Price movers",
+      "window": "Over",
+      "lastDays_one": "The last day",
+      "lastDays_other": "The last {{count}} days",
+      "direction": "Moves",
+      "directions": {
+        "Both": "Up or down",
+        "Up": "Going up",
+        "Down": "Going down"
+      },
+      "minPercent": "Smallest move (%)",
+      "noMovers": "Nothing you hold moved that much. Prices are recorded after each catalog price update, so movers show up once two updates are far enough apart.",
+      "moversHint": "Cards and sealed products you hold, in the game and site picked in the top bar. Compares the market price from before the window with the latest one.",
+      "underMarket": "Listed well under the new market price.",
+      "columns": {
+        "card": "Card",
+        "was": "Was",
+        "now": "Now",
+        "change": "Change",
+        "copies": "Copies",
+        "listedAt": "Listed at"
+      }
     }
   }
 }

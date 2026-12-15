@@ -68,7 +68,7 @@ The catalog is downloaded per game on the **Administration** page, **Catalog Dat
    - Type or scan the barcode on the package. Click the barcode button to scan it with your camera, or use a USB barcode scanner in the **Search** box.
    - Change **Game** to search another game.
 3. Click the product. OmniCard fills in the **Name**, **Type**, set details and **UPC**, and shows the product's market price. When you found it by scanning, the barcode you scanned is the one kept.
-4. Optionally enter a **Shelf price (optional)**: what you sell one for. Leave it blank to sell at the market price.
+4. Optionally enter a **Shelf price (optional)**: what you sell one for. Leave it blank to sell at the market price. A shelf price you type in is kept when you [reprice](help:pricing-rules#reprice-sealed-shelf-prices) unless you turn off **Keep this shelf price when repricing**.
 5. Click **Save**.
 
 ![The New sealed product dialog](inventory-new-product.png)
@@ -127,6 +127,10 @@ In the product's details panel, each lot shows its **Qty**, **Cost**, **Location
 
 When the order ships, the units leave the lot. A listing stays up for the units that are left.
 
+## Order more from a supplier
+
+To order sealed product from a distributor, receive it at what it really cost, and see what's running low, use [Purchasing](help:purchasing). A product's details panel shows its **Reorder levels** when you have a Purchasing permission.
+
 ## Edit or delete a product
 
 At the top of a product's details panel:
@@ -136,7 +140,7 @@ At the top of a product's details panel:
 
 ### Keep market prices current
 
-A product linked to the sealed catalog gets TCGplayer's market price every time the catalog's **Sealed products** update runs. Its details panel says when the price was last updated.
+A product linked to the sealed catalog gets TCGplayer's market price every time the catalog's **Sealed products** update runs. Its details panel says when the price was last updated and shows its **Price history**: the market and low prices recorded at each update that changed them while you held units of it.
 
 The market price of a product that isn't linked is a value you enter. To keep the **Market** total meaningful, link the product, or open **Edit product** and update the price now and then.
 

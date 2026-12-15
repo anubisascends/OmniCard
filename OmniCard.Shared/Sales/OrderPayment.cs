@@ -32,6 +32,8 @@ public class OrderPayment
     public int? GiftCardId { get; set; }
     /// <summary>The return this refund belongs to (refunds only).</summary>
     public int? ReturnId { get; set; }
+    /// <summary>The register shift that was open at the order's site when the payment was taken (null: none open).</summary>
+    public int? ShiftId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public int? CreatedByUserId { get; set; }
     public string CreatedByName { get; set; } = "";

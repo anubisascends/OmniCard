@@ -122,6 +122,36 @@ public class DashboardLayoutServiceTests : IDisposable
     }
 
     [Fact]
+    public void Sanitize_Movers_KeepsTheirWindowAndClampsIt()
+    {
+        var clean = DashboardLayoutService.Sanitize(Layout(
+            new DashboardWidgetDto { Id = "m", Type = "movers", Game = "mtg", Days = 9000, MinPercent = -5m, Direction = "UP", Query = "t:goblin" },
+            new DashboardWidgetDto { Id = "d", Type = "movers" },
+            new DashboardWidgetDto { Id = "s", Type = "search", Days = 3, Direction = "up" }));
+
+        var movers = clean.Widgets[0];
+        Assert.Equal(("Mtg", 365, 0m, "up", 10), (movers.Game, movers.Days, movers.MinPercent, movers.Direction, movers.Limit));
+        Assert.Equal("table", movers.Display);
+        Assert.Null(movers.Query);
+        var defaults = clean.Widgets[1];
+        Assert.Equal((7, 10m, "both"), (defaults.Days, defaults.MinPercent, defaults.Direction));
+        Assert.Null(clean.Widgets[2].Days); // other types don't keep them
+        Assert.Null(clean.Widgets[2].Direction);
+    }
+
+    [Fact]
+    public void Sanitize_LowStock_KeepsGameAndRows()
+    {
+        var clean = DashboardLayoutService.Sanitize(Layout(
+            new DashboardWidgetDto { Id = "l", Type = "lowStock", Game = "mtg", Limit = 9000, Query = "x", Days = 3 }));
+
+        var low = Assert.Single(clean.Widgets);
+        Assert.Equal(("Mtg", DashboardLayoutService.MaxLimit, "table"), (low.Game, low.Limit, low.Display));
+        Assert.Null(low.Query);
+        Assert.Null(low.Days);
+    }
+
+    [Fact]
     public void WithoutSqlPermission_OnlyTheDefaultsSqlCanBeKept()
     {
         const string adminSql = "SELECT COUNT(*) AS Cards FROM Lots";

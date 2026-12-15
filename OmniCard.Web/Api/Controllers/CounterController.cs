@@ -6,6 +6,7 @@ using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.Sales;
+using OmniCard.Web.Services.Staff;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -16,12 +17,16 @@ namespace OmniCard.Web.Api.Controllers;
 /// Settings (each site's tax, shelf prices of unlisted singles by condition) are read by sellers and written by admins.
 /// </summary>
 [ServerEditionOnly]
+[CounterSurface]
 public sealed class CounterController(
     CheckoutService checkout,
     GiftCardService giftCards,
     CounterSettingsService counterSettings,
     SiteService sites,
-    PermissionService permissions,
+    StaffRights rights,
+    RegisterDeviceService registers,
+    StaffApprovalService approvals,
+    Microsoft.EntityFrameworkCore.IDbContextFactory<OmniCard.Data.OmniCardDbContext> dbFactory,
     RequestSiteAccess siteAccess) : ApiControllerBase
 {
     [HttpGet("stock")]
@@ -102,7 +107,7 @@ public sealed class CounterController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 
@@ -142,11 +147,14 @@ public sealed class CounterController(
         {
             giftCards.Adjust(card.Id, request.Amount, request.Reason, AppAuthGate.CurrentUserId(HttpContext),
                 AppAuthGate.CurrentUsername(HttpContext) ?? "");
+            AuditLog.Write(dbFactory, AuditKinds.GiftCardAdjust, AuditActor.Of(rights.UserId, rights.Name),
+                $"Gift card {GiftCards.Masked(card.Code)}: {(request.Amount >= 0 ? "+" : "")}{request.Amount:0.00} (balance {giftCards.Balance(card.Id):0.00}).",
+                amount: request.Amount, reason: request.Reason, details: new { giftCardId = card.Id, card = GiftCards.Masked(card.Code), request.Amount });
             return ToDto(card);
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 
@@ -156,7 +164,13 @@ public sealed class CounterController(
     public ActionResult<GiftCardDto> UpdateGiftCard(string code, [FromBody] GiftCardUpdateRequest request)
     {
         if (giftCards.Find(code) is not { } card) return NotFound(new { error = "No gift card with that number." });
-        giftCards.SetDisabled(card.Id, request.Disabled);
+        if (card.Disabled != request.Disabled)
+        {
+            giftCards.SetDisabled(card.Id, request.Disabled);
+            AuditLog.Write(dbFactory, AuditKinds.GiftCardAdjust, AuditActor.Of(rights.UserId, rights.Name),
+                $"Gift card {GiftCards.Masked(card.Code)} {(request.Disabled ? "disabled" : "enabled again")}.",
+                details: new { giftCardId = card.Id, card = GiftCards.Masked(card.Code), disabled = request.Disabled });
+        }
         return ToDto(giftCards.Find(code)!);
     }
 
@@ -176,10 +190,15 @@ public sealed class CounterController(
             .Select(site =>
             {
                 var tax = s.TaxFor(site.Id);
-                return new CounterSiteTaxDto(site.Id, site.Name, tax.RatePercent, tax.Label, tax.PricesIncludeTax, tax.TaxSingles, tax.TaxSealed);
+                return new CounterSiteTaxDto(site.Id, site.Name, tax.RatePercent, tax.Label, tax.PricesIncludeTax, tax.TaxSingles, tax.TaxSealed,
+                    s.RequiresShift(site.Id));
             })
             .ToList();
-        return new CounterSettingsDto(siteRows, s.ConditionPricePercents);
+        return new CounterSettingsDto(siteRows, s.ConditionPricePercents)
+        {
+            IdleLockMinutes = s.IdleLockMinutes,
+            DiscountLimitPercent = s.DiscountLimitPercent,
+        };
     }
 
     [HttpPut("settings")]
@@ -191,6 +210,10 @@ public sealed class CounterController(
             return BadRequest(new { error = "That site doesn't exist." });
         if (request.Sites.Any(s => s.RatePercent < 0 || s.RatePercent > SiteTaxSettings.MaxRatePercent))
             return BadRequest(new { error = $"A tax rate is between 0 and {SiteTaxSettings.MaxRatePercent} %." });
+        if (request.IdleLockMinutes is < 0 or > CounterSettings.MaxIdleLockMinutes)
+            return BadRequest(new { error = $"Lock after 0 (never) to {CounterSettings.MaxIdleLockMinutes} minutes." });
+        if (request.DiscountLimitPercent is < 0 or > 100)
+            return BadRequest(new { error = "A discount limit is between 0 and 100 %." });
         counterSettings.Update(s =>
         {
             foreach (var site in request.Sites)
@@ -202,24 +225,118 @@ public sealed class CounterController(
                     TaxSingles = site.TaxSingles,
                     TaxSealed = site.TaxSealed,
                 };
+            foreach (var site in request.Sites)
+            {
+                s.ShiftRequiredSiteIds.Remove(site.SiteId);
+                if (site.RequireShift) s.ShiftRequiredSiteIds.Add(site.SiteId);
+            }
             foreach (var (condition, pct) in request.ConditionPricePercents ?? new Dictionary<string, decimal>())
                 s.ConditionPricePercents[condition] = pct;
+            if (request.IdleLockMinutes is int idle) s.IdleLockMinutes = idle;
+            s.DiscountLimitPercent = request.DiscountLimitPercent;
         });
         return GetSettings();
     }
 
+    // ── Registers ────────────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Every register (Administration ▸ Counter), this browser's marked.</summary>
+    [HttpGet("registers")]
+    [ApiAuth(RequireAdmin = true)]
+    public async Task<ActionResult<IReadOnlyList<RegisterDeviceDto>>> Registers()
+    {
+        var mine = await RegisterAuth.DeviceIdAsync(HttpContext);
+        var names = sites.GetAll().ToDictionary(x => x.Id, x => x.Name);
+        return Ok(registers.List().Select(d => new RegisterDeviceDto(d.Id, d.Name, d.SiteId, names.GetValueOrDefault(d.SiteId),
+            d.CreatedAt, d.CreatedBy, d.LastSeenAt, d.RevokedAt, d.Id == mine && d.RevokedAt is null)).ToList());
+    }
+
+    /// <summary>Makes this browser a register (admins): it then shows the PIN pad and locks when idle.</summary>
+    [HttpPost("registers/enroll")]
+    [ApiAuth(RequireAdmin = true)]
+    public async Task<ActionResult<RegisterInfoDto>> Enroll([FromBody] RegisterEnrollRequest request)
+    {
+        if (AppAuthGate.IsPinSession(HttpContext))
+            return StatusCode(403, new { error = "Sign in with your password to set up a register." });
+        var device = registers.Enroll(request.Name, request.SiteId ?? Site.DefaultSiteId, AuditActor.Of(rights.UserId, rights.Name));
+        await RegisterAuth.SignInAsync(HttpContext, device);
+        return new RegisterInfoDto(device.Id, device.Name, device.SiteId, counterSettings.Get().IdleLockMinutes);
+    }
+
+    /// <summary>Stops this browser being a register (admins).</summary>
+    [HttpPost("registers/leave")]
+    [ApiAuth(RequireAdmin = true)]
+    public async Task<IActionResult> Leave()
+    {
+        if (await RegisterAuth.DeviceIdAsync(HttpContext) is int id)
+            registers.Revoke(id, AuditActor.Of(rights.UserId, rights.Name));
+        await RegisterAuth.SignOutAsync(HttpContext);
+        return NoContent();
+    }
+
+    [HttpPut("registers/{id:int}")]
+    [ApiAuth(RequireAdmin = true)]
+    public IActionResult UpdateRegister(int id, [FromBody] RegisterUpdateRequest request) =>
+        registers.Update(id, request.Name, request.SiteId) ? NoContent() : NotFound(new { error = "Register not found." });
+
+    /// <summary>Revokes a register: its PIN pad and PIN sign-ins stop at once.</summary>
+    [HttpDelete("registers/{id:int}")]
+    [ApiAuth(RequireAdmin = true)]
+    public IActionResult RevokeRegister(int id) =>
+        registers.Revoke(id, AuditActor.Of(rights.UserId, rights.Name)) ? NoContent() : NotFound(new { error = "Register not found." });
+
+    // ── Manager approval ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Who could approve <paramref name="permission"/> here (people with a PIN who hold it).</summary>
+    [HttpGet("approvers")]
+    public async Task<ActionResult<IReadOnlyList<PinPersonDto>>> Approvers([FromQuery] string permission)
+    {
+        if (!StaffApprovalService.Approvable.Contains(permission))
+            return BadRequest(new { error = "That can't be approved." });
+        if (registers.Active(await RegisterAuth.DeviceIdAsync(HttpContext)) is null)
+            return StatusCode(403, new { error = "A manager can approve only at a register." });
+        var people = await approvals.PeopleWithAsync(permission);
+        return Ok(people.Where(p => p.Id != rights.UserId).Select(p => new PinPersonDto(p.Id, p.Name)).ToList());
+    }
+
+    /// <summary>A manager's PIN approves one action for the signed-in cashier at this register: send the token back in
+    /// the <c>X-OmniCard-Approval</c> header with that action, within two minutes.</summary>
+    [HttpPost("approvals")]
+    public async Task<ActionResult<ApprovalDto>> Approve([FromBody] ApprovalRequest request)
+    {
+        if (rights.UserId is not int cashier)
+            return BadRequest(new { error = "Sign in first." });
+        var device = registers.Active(await RegisterAuth.DeviceIdAsync(HttpContext));
+        if (device is null)
+            return StatusCode(403, new { error = "A manager can approve only at a register." });
+        var outcome = await approvals.IssueAsync(cashier, device.Id, request.UserId, request.Pin, request.Permission);
+        return outcome.Result switch
+        {
+            ApprovalResult.Ok => new ApprovalDto(outcome.Token!, outcome.ApproverName!),
+            ApprovalResult.WrongPin => BadRequest(new { error = $"Wrong PIN. {outcome.AttemptsLeft} tries left." }),
+            ApprovalResult.Locked => BadRequest(new { error = $"Too many wrong PINs. That PIN is locked for {PinPolicy.LockFor.TotalMinutes:0} minutes." }),
+            ApprovalResult.NoPin => BadRequest(new { error = "That person has no PIN." }),
+            ApprovalResult.NotAllowed => StatusCode(403, new { error = $"{outcome.ApproverName} can't approve that either." }),
+            _ => BadRequest(new { error = "That can't be approved." }),
+        };
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
 
+    /// <summary>The cashier and their rights for this request, with the manager's approval it carries (if any).</summary>
     private async Task<Cashier> CashierAsync()
     {
-        var userId = AppAuthGate.CurrentUserId(HttpContext);
-        var name = AppAuthGate.CurrentUsername(HttpContext) ?? "";
-        // No signed-in user (a passphrase-only site) is unrestricted, like the rest of the API there.
-        if (userId is not int id)
-            return new Cashier(null, name, CanDiscount: true, CanOverridePrice: true);
-        return new Cashier(id, name,
-            await permissions.HasPermissionAsync(id, Permissions.SalesCounterDiscount),
-            await permissions.HasPermissionAsync(id, Permissions.SalesCounterPrice));
+        StaffApproval? approval = null;
+        async Task<bool> Can(string permission)
+        {
+            var (allowed, approved) = await rights.CanAsync(permission);
+            approval ??= approved;
+            return allowed;
+        }
+        var discount = await Can(Permissions.SalesCounterDiscount);
+        var price = await Can(Permissions.SalesCounterPrice);
+        var large = await Can(Permissions.SalesCounterLargeDiscount);
+        return new Cashier(rights.UserId, rights.Name, discount, price, large, approval);
     }
 
     private ActionResult? Denied(int siteId, bool write = true) =>
@@ -235,7 +352,7 @@ public sealed class CounterController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
         if (!siteAccess.Current.CanRead(cart.SiteId)) return NotFound(new { error = "Sale not found." });
         return Denied(cart.SiteId, write);
@@ -250,7 +367,7 @@ public sealed class CounterController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 
@@ -262,7 +379,7 @@ public sealed class CounterController(
         }
         catch (CheckoutException ex)
         {
-            return StatusCode(ex.StatusCode, new { error = ex.Message });
+            return StatusCode(ex.StatusCode, ex.Body);
         }
     }
 }

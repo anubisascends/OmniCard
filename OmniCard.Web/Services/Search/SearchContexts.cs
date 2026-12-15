@@ -23,6 +23,9 @@ public enum SearchContext
     ScanValidation,
     /// <summary>A search of the game catalog (the binder foil rule): printing fields only, no copy fields.</summary>
     Catalog,
+    /// <summary>Pricing rules — strict like tag rules, but where a copy is, its tags, price and date are allowed
+    /// (<see cref="TagRuleQueryValidator.ValidatePricing"/>).</summary>
+    PricingRule,
 }
 
 /// <summary>
@@ -45,6 +48,7 @@ public static class SearchContexts
         "lanerule" => SearchContext.LaneRule,
         "scanvalidation" => SearchContext.ScanValidation,
         "catalog" => SearchContext.Catalog,
+        "pricingrule" => SearchContext.PricingRule,
         _ => SearchContext.Collection,
     };
 
@@ -55,11 +59,12 @@ public static class SearchContexts
         SearchContext.LaneRule => "laneRule",
         SearchContext.ScanValidation => "scanValidation",
         SearchContext.Catalog => "catalog",
+        SearchContext.PricingRule => "pricingRule",
         _ => "collection",
     };
 
     public static bool IsStrict(SearchContext context) =>
-        context is SearchContext.TagRule or SearchContext.LaneRule or SearchContext.ScanValidation;
+        context is SearchContext.TagRule or SearchContext.LaneRule or SearchContext.ScanValidation or SearchContext.PricingRule;
 
     /// <summary>The schema a bar parses with: the game's own (MTG's catalog flavour for catalog search), or
     /// the shared core one with no game.</summary>
@@ -108,6 +113,7 @@ public static class SearchContexts
     public static IReadOnlyList<string> Validate(CardGame? game, SearchContext context, string query, SearchSchema schema)
     {
         if (!IsStrict(context) || game is not { } g || string.IsNullOrWhiteSpace(query)) return [];
+        if (context == SearchContext.PricingRule) return TagRuleQueryValidator.ValidatePricing(g, query, schema);
         return TagRuleQueryValidator.Validate(g, query, schema, allowTags: context == SearchContext.ScanValidation);
     }
 
@@ -118,6 +124,8 @@ public static class SearchContexts
         SearchContext.ScanValidation =>
             TagRuleQueryValidator.DisallowedFields.Where(f => f != "tag").ToHashSet(StringComparer.OrdinalIgnoreCase),
         SearchContext.Catalog => CatalogExcluded,
+        SearchContext.PricingRule => TagRuleQueryValidator.DisallowedFields
+            .Where(f => !TagRuleQueryValidator.PricingFields.Contains(f)).ToHashSet(StringComparer.OrdinalIgnoreCase),
         _ => new HashSet<string>(),
     };
 
@@ -126,7 +134,8 @@ public static class SearchContexts
         IEnumerable<string> owned = context switch
         {
             SearchContext.Catalog => [],
-            SearchContext.TagRule or SearchContext.LaneRule or SearchContext.ScanValidation => TagRuleQueryValidator.AllowedOwnedFlags,
+            SearchContext.TagRule or SearchContext.LaneRule or SearchContext.ScanValidation or SearchContext.PricingRule
+                => TagRuleQueryValidator.AllowedOwnedFlags,
             _ => OwnedFlags,
         };
         IEnumerable<string> catalog = game == CardGame.Mtg ? ScryfallCardFilter.IsFlags.Order(StringComparer.OrdinalIgnoreCase) : [];

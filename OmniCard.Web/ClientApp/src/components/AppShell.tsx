@@ -1,11 +1,13 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { Link as RouterLink, useLocation } from 'react-router-dom';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Link as RouterLink, useLocation, useNavigate } from 'react-router-dom';
 import {
+  Alert,
   AppBar,
   Badge,
   BottomNavigation,
   BottomNavigationAction,
   Box,
+  Button,
   Paper,
   Divider,
   Drawer,
@@ -33,7 +35,10 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 import ShoppingCartCheckoutIcon from '@mui/icons-material/ShoppingCartCheckout';
+import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import LocalMallIcon from '@mui/icons-material/LocalMall';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
@@ -42,6 +47,7 @@ import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import TrackChangesIcon from '@mui/icons-material/TrackChanges';
+import LockIcon from '@mui/icons-material/Lock';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
@@ -50,6 +56,8 @@ import { useSite } from '../context/SiteContext';
 import { usePermissions } from '../context/usePermissions';
 import { useEdition } from '../context/useEdition';
 import { SelectField } from './SelectField';
+import { ApprovalProvider } from './staff/ManagerApproval';
+import { useIdleLock } from './staff/useIdleLock';
 
 const DRAWER_WIDTH = 200;
 
@@ -57,6 +65,8 @@ const DRAWER_WIDTH = 200;
 // full drawer).
 const BOTTOM_NAV = ['/', '/scan', '/intake', '/collection', '/locations', '/sets', '/lists', '/sales'];
 const BOTTOM_NAV_HEIGHT = 56;
+/** What a PIN sign-in (at a register) can open. */
+const PIN_SESSION_PATHS = ['/counter', '/preorders', '/help'];
 const SECTION_ALIASES: Record<string, string[]> = {
   '/locations': ['/location/', '/binder/', '/audit/'],
   '/collection': ['/card/'],
@@ -75,14 +85,17 @@ const NAV: { to: string; labelKey: string; icon: ReactNode; perm?: string[]; bad
   { to: '/locations', labelKey: 'locations', icon: <GridViewIcon />, perm: ['locations.view'] },
   { to: '/sets', labelKey: 'sets', icon: <ChecklistIcon />, perm: ['sets.view'] },
   { to: '/inventory', labelKey: 'inventory', icon: <Inventory2Icon />, perm: ['inventory.view'] },
+  { to: '/purchasing', labelKey: 'purchasing', icon: <LocalMallIcon />, perm: ['purchasing.view', 'purchasing.manage', 'purchasing.receive'] },
   { to: '/lists', labelKey: 'lists', icon: <FormatListBulletedIcon />, perm: ['lists.view'] },
   { to: '/buy-list', labelKey: 'buyList', icon: <TrackChangesIcon /> },
   { to: '/intake', labelKey: 'intake', icon: <RequestQuoteIcon />, perm: ['intake.quote', 'intake.history'] },
   { to: '/trades', labelKey: 'trades', icon: <SwapHorizIcon />, perm: ['trades.view'] },
   { to: '/import', labelKey: 'import', icon: <UploadFileIcon />, perm: ['import.run'] },
   { to: '/counter', labelKey: 'counter', icon: <ShoppingCartCheckoutIcon />, perm: ['sales.counter.sell'] },
+  { to: '/preorders', labelKey: 'preorders', icon: <EventAvailableIcon />, perm: ['sales.preorders.view', 'sales.preorders.manage'] },
   { to: '/sales', labelKey: 'sales', icon: <PointOfSaleIcon />, perm: ['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view'], badge: 'kioskQueue' },
   { to: '/ship', labelKey: 'ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
+  { to: '/reports', labelKey: 'reports', icon: <AssessmentIcon />, perm: ['reports.read'] },
   { to: '/settings', labelKey: 'administration', icon: <AdminPanelSettingsIcon /> },
 ];
 
@@ -121,6 +134,20 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
 
   const username = authQuery.data?.username;
+  const register = authQuery.data?.register ?? null;
+  const pinSession = !!authQuery.data?.pinSession;
+  const signedIn = !!authQuery.data?.authenticated;
+  const navigate = useNavigate();
+
+  // A register signs whoever is at it out (back to the PIN pad) after its idle minutes.
+  const signOut = logout.mutate; // stable across renders, so the idle timer isn't restarted by them
+  const lock = useCallback(() => signOut(), [signOut]);
+  useIdleLock(register?.idleLockMinutes ?? 0, !!register && signedIn, lock);
+
+  // A PIN sign-in reaches only the counter: anything else leads back to it.
+  useEffect(() => {
+    if (pinSession && !PIN_SESSION_PATHS.some((p) => location.pathname.startsWith(p))) navigate('/counter', { replace: true });
+  }, [pinSession, location.pathname, navigate]);
 
   // Re-check permissions when navigating so an admin's change to this user (applied server-side
   // immediately) is reflected in the nav/UI within a click, without a reload.
@@ -128,13 +155,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     qc.invalidateQueries({ queryKey: ['auth-status'] });
   }, [location.pathname, qc]);
 
-  const visibleNav = NAV.filter((item) => !item.perm || canAny(...item.perm));
+  const visibleNav = NAV.filter(
+    (item) => (!item.perm || canAny(...item.perm)) && (!pinSession || PIN_SESSION_PATHS.includes(item.to)),
+  );
 
   // Background scan batches nobody has opened yet (watched scan folders) — the Scan item's badge.
   const batchCount = useQuery({
     queryKey: ['scan-batches-count'],
     queryFn: api.scanBatchCount,
-    enabled: canAny('scan.view'),
+    enabled: canAny('scan.view') && !pinSession,
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,
   });
@@ -142,7 +171,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const kioskCount = useQuery({
     queryKey: ['kiosk-queue-count', siteId ?? null],
     queryFn: () => api.kioskQueueCount(siteId),
-    enabled: canAny('sales.kiosk.view'),
+    enabled: canAny('sales.kiosk.view') && !pinSession,
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,
   });
@@ -244,6 +273,18 @@ export function AppShell({ children }: { children: ReactNode }) {
             ))}
           </SelectField>
 
+          {/* On a register: hand the counter to the next cashier. */}
+          {register && signedIn && (
+            <Button
+              color="inherit"
+              startIcon={<LockIcon />}
+              onClick={lock}
+              disabled={logout.isPending}
+              sx={{ ml: 1, whiteSpace: 'nowrap' }}
+            >
+              {isPhone ? null : pinSession && username ? t('staff.lock.lockAs', { name: username }) : t('staff.lock.lock')}
+            </Button>
+          )}
           {/* Personal has one user and no sign-in: no account menu. */}
           {!isPersonal && (
             <>
@@ -268,13 +309,15 @@ export function AppShell({ children }: { children: ReactNode }) {
                   </MenuItem>
                 )}
                 {username && <Divider />}
-                <MenuItem component={RouterLink} to="/account" onClick={() => setAccountAnchor(null)}>
-                  <ListItemIcon>
-                    <ManageAccountsIcon fontSize="small" />
-                  </ListItemIcon>
-                  <ListItemText>{t('nav.myAccount')}</ListItemText>
-                </MenuItem>
-                {isAdmin && (
+                {!pinSession && (
+                  <MenuItem component={RouterLink} to="/account" onClick={() => setAccountAnchor(null)}>
+                    <ListItemIcon>
+                      <ManageAccountsIcon fontSize="small" />
+                    </ListItemIcon>
+                    <ListItemText>{t('nav.myAccount')}</ListItemText>
+                  </MenuItem>
+                )}
+                {isAdmin && !pinSession && (
                   <MenuItem
                     component={RouterLink}
                     to="/settings?tab=users"
@@ -334,7 +377,12 @@ export function AppShell({ children }: { children: ReactNode }) {
         }}
       >
         <Toolbar variant="dense" />
-        {children}
+        {pinSession && (
+          <Alert severity="info" sx={{ mb: 2 }}>
+            {t('staff.pinSession.banner')}
+          </Alert>
+        )}
+        <ApprovalProvider>{children}</ApprovalProvider>
       </Box>
 
       {isPhone && (

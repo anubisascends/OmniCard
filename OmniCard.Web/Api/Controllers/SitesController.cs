@@ -20,6 +20,7 @@ public sealed class SitesController(
 {
     /// <summary>Sites visible to the current user (read or write), default first.</summary>
     [HttpGet]
+    [CounterSurface]
     public ActionResult<IReadOnlyList<SiteDto>> Get()
     {
         var access = siteAccess.Current;

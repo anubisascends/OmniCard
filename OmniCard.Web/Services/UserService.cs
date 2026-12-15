@@ -389,7 +389,85 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         await db.SaveChangesAsync();
         return true;
     }
+    // ── Counter PINs ─────────────────────────────────────────────────────────────────────────────────
+
+    private static readonly object PinLock = new();
+
+    /// <summary>Sets (or replaces) the user's own counter PIN; needs their password. Returns false when the password
+    /// is wrong; throws <see cref="InvalidOperationException"/> when the PIN breaks <see cref="Staff.PinPolicy"/>.</summary>
+    public async Task<bool> SetOwnPinAsync(int id, string currentPassword, string pin)
+    {
+        if (Staff.PinPolicy.Problem(pin) is { } problem)
+            throw new InvalidOperationException(problem);
+        using var db = factory.CreateDbContext();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user is null || !PasswordHasher.Verify(currentPassword, user.PasswordHash))
+            return false;
+        user.PinHash = PasswordHasher.Hash(pin);
+        user.PinFailedAttempts = 0;
+        user.PinLockedUntil = null;
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>Removes a user's PIN (their own, or an admin clearing someone's). False when there's no such user.</summary>
+    public async Task<bool> ClearPinAsync(int id)
+    {
+        using var db = factory.CreateDbContext();
+        var user = await db.Users.FirstOrDefaultAsync(u => u.Id == id);
+        if (user is null) return false;
+        user.PinHash = null;
+        user.PinFailedAttempts = 0;
+        user.PinLockedUntil = null;
+        await db.SaveChangesAsync();
+        return true;
+    }
+
+    /// <summary>Checks <paramref name="pin"/> against the user's PIN. A wrong one counts; the
+    /// <see cref="Staff.PinPolicy.MaxFailedAttempts"/>th in a row locks the PIN for <see cref="Staff.PinPolicy.LockFor"/>
+    /// (<see cref="PinCheck.JustLocked"/>). A right one resets the count.</summary>
+    public PinCheck CheckPin(int id, string? pin, DateTime now)
+    {
+        lock (PinLock)
+        {
+            using var db = factory.CreateDbContext();
+            var user = db.Users.FirstOrDefault(u => u.Id == id);
+            if (user?.PinHash is null || user.SetupKeyHash is not null)
+                return new PinCheck(PinResult.NoPin, null, 0);
+            if (user.PinLockedUntil is DateTime until && until > now)
+                return new PinCheck(PinResult.Locked, user, 0);
+            if (!string.IsNullOrEmpty(pin) && PasswordHasher.Verify(pin, user.PinHash))
+            {
+                if (user.PinFailedAttempts != 0 || user.PinLockedUntil is not null)
+                {
+                    user.PinFailedAttempts = 0;
+                    user.PinLockedUntil = null;
+                    db.SaveChanges();
+                }
+                return new PinCheck(PinResult.Ok, user, 0);
+            }
+            user.PinFailedAttempts++;
+            var locked = user.PinFailedAttempts >= Staff.PinPolicy.MaxFailedAttempts;
+            if (locked)
+            {
+                user.PinFailedAttempts = 0;
+                user.PinLockedUntil = now + Staff.PinPolicy.LockFor;
+                Staff.AuditLog.Add(db, OmniCard.Shared.Security.AuditKinds.PinLockout, new Staff.AuditActor(user.Id, user.Username),
+                    $"{user.Username}'s PIN was locked for {Staff.PinPolicy.LockFor.TotalMinutes:0} minutes after {Staff.PinPolicy.MaxFailedAttempts} wrong tries.",
+                    at: now);
+            }
+            db.SaveChanges();
+            return new PinCheck(locked ? PinResult.Locked : PinResult.Wrong, user,
+                locked ? 0 : Staff.PinPolicy.MaxFailedAttempts - user.PinFailedAttempts, JustLocked: locked);
+        }
+    }
 }
+
+public enum PinResult { Ok, Wrong, Locked, NoPin }
+
+/// <summary>Result of <see cref="UserService.CheckPin"/>: <see cref="User"/> is the account checked (null when it has no
+/// PIN); <see cref="AttemptsLeft"/> only after a wrong PIN.</summary>
+public sealed record PinCheck(PinResult Result, User? User, int AttemptsLeft, bool JustLocked = false);
 
 /// <summary>What the sign-in screen asks for next: the password, the admin-issued setup key plus a new
 /// password, or nothing (the key was voided; the user must ask an admin for a new one).</summary>

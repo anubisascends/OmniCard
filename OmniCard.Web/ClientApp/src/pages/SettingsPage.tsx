@@ -37,6 +37,7 @@ import DeleteIcon from '@mui/icons-material/Delete';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import EditIcon from '@mui/icons-material/Edit';
 import KeyIcon from '@mui/icons-material/Key';
+import PinOffIcon from '@mui/icons-material/PhonelinkLock';
 import Link from '@mui/material/Link';
 import StarIcon from '@mui/icons-material/Star';
 import { api, ApiError } from '../api/client';
@@ -45,6 +46,7 @@ import { LocationPickerDialog } from '../components/dialogs/LocationPickerDialog
 import { useSite } from '../context/SiteContext';
 import { DeckTypesCard } from '../components/settings/DeckTypesCard';
 import { TagRulesCard } from '../components/settings/TagRulesCard';
+import { PricingRulesCard } from '../components/pricing/PricingRulesCard';
 import { LabelTemplatesCard } from '../components/settings/LabelTemplatesCard';
 import { RolesCard } from '../components/settings/RolesCard';
 import { SitesCard } from '../components/settings/SitesCard';
@@ -74,6 +76,7 @@ import {
 import { KioskSettingsCard } from '../components/kiosk/KioskSettingsCard';
 import { IntakeSettingsCard } from '../components/intake/IntakeSettingsCard';
 import { CounterSettingsCard } from '../components/counter/CounterSettingsCard';
+import { AuditLogCard } from '../components/settings/AuditLogCard';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
@@ -1175,6 +1178,10 @@ function ManageUsersCard() {
     mutationFn: (id: number) => api.userDelete(id),
     onSuccess: invalidate,
   });
+  const clearPin = useMutation({
+    mutationFn: (id: number) => api.userClearPin(id),
+    onSuccess: invalidate,
+  });
   const reset = useMutation({
     mutationFn: (v: { id: number; setupKey: string }) => api.userRequirePasswordReset(v.id, v.setupKey),
     onSuccess: () => {
@@ -1231,6 +1238,11 @@ function ManageUsersCard() {
                       />
                     </Tooltip>
                   )}
+                  {u.hasPin && (
+                    <Tooltip title={t('settings.users.pinTooltip')}>
+                      <Chip label={t('settings.users.pinChip')} size="small" sx={{ ml: 1 }} variant="outlined" />
+                    </Tooltip>
+                  )}
                   {u.email && (
                     <Typography variant="caption" color="text.secondary" component="div">
                       {u.email}
@@ -1258,6 +1270,21 @@ function ManageUsersCard() {
                       <KeyIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
+                  {u.hasPin && (
+                    <Tooltip title={t('settings.users.clearPinTooltip')}>
+                      <span>
+                        <IconButton
+                          size="small"
+                          disabled={clearPin.isPending}
+                          onClick={() => {
+                            if (confirm(t('settings.users.confirmClearPin', { username: u.username }))) clearPin.mutate(u.id);
+                          }}
+                        >
+                          <PinOffIcon fontSize="small" />
+                        </IconButton>
+                      </span>
+                    </Tooltip>
+                  )}
                   <Tooltip title={u.isSystem ? t('settings.users.systemDeleteTooltip') : t('settings.users.deleteTooltip')}>
                     <span>
                       <IconButton
@@ -1835,6 +1862,7 @@ const TABS: {
     show: (g) => g.can('settings.view'),
   },
   { key: 'tag-rules', labelKey: 'settings.tabs.tagRules', render: () => <TagRulesCard />, show: (g) => g.isAdmin },
+  { key: 'pricing', labelKey: 'settings.tabs.pricing', render: () => <PricingRulesCard />, show: (g) => g.can('sales.pricing.manage') },
   {
     key: 'labels',
     labelKey: 'settings.tabs.labels',
@@ -1872,6 +1900,7 @@ const TABS: {
   { key: 'intake', labelKey: 'settings.tabs.intake', render: () => <IntakeSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'counter', labelKey: 'settings.tabs.counter', render: () => <CounterSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
   { key: 'users', labelKey: 'settings.tabs.users', render: () => <ManageUsersCard />, show: (g) => g.isAdmin && !g.isPersonal },
+  { key: 'audit', labelKey: 'settings.tabs.audit', render: () => <AuditLogCard />, show: (g) => g.can('audit.read') && !g.isPersonal },
   { key: 'backup', labelKey: 'settings.tabs.backup', render: () => <BackupCard />, show: (g) => g.isPersonal },
   { key: 'transfer', labelKey: 'settings.tabs.moveToServer', render: () => <TransferCard />, show: (g) => g.isPersonal },
   {

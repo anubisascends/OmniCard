@@ -58,6 +58,7 @@ public sealed class DashboardController(
                 CanEditDefault = IsAdmin,
                 CanWriteSql = await CanWriteSql(userId),
                 CanSearchCollection = await permissions.HasPermissionAsync(userId, Permissions.CollectionView),
+                CanSeeLowStock = await CanSeeLowStock(userId),
                 SqlDatabases = sql.Targets.Select(t => new DashboardSqlDatabaseDto(t.Key, t.Label)).ToList(),
             });
         });
@@ -106,8 +107,10 @@ public sealed class DashboardController(
             if (clean is null)
                 return BadRequest(new { error = "Unknown widget type." });
 
-            if (clean.Type == "search" && !await permissions.HasPermissionAsync(userId, Permissions.CollectionView))
+            if (clean.Type is "search" or "movers" && !await permissions.HasPermissionAsync(userId, Permissions.CollectionView))
                 return Forbidden("You don't have permission to search the collection.");
+            if (clean.Type == "lowStock" && !await CanSeeLowStock(userId))
+                return Forbidden("You don't have permission to see low stock.");
             if (clean.Type == "sql" && !await CanWriteSql(userId)
                 && !layouts.DefaultSql().Contains(DashboardLayoutService.NormalizeSql(clean.Sql ?? "")))
                 return Forbidden("You don't have permission to run your own SQL. Only the SQL widgets on the default dashboard run for you.");
@@ -148,4 +151,8 @@ public sealed class DashboardController(
             };
         }
     }
+
+    private async Task<bool> CanSeeLowStock(int userId) =>
+        await permissions.HasPermissionAsync(userId, Permissions.PurchasingView)
+        || await permissions.HasPermissionAsync(userId, Permissions.PurchasingManage);
 }

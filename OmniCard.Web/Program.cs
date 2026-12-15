@@ -134,7 +134,11 @@ OmniCard.Web.Services.ScanBatches.MatchTraceLoggingExtensions.AddMatchTrace(buil
 
 builder.Services.AddSignalR();
 builder.Services.AddControllers(options =>
-    options.Filters.Add<ConcurrencyExceptionFilter>());
+{
+    options.Filters.Add<ConcurrencyExceptionFilter>();
+    // A PIN sign-in (at a register) reaches only the counter's surface.
+    options.Filters.Add<OmniCard.Web.Api.Infrastructure.PinSessionFilter>();
+});
 builder.Services.AddHttpClient();
 builder.Services.AddOpenApi();
 
@@ -196,6 +200,7 @@ builder.Services.AddSingleton<IScanMatcher>(sp => sp.GetRequiredService<WebScanM
 builder.Services.AddSingleton<CardImageCacheService>();
 builder.Services.AddSingleton<ISealedCatalogService, OmniCard.CardMatching.Sealed.SealedCatalogService>();
 builder.Services.AddSingleton<SealedCatalogLinkService>();
+builder.Services.AddSingleton<OmniCard.Collection.Pricing.PriceHistoryService>();
 builder.Services.AddSingleton<IUpcLookupService, UpcLookupService>();
 builder.Services.AddSingleton<CatalogRefreshService>();
 builder.Services.AddSingleton<IDecklistService, DecklistService>();
@@ -246,6 +251,7 @@ builder.Services.AddSingleton<IOrderCsvImportService, OrderCsvImportService>();
 builder.Services.AddSingleton<IOrderImportTemplateService, OrderImportTemplateService>();
 builder.Services.AddSingleton<IReceiptService, ReceiptService>();
 builder.Services.AddSingleton<IReceiptPdfExporter, ReceiptPdfExporter>();
+builder.Services.AddSingleton<ISlipPdfExporter, SlipPdfExporter>();
 builder.Services.AddSingleton<ISetChecklistPdfExporter, SetChecklistPdfExporter>();
 builder.Services.AddSingleton<IPriceSheetService, PriceSheetService>();
 builder.Services.AddSingleton<IPriceSheetPdfExporter, PriceSheetPdfExporter>();
@@ -427,12 +433,13 @@ if (!edition.IsPersonal)
         sp.GetRequiredService<PermissionService>(), siteAccessService,
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<OmniCard.Web.Services.Transfer.TransferImportService>>()));
-// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations, counter tax) to
-// the target site.
+// Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations, counter tax,
+// automatic reprice) to the target site.
 builder.Services.AddSingleton(sp => new SiteService(writableFactory, siteAccessService,
     sp.GetRequiredService<OmniCard.Shared.BuyList.IBuyListSettingsService>(),
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IIntakeSettingsService>(),
-    sp.GetRequiredService<OmniCard.Web.Services.Sales.CounterSettingsService>()));
+    sp.GetRequiredService<OmniCard.Web.Services.Sales.CounterSettingsService>(),
+    sp.GetRequiredService<OmniCard.Web.Services.Pricing.PricingSettingsService>()));
 // Admin "Reset collection" (Settings ▸ Reset collection): wipes owned cards/locations, keeps sales data.
 builder.Services.AddSingleton(sp => new CollectionResetService(writableFactory,
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IScanFolderSettingsService>(),
@@ -448,9 +455,23 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Sales.SellableStockService>(
 // Counter checkout (Sales ▸ Counter): carts are draft Counter orders; completing one records the payments and
 // takes the stock out through SaleRecorder, the same path as shipping an order.
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CounterSettingsService>();
+// Pricing rules + reprice (Settings ▸ Pricing rules, Reprice on Sales ▸ Listings and Inventory): rules price listings,
+// sealed shelf prices and the counter's unlisted singles; the automatic reprice runs after scheduled price updates.
+builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingSettingsService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingRuleService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.RepriceService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Reports.SalesReportService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.RegisterShiftService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
+// Staff controls: registers (PIN pads), manager approval, the audit log.
+builder.Services.AddSingleton<OmniCard.Web.Services.Staff.RegisterDeviceService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Staff.StaffApprovalService>();
+builder.Services.AddScoped<OmniCard.Web.Services.Staff.StaffRights>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Staff.AuditLogService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.OrderPaymentService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Sales.PreOrderService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.ReturnService>();
 // Intake (/intake): buying singles over the counter — scan, quote cash/trade from the catalog price with
 // the admin's percentages (intake-settings.json), then buy into the intake location; customers' store
@@ -515,6 +536,8 @@ var authBuilder = builder.Services
     });
 // Kiosk devices carry their own cookie (scoped to /api/kiosk), never the staff sign-in — see KioskAuth.
 authBuilder.AddCookie(KioskAuth.Scheme, KioskAuth.Configure);
+// A register (counter browser) carries its own cookie too, naming only the register — see RegisterAuth.
+authBuilder.AddCookie(OmniCard.Web.Services.Staff.RegisterAuth.Scheme, OmniCard.Web.Services.Staff.RegisterAuth.Configure);
 
 // Cookie stays the app-wide default scheme (above); the JWT + MCP schemes are added only as named
 // schemes scoped to the /mcp endpoint, so the SPA's cookie auth is unaffected.

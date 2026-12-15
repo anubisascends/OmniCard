@@ -110,6 +110,33 @@ public class ReceiptService(
         };
     }
 
+    public SlipDocument NewSlip(string title)
+    {
+        var company = salesSettings.GetCompany();
+        var receipt = salesSettings.GetReceipt();
+        string? logoAbs = null;
+        if (!string.IsNullOrWhiteSpace(company.LogoPath))
+        {
+            var candidate = Path.Combine(dataPathService.DataDirectory, company.LogoPath);
+            if (File.Exists(candidate)) logoAbs = candidate;
+        }
+        return new SlipDocument
+        {
+            CompanyName = company.Name,
+            CompanyAddressBlock = JoinBlock(
+                company.AddressLine1, company.AddressLine2,
+                JoinInline(company.City, company.State, company.PostalCode), company.Country),
+            CompanyLogoAbsolutePath = logoAbs,
+            CompanyLogoUrl = string.IsNullOrWhiteSpace(company.LogoPath) ? null : "/" + company.LogoPath.Replace('\\', '/'),
+            CompanyEmail = company.Email,
+            CompanyPhone = company.Phone,
+            Title = title,
+            WidthMm = receipt.WidthMm,
+            MarginMm = receipt.MarginMm,
+            FontPointSize = receipt.FontPointSize,
+        };
+    }
+
     /// <summary>Human-friendly marketplace name for the receipt (the enum names aren't presentation-ready).</summary>
     private static string ChannelDisplay(SalesChannel channel) => channel switch
     {
@@ -120,7 +147,7 @@ public class ReceiptService(
         _ => channel.ToString(),
     };
 
-    private static string TenderDisplay(PaymentTender tender) => tender switch
+    public static string TenderDisplay(PaymentTender tender) => tender switch
     {
         PaymentTender.StoreCredit => "Store credit",
         PaymentTender.GiftCard => "Gift card",

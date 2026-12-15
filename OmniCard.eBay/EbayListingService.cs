@@ -273,6 +273,101 @@ public class EbayListingService : IEbayListingService
         }
     }
 
+    public async Task<string?> UpdatePriceAsync(int lotId, decimal price)
+    {
+        var token = await _ebayAuthService.GetAccessTokenAsync();
+        if (token is null)
+            return "Connect to eBay first (Settings ▸ eBay).";
+
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var sku = $"omnicard-{lotId}";
+            var offerId = await FindExistingOfferAsync(client, sku);
+            if (offerId is null)
+                return "eBay has no offer for this listing.";
+
+            // bulkUpdatePriceQuantity changes a published offer's price in place: no re-publish, and the
+            // listing's title, description and quantity stay as they are.
+            var body = new
+            {
+                requests = new[]
+                {
+                    new
+                    {
+                        sku,
+                        offers = new[]
+                        {
+                            new
+                            {
+                                offerId,
+                                price = new { value = price.ToString("F2", CultureInfo.InvariantCulture), currency = "USD" },
+                            },
+                        },
+                    },
+                },
+            };
+            var response = await client.PostAsync(
+                $"{_settings.ApiBaseUrl}/sell/inventory/v1/bulk_update_price_quantity",
+                JsonContent(JsonSerializer.Serialize(body)));
+            var json = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to change the eBay price of lot {LotId}: {Status} — {Error}", lotId, response.StatusCode, json);
+                return $"eBay refused the price ({(int)response.StatusCode}).";
+            }
+            // The call answers 200 with a status per offer.
+            if (OfferUpdateError(json) is { } offerError)
+            {
+                _logger.LogWarning("eBay refused the price of lot {LotId}: {Error}", lotId, offerError);
+                return offerError;
+            }
+
+            using var ctx = _dbContextFactory.CreateDbContext();
+            var tracked = await ctx.EbayListings.FirstOrDefaultAsync(l => l.LotId == lotId);
+            if (tracked is not null)
+            {
+                tracked.ListedPrice = price;
+                tracked.LastSyncedAt = DateTime.UtcNow;
+                await ctx.SaveChangesAsync();
+            }
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to change the eBay price of lot {LotId}", lotId);
+            return "Couldn't reach eBay.";
+        }
+    }
+
+    /// <summary>The first error message in a bulkUpdatePriceQuantity response, or null when every offer took it.</summary>
+    public static string? OfferUpdateError(string json)
+    {
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            if (!doc.RootElement.TryGetProperty("responses", out var responses) || responses.ValueKind != JsonValueKind.Array)
+                return null;
+            foreach (var r in responses.EnumerateArray())
+            {
+                var status = r.TryGetProperty("statusCode", out var code) && code.TryGetInt32(out var c) ? c : 200;
+                if (status is >= 200 and < 300) continue;
+                if (r.TryGetProperty("errors", out var errors) && errors.ValueKind == JsonValueKind.Array)
+                    foreach (var e in errors.EnumerateArray())
+                        if (e.TryGetProperty("message", out var message) && message.GetString() is { Length: > 0 } text)
+                            return text;
+                return $"eBay refused the price ({status}).";
+            }
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     public async Task<bool> UpdateQuantityAsync(CollectionCard card, EbayListingOptions options)
     {
         var token = await _ebayAuthService.GetAccessTokenAsync();

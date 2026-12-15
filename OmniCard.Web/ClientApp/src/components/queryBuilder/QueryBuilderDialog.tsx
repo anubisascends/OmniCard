@@ -313,7 +313,7 @@ export function QueryBuilderDialog({
             <QueryLibrary context={context} game={game} schema={schema} query={text} onLoad={loadQuery} />
             {schema.strict && (
               <Alert severity="info" variant="outlined">
-                {t('search.builder.strictHint')}
+                {t(context === 'pricingRule' ? 'search.builder.strictHintPricing' : 'search.builder.strictHint')}
               </Alert>
             )}
             <Stack direction={{ xs: 'column', lg: 'row' }} spacing={2} alignItems="flex-start">

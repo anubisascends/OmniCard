@@ -52,6 +52,14 @@ public static class Permissions
     public const string InventoryEdit = "inventory.edit";
     public const string InventoryDelete = "inventory.delete";
 
+    // Purchasing (buying sealed stock from suppliers). View shows purchase orders with their costs, like the
+    // Inventory page shows lot costs.
+    public const string PurchasingView = "purchasing.view";
+    /// <summary>Suppliers, purchase orders, reorder points and Reorder.</summary>
+    public const string PurchasingManage = "purchasing.manage";
+    /// <summary>Receive deliveries into stock.</summary>
+    public const string PurchasingReceive = "purchasing.receive";
+
     // Lists
     public const string ListsView = "lists.view";
     public const string ListsCreate = "lists.create";
@@ -100,6 +108,11 @@ public static class Permissions
     public const string SalesListingsDelete = "sales.listings.delete";
     public const string SalesListingsPick = "sales.listings.pick";
 
+    // Sales · Pricing
+    /// <summary>Edit pricing rules and the automatic reprice, and run a reprice (apply rule prices to listings and
+    /// sealed shelf prices).</summary>
+    public const string SalesPricing = "sales.pricing.manage";
+
     // Sales · Kiosk
     /// <summary>See the customer kiosk's pick-list queue.</summary>
     public const string SalesKioskView = "sales.kiosk.view";
@@ -115,6 +128,16 @@ public static class Permissions
     public const string SalesCounterPrice = "sales.counter.price";
     /// <summary>Void a same-day counter sale, and refund money on any return of a counter sale.</summary>
     public const string SalesCounterRefund = "sales.counter.refund";
+    /// <summary>Open and close a site's register shift, and record cash paid in or out of the drawer.</summary>
+    public const string SalesCounterShift = "sales.counter.shift";
+    /// <summary>Take payment for a sale whose discounts are over the counter's discount limit.</summary>
+    public const string SalesCounterLargeDiscount = "sales.counter.largediscount";
+
+    // Sales · Pre-orders (customers reserving sealed product before it arrives; picked up at the counter).
+    /// <summary>See the pre-order list and what's waiting per product.</summary>
+    public const string SalesPreOrdersView = "sales.preorders.view";
+    /// <summary>Book, change and cancel pre-orders, take deposits, allocate stock, mark customers told.</summary>
+    public const string SalesPreOrdersManage = "sales.preorders.manage";
 
     // Intake (buying singles over the counter). Deliberately no "view" action: the Viewer baseline
     // (every *.view) must not be able to quote or see what was paid.
@@ -124,6 +147,14 @@ public static class Permissions
     public const string IntakeBuy = "intake.buy";
     /// <summary>Review the intake history (who bought what, from whom, at what price).</summary>
     public const string IntakeHistory = "intake.history";
+
+    // Reports. Deliberately no "view" action: the Viewer baseline (every *.view) must not see costs and margins.
+    /// <summary>Sales, payments, stock aging and sealed stock reports, and the daily journal.</summary>
+    public const string ReportsRead = "reports.read";
+
+    // Audit log. Deliberately no "view" action: the Viewer baseline (every *.view) must not read who overrode what.
+    /// <summary>Read the audit log (price overrides, discounts, voids, refunds, adjustments, register counts).</summary>
+    public const string AuditRead = "audit.read";
 
     // Settings
     public const string SettingsView = "settings.view";
@@ -186,6 +217,12 @@ public static class Permissions
             new(InventoryEdit, "edit", "Edit"),
             new(InventoryDelete, "delete", "Delete"),
         ]),
+        new("purchasing", "Purchasing",
+        [
+            new(PurchasingView, "view", "View purchase orders and low stock"),
+            new(PurchasingManage, "manage", "Manage suppliers, purchase orders and reorder points"),
+            new(PurchasingReceive, "receive", "Receive deliveries"),
+        ]),
         new("lists", "Lists",
         [
             new(ListsView, "view", "View"),
@@ -239,6 +276,10 @@ public static class Permissions
             new(SalesListingsDelete, "delete", "Delete"),
             new(SalesListingsPick, "pick", "Pick / mark picked"),
         ]),
+        new("sales.pricing", "Sales · Pricing",
+        [
+            new(SalesPricing, "manage", "Pricing rules and reprice"),
+        ]),
         new("sales.kiosk", "Sales · Kiosk",
         [
             new(SalesKioskView, "view", "View pick-list queue"),
@@ -250,12 +291,27 @@ public static class Permissions
             new(SalesCounterDiscount, "discount", "Give discounts"),
             new(SalesCounterPrice, "price", "Change prices"),
             new(SalesCounterRefund, "refund", "Void sales and refund counter returns"),
+            new(SalesCounterShift, "shift", "Open and close the register"),
+            new(SalesCounterLargeDiscount, "largediscount", "Give discounts over the limit"),
+        ]),
+        new("sales.preorders", "Sales · Pre-orders",
+        [
+            new(SalesPreOrdersView, "view", "View pre-orders"),
+            new(SalesPreOrdersManage, "manage", "Book and manage pre-orders"),
         ]),
         new("intake", "Intake",
         [
             new(IntakeQuote, "quote", "Scan and quote"),
             new(IntakeBuy, "buy", "Buy cards"),
             new(IntakeHistory, "history", "View history"),
+        ]),
+        new("reports", "Reports",
+        [
+            new(ReportsRead, "read", "Sales and stock reports"),
+        ]),
+        new("audit", "Audit log",
+        [
+            new(AuditRead, "read", "Read the audit log"),
         ]),
         new("settings", "Settings",
         [

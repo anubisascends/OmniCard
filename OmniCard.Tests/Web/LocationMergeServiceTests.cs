@@ -322,6 +322,37 @@ public sealed class LocationMergeServiceTests : IDisposable
         Assert.Equal(a, check.SavedViews.Single().ContainerId);
     }
 
+    [Fact]
+    public void PurchaseOrders_DeliverToTheKeptLocation()
+    {
+        var a = Box("Row A");
+        var b = Box("Row B");
+        int orderId;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var supplier = new OmniCard.Shared.Purchasing.Supplier { Name = "Alliance" };
+            ctx.Suppliers.Add(supplier);
+            ctx.SaveChanges();
+            var order = new OmniCard.Shared.Purchasing.PurchaseOrder { SupplierId = supplier.Id, ReceivingLocationId = b, CreatedAt = DateTime.UtcNow };
+            order.Lines.Add(new OmniCard.Shared.Purchasing.PurchaseOrderLine { ProductId = 1, NameSnapshot = "Box", QuantityOrdered = 1, QuantityReceived = 1 });
+            ctx.PurchaseOrders.Add(order);
+            ctx.SaveChanges();
+            ctx.PurchaseReceipts.Add(new OmniCard.Shared.Purchasing.PurchaseReceipt
+            {
+                PurchaseOrderId = order.Id, PurchaseOrderLineId = order.Lines[0].Id, LocationId = b, Quantity = 1, ReceivedAt = DateTime.UtcNow,
+            });
+            ctx.SaveChanges();
+            orderId = order.Id;
+        }
+
+        Assert.Contains(_merge.Preview(Request(a, (a, 0, "1"), (b, 0, "2"))).Repointed, r => r.Kind == "purchaseOrders" && r.Count == 1);
+        _merge.Apply(Request(a, (a, 0, "1"), (b, 0, "2")));
+
+        using var check = new OmniCardDbContext(_opts);
+        Assert.Equal(a, check.PurchaseOrders.Single(o => o.Id == orderId).ReceivingLocationId);
+        Assert.Equal(a, check.PurchaseReceipts.Single().LocationId);
+    }
+
     private sealed class Factory(DbContextOptions<OmniCardDbContext> options) : IDbContextFactory<OmniCardDbContext>
     {
         public OmniCardDbContext CreateDbContext() => new(options);

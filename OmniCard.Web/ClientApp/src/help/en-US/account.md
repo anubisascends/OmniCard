@@ -28,5 +28,15 @@ If you see *Current password is incorrect.*, check your password and try again. 
 
 If the two new passwords don't match, the form says *Passwords don't match.*
 
+## Set a register PIN
+
+With a PIN you can sign in at a [register](help:counter#registers-and-pins) by tapping your name and typing the PIN. A PIN only opens the counter. You need the **Ring up sales** permission to be listed on a register's lock screen.
+
+1. Under **Register PIN**, enter your **Current password**.
+2. Enter a **PIN** of 4 to 8 digits, then type it again in **Type the PIN again**. A PIN can't be all the same digit or a straight run like *1234*.
+3. Click **Set PIN**. You'll see *PIN saved.*
+
+To change it, do the same and click **Change PIN**; **Remove PIN** takes you off the lock screen. Managers who approve cashiers' discounts, price changes or refunds need a PIN too.
+
 > [!TIP]
 > Forgotten your password? You can't change it here without the current one. Ask an administrator to require a password reset. They'll give you a setup key to enter when you next sign in. See [Sign-in problems](help:troubleshooting).

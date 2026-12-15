@@ -15,9 +15,11 @@ import {
   DialogTitle,
   Divider,
   Drawer,
+  FormControlLabel,
   IconButton,
   MenuItem,
   Stack,
+  Switch,
   Table,
   TableBody,
   TableCell,
@@ -35,6 +37,8 @@ import LinkIcon from '@mui/icons-material/Link';
 import LinkOffIcon from '@mui/icons-material/LinkOff';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import SellIcon from '@mui/icons-material/Sell';
+import PriceChangeIcon from '@mui/icons-material/PriceChange';
+import { RepriceDialog } from '../components/pricing/RepriceDialog';
 import { ListForSaleDialog, type ListForSaleTarget } from '../components/dialogs/ListForSaleDialog';
 import { api, ApiError, type LotFields, type ProductFields } from '../api/client';
 import type { InventoryLotDto, ProductDto, SealedCatalogProductDto } from '../api/types';
@@ -49,6 +53,8 @@ import { useIsPhone } from '../lib/responsive';
 import type { TFunction } from 'i18next';
 
 import { SelectField } from '../components/SelectField';
+import { PriceHistoryChart } from '../components/prices/PriceHistoryChart';
+import { ReorderPointsSection } from '../components/purchasing/ReorderPointsSection';
 // Sealed categories (Single is managed in the Collection). Server identifiers — not translated.
 const CATEGORIES = ['Case', 'Box', 'Pack', 'Deck', 'Bundle', 'Other'];
 
@@ -114,7 +120,7 @@ interface DuplicateProduct {
   duplicateGame: string;
 }
 
-function ProductDialog({
+export function ProductDialog({
   open,
   initial,
   defaultGame,
@@ -161,6 +167,7 @@ function ProductDialog({
             lastMarketPrice: initial.lastMarketPrice ?? null,
             tcgplayerProductId: initial.tcgplayerProductId ?? null,
             sellPrice: initial.sellPrice ?? null,
+            sellPriceLocked: initial.sellPriceLocked ?? false,
           }
         : { game: defaultGame, category: 'Box', name: '' },
     );
@@ -342,11 +349,29 @@ function ProductDialog({
             type="number"
             value={fields.sellPrice ?? ''}
             onChange={(e) =>
-              setFields((f) => ({ ...f, sellPrice: e.target.value === '' ? null : Number(e.target.value) }))
+              // A shelf price typed in is kept by reprices.
+              setFields((f) => ({
+                ...f,
+                sellPrice: e.target.value === '' ? null : Number(e.target.value),
+                sellPriceLocked: e.target.value !== '',
+              }))
             }
             helperText={t('inventory.productDialog.shelfPriceHelp')}
             slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
           />
+          {fields.sellPrice != null && (
+            <Tooltip describeChild title={t('sales.pricing.lockHint')}>
+              <FormControlLabel
+                control={
+                  <Switch
+                    checked={!!fields.sellPriceLocked}
+                    onChange={(e) => setFields((f) => ({ ...f, sellPriceLocked: e.target.checked }))}
+                  />
+                }
+                label={t('sales.pricing.lockShelfPrice')}
+              />
+            </Tooltip>
+          )}
           {duplicate?.duplicateProductId ? (
             <Alert
               severity="warning"
@@ -516,7 +541,7 @@ function ProductDrawer({
   const qc = useQueryClient();
   const { game } = useGame();
   const { siteId, multiSite } = useSite();
-  const { can } = usePermissions();
+  const { can, canAny } = usePermissions();
   const lots = useQuery({
     queryKey: ['inventory-lots', product.id, siteId ?? null],
     queryFn: () => api.inventoryLots(product.id, siteId),
@@ -601,6 +626,18 @@ function ProductDrawer({
             </Typography>
           </Box>
         </Stack>
+        {product.tcgplayerProductId != null && (
+          <Box sx={{ mt: 2 }}>
+            <Typography variant="subtitle2">{t('collection.prices.title')}</Typography>
+            <PriceHistoryChart target={{ productId: product.id }} height={180} />
+          </Box>
+        )}
+        {product.category !== 'Single' && canAny('purchasing.view', 'purchasing.manage') && (
+          <>
+            <Divider sx={{ my: 2 }} />
+            <ReorderPointsSection productId={product.id} />
+          </>
+        )}
 
         <Divider sx={{ my: 2 }} />
 
@@ -733,6 +770,7 @@ export function InventoryPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [creating, setCreating] = useState(false);
   const [linking, setLinking] = useState(false);
+  const [repricing, setRepricing] = useState(false);
   const isPhone = useIsPhone();
   const { can } = usePermissions();
   // The drawer follows the list, so a save or link shows at once.
@@ -754,6 +792,11 @@ export function InventoryPage() {
         {can('inventory.edit') && (
           <Button variant="outlined" startIcon={<LinkIcon />} onClick={() => setLinking(true)}>
             {t('inventory.linkToCatalog')}
+          </Button>
+        )}
+        {can('inventory.edit') && can('sales.pricing.manage') && (
+          <Button variant="outlined" startIcon={<PriceChangeIcon />} onClick={() => setRepricing(true)}>
+            {t('sales.pricing.reprice.button')}
           </Button>
         )}
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>
@@ -815,6 +858,7 @@ export function InventoryPage() {
 
       {selected && <ProductDrawer product={selected} onClose={() => setSelectedId(null)} onReveal={reveal} />}
       <LinkToCatalogDialog open={linking} game={game} onClose={() => setLinking(false)} />
+      <RepriceDialog open={repricing} onClose={() => setRepricing(false)} mode="products" game={game} siteId={siteId} />
       <ProductDialog
         open={creating}
         initial={null}

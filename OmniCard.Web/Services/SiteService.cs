@@ -16,7 +16,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
     OmniCard.Shared.BuyList.IBuyListSettingsService? buyListSettings = null,
     OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null,
     OmniCard.Shared.Intake.IIntakeSettingsService? intakeSettings = null,
-    OmniCard.Web.Services.Sales.CounterSettingsService? counterSettings = null)
+    OmniCard.Web.Services.Sales.CounterSettingsService? counterSettings = null,
+    OmniCard.Web.Services.Pricing.PricingSettingsService? pricingSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -88,6 +89,10 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         if (targetId == id || !db.Sites.Any(s => s.Id == targetId))
             throw new InvalidOperationException("Choose another existing site to move this site's locations to.");
 
+        // Its register must be closed (counted) first: the target site may have its own open shift.
+        if (db.RegisterShifts.Any(r => r.SiteId == id && r.ClosedAt == null))
+            throw new InvalidOperationException("This site's register is open. Close it at the counter first.");
+
         var moving = db.StorageContainers.Where(c => c.SiteId == id).ToList();
         foreach (var container in moving)
             container.SiteId = targetId;
@@ -106,11 +111,31 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
             order.SiteId = targetId;
         foreach (var device in db.KioskDevices.Where(d => d.SiteId == id))
             device.SiteId = targetId;
+        // Its registers stand in the target site now.
+        foreach (var register in db.RegisterDevices.Where(d => d.SiteId == id))
+            register.SiteId = targetId;
         foreach (var intake in db.Intakes.Where(i => i.SiteId == id))
             intake.SiteId = targetId;
+        // Its pricing rules now price the target site's copies (after the target's own, by position).
+        foreach (var rule in db.PricingRules.Where(r => r.SiteId == id))
+            rule.SiteId = targetId;
+        // Its closed register shifts are kept for the record, under the target site.
+        foreach (var shift in db.RegisterShifts.Where(r => r.SiteId == id))
+            shift.SiteId = targetId;
+        // Its purchase orders now buy for the target site; a reorder point the target already has for the product wins.
+        foreach (var po in db.PurchaseOrders.Where(p => p.SiteId == id))
+            po.SiteId = targetId;
+        var targetReorder = db.ReorderPoints.Where(r => r.SiteId == targetId).Select(r => r.ProductId).ToHashSet();
+        foreach (var point in db.ReorderPoints.Where(r => r.SiteId == id))
+        {
+            if (targetReorder.Add(point.ProductId)) point.SiteId = targetId;
+            else db.ReorderPoints.Remove(point);
+        }
         db.Sites.Remove(site);
         db.SaveChanges();
         access.InvalidateAll();
+        // Its audit log lines are kept, under the target site (no foreign key: moved once the site is gone).
+        db.AuditEvents.Where(a => a.SiteId == id).ExecuteUpdate(u => u.SetProperty(a => a.SiteId, (int?)targetId));
 
         // Its set-aside locations moved with the locations: the target keeps its own where it has one.
         if (buyListSettings is not null)
@@ -139,6 +164,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         }
         // And its counter tax settings.
         counterSettings?.MoveSiteTax(id, targetId);
+        // And its automatic reprice.
+        pricingSettings?.MoveSite(id, targetId);
         return true;
     }
 

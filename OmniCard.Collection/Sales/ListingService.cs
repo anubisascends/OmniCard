@@ -375,12 +375,16 @@ public class ListingService(
         return query.ToList();
     }
 
-    public void UpdateListing(int listingId, decimal price, SalesChannel channel, int quantity, string? note)
+    public void UpdateListing(int listingId, decimal price, SalesChannel channel, int quantity, string? note,
+        bool? priceLocked = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
         var listing = ctx.Listings.FirstOrDefault(l => l.Id == listingId && ActiveStatuses.Contains(l.Status))
             ?? throw new InvalidOperationException("Listing not found or is no longer active.");
 
+        // A price someone types in is kept by reprices (Listing.PriceLocked) unless they say otherwise.
+        if (priceLocked is bool locked) listing.PriceLocked = locked;
+        else if (price != listing.ListedPrice) listing.PriceLocked = true;
         listing.ListedPrice = price;
         listing.Channel = channel;
         listing.Quantity = quantity;
