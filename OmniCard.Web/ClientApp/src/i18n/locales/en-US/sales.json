@@ -346,6 +346,32 @@
         "floor": "at least {{price}}",
         "ceiling": "at most {{price}}"
       },
+      "bulk": {
+        "title": "Bulk pricing",
+        "description": "Cheap cards sell as bulk, not one by one. Cards priced under a rule's threshold, or with no price at all, count as bulk: value totals (Dashboard, locations, reports) count them at the bulk rate instead of their own price. A card whose price climbs leaves bulk at the next price update.",
+        "none": "No bulk rules yet: every card counts at its own market price.",
+        "allGames": "All games (default)",
+        "finish": "Cards",
+        "finishes": {
+          "NonFoil": "Non-foil",
+          "Foil": "Any foil",
+          "FoilType": "Foil type"
+        },
+        "foilType": "Foil type",
+        "under": "Bulk when priced under",
+        "threshold": "Threshold",
+        "worth": "Bulk is worth",
+        "price": "Price",
+        "per": "per",
+        "perCards": "Cards",
+        "each": "Each card",
+        "add": "Add rule",
+        "duplicate": "Two rules cover the same game and cards. Keep one.",
+        "help": "The most specific rule wins: a game's foil-type rule, then its non-foil or any-foil rule, then the All games rules. Card rows keep showing their own price with a Bulk chip. Search is:bulk finds bulk cards; loc:Bulk -is:bulk finds cards worth pulling out of bulk.",
+        "chip": "Bulk",
+        "chipTooltip": "Counts as bulk: {{value}} a card in value totals",
+        "chipTooltipPlain": "Counts as bulk in value totals"
+      },
       "rules": {
         "title": "Pricing rules",
         "description": "Rules set listing prices and sealed shelf prices when you reprice, and the counter's price for unlisted singles. For each copy the first matching rule wins: rules for the copy's site first, then rules for every site, each in the order below. They never change catalog prices.",

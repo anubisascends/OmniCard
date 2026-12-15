@@ -38,11 +38,12 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
 
     public static readonly IReadOnlyList<string> Types = ["metric", "breakdown", "search", "sql", "note", "movers", "lowStock"];
     public static readonly IReadOnlyList<string> MoverDirections = ["both", "up", "down"];
+    public static readonly IReadOnlyList<string> MoverBulkModes = ["all", "hide", "left"];
 
     /// <summary>Totals a <c>metric</c> widget can show (see <see cref="DashboardDataService"/>).</summary>
     public static readonly IReadOnlyList<string> Metrics =
     [
-        "totalUnits", "totalCost", "totalMarket", "unrealized",
+        "totalUnits", "totalCost", "totalMarket", "unrealized", "bulkUnits", "bulkValue",
         "realizedProfit", "realizedProceeds", "realizedCost", "realizedFees", "totalSold",
         "shippingCost", "shippingCharged",
     ];
@@ -256,6 +257,7 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
                 Days = type == "movers" ? Math.Clamp(w.Days ?? 7, 1, 365) : null,
                 MinPercent = type == "movers" ? Math.Clamp(w.MinPercent ?? 10m, 0m, 1000m) : null,
                 Direction = type == "movers" ? OneOf(w.Direction, MoverDirections) ?? "both" : null,
+                Bulk = type == "movers" ? OneOf(w.Bulk, MoverBulkModes) ?? "all" : null,
                 Sql = type == "sql" ? Truncate(w.Sql?.Trim() ?? "", DashboardSqlValidator.MaxLength) : null,
                 Database = type == "sql" ? Database(w.Database) : null,
                 Text = type == "note" ? Truncate(w.Text ?? "", MaxTextLength) : null,

@@ -1,3 +1,4 @@
+using OmniCard.Shared.Pricing;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -5,7 +6,8 @@ using OmniCard.Shared.Inventory;
 
 namespace OmniCard.Collection.Inventory;
 
-public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFactory) : IInventoryService
+public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFactory, IBulkPricingSettingsService? bulk = null)
+    : IInventoryService
 {
     public List<Product> GetProducts(CardGame? game = null, ProductCategory? category = null)
     {
@@ -190,10 +192,11 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
         var lots = query.ToList();
         var totalUnits = lots.Sum(l => l.Quantity);
         var totalCost = lots.Sum(l => l.Quantity * (l.UnitCost ?? 0m));
-        // Singles use the manually/live-set Product.MarketPrice; sealed products (Task 1,
-        // Phase 3) use the persisted eBay-derived Product.LastMarketPrice.
+        // Singles use the manually/live-set Product.MarketPrice (bulk singles at the bulk rate); sealed
+        // products (Task 1, Phase 3) use the persisted eBay-derived Product.LastMarketPrice.
+        var bulkRules = bulk?.Rules ?? BulkRules.None;
         var totalMarket = lots.Sum(l => l.Quantity * (l.Product.Category == ProductCategory.Single
-            ? l.Product.MarketPrice
+            ? bulkRules.UnitValue(l.Product.Game, l.Product.Foil, l.Product.FoilType, l.Product.MarketPrice)
             : (l.Product.LastMarketPrice ?? 0m)));
 
         return new InventoryValuation(totalUnits, totalCost, totalMarket);

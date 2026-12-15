@@ -103,6 +103,29 @@ public class CollectionCard : INotifyPropertyChanged
     }
     private decimal _marketPrice;
 
+    /// <summary>Whether this copy counts as bulk at its <see cref="MarketPrice"/> (see
+    /// <see cref="Pricing.BulkRules"/>); set with the price. Not persisted.</summary>
+    [NotMapped]
+    public bool IsBulk { get; set; }
+
+    /// <summary>What one copy counts for in value totals: the bulk rate when <see cref="IsBulk"/>, else
+    /// <see cref="MarketPrice"/>. Not persisted.</summary>
+    [NotMapped]
+    public decimal ValueUnit => IsBulk ? BulkUnitValue : MarketPrice;
+
+    /// <summary>The bulk rate of one copy when <see cref="IsBulk"/>. Not persisted.</summary>
+    [NotMapped]
+    public decimal BulkUnitValue { get; set; }
+
+    /// <summary>Marks the copy bulk or not by <paramref name="rules"/> at its current <see cref="MarketPrice"/>.
+    /// Singles only; traded copies are never bulk.</summary>
+    public void ApplyBulk(Pricing.BulkRules rules)
+    {
+        var value = IsTraded ? default : rules.Evaluate(Game, IsFoil, FoilType, MarketPrice);
+        IsBulk = value.IsBulk;
+        BulkUnitValue = value.IsBulk ? value.UnitValue : 0m;
+    }
+
     /// <summary>Display-only quantity when stacking identical cards. Not persisted.</summary>
     [NotMapped]
     public int Quantity { get; set; } = 1;

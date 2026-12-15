@@ -22,6 +22,7 @@ public static class DataDirectoryFiles
         new Dictionary<string, TransferRule>(StringComparer.OrdinalIgnoreCase)
         {
             ["buy-list-settings.json"] = TransferRule.Carry,
+            ["bulk-pricing.json"] = TransferRule.Carry,
             ["catalog-languages.json"] = TransferRule.Carry,
             ["catalog-languages-discovered.json"] = TransferRule.Carry,
             ["collection-presets.json"] = TransferRule.Carry,

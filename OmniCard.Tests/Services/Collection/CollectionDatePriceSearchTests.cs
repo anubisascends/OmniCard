@@ -125,6 +125,35 @@ public class CollectionDatePriceSearchTests : IDisposable
         Assert.Equal(expected, string.Join(",", Search(q, Prices())));
     }
 
+    [Theory]
+    [InlineData("is:bulk", "a,c,d")]   // a under $1, c a foil under $20, d unpriced
+    [InlineData("-is:bulk", "b")]
+    [InlineData("is:bulk is:foil", "c")]
+    [InlineData("is:bulk or name:\"card b\"", "a,b,c,d")]
+    public void IsBulk_FollowsTheBulkPricingRules(string q, string expected)
+    {
+        Seed("a", DateTime.UtcNow);
+        Seed("b", DateTime.UtcNow);
+        Seed("c", DateTime.UtcNow, foil: true);
+        Seed("d", DateTime.UtcNow);
+        using var _ = Shared.Pricing.BulkRules.Use(new Shared.Pricing.BulkRules(
+        [
+            new Shared.Pricing.BulkPricingRule { Game = CardGame.Mtg, Finish = Shared.Pricing.BulkFinish.NonFoil, Threshold = 1m, Price = 5m },
+            new Shared.Pricing.BulkPricingRule { Game = CardGame.Mtg, Finish = Shared.Pricing.BulkFinish.Foil, Threshold = 20m, Price = 5m },
+        ]));
+
+        Assert.Equal(expected, string.Join(",", Search(q, Prices())));
+    }
+
+    [Fact]
+    public void IsBulk_WithoutRules_MatchesNothing()
+    {
+        Seed("a", DateTime.UtcNow);
+        using var _ = Shared.Pricing.BulkRules.Use(Shared.Pricing.BulkRules.None);
+        Assert.Empty(Search("is:bulk", Prices()));
+        Assert.Empty(Search("is:bulk")); // no catalog to price from
+    }
+
     [Fact]
     public void Price_WithoutGameServices_MatchesNothing()
     {

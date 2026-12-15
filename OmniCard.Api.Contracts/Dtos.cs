@@ -115,6 +115,10 @@ public sealed record CardDto
     public decimal? PurchasePrice { get; init; }
     public string? Note { get; init; }
     public decimal MarketPrice { get; init; }
+    /// <summary>The copy counts as bulk (Settings ▸ Pricing ▸ Bulk pricing): value totals count it at
+    /// <see cref="BulkUnitValue"/> a copy instead of <see cref="MarketPrice"/>.</summary>
+    public bool IsBulk { get; init; }
+    public decimal? BulkUnitValue { get; init; }
     public int? ContainerId { get; init; }
     public string? ContainerName { get; init; }
     /// <summary>The copy's site name — only filled where the Site column can show (the Collection page).</summary>
@@ -145,6 +149,9 @@ public sealed record LocationSummaryDto
     public int CardCount { get; init; }
     public int UniquePrintCount { get; init; }
     public decimal TotalMarketValue { get; init; }
+    /// <summary>Cards valued as bulk and their part of <see cref="TotalMarketValue"/>.</summary>
+    public int BulkCards { get; init; }
+    public decimal BulkValue { get; init; }
     public decimal TotalPurchaseCost { get; init; }
     public decimal PriceDelta { get; init; }
     public double PriceDeltaPercent { get; init; }
@@ -300,6 +307,11 @@ public sealed record DashboardDto
     public decimal TotalCost { get; init; }
     public decimal TotalMarket { get; init; }
     public decimal UnrealizedDelta { get; init; }
+    /// <summary>Copies valued as bulk (part of <see cref="TotalMarket"/>), what they're worth together, and how many
+    /// of them had no market price.</summary>
+    public int BulkUnits { get; init; }
+    public decimal BulkValue { get; init; }
+    public int UnpricedBulkUnits { get; init; }
     public IReadOnlyList<ValuationLineDto> ByGame { get; init; } = [];
     public IReadOnlyList<ValuationLineDto> ByCategory { get; init; } = [];
     public IReadOnlyList<ValuationLineDto> ByLocation { get; init; } = [];
@@ -3275,6 +3287,9 @@ public sealed record DashboardWidgetDto
     public int? Days { get; init; }
     public decimal? MinPercent { get; init; }
     public string? Direction { get; init; }
+    /// <summary>Price movers and bulk cards: <c>all</c>, <c>hide</c> (cards bulk before and after) or <c>left</c>
+    /// (only cards that left bulk).</summary>
+    public string? Bulk { get; init; }
 
     // --- display -------------------------------------------------------------------------------
     /// <summary><c>stat</c>, <c>table</c> or <c>chart</c>.</summary>
@@ -3960,3 +3975,15 @@ public sealed record AuditEventDto(long Id, DateTime At, string Kind, int? UserI
     string Summary, string? Reason, string? Details);
 
 public sealed record AuditPageDto(IReadOnlyList<AuditEventDto> Items, int Total, int Page, int PageSize);
+
+// --- Bulk pricing ---
+
+/// <summary>One bulk pricing rule. <see cref="Game"/> is a game id, or null for every game without a rule of its
+/// own; <see cref="Finish"/> is <c>NonFoil</c>, <c>Foil</c> or <c>FoilType</c> (with <see cref="FoilType"/>).
+/// Cards priced under <see cref="Threshold"/> (or with no price) count <see cref="Price"/> per
+/// <see cref="PerCards"/> cards; <see cref="UnitValue"/> is one card's share (read-only).</summary>
+public sealed record BulkPricingRuleDto(
+    string? Game, string Finish, string? FoilType, decimal Threshold, decimal Price, int PerCards, decimal UnitValue = 0m);
+
+/// <summary>The bulk pricing rules (Settings ▸ Pricing ▸ Bulk pricing).</summary>
+public sealed record BulkPricingDto(IReadOnlyList<BulkPricingRuleDto> Rules);

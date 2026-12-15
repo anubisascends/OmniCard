@@ -150,6 +150,38 @@ public class PriceHistoryServiceTests : IDisposable
 
     // ── Seeding ──────────────────────────────────────────────────────────────────────────────────────
 
+    [Fact]
+    public void Movers_BulkModes_HideStayingBulk_OrShowOnlyCardsThatLeftBulk()
+    {
+        var bin = SeedLocation("Bulk bin");
+        SeedLot(Single("spiked", foil: false), 1, bin);   // $0.10 → $2: left bulk
+        SeedLot(Single("doubled", foil: false), 1, bin);  // $0.05 → $0.20: moved, still bulk
+        SeedLot(Single("real", foil: false), 1, bin);     // $5 → $8: never bulk
+        SeedLot(Single("crept", foil: false), 1, bin);    // $0.24 → $0.26: left bulk by a hair
+        Snap("spiked", false, -10, 0.10m);
+        Snap("spiked", false, 0, 2m);
+        Snap("doubled", false, -10, 0.05m);
+        Snap("doubled", false, 0, 0.20m);
+        Snap("real", false, -10, 5m);
+        Snap("real", false, 0, 8m);
+        Snap("crept", false, -10, 0.24m);
+        Snap("crept", false, 0, 0.26m);
+        var rules = new BulkRules([new BulkPricingRule { Game = CardGame.Mtg, Finish = BulkFinish.NonFoil, Threshold = 0.25m, Price = 5m }]);
+
+        var hidden = _history.Movers(new PriceMoversQuery { Days = 7, MinPrice = 0m, Bulk = PriceMoversBulk.Hide }, null, rules);
+        Assert.DoesNotContain(hidden, m => m.Key.ItemId == "doubled");
+        Assert.Contains(hidden, m => m.Key.ItemId == "spiked");
+        Assert.Contains(hidden, m => m.Key.ItemId == "real");
+
+        // Left bulk ignores the smallest move and lowest price (crossing the threshold is the news).
+        var left = _history.Movers(new PriceMoversQuery { Days = 7, Bulk = PriceMoversBulk.Left }, null, rules);
+        Assert.Equal(["spiked", "crept"], left.Select(m => m.Key.ItemId));
+
+        // Without rules nothing is bulk: Hide keeps everything that moved, Left finds nothing.
+        Assert.Contains(_history.Movers(new PriceMoversQuery { Days = 7, MinPrice = 0m, Bulk = PriceMoversBulk.Hide }), m => m.Key.ItemId == "doubled");
+        Assert.Empty(_history.Movers(new PriceMoversQuery { Days = 7, Bulk = PriceMoversBulk.Left }));
+    }
+
     private void Snap(string id, bool foil, int day, decimal market)
     {
         using var ctx = new OmniCardDbContext(_opts);

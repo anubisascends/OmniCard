@@ -212,6 +212,12 @@
         "Down": "Going down"
       },
       "minPercent": "Smallest move (%)",
+      "bulk": "Bulk cards",
+      "bulkModes": {
+        "All": "Include bulk cards",
+        "Hide": "Hide bulk cards",
+        "Left": "Only cards that left bulk"
+      },
       "noMovers": "Nothing you hold moved that much. Prices are recorded after each catalog price update, so movers show up once two updates are far enough apart.",
       "moversHint": "Cards and sealed products you hold, in the game and site picked in the top bar. Compares the market price from before the window with the latest one.",
       "underMarket": "Listed well under the new market price.",

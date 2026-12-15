@@ -38,7 +38,8 @@ public sealed class DashboardDataService(
     DashboardSqlRunner sql,
     TimeProvider time,
     PriceHistoryService? priceHistory = null,
-    Purchasing.PurchasingService? purchasing = null)
+    Purchasing.PurchasingService? purchasing = null,
+    IBulkPricingSettingsService? bulkPricing = null)
 {
     public static readonly TimeSpan AnalyticsTtl = TimeSpan.FromSeconds(30);
 
@@ -72,8 +73,9 @@ public sealed class DashboardDataService(
             Days = widget.Days ?? 7,
             MinPercent = widget.MinPercent ?? 10m,
             Direction = widget.Direction switch { "up" => PriceMoveDirection.Up, "down" => PriceMoveDirection.Down, _ => PriceMoveDirection.Both },
+            Bulk = widget.Bulk switch { "hide" => PriceMoversBulk.Hide, "left" => PriceMoversBulk.Left, _ => PriceMoversBulk.All },
             Limit = widget.Limit ?? 10,
-        }, siteIds);
+        }, siteIds, bulkPricing?.Rules);
         return new DashboardDataDto
         {
             Columns =
@@ -124,6 +126,8 @@ public sealed class DashboardDataService(
             "totalCost" => (Holdings(h => h.TotalCost), "money"),
             "totalMarket" => (Holdings(h => h.TotalMarket), "money"),
             "unrealized" => (Holdings(h => h.TotalMarket - h.TotalCost), "money"),
+            "bulkUnits" => (Holdings(h => h.BulkUnits), "number"),
+            "bulkValue" => (Holdings(h => h.BulkValue), "money"),
             "realizedProfit" => (Realized(r => r.TotalProceeds - r.TotalCost - r.TotalFees), "money"),
             "realizedProceeds" => (Realized(r => r.TotalProceeds), "money"),
             "realizedCost" => (Realized(r => r.TotalCost), "money"),
@@ -294,6 +298,7 @@ public sealed class DashboardDataService(
         };
     }
 
-    private static decimal Value(CollectionCard c) => c.MarketPrice * c.Quantity;
+    /// <summary>What the copies count for in a total: bulk copies at the bulk rate.</summary>
+    private static decimal Value(CollectionCard c) => c.ValueUnit * c.Quantity;
     private static decimal Cost(CollectionCard c) => (c.PurchasePrice ?? 0m) * c.Quantity;
 }

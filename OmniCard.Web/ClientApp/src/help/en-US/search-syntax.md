@@ -174,6 +174,7 @@ Rarities outside the order, such as Final Fantasy's Starter and Promo, are found
 | `is:missing` | Copies flagged as missing, for example by an audit. |
 | `is:missingdb` | Copies flagged because the card couldn't be found in the card catalog. |
 | `is:buylist` | Copies of cards still wanted on the [Buy List](help:buy-list). |
+| `is:bulk` | Copies that count as bulk at today's market price, under the [bulk pricing](help:pricing-rules#bulk-pricing) rules. `loc:Bulk -is:bulk` finds cards worth pulling out of bulk. Not allowed in tag rules or lane rules. |
 
 Use `-is:foil` or `not:foil` for the opposite. For Magic, collection search also understands the printing flags listed under [is: flags in card search](help:search-syntax#is-flags-in-card-search), such as `is:commander` or `is:reprint`. An `is:` flag OmniCard doesn't know finds nothing.
 

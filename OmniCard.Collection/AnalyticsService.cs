@@ -4,6 +4,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 
@@ -17,11 +18,15 @@ public class AnalyticsService : IAnalyticsService
 {
     private readonly IDbContextFactory<OmniCardDbContext> _dbContextFactory;
     private readonly Dictionary<CardGame, ICardGameService> _gameServices;
+    private readonly IBulkPricingSettingsService? _bulk;
 
-    public AnalyticsService(IDbContextFactory<OmniCardDbContext> dbContextFactory, IEnumerable<ICardGameService> gameServices)
+    /// <param name="bulk">Bulk pricing; without it nothing is valued as bulk.</param>
+    public AnalyticsService(IDbContextFactory<OmniCardDbContext> dbContextFactory, IEnumerable<ICardGameService> gameServices,
+        IBulkPricingSettingsService? bulk = null)
     {
         _dbContextFactory = dbContextFactory;
         _gameServices = gameServices.ToDictionary(s => s.Game);
+        _bulk = bulk;
     }
 
     public HoldingsValuation GetHoldings(IReadOnlyCollection<int>? siteIds = null)
@@ -35,38 +40,45 @@ public class AnalyticsService : IAnalyticsService
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
 
         var marketByLotId = new Dictionary<int, decimal>(lots.Count);
+        var bulkRules = _bulk?.Rules ?? BulkRules.None;
+        int bulkUnits = 0, unpricedBulkUnits = 0;
+        var bulkValue = 0m;
 
-        // Singles: batch live prices by (Game, IsFoil) via GetCurrentPrices, keyed by GameCardId.
+        // Singles: batch live prices by (Game, IsFoil) via GetCurrentPrices, keyed by GameCardId. A bulk single
+        // counts at the bulk rate (BulkRules), not its own price.
         foreach (var gameGroup in lots.Where(l => l.Product.Category == ProductCategory.Single).GroupBy(l => l.Product.Game))
         {
-            if (!_gameServices.TryGetValue(gameGroup.Key, out var gameService))
-            {
-                foreach (var lot in gameGroup)
-                    marketByLotId[lot.Id] = 0m;
-                continue;
-            }
-
+            _gameServices.TryGetValue(gameGroup.Key, out var gameService);
             foreach (var foilGroup in gameGroup.GroupBy(l => l.Product.Foil))
             {
-                var gameCardIds = foilGroup
-                    .Select(l => l.Product.GameCardId)
-                    .Where(id => !string.IsNullOrEmpty(id))
-                    .Distinct()
-                    .ToList();
-                var prices = gameService.GetCurrentPrices(gameCardIds!, foilGroup.Key);
+                IReadOnlyDictionary<string, decimal> prices = new Dictionary<string, decimal>();
+                if (gameService is not null)
+                {
+                    var gameCardIds = foilGroup
+                        .Select(l => l.Product.GameCardId)
+                        .Where(id => !string.IsNullOrEmpty(id))
+                        .Distinct()
+                        .ToList();
+                    prices = gameService.GetCurrentPrices(gameCardIds!, foilGroup.Key);
+                }
 
                 foreach (var lot in foilGroup)
                 {
                     var price = lot.Product.GameCardId is { Length: > 0 } id
                         ? prices.GetValueOrDefault(id)
                         : 0m;
-                    marketByLotId[lot.Id] = price * lot.Quantity;
+                    var value = bulkRules.Evaluate(gameGroup.Key, lot.Product.Foil, lot.Product.FoilType, price);
+                    marketByLotId[lot.Id] = value.UnitValue * lot.Quantity;
+                    if (!value.IsBulk) continue;
+                    bulkUnits += lot.Quantity;
+                    bulkValue += value.UnitValue * lot.Quantity;
+                    if (value.Unpriced) unpricedBulkUnits += lot.Quantity;
                 }
             }
         }
 
         // Sealed/non-single products: market comes from the persisted eBay-derived
-        // Product.LastMarketPrice (Task 1, Phase 3), refreshed via ISealedPriceUpdateService.
+        // Product.LastMarketPrice (Task 1, Phase 3), refreshed via ISealedPriceUpdateService. Never bulk.
         foreach (var lot in lots.Where(l => l.Product.Category != ProductCategory.Single))
             marketByLotId[lot.Id] = (lot.Product.LastMarketPrice ?? 0m) * lot.Quantity;
 
@@ -93,7 +105,8 @@ public class AnalyticsService : IAnalyticsService
             l => l.LocationId is int id && siteOfContainer.TryGetValue(id, out var site) ? site : Site.DefaultSiteId,
             site => siteNames.GetValueOrDefault(site) ?? $"#{site}");
 
-        return new HoldingsValuation(totalUnits, totalCost, totalMarket, byGame, byCategory, byLocation, bySite);
+        return new HoldingsValuation(totalUnits, totalCost, totalMarket, byGame, byCategory, byLocation, bySite,
+            bulkUnits, bulkValue, unpricedBulkUnits);
     }
 
     public RealizedSummary GetRealized(DateTime? since = null, IReadOnlyCollection<int>? siteIds = null)

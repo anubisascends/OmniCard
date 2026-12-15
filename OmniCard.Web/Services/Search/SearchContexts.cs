@@ -1,3 +1,4 @@
+using OmniCard.Collection;
 using OmniCard.Api.Contracts;
 using OmniCard.CardMatching.Search;
 using OmniCard.Shared.Cards;
@@ -35,7 +36,7 @@ public enum SearchContext
 public static class SearchContexts
 {
     /// <summary>The copy's own is: flags in owned-card search (<c>CollectionQueryBuilder.OwnedIsFlags</c>).</summary>
-    private static readonly string[] OwnedFlags = ["foil", "nonfoil", "missing", "missingdb", "buylist"];
+    private static readonly string[] OwnedFlags = ["foil", "nonfoil", "missing", "missingdb", "buylist", "bulk"];
 
     /// <summary>Copy fields a catalog search can't answer.</summary>
     private static readonly HashSet<string> CatalogExcluded = new(StringComparer.OrdinalIgnoreCase)
@@ -134,7 +135,8 @@ public static class SearchContexts
         IEnumerable<string> owned = context switch
         {
             SearchContext.Catalog => [],
-            SearchContext.TagRule or SearchContext.LaneRule or SearchContext.ScanValidation or SearchContext.PricingRule
+            SearchContext.PricingRule => [.. TagRuleQueryValidator.AllowedOwnedFlags, CollectionQueryBuilder.BulkFlag],
+            SearchContext.TagRule or SearchContext.LaneRule or SearchContext.ScanValidation
                 => TagRuleQueryValidator.AllowedOwnedFlags,
             _ => OwnedFlags,
         };

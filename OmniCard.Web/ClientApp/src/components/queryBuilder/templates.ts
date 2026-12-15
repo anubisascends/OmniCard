@@ -18,7 +18,9 @@ const pad = (n: number) => String(n).padStart(2, '0');
 export const QUERY_TEMPLATES: QueryTemplate[] = [
   // Value
   { id: 'valuable', query: () => 'price>=10', fields: ['price'] },
-  { id: 'bulk', query: () => 'price<0.25', fields: ['price'] },
+  { id: 'cheap', query: () => 'price<0.25', fields: ['price'] },
+  { id: 'bulk', query: () => 'is:bulk', fields: ['is'], flag: 'bulk' },
+  { id: 'leftBulk', query: () => 'loc:Bulk -is:bulk', fields: ['location', 'is'], flag: 'bulk' },
   // The copy
   { id: 'foils', query: () => 'is:foil', fields: ['is'], flag: 'foil' },
   { id: 'notNearMint', query: () => '-cond:nm', fields: ['condition'] },

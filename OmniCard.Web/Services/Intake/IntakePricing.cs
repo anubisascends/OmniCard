@@ -3,7 +3,9 @@ using OmniCard.Shared.Intake;
 namespace OmniCard.Web.Services.Intake;
 
 /// <summary>One card on a quote, as the calculator needs it: the catalog prices per copy, the staff's
-/// choices, how many identical copies, and how many of them are still wanted on the Buy List.</summary>
+/// choices, how many identical copies, and how many of them are still wanted on the Buy List.
+/// <see cref="BulkThreshold"/> is the threshold of the bulk pricing rule covering the card (Settings ▸ Pricing ▸
+/// Bulk pricing); null = no rule covers it, and <see cref="IntakeSettings.BulkThreshold"/> decides.</summary>
 public sealed record IntakePricingInput(
     decimal? MarketPrice,
     decimal? LowPrice,
@@ -12,7 +14,8 @@ public sealed record IntakePricingInput(
     int Quantity,
     bool? Excluded,
     IntakePayout Payout,
-    int BuyListCopies = 0);
+    int BuyListCopies = 0,
+    decimal? BulkThreshold = null);
 
 /// <summary>A priced quote line. Unit amounts are per copy: <see cref="BuyListCopies"/> of the line pay the
 /// Buy List units, the rest the ordinary ones.</summary>
@@ -57,7 +60,9 @@ public sealed record IntakeTotals(
 /// <summary>
 /// The intake pricing rules, in order: pick the base price (staff-entered, else the basis price — low
 /// falling back to market), apply the condition percentage, then either the bulk rule (below the
-/// threshold: flat rate, or left out by default) or the cash/trade percentages. Rounding is always DOWN
+/// threshold: flat rate, or left out by default) or the cash/trade percentages. A card a bulk pricing rule
+/// covers is bulk by that rule (its market price, or the staff's price, under the rule's threshold; condition
+/// plays no part), so a card is bulk at the counter exactly when it is bulk in the collection's value. Rounding is always DOWN
 /// (in the store's favor) to the configured step — per card, or only on the totals. A card still wanted on
 /// the Buy List is never bulk, and its wanted copies pay the Buy List percentages where those are set.
 /// </summary>
@@ -81,7 +86,11 @@ public static class IntakePricing
         var conditionPercent = settings.ConditionPercents.TryGetValue(input.Condition ?? "NM", out var pct) ? pct : 100m;
         var adjusted = basePrice * conditionPercent / 100m;
         var buyListCopies = Math.Clamp(input.BuyListCopies, 0, Math.Max(1, input.Quantity));
-        var isBulk = buyListCopies == 0 && adjusted is not null && settings.BulkThreshold > 0 && adjusted < settings.BulkThreshold;
+        var ruleBulk = input.BulkThreshold is decimal ruleThreshold
+            && (manual ? input.ManualPrice : input.MarketPrice) is decimal plain && plain < ruleThreshold;
+        var isBulk = buyListCopies == 0 && adjusted is not null && (input.BulkThreshold is not null
+            ? ruleBulk
+            : settings.BulkThreshold > 0 && adjusted < settings.BulkThreshold);
         var excluded = input.Excluded ?? (isBulk && settings.BulkMode == IntakeBulkMode.Exclude);
 
         decimal cashUnit = 0, tradeUnit = 0, buyListCash = 0, buyListTrade = 0;

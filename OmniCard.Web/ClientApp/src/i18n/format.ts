@@ -18,9 +18,10 @@ export function formatMoney(
   value: number | null | undefined,
   locale: string = DEFAULT_LOCALE,
   currency = 'USD',
+  options?: Intl.NumberFormatOptions,
 ): string {
   if (value == null || Number.isNaN(value)) return '';
-  return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(value);
+  return new Intl.NumberFormat(locale, { style: 'currency', currency, ...options }).format(value);
 }
 
 export function formatNumber(
@@ -78,6 +79,9 @@ export function useFormatters() {
     () => ({
       locale,
       money: (value: number | null | undefined, currency?: string) => formatMoney(value, locale, currency),
+      /** A per-card rate that can be a fraction of a cent (bulk: $5 per 1,000 = $0.005). */
+      rate: (value: number | null | undefined, currency?: string) =>
+        formatMoney(value, locale, currency, { maximumFractionDigits: 4 }),
       number: (value: number | null | undefined, options?: Intl.NumberFormatOptions) =>
         formatNumber(value, locale, options),
       percent: (value: number | null | undefined, fractionDigits?: number) =>

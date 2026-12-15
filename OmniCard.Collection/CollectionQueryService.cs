@@ -3,6 +3,7 @@ using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Storage;
 
@@ -12,7 +13,8 @@ public sealed class CollectionQueryService(
     IDbContextFactory<OmniCardDbContext> dbContextFactory,
     IStorageContainerService containerService,
     ICardService cardService,
-    IListingService listingService) : ICollectionQueryService
+    IListingService listingService,
+    IBulkPricingSettingsService? bulk = null) : ICollectionQueryService
 {
     public async Task<List<LocationTileSummary>> GetLocationOverviewsAsync(CardGame? gameFilter = null)
     {
@@ -55,6 +57,7 @@ public sealed class CollectionQueryService(
                     Game = p.Game,
                     GameCardId = p.GameCardId ?? "",
                     IsFoil = p.Foil,
+                    FoilType = p.FoilType,
                     ImageUri = p.ImageUri,
                     PurchasePrice = l.UnitCost,
                     ContainerId = l.LocationId,
@@ -82,7 +85,7 @@ public sealed class CollectionQueryService(
 
             // Lightweight projection for price data (no full card materialization)
             var priceData = cardsQuery
-                .Select(c => new { c.ContainerId, c.GameCardId, c.IsFoil, c.Game })
+                .Select(c => new { c.ContainerId, c.GameCardId, c.IsFoil, c.FoilType, c.Game })
                 .ToList();
 
             // Batch price lookup grouped by (Game, IsFoil)
@@ -99,12 +102,19 @@ public sealed class CollectionQueryService(
                 }
             }
 
-            // Market totals per container
+            // Market totals per container, bulk cards at the bulk rate.
+            var bulkRules = bulk?.Rules ?? BulkRules.None;
             var marketTotals = priceData
                 .GroupBy(c => c.ContainerId)
                 .ToDictionary(
                     g => g.Key!.Value,
-                    g => g.Sum(c => allPrices.GetValueOrDefault((c.GameCardId, c.IsFoil))));
+                    g =>
+                    {
+                        var values = g.Select(c => bulkRules.Evaluate(c.Game, c.IsFoil, c.FoilType,
+                            allPrices.GetValueOrDefault((c.GameCardId, c.IsFoil)))).ToList();
+                        return (Market: values.Sum(v => v.UnitValue), BulkCards: values.Count(v => v.IsBulk),
+                            BulkValue: values.Where(v => v.IsBulk).Sum(v => v.UnitValue));
+                    });
 
             // Cover images: only fetch the specific cards needed
             var coverCardIds = containers
@@ -146,7 +156,8 @@ public sealed class CollectionQueryService(
                 var cardCount = agg?.Count ?? 0;
                 var uniquePrints = agg?.UniquePrints ?? 0;
                 var totalPurchase = agg?.PurchaseTotal ?? 0m;
-                var totalMarket = marketTotals.GetValueOrDefault(container.Id);
+                var market = marketTotals.GetValueOrDefault(container.Id);
+                var totalMarket = market.Market;
 
                 var delta = totalMarket - totalPurchase;
                 var deltaPercent = totalPurchase > 0 ? (double)(delta / totalPurchase) * 100 : 0;
@@ -163,6 +174,8 @@ public sealed class CollectionQueryService(
                     CardCount = cardCount,
                     UniquePrintCount = uniquePrints,
                     TotalMarketValue = totalMarket,
+                    BulkCards = market.BulkCards,
+                    BulkValue = market.BulkValue,
                     TotalPurchaseCost = totalPurchase,
                     PriceDelta = delta,
                     PriceDeltaPercent = deltaPercent,

@@ -464,6 +464,9 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CounterSettingsService
 // Pricing rules + reprice (Settings ▸ Pricing rules, Reprice on Sales ▸ Listings and Inventory): rules price listings,
 // sealed shelf prices and the counter's unlisted singles; the automatic reprice runs after scheduled price updates.
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingSettingsService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.BulkPricingSettingsService>();
+builder.Services.AddSingleton<OmniCard.Shared.Pricing.IBulkPricingSettingsService>(sp =>
+    sp.GetRequiredService<OmniCard.Web.Services.Pricing.BulkPricingSettingsService>());
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingRuleService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.RepriceService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.SalesReportService>();
@@ -592,6 +595,8 @@ var restoredBackup = personalBackups?.RestoreIfRequested(builder.Configuration.G
 // Register card languages a catalog source was found to serve beyond the built-in list (e.g. a new
 // Scryfall language) before any request reads CardLanguages — the settings service loads them.
 app.Services.GetRequiredService<ICatalogLanguageSettingsService>();
+// Publish the bulk pricing rules (BulkRules.Current) before any search or price hydration reads them.
+app.Services.GetRequiredService<OmniCard.Shared.Pricing.IBulkPricingSettingsService>();
 
 // Personal: create {dataDir}/db and put every SQLite file in write-ahead-log mode before first use.
 storeDb.PrepareFiles();

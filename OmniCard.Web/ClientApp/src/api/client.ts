@@ -15,6 +15,7 @@ import type {
   PricingRuleInput,
   PricingRulePreviewDto,
   PricingSettingsDto,
+  BulkPricingDto,
   RepriceRequest,
   RepricePreviewDto,
   RepriceApplyItem,
@@ -1024,6 +1025,9 @@ export const api = {
   pricingRulePreview: (body: PricingRuleInput) =>
     request<PricingRulePreviewDto>('/api/pricing/rules/preview', { method: 'POST', body: JSON.stringify(body) }),
   pricingSettings: () => request<PricingSettingsDto>('/api/pricing/settings'),
+  bulkPricing: () => request<BulkPricingDto>('/api/bulk-pricing'),
+  bulkPricingSave: (body: BulkPricingDto) =>
+    request<BulkPricingDto>('/api/bulk-pricing', { method: 'PUT', body: JSON.stringify(body) }),
   pricingSettingsSave: (body: PricingSettingsDto) =>
     request<PricingSettingsDto>('/api/pricing/settings', { method: 'PUT', body: JSON.stringify(body) }),
   repricePreview: (body: RepriceRequest) =>

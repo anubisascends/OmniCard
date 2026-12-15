@@ -1208,6 +1208,9 @@ const MasterRow = memo(function MasterRow({
             isNew={badgeMatch?.isNew}
             price={badgeMatch?.marketPrice}
             settings={badgeSettings}
+            game={badgeMatch?.game}
+            isFoil={item.isFoil}
+            foilType={item.foilType}
           />
           <ListReprintChip
             isListReprint={badgeMatch?.isListReprint}
@@ -1479,6 +1482,9 @@ function DetailPanel({
               isNew={item.match?.isNew}
               price={item.match?.marketPrice}
               settings={badgeSettings}
+              game={item.match?.game}
+              isFoil={item.isFoil}
+              foilType={item.foilType}
               size="medium"
             />
           )}

@@ -138,6 +138,9 @@ export interface CardDto {
   purchasePrice?: number | null;
   note?: string | null;
   marketPrice: number;
+  /** Counts as bulk (Settings ▸ Pricing ▸ Bulk pricing): value totals count it at `bulkUnitValue` a copy. */
+  isBulk?: boolean;
+  bulkUnitValue?: number | null;
   containerId?: number | null;
   containerName?: string | null;
   /** The copy's site — only sent where the Site column shows (the Collection page). */
@@ -189,6 +192,9 @@ export interface LocationSummaryDto {
   cardCount: number;
   uniquePrintCount: number;
   totalMarketValue: number;
+  /** Cards valued as bulk and their part of `totalMarketValue`. */
+  bulkCards?: number;
+  bulkValue?: number;
   totalPurchaseCost: number;
   priceDelta: number;
   priceDeltaPercent: number;
@@ -617,6 +623,9 @@ export interface DashboardDto {
   totalCost: number;
   totalMarket: number;
   unrealizedDelta: number;
+  bulkUnits?: number;
+  bulkValue?: number;
+  unpricedBulkUnits?: number;
   byGame: ValuationLineDto[];
   byCategory: ValuationLineDto[];
   byLocation: ValuationLineDto[];
@@ -656,6 +665,8 @@ export interface DashboardWidgetDto {
   days?: number | null;
   minPercent?: number | null;
   direction?: 'both' | 'up' | 'down' | null;
+  /** Price movers and bulk cards: all, hide (bulk before and after) or left (only cards that left bulk). */
+  bulk?: 'all' | 'hide' | 'left' | null;
   display?: DashboardDisplay | null;
   chart?: DashboardChart | null;
   labelColumn?: string | null;
@@ -3227,8 +3238,31 @@ export interface PriceMoversParams {
   minPercent?: number;
   minPrice?: number;
   direction?: 'Both' | 'Up' | 'Down';
+  /** Bulk cards: every mover, hide cards bulk before and after, or only cards that left bulk. */
+  bulk?: 'All' | 'Hide' | 'Left';
   limit?: number;
   siteId?: number | null;
+}
+
+// ---- Bulk pricing ----
+
+export type BulkFinish = 'NonFoil' | 'Foil' | 'FoilType';
+
+/** A bulk pricing rule: cards of `game` (null = every game without its own rule) in `finish` priced under
+ * `threshold` (or unpriced) count `price` per `perCards` cards. */
+export interface BulkPricingRuleDto {
+  game: string | null;
+  finish: BulkFinish;
+  foilType?: string | null;
+  threshold: number;
+  price: number;
+  perCards: number;
+  /** One card's share (read-only). */
+  unitValue?: number;
+}
+
+export interface BulkPricingDto {
+  rules: BulkPricingRuleDto[];
 }
 
 // ---- Pricing rules + reprice (Phase 2b) ----

@@ -153,4 +153,34 @@ public class IntakePricingTests
     [InlineData(2.75, 0.50, 2.50)]
     public void FloorTo_Rounds_Down_To_The_Step(decimal value, decimal step, decimal expected) =>
         Assert.Equal(expected, IntakePricing.FloorTo(value, step));
+
+    [Fact]
+    public void A_Bulk_Pricing_Rule_Decides_Bulk_From_The_Plain_Price()
+    {
+        var settings = Settings(s =>
+        {
+            s.BulkThreshold = 0.25m; // only for cards no bulk rule covers
+            s.BulkMode = IntakeBulkMode.FlatRate;
+            s.BulkRate = 0.01m;
+        });
+
+        // The rule (under $1) makes a $0.80 card bulk even though the intake threshold wouldn't.
+        var ruled = IntakePricing.PriceLine(Card(0.80m) with { BulkThreshold = 1m }, settings, IntakePriceBasis.Market);
+        Assert.True(ruled.IsBulk);
+        Assert.Equal(0.01m, ruled.CashUnit);
+
+        // Condition doesn't move a card into bulk under a rule: a $1.20 DMG card stays out.
+        var worn = IntakePricing.PriceLine(Card(1.20m, condition: "DMG") with { BulkThreshold = 1m }, settings, IntakePriceBasis.Market);
+        Assert.False(worn.IsBulk);
+
+        // A staff price stands in for the market price.
+        var manual = IntakePricing.PriceLine(Card(5m, manual: 0.50m) with { BulkThreshold = 1m }, settings, IntakePriceBasis.Market);
+        Assert.True(manual.IsBulk);
+
+        // No rule: the intake's own (condition-adjusted) threshold still applies.
+        var fallback = IntakePricing.PriceLine(Card(0.20m), settings, IntakePriceBasis.Market);
+        Assert.True(fallback.IsBulk);
+        var notUnderFallback = IntakePricing.PriceLine(Card(0.80m), settings, IntakePriceBasis.Market);
+        Assert.False(notUnderFallback.IsBulk);
+    }
 }

@@ -11,7 +11,11 @@ public class LocationTileSummary
     /// <summary>Distinct card printings in the location (distinct GameCardId).</summary>
     public int UniquePrintCount { get; init; }
 
+    /// <summary>Market value, bulk cards counted at the bulk rate (<see cref="Pricing.BulkRules"/>).</summary>
     public decimal TotalMarketValue { get; init; }
+    /// <summary>Cards counted as bulk, and what they are worth together (part of <see cref="TotalMarketValue"/>).</summary>
+    public int BulkCards { get; init; }
+    public decimal BulkValue { get; init; }
     public decimal TotalPurchaseCost { get; init; }
     public decimal PriceDelta { get; init; }
     public double PriceDeltaPercent { get; init; }

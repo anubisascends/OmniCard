@@ -143,6 +143,7 @@ public static class CollectionCardMatcher
         "missing" => c.IsMissing,
         "missingdb" => c.FlagReason == FlagReason.MissingFromDatabase,
         "buylist" => c.OnBuyList,
+        "bulk" => c.IsBulk,
         _ => null,
     };
 

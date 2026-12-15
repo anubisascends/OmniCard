@@ -211,6 +211,13 @@ export function LocationDetailPage() {
             countText: fmt.number(locQuery.data.cardCount),
             value: fmt.money(locQuery.data.totalMarketValue),
           })}
+          {!!locQuery.data.bulkCards &&
+            ' ' +
+              t('locations.detail.bulkShare', {
+                count: locQuery.data.bulkCards,
+                countText: fmt.number(locQuery.data.bulkCards),
+                value: fmt.money(locQuery.data.bulkValue ?? 0),
+              })}
         </Typography>
       )}
       {isDeckBox && locQuery.data && <DeckBoxPanel loc={locQuery.data} onChanged={refresh} />}

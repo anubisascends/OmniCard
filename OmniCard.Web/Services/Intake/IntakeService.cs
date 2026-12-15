@@ -1,3 +1,4 @@
+using OmniCard.Shared.Pricing;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
@@ -36,7 +37,8 @@ public sealed class IntakeService(
     ScanCommitService commits,
     StoreCreditService storeCredit,
     BuyListService buyList,
-    ILogger<IntakeService> logger)
+    ILogger<IntakeService> logger,
+    IBulkPricingSettingsService? bulkPricing = null)
 {
     private sealed record PricedLine(
         IntakeQuoteLineRequest Request, CardGame Game, IntakePricingInput Input, IntakePricedLine Priced, BuyListAllocation BuyList);
@@ -113,6 +115,7 @@ public sealed class IntakeService(
         var allocations = buyList.Allocate(lines.Select((l, i) => new BuyListCandidate(
             games[i], l.Item.Name, l.Item.GameCardId, l.Item.IsFoil, l.Excluded == true ? 0 : Math.Max(1, l.Item.Quantity),
             site)).ToList());
+        var bulkRules = bulkPricing?.Rules ?? BulkRules.None;
         var priced = new List<PricedLine>(lines.Count);
         for (var i = 0; i < lines.Count; i++)
         {
@@ -124,7 +127,8 @@ public sealed class IntakeService(
                 low.TryGetValue(key, out var lowPrice) ? lowPrice : null,
                 line.ManualPrice is { } m ? Math.Round(m, 2) : null,
                 line.Item.Condition, Math.Max(1, line.Item.Quantity), line.Excluded, ParsePayout(line.Payout),
-                allocations[i].Copies);
+                allocations[i].Copies,
+                bulkRules.RuleFor(games[i], line.Item.IsFoil, line.Item.FoilType)?.Threshold);
             priced.Add(new PricedLine(line, games[i], input, IntakePricing.PriceLine(input, settings, basis), allocations[i]));
         }
 

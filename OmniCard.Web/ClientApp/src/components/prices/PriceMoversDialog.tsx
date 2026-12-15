@@ -30,6 +30,8 @@ import { dayToDate } from './PriceHistoryChart';
 
 const WINDOWS = [1, 7, 30, 90] as const;
 const DIRECTIONS = ['Both', 'Up', 'Down'] as const;
+/** Bulk cards (Settings ▸ Pricing ▸ Bulk pricing): include, hide those bulk before and after, or only those that left bulk. */
+const BULK_MODES = ['All', 'Hide', 'Left'] as const;
 /** A listing this far under the new market price is flagged. */
 const UNDER_MARKET = 0.9;
 
@@ -49,7 +51,8 @@ export function PriceMoversDialog({
   const [days, setDays] = useState<number>(7);
   const [minPercent, setMinPercent] = useState(10);
   const [direction, setDirection] = useState<(typeof DIRECTIONS)[number]>('Both');
-  const params = { game: game ?? null, days, minPercent, direction, limit: 200, siteId: siteId ?? null };
+  const [bulk, setBulk] = useState<(typeof BULK_MODES)[number]>('All');
+  const params = { game: game ?? null, days, minPercent, direction, bulk, limit: 200, siteId: siteId ?? null };
   const query = useQuery({
     queryKey: ['priceMovers', params],
     queryFn: () => api.priceMovers(params),
@@ -84,6 +87,19 @@ export function PriceMoversDialog({
             {DIRECTIONS.map((d) => (
               <MenuItem key={d} value={d}>
                 {t(`collection.prices.directions.${d}`)}
+              </MenuItem>
+            ))}
+          </SelectField>
+          <SelectField
+            label={t('collection.prices.bulk')}
+            size="small"
+            value={bulk}
+            onChange={(e) => setBulk(e.target.value as (typeof BULK_MODES)[number])}
+            sx={{ minWidth: 200 }}
+          >
+            {BULK_MODES.map((d) => (
+              <MenuItem key={d} value={d}>
+                {t(`collection.prices.bulkModes.${d}`)}
               </MenuItem>
             ))}
           </SelectField>

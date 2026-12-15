@@ -278,7 +278,7 @@ public static class Permissions
         ]),
         new("sales.pricing", "Sales · Pricing",
         [
-            new(SalesPricing, "manage", "Pricing rules and reprice"),
+            new(SalesPricing, "manage", "Pricing rules, bulk pricing and reprice"),
         ]),
         new("sales.kiosk", "Sales · Kiosk",
         [

@@ -3,6 +3,8 @@ import StarIcon from '@mui/icons-material/Star';
 import { useTranslation } from 'react-i18next';
 import { useFormatters } from '../i18n/format';
 import type { ScanBadgeSettingsDto } from '../api/types';
+import { BulkChip } from '../components/pricing/BulkChip';
+import { bulkVerdict, useBulkRules } from './bulkPricing';
 
 /**
  * "The List" badge for MTG scans where the Planeswalker glyph was detected (a plst reprint — a distinct,
@@ -68,19 +70,26 @@ function tierRange(tier: number, thresholds: number[], m: (n: number) => string)
 const TIER_COLORS = ['text.secondary', 'info.main', 'primary.main', 'warning.main', 'success.main'];
 
 /**
- * Scan-tile status badges: a gold star for a card not yet in the collection, and a run of localized
- * currency signs indicating the card's value tier. Both are optional — nothing renders when the card
- * is neither new nor priced.
+ * Scan-tile status badges: a gold star for a card not yet in the collection, a run of localized
+ * currency signs indicating the card's value tier, and a Bulk chip when the bulk pricing rule covering the
+ * card (its `game` and finish) makes it bulk. All optional — nothing renders when none applies.
  */
 export function ScanValueBadges({
   isNew,
   price,
   settings,
+  game,
+  isFoil = false,
+  foilType,
   size = 'small',
 }: {
   isNew?: boolean;
   price?: number | null;
   settings?: ScanBadgeSettingsDto;
+  /** The matched card's game and the copy's finish, for the Bulk chip (none without a game). */
+  game?: string | null;
+  isFoil?: boolean;
+  foilType?: string | null;
   /** 'small' for the compact master row, 'medium' for the detail panel. */
   size?: 'small' | 'medium';
 }) {
@@ -93,8 +102,10 @@ export function ScanValueBadges({
   const showTier = price != null && price > 0 && settings != null && settings.thresholds.length > 0;
   const tier = showTier ? priceTier(price, settings.thresholds) : 0;
   const symbol = settings ? currencySymbol(settings.currencyCode) : '$';
+  const bulkRules = useBulkRules();
+  const bulk = game ? bulkVerdict(bulkRules, game, isFoil, foilType, price) : undefined;
 
-  if (!isNew && !showTier) return null;
+  if (!isNew && !showTier && !bulk) return null;
 
   return (
     <Stack direction="row" spacing={0.5} alignItems="center" component="span">
@@ -129,6 +140,7 @@ export function ScanValueBadges({
           </Box>
         </Tooltip>
       )}
+      {bulk && <BulkChip unitValue={bulk.perCards >= 1 ? bulk.price / bulk.perCards : null} size={size} />}
     </Stack>
   );
 }

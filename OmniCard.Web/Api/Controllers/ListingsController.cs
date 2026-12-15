@@ -190,7 +190,8 @@ public sealed class ListingsController(
             Listings: items.Count,
             Copies: items.Sum(i => i.Listing.Quantity),
             ListedValue: items.Sum(i => i.Listing.ListedPrice * i.Listing.Quantity),
-            MarketValue: items.Sum(i => i.Card.MarketPrice * i.Listing.Quantity),
+            // Bulk singles count at the bulk rate (a total, like every holdings total).
+            MarketValue: items.Sum(i => i.Card.ValueUnit * i.Listing.Quantity),
             ListedLotIds: items.Where(i => i.Listing.Status == ListingStatus.Listed).Select(i => i.Listing.LotId).ToList());
     }
 

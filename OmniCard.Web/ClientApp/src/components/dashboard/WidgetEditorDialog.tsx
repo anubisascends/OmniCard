@@ -48,6 +48,7 @@ import {
   GROUP_FIELDS,
   GROUP_SORTS,
   HOLDINGS_METRICS,
+  MOVER_BULK_MODES,
   MOVER_DIRECTIONS,
   SITE_BREAKDOWNS,
   widgetSite,
@@ -387,6 +388,20 @@ function MoverFields({ draft, set, games }: { draft: DashboardWidgetDto; set: Se
         {MOVER_DIRECTIONS.map((d) => (
           <MenuItem key={d} value={d}>
             {t(`dashboard.directions.${d}`)}
+          </MenuItem>
+        ))}
+      </SelectField>
+      <SelectField
+        label={t('dashboard.editor.bulk')}
+        value={draft.bulk ?? 'all'}
+        onChange={(e) => set({ bulk: e.target.value as DashboardWidgetDto['bulk'] })}
+        helperText={draft.bulk === 'left' ? t('dashboard.editor.bulkLeftHint') : undefined}
+        size="small"
+        fullWidth
+      >
+        {MOVER_BULK_MODES.map((d) => (
+          <MenuItem key={d} value={d}>
+            {t(`dashboard.bulkModes.${d}`)}
           </MenuItem>
         ))}
       </SelectField>
