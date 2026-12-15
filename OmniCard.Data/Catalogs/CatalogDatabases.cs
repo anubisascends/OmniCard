@@ -22,6 +22,7 @@ public static class CatalogDatabases
         new(CardGame.Lorcana, "Lorcana", typeof(LorcanaDbContext)),
         new(CardGame.StarWarsUnlimited, "StarWarsUnlimited", typeof(StarWarsUnlimitedDbContext)),
         new(CardGame.UnionArena, "UnionArena", typeof(UnionArenaDbContext)),
+        new(CardGame.FleshAndBlood, "FleshAndBlood", typeof(FleshAndBloodDbContext)),
     ];
 
     public static CatalogDatabase For<TContext>() =>

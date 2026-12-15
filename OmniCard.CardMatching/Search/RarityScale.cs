@@ -55,6 +55,16 @@ public static class RarityScale
                 ["common"] = "C", ["uncommon"] = "U", ["rare"] = "R", ["super rare"] = "SR", ["ultra rare"] = "UR",
                 ["special"] = "SP", ["action point"] = "AP",
             }),
+        // Marvels (alternate-art cold foils of cards of any rarity), Promo and set-specific extras (High Seas'
+        // "Pirate Booty") are off the ladder.
+        [CardGame.FleshAndBlood] = new(
+            ["Token", "Basic", "Common", "Rare", "Super Rare", "Majestic", "Legendary", "Fabled"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["t"] = "Token", ["b"] = "Basic", ["c"] = "Common", ["r"] = "Rare", ["s"] = "Super Rare",
+                ["sr"] = "Super Rare", ["m"] = "Majestic", ["l"] = "Legendary", ["f"] = "Fabled", ["v"] = "Marvel",
+                ["p"] = "Promo",
+            }),
         [CardGame.Riftbound] = new(
             ["Common", "Uncommon", "Rare", "Epic", "Showcase"],
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)),

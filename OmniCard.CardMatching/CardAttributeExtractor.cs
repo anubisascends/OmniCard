@@ -22,6 +22,7 @@ public static class CardAttributeExtractor
             CardGame.Lorcana => TcgCsvAttribute(match.Source as TcgCsvCard, "InkType"),
             CardGame.StarWarsUnlimited => TcgCsvAttribute(match.Source as TcgCsvCard, "Aspect"),
             CardGame.UnionArena => TcgCsvAttribute(match.Source as TcgCsvCard, "ActivationEnergy"),
+            CardGame.FleshAndBlood => TcgCsvAttribute(match.Source as TcgCsvCard, Games.FleshAndBloodService.PitchColorKey),
             _ => null
         };
     }
@@ -53,6 +54,7 @@ public static class CardAttributeExtractor
             CardGame.Lorcana => (match.Source as TcgCsvCard)?.CardType,
             CardGame.StarWarsUnlimited => (match.Source as TcgCsvCard)?.CardType,
             CardGame.UnionArena => (match.Source as TcgCsvCard)?.CardType,
+            CardGame.FleshAndBlood => (match.Source as TcgCsvCard)?.CardType,
             _ => null
         };
     }

@@ -11,5 +11,6 @@ public enum CardGame
     Cyberpunk,
     Lorcana,
     StarWarsUnlimited,
-    UnionArena
+    UnionArena,
+    FleshAndBlood
 }
