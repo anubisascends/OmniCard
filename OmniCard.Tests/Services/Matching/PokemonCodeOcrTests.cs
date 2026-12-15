@@ -13,6 +13,9 @@ namespace OmniCard.Tests.Services.Matching;
 /// a dark box outlined in white with the number white on a dark band (Skorupi), a white box with the number on a
 /// white backing (Rattata), an energy's lone number, a set code whose thin "I" is lost ("CR"), and italic "1"s that
 /// Tesseract reads as "7" (Eldegoss 011, Area Zero Underdepths 131, Octillery 017).
+/// <para>An expected set "A|B" takes either read: whether Tesseract keeps a thin "I" differs between engine
+/// builds (Windows reads Octillery's "CRI", the Linux distribution's Tesseract "CR"). Both resolve to the same set
+/// downstream (<c>PokemonServiceTests</c>: "CR" with a total of 86 is Crimson Invasion).</para>
 /// </summary>
 public class PokemonCodeOcrTests(ITestOutputHelper output)
 {
@@ -41,7 +44,7 @@ public class PokemonCodeOcrTests(ITestOutputHelper output)
         { "mee-001-grass-energy", "MEE", "1" },
         { "scr-011-eldegoss", "SCR", "11/142" },
         { "scr-131-area-zero-underdepths", "SCR", "131/142" },
-        { "cri-017-octillery", "CRI", "17/86" },
+        { "cri-017-octillery", "CRI|CR", "17/86" },
     };
 
     [Theory]
@@ -54,7 +57,7 @@ public class PokemonCodeOcrTests(ITestOutputHelper output)
         var (code, reads) = service.ReadPokemonCodeWithReads(ImageOps.EncodePng(scan));
         output.WriteLine($"{code.SetCode} {code.Language} {code.CatalogNumber} (alternates {string.Join(", ", code.AlternateNumbers)}); reads: {string.Join(" | ", reads)}");
 
-        Assert.Equal(set, code.SetCode);
+        Assert.Contains(code.SetCode, set.Split('|'));
         Assert.Equal(number, code.CatalogNumber);
     }
 
