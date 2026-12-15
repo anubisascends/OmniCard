@@ -179,6 +179,8 @@
       "audit": "Audit",
       "summary_one": "{{countText}} card · {{value}} market",
       "summary_other": "{{countText}} cards · {{value}} market",
+      "bulkShare_one": "(incl. {{countText}} bulk card = {{value}})",
+      "bulkShare_other": "(incl. {{countText}} bulk cards = {{value}})",
       "viewModeLabel": "View mode",
       "tableView": "Table view",
       "stackedView": "Stacked view"

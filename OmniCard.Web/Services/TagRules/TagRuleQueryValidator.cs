@@ -1,3 +1,4 @@
+using OmniCard.Collection;
 using OmniCard.CardMatching.Search;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Tags;
@@ -98,6 +99,9 @@ public static class TagRuleQueryValidator
         {
             var v = f.Value.Trim();
             if (OwnedIsFlags.Contains(v)) return null;
+            // is:bulk is decided from the market price: a pricing rule (which may use prices) can ask it.
+            if (v.Equals(CollectionQueryBuilder.BulkFlag, StringComparison.OrdinalIgnoreCase))
+                return allowed.Contains("price") ? null : "Rules can't use is:bulk — prices change after a tag is applied.";
             if (v.Equals("missing", StringComparison.OrdinalIgnoreCase) || v.Equals("missingdb", StringComparison.OrdinalIgnoreCase)
                 || v.Equals("buylist", StringComparison.OrdinalIgnoreCase))
                 return $"Rules can't use is:{v}.";

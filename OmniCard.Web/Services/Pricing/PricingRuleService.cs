@@ -258,6 +258,7 @@ public sealed class PricingRuleService(
             decimal? m = market.TryGetValue(key, out var mv) ? mv : null;
             decimal? l = low.TryGetValue(key, out var lv) ? lv : null;
             c.MarketPrice = m ?? 0m;
+            c.ApplyBulk(BulkRules.Current); // for is:bulk in a rule's query
             return new PricedItem(c, c.Container?.SiteId ?? Site.DefaultSiteId, new PriceInputs(m, l, c.Condition, c.IsFoil));
         }).ToList();
     }

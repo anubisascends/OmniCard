@@ -1,3 +1,4 @@
+using OmniCard.Shared.Pricing;
 using System.Globalization;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -27,7 +28,8 @@ public sealed class ReportRequestException(string message) : Exception(message);
 public sealed class SalesReportService(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     IEnumerable<ICardGameService> gameServices,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    IBulkPricingSettingsService? bulk = null)
 {
     public const int MaxDays = 3660;
     public const int MaxOldest = 500;
@@ -321,6 +323,11 @@ public sealed class SalesReportService(
             .ToList().ToDictionary(x => x.LotId, x => x.Quantity);
         var (containers, siteNames) = Places(ctx);
         var market = UnitMarkets(lots);
+        // Bucket totals count bulk singles at the bulk rate; the oldest-copies list keeps each card's own price.
+        var bulkRules = bulk?.Rules ?? BulkRules.None;
+        var valueUnit = lots.ToDictionary(l => l.Id, l => l.Product.Category == ProductCategory.Single
+            ? bulkRules.UnitValue(l.Product.Game, l.Product.Foil, l.Product.FoilType, market.GetValueOrDefault(l.Id))
+            : market.GetValueOrDefault(l.Id));
         var today = LocalDate(_clock.GetUtcNow().UtcDateTime);
 
         var items = lots
@@ -342,7 +349,7 @@ public sealed class SalesReportService(
             .GroupBy(i => (i.Game, Bucket: BucketOf(i.Days)))
             .Select(gr => new AgingRowDto(gr.Key.Game, gr.Key.Bucket, gr.Sum(i => i.Copies),
                 CheckoutMath.Round(gr.Sum(i => i.Copies * (i.UnitCost ?? 0m))),
-                CheckoutMath.Round(gr.Sum(i => i.Copies * (i.UnitMarket ?? 0m)))))
+                CheckoutMath.Round(gr.Sum(i => i.Copies * valueUnit.GetValueOrDefault(i.LotId)))))
             .OrderBy(r => r.Game).ThenBy(r => r.Bucket)
             .ToList();
         var oldest = items

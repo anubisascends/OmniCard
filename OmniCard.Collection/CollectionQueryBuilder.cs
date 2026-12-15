@@ -125,9 +125,11 @@ public static class CollectionQueryBuilder
         if (filter is null)
             return cards;
 
-        // Market price isn't a column (it's looked up live in each game's catalog), so price: is matched in memory.
+        // Market price isn't a column (it's looked up live in each game's catalog), so price: and is:bulk (decided
+        // from the price) are matched in memory.
         if (gameServices is not null
-            && (HasCatalogFieldUnderOrOrNot(filter, gameFilter, gameServices, under: false) || UsesField(filter, "price")))
+            && (HasCatalogFieldUnderOrOrNot(filter, gameFilter, gameServices, under: false) || UsesField(filter, "price")
+                || UsesBulk(filter)))
             return ApplyInMemory(cards, filter, context, gameServices);
 
         var param = LinqExpression.Parameter(typeof(CollectionCard), "c");
@@ -171,8 +173,14 @@ public static class CollectionQueryBuilder
                     && BuyListMatcher.Matches(e, card.Name, card.GameCardId, card.IsFoil));
         }
 
-        if (UsesField(filter, "price"))
+        if (UsesField(filter, "price") || UsesBulk(filter))
             PopulateMarketPrices(loaded, gameServices);
+        if (UsesBulk(filter))
+        {
+            var rules = Shared.Pricing.BulkRules.Current;
+            foreach (var card in loaded)
+                card.ApplyBulk(rules);
+        }
 
         if (UsesField(filter, "site"))
             PopulateSiteNames(context, loaded);
@@ -205,9 +213,13 @@ public static class CollectionQueryBuilder
     /// <summary>The ownership <c>is:</c> flags, read from the lot (see <see cref="BuildIsExpression"/>) or,
     /// for <c>buylist</c>, the unified store (see <see cref="BuildBuyListExpression"/>).</summary>
     private static readonly HashSet<string> OwnedIsFlags = new(StringComparer.OrdinalIgnoreCase)
-        { "foil", "nonfoil", "missing", "missingdb", BuyListFlag };
+        { "foil", "nonfoil", "missing", "missingdb", BuyListFlag, BulkFlag };
 
     private const string BuyListFlag = "buylist";
+
+    /// <summary><c>is:bulk</c> — the copy counts as bulk at its market price (<see cref="Shared.Pricing.BulkRules"/>);
+    /// answered in memory, like <c>price:</c>.</summary>
+    public const string BulkFlag = "bulk";
 
     /// <summary>Whether <paramref name="f"/> is answered from the game catalog rather than the collection.</summary>
     private static bool IsCatalogField(FieldFilter f, CardGame? gameFilter, IReadOnlyDictionary<CardGame, ICardGameService> gameServices)
@@ -249,6 +261,15 @@ public static class CollectionQueryBuilder
     };
 
     private static bool IsBuyListFlag(string value) => value.Equals(BuyListFlag, StringComparison.OrdinalIgnoreCase);
+
+    private static bool UsesBulk(FilterNode node) => node switch
+    {
+        FieldFilter f => f.Field == "is" && f.Value.Equals(BulkFlag, StringComparison.OrdinalIgnoreCase),
+        AndFilter a => a.Children.Any(UsesBulk),
+        OrFilter o => o.Children.Any(UsesBulk),
+        NotFilter n => UsesBulk(n.Inner),
+        _ => false,
+    };
 
     private static readonly System.Reflection.MethodInfo LikeMethod =
         typeof(DbFunctionsExtensions).GetMethod(
@@ -313,6 +334,8 @@ public static class CollectionQueryBuilder
             "rarity" => BuildRarityExpression(param, filter.Op, filter.Value, gameFilter),
             "color" => BuildColorExpression(param, filter.Op, filter.Value),
             "is" when IsBuyListFlag(filter.Value) => BuildBuyListExpression(param, context),
+            // Only reached without game services (no catalog to price from): nothing can be told bulk.
+            "is" when filter.Value.Equals(BulkFlag, StringComparison.OrdinalIgnoreCase) => LinqExpression.Constant(false),
             "is" => BuildIsExpression(param, filter.Value)!, // an ownership flag (catalog flags returned above)
             "foil" => BuildLegacyFoilExpression(param, filter.Value),
             "condition" or "cond" => BuildStringExpression(param, nameof(CollectionCard.Condition), filter.Op, filter.Value),

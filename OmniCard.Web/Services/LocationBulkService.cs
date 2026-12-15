@@ -1,3 +1,4 @@
+using OmniCard.Shared.Pricing;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -32,7 +33,8 @@ public sealed class LocationBulkService(
     SavedViewService savedViews,
     ILogger<LocationBulkService> logger,
     IEnumerable<ICardGameService>? gameServices = null,
-    KioskService? kiosk = null)
+    KioskService? kiosk = null,
+    IBulkPricingSettingsService? bulk = null)
 {
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _games =
         (gameServices ?? []).ToDictionary(s => s.Game);
@@ -234,6 +236,7 @@ public sealed class LocationBulkService(
                 l.Product.Game,
                 GameCardId = l.Product.GameCardId ?? "",
                 l.Product.Foil,
+                l.Product.FoilType,
                 LastPrice = l.Product.LastMarketPrice,
             })
             .ToList();
@@ -266,6 +269,7 @@ public sealed class LocationBulkService(
             .GroupBy(r => r.DeckBoxId).Select(g => new { g.Key, Count = g.Count() }).ToDictionary(x => x.Key, x => x.Count);
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
 
+        var bulkRules = bulk?.Rules ?? BulkRules.None;
         var rows = containers.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase).Select(c =>
         {
             var mine = singles.Where(l => l.LocationId == c.Id).ToList();
@@ -278,8 +282,9 @@ public sealed class LocationBulkService(
                 Game = c.Game?.ToString(),
                 Lots = mine.Count,
                 Copies = mine.Sum(l => l.Quantity),
-                MarketValue = mine.Sum(l =>
-                    (prices.TryGetValue((l.Game, l.GameCardId, l.Foil), out var price) ? price : l.LastPrice ?? 0m) * l.Quantity),
+                // Bulk copies at the bulk rate, like every value total.
+                MarketValue = mine.Sum(l => bulkRules.UnitValue(l.Game, l.Foil, l.FoilType,
+                    prices.TryGetValue((l.Game, l.GameCardId, l.Foil), out var price) ? price : l.LastPrice ?? 0m) * l.Quantity),
                 SealedLots = lots.Count(l => !l.Single && l.LocationId == c.Id),
                 ListedCopies = mine.Sum(l => Math.Max(listed.GetValueOrDefault(l.Id), onEbay.Contains(l.Id) ? 1 : 0)),
                 OpenOrderCopies = mine.Sum(l => ordered.GetValueOrDefault(l.Id)),

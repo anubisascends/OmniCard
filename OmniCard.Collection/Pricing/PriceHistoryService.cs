@@ -121,8 +121,12 @@ public sealed class PriceHistoryService(
     /// <summary>Held items (in <paramref name="siteIds"/>; every site when null) whose market price moved at least
     /// <see cref="PriceMoversQuery.MinPercent"/> between the price on or before the window's start and the latest
     /// one. Items with no price from before the window are left out (nothing to compare with).</summary>
-    public IReadOnlyList<PriceMover> Movers(PriceMoversQuery query, IReadOnlyCollection<int>? siteIds = null)
+    /// <para><paramref name="bulkRules"/> decide <see cref="PriceMoversQuery.Bulk"/> (none = nothing is bulk); an item
+    /// is judged by the finish of the first copy held.</para>
+    public IReadOnlyList<PriceMover> Movers(PriceMoversQuery query, IReadOnlyCollection<int>? siteIds = null,
+        BulkRules? bulkRules = null)
     {
+        bulkRules ??= BulkRules.None;
         using var ctx = dbFactory.CreateDbContext();
         var lots = LotSiteScope.Apply(Held(ctx), ctx, siteIds);
         if (query.Game is CardGame g) lots = lots.Where(l => l.Product.Game == g);
@@ -167,11 +171,20 @@ public sealed class PriceHistoryService(
             if (!baseline.TryGetValue(key, out var from) || !latest.TryGetValue(key, out var to)) continue;
             if (to.Date <= from.Date || from.Market is not decimal old || to.Market is not decimal now || old <= 0m) continue;
             var change = Math.Round((now - old) / old * 100m, 1, MidpointRounding.AwayFromZero);
-            if (Math.Abs(change) < query.MinPercent || Math.Max(old, now) < query.MinPrice) continue;
+            var product = held[0].Product;
+            if (query.Bulk != PriceMoversBulk.All)
+            {
+                var rule = key.Kind == PriceItemKind.Single ? bulkRules.RuleFor(key.Game, key.Foil, product.FoilType) : null;
+                var wasBulk = rule is not null && BulkRules.IsBulk(rule, old);
+                var isBulk = rule is not null && BulkRules.IsBulk(rule, now);
+                if (query.Bulk == PriceMoversBulk.Hide && wasBulk && isBulk) continue;
+                if (query.Bulk == PriceMoversBulk.Left && !(wasBulk && !isBulk)) continue;
+            }
+            if (query.Bulk != PriceMoversBulk.Left
+                && (Math.Abs(change) < query.MinPercent || Math.Max(old, now) < query.MinPrice)) continue;
             if (query.Direction == PriceMoveDirection.Up && change <= 0m) continue;
             if (query.Direction == PriceMoveDirection.Down && change >= 0m) continue;
 
-            var product = held[0].Product;
             var listed = held.SelectMany(h => listings[h.LotId]).ToList();
             movers.Add(new PriceMover
             {

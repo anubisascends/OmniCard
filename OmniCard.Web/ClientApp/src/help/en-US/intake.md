@@ -108,7 +108,7 @@ Administrators set up intake in [Administration](/settings) on the **Intake** ta
 - **Cash offer (%)** and **Trade offer (%)**: the share of the card's price paid in cash and in store credit. The defaults are 70% and 80%.
 - **Cash % for Buy List cards** and **Trade % for Buy List cards**: what to pay for copies still wanted on the [Buy List](help:buy-list). Leave them blank to pay the regular percentages. The condition adjustment still applies. If the customer view shows card offers, sellers can see which cards pay more.
 - **Condition adjustment**: the share of the price paid for each condition (NM, LP, MP, HP, DMG).
-- **Bulk below**: cards worth less than this, after the condition adjustment, are bulk. Set it to 0 to turn bulk off.
+- **Bulk below**: cards worth less than this, after the condition adjustment, are bulk. Set it to 0 to turn bulk off. A card covered by a [bulk pricing](help:pricing-rules#bulk-pricing) rule follows that rule instead: it's bulk when its market price is under the rule's threshold, whatever its condition.
 - **Bulk cards**: **Pay a flat rate** (the **Flat rate per card**), or **Leave out of the offer**.
 - **Round offers down to**: offers always round down, to whole cents or to 5¢, 10¢, 25¢, 50¢ or $1. **Round** chooses whether **Each card** or **Only the totals** are rounded.
 - **Intake location**: where bought cards go. Until you choose one, staff can quote but not buy. Staff who buy need write access to the location's site. With more than one site, each site has its own intake location: pick the site in the site selector at the top, then choose its location. The other settings apply to every site.

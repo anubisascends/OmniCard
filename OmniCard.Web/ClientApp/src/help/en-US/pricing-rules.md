@@ -7,7 +7,7 @@ Pricing rules price your stock for you. Each rule is a search for one game, such
 - **The first matching rule wins.** For each copy, OmniCard tries the rules for the copy's site first, then the rules for every site, each in the order shown on the **Pricing Rules** tab. If the first rule that matches has no price for the card (no market price in the catalog), the card isn't priced. A rule further down doesn't step in.
 - **Rules set your prices, never catalog prices.** Applying a reprice changes listing prices and sealed shelf prices. At the [counter](help:counter), unlisted singles are priced by the rules too. Market prices still come from the catalog.
 - **A price you type in is kept.** When you change a listing's price or a product's shelf price by hand, it is locked. Reprice leaves locked prices alone unless you turn on **Include prices set by hand**. A lock shows next to the price on Sales ▸ Listings.
-- **Rules can use everything about a copy.** Unlike [tag rules](help:tag-rules), a pricing rule may use where a copy is (`loc:`, `site:`, `lane:`), its tags (`tag:`), its market price (`price:`) and when it came in (`date:`). An empty search prices every card of the game, which makes a good last rule.
+- **Rules can use everything about a copy.** Unlike [tag rules](help:tag-rules), a pricing rule may use where a copy is (`loc:`, `site:`, `lane:`), its tags (`tag:`), its market price (`price:`), whether it is bulk (`is:bulk`, see [Bulk pricing](#bulk-pricing)) and when it came in (`date:`). An empty search prices every card of the game, which makes a good last rule.
 - You need the **Pricing rules and reprice** permission. To change sealed shelf prices you also need the right to edit inventory.
 
 ![The Pricing Rules tab on the Administration page](pricing-rules.png)
@@ -63,6 +63,29 @@ The automatic reprice runs after each [scheduled price update](help:administrati
 - **Largest change per update**: a bigger move goes this far, and the rest follows at the next update. The default is 20%.
 
 Prices set by hand are never changed by the automatic reprice.
+
+## Bulk pricing
+
+Cheap cards don't sell one by one: they sell as bulk, a set price for a stack of cards (for example $5 per 1,000). **Bulk pricing**, below the pricing rules on the **Pricing Rules** tab, tells OmniCard which cards are bulk and what bulk is worth, so your totals don't count thousands of commons at their market price.
+
+Each rule is for one game, or **All games (default)** for every game without a rule of its own, and for some of its cards:
+
+- **Cards**: **Non-foil**, **Any foil**, or one **Foil type** (such as Etched or Reverse Holofoil).
+- **Bulk when priced under**: cards whose market price is below this **Threshold** are bulk. A card with no market price at all is bulk too.
+- **Bulk is worth**: the **Price** per number of **Cards**. **Each card** shows what one bulk card counts for.
+
+Click **Add rule**, fill it in, then **Save**. When several rules could cover a card, the most specific one wins: the game's rule for the card's foil type, then the game's **Non-foil** or **Any foil** rule, then the **All games (default)** rules. A game and card choice can have only one rule.
+
+What bulk pricing changes:
+
+- **Totals count bulk cards at the bulk rate**: the Dashboard's **Market** and **Unrealized**, its breakdowns and widgets, location totals, the stock aging report and Sales ▸ Listings totals. A location page says how many bulk cards it holds and what they add up to. Because each card counts its share of the bulk price, totals per location, site and game still add up.
+- **Card rows keep their own price** with a **Bulk** chip. Point at the chip to see what the card counts for in totals. Scanned cards show the chip too.
+- **Nothing is fixed.** Bulk is decided from today's price every time. A card whose price climbs over the threshold leaves bulk at the next price update, and one that falls back joins it again.
+- **Intake** uses the same rules: a card a bulk rule covers is bulk when its market price (or the price you typed) is under the rule's threshold. Its condition doesn't matter. The intake's own **Bulk below** setting only counts for cards no bulk rule covers. See [Intake](help:intake).
+- Sealed product is never bulk.
+
+> [!TIP]
+> Search `is:bulk` for bulk cards. `loc:Bulk -is:bulk` lists cards in your Bulk location that are worth pulling out. The **Left bulk** dashboard widget lists cards that stopped being bulk lately. See [Dashboard](help:dashboard#price-movers-widgets).
 
 ## See what changed
 

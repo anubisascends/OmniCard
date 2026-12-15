@@ -180,7 +180,9 @@
       },
       "templates": {
         "valuable": "Worth $10 or more",
-        "bulk": "Bulk (under $0.25)",
+        "cheap": "Under $0.25",
+        "bulk": "Bulk cards (bulk pricing)",
+        "leftBulk": "In Bulk but no longer bulk",
         "foils": "Foils",
         "notNearMint": "Not Near Mint",
         "notEnglish": "Not English",

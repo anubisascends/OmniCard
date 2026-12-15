@@ -23,7 +23,7 @@ The row of tiles at the top sums up everything you own.
 |---|---|
 | **Total Units** | How many items you own: every single card plus every sealed item, counting each copy |
 | **Cost** | What you paid, based on the purchase price recorded for each card or item |
-| **Market** | What everything is worth at today's market prices |
+| **Market** | What everything is worth at today's market prices, with bulk cards at the [bulk rate](help:pricing-rules#bulk-pricing) |
 | **Unrealized** | **Market** minus **Cost**: the gain or loss you'd have if you sold everything today |
 | **Realized Profit** | Profit from items you've actually sold: what buyers paid, minus what those items cost you, minus marketplace fees |
 
@@ -108,7 +108,10 @@ Card searches only count cards in sites you can see, and leave out cards you've 
 - **Moves**: **Up or down**, **Going up** or **Going down**.
 - **Over the last (days)**: the period to compare, up to 365 days. The widget compares the market price recorded before the period with the latest one.
 - **Smallest move (%)**: leave out smaller changes.
+- **Bulk cards**: **Include bulk cards**, **Hide bulk cards** (leave out cards that were bulk before and still are), or **Only cards that left bulk** (cards that were bulk at the start of the period and aren't now, however small the move).
 - **Rows**: how many items to list, biggest moves first.
+
+The **Left bulk** widget in **Add a widget** is a price movers widget set to **Only cards that left bulk**: cards you hold that are worth pulling out of bulk. Bulk is decided by the [bulk pricing](help:pricing-rules#bulk-pricing) rules.
 
 The table shows **Name**, **Set**, **Foil**, **Was**, **Now**, **Change**, **Copies** and **Listed at**. Like card searches, it needs permission to view the Collection and follows the site picked in the top bar. See [Price history and price movers](help:collection#price-history-and-price-movers) for where the prices come from.
 
@@ -144,10 +147,10 @@ Administrators set the dashboard that everyone without their own sees. Click **C
 
 - **Totals and breakdowns count everything you can see**: all games and every location in the sites you have access to, or only the site chosen in the site selector at the top. Choosing a game in the top bar doesn't change them. Sales count by the site the card was kept at, and marketplace fees and shipping by the order's site.
 - **Traded-away cards are left out** once a trade is finalized. See [Trades](help:trades).
-- **Single cards** are valued at their current market price times their quantity. Foil and non-foil copies use their own prices.
+- **Single cards** are valued at their current market price times their quantity. Foil and non-foil copies use their own prices. Cards that count as bulk are valued at the bulk rate instead (see [Bulk pricing](help:pricing-rules#bulk-pricing)). The **Bulk Cards** and **Bulk Value** totals show how many bulk cards you hold and what they add up to.
 - **Sealed product** is valued at the **Market** price shown for it on the Inventory page. Product with no market price counts as zero. See [Inventory](help:inventory).
 - **Missing purchase prices count as zero.** If you didn't enter what you paid, **Cost** is understated and **Unrealized** looks bigger than it really is. You can add purchase prices when you scan, or edit them later in the [Collection](help:collection).
-- **Missing market prices count as zero.** Some cards have no price from their game's price source, so **Market** may be a little low. See [Troubleshooting](help:troubleshooting).
+- **Missing market prices count as zero**, unless a bulk pricing rule covers the card: then it counts at the bulk rate. Some cards have no price from their game's price source, so **Market** may be a little low. See [Troubleshooting](help:troubleshooting).
 - **Realized Profit** is based on the cards and items you've sold. When only part of a stack was sold, only the cost of the sold copies is counted. Marketplace fees come from shipped and completed orders. See [Sales](help:sales).
 - Totals and breakdowns can be up to 30 seconds old.
 

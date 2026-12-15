@@ -15,6 +15,18 @@ public enum PriceMoveDirection
     Down,
 }
 
+/// <summary>How movers treat bulk cards (<see cref="BulkRules"/>).</summary>
+public enum PriceMoversBulk
+{
+    /// <summary>Every mover.</summary>
+    All,
+    /// <summary>Leave out items that were bulk and still are.</summary>
+    Hide,
+    /// <summary>Only items that were bulk at the window's start and aren't now (bulk breakouts); the
+    /// <see cref="PriceMoversQuery.MinPercent"/> and <see cref="PriceMoversQuery.MinPrice"/> limits don't apply.</summary>
+    Left,
+}
+
 /// <summary>Which held items count as movers: market moved at least <see cref="MinPercent"/> since the price on or
 /// before <see cref="Days"/> days ago, and either price is at least <see cref="MinPrice"/>.</summary>
 public sealed record PriceMoversQuery
@@ -24,6 +36,7 @@ public sealed record PriceMoversQuery
     public decimal MinPercent { get; init; } = 10m;
     public decimal MinPrice { get; init; } = 1m;
     public PriceMoveDirection Direction { get; init; } = PriceMoveDirection.Both;
+    public PriceMoversBulk Bulk { get; init; } = PriceMoversBulk.All;
     public int Limit { get; init; } = 100;
 }
 

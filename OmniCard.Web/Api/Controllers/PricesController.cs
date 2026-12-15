@@ -14,7 +14,8 @@ namespace OmniCard.Web.Api.Controllers;
 [ApiAuth]
 [Route("api/prices")]
 [RequirePermission(Permissions.CollectionView)]
-public sealed class PricesController(PriceHistoryService history, RequestSiteAccess siteAccess) : ControllerBase
+public sealed class PricesController(
+    PriceHistoryService history, RequestSiteAccess siteAccess, IBulkPricingSettingsService bulkPricing) : ControllerBase
 {
     /// <summary>The series of a store product (<paramref name="productId"/>) or of a printing
     /// (<paramref name="game"/> + <paramref name="cardId"/> + <paramref name="foil"/>).</summary>
@@ -41,17 +42,22 @@ public sealed class PricesController(PriceHistoryService history, RequestSiteAcc
     }
 
     /// <summary>Held items whose market moved at least <paramref name="minPercent"/> over the last
-    /// <paramref name="days"/> days, biggest moves first. <paramref name="siteId"/> = the top bar's site.</summary>
+    /// <paramref name="days"/> days, biggest moves first. <paramref name="siteId"/> = the top bar's site.
+    /// <paramref name="bulk"/>: <c>all</c>, <c>hide</c> (leave out cards bulk at both ends) or <c>left</c> (only
+    /// cards that left bulk).</summary>
     [HttpGet("movers")]
     public ActionResult<IReadOnlyList<PriceMoverDto>> Movers([FromQuery] string? game, [FromQuery] int days = 7,
         [FromQuery] decimal minPercent = 10m, [FromQuery] decimal minPrice = 1m, [FromQuery] string? direction = null,
-        [FromQuery] int limit = 100, [FromQuery] int? siteId = null)
+        [FromQuery] int limit = 100, [FromQuery] int? siteId = null, [FromQuery] string? bulk = null)
     {
         var parsedGame = LocationsController.ParseGame(game);
         if (game is not null && parsedGame is null) return BadRequest(new { error = $"Unknown game '{game}'" });
         var dir = PriceMoveDirection.Both;
         if (direction is not null && !Enum.TryParse(direction, ignoreCase: true, out dir))
             return BadRequest(new { error = $"Unknown direction '{direction}' (Both, Up or Down)" });
+        var bulkMode = PriceMoversBulk.All;
+        if (bulk is not null && (!Enum.TryParse(bulk, ignoreCase: true, out bulkMode) || !Enum.IsDefined(bulkMode)))
+            return BadRequest(new { error = $"Unknown bulk mode '{bulk}' (All, Hide or Left)" });
 
         var query = new PriceMoversQuery
         {
@@ -60,9 +66,10 @@ public sealed class PricesController(PriceHistoryService history, RequestSiteAcc
             MinPercent = Math.Max(0m, minPercent),
             MinPrice = Math.Max(0m, minPrice),
             Direction = dir,
+            Bulk = bulkMode,
             Limit = Math.Clamp(limit, 1, 1000),
         };
-        return history.Movers(query, siteAccess.Current.ScopeTo(siteId)).Select(ToDto).ToList();
+        return history.Movers(query, siteAccess.Current.ScopeTo(siteId), bulkPricing.Rules).Select(ToDto).ToList();
     }
 
     internal static PricePointDto ToDto(PricePoint p) => new(p.Date, p.Market, p.Low);

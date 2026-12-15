@@ -7,6 +7,8 @@ using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Matching;
+using OmniCard.Shared.Pricing;
+using OmniCard.Tests.Fakes;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Sets;
@@ -36,6 +38,9 @@ public class AnalyticsServiceTests : IDisposable
 
     private IAnalyticsService CreateService(params ICardGameService[] gameServices) =>
         new AnalyticsService(new MockFactory(_options), gameServices);
+
+    private IAnalyticsService CreateService(IBulkPricingSettingsService bulk, params ICardGameService[] gameServices) =>
+        new AnalyticsService(new MockFactory(_options), gameServices, bulk);
 
     private static Product SeedProduct(OmniCardDbContext ctx, CardGame game, ProductCategory category,
         string name, string? gameCardId = null, bool foil = false, decimal marketPrice = 0m, decimal? lastMarketPrice = null)
@@ -558,6 +563,75 @@ public class AnalyticsServiceTests : IDisposable
         var filtered = service.GetMovements(new MovementFilter(ProductQuery: "light"));
         Assert.Single(filtered);
         Assert.Equal("Lightning Bolt", filtered[0].ProductName);
+    }
+
+    [Fact]
+    public void GetHoldings_ValuesBulkSinglesAtTheBulkRate_AndBreakdownsStillAddUp()
+    {
+        using var ctx = new OmniCardDbContext(_options);
+        var binder = new StorageContainer { Name = "Binder A", ContainerType = ContainerType.Binder };
+        var box = new StorageContainer { Name = "Bulk box", ContainerType = ContainerType.Box };
+        ctx.StorageContainers.AddRange(binder, box);
+        ctx.SaveChanges();
+
+        var common = SeedProduct(ctx, CardGame.Mtg, ProductCategory.Single, "Common", "c-1");      // $0.10 → bulk
+        SeedLot(ctx, common.Id, 600, 0.05m, box.Id);
+        SeedLot(ctx, common.Id, 400, 0.05m, binder.Id);
+        var rare = SeedProduct(ctx, CardGame.Mtg, ProductCategory.Single, "Rare", "r-1");          // $3 → not bulk
+        SeedLot(ctx, rare.Id, 1, 1m, binder.Id);
+        var foil = SeedProduct(ctx, CardGame.Mtg, ProductCategory.Single, "Foil", "f-1", foil: true); // $0.80, any-foil threshold $0.50 → not bulk
+        SeedLot(ctx, foil.Id, 1, 0m, binder.Id);
+        var etched = SeedProduct(ctx, CardGame.Mtg, ProductCategory.Single, "Etched", "e-1", foil: true); // $0.80, Etched threshold $1 → bulk
+        ctx.Products.Find(etched.Id)!.FoilType = "Etched";
+        ctx.SaveChanges();
+        SeedLot(ctx, etched.Id, 10, 0m, box.Id);
+        var unpriced = SeedProduct(ctx, CardGame.OnePiece, ProductCategory.Single, "Unpriced", "op-x"); // no price → all-games rule
+        SeedLot(ctx, unpriced.Id, 100, 0m, box.Id);
+        var sealedBox = SeedProduct(ctx, CardGame.Mtg, ProductCategory.Box, "Box", lastMarketPrice: 0.10m); // sealed: never bulk
+        SeedLot(ctx, sealedBox.Id, 1, 0m, box.Id);
+
+        var mtg = new FakeCardGameService(CardGame.Mtg, new Dictionary<(string, bool), decimal>
+        {
+            [("c-1", false)] = 0.10m,
+            [("r-1", false)] = 3.00m,
+            [("f-1", true)] = 0.80m,
+            [("e-1", true)] = 0.80m,
+        });
+        var op = new FakeCardGameService(CardGame.OnePiece, []);
+        var bulk = new FakeBulkPricing(
+            new BulkPricingRule { Game = CardGame.Mtg, Finish = BulkFinish.NonFoil, Threshold = 0.25m, Price = 5m, PerCards = 1000 },
+            new BulkPricingRule { Game = CardGame.Mtg, Finish = BulkFinish.Foil, Threshold = 0.50m, Price = 20m, PerCards = 1000 },
+            new BulkPricingRule { Game = CardGame.Mtg, Finish = BulkFinish.FoilType, FoilType = "etched", Threshold = 1m, Price = 10m, PerCards = 100 },
+            new BulkPricingRule { Game = null, Finish = BulkFinish.NonFoil, Threshold = 0.10m, Price = 2m, PerCards = 1000 });
+
+        var holdings = CreateService(bulk, mtg, op).GetHoldings();
+
+        // 1000 commons at $0.005 = $5; rare $3; foil $0.80; 10 etched at $0.10 = $1; 100 unpriced at $0.002 = $0.20; box $0.10
+        Assert.Equal(10.10m, holdings.TotalMarket);
+        Assert.Equal(1110, holdings.BulkUnits);
+        Assert.Equal(6.20m, holdings.BulkValue);
+        Assert.Equal(100, holdings.UnpricedBulkUnits);
+
+        // Pro-rated, so the split across locations still adds up to the total.
+        var byLocation = holdings.ByLocation.ToDictionary(l => l.Key);
+        Assert.Equal(3.00m + 2.00m + 0.80m, byLocation["Binder A"].Market);           // 400 commons + rare + foil
+        Assert.Equal(3.00m + 1.00m + 0.20m + 0.10m, byLocation["Bulk box"].Market);    // 600 commons + etched + unpriced + box
+        Assert.Equal(holdings.TotalMarket, holdings.ByLocation.Sum(l => l.Market));
+        Assert.Equal(holdings.TotalMarket, holdings.ByGame.Sum(l => l.Market));
+    }
+
+    [Fact]
+    public void GetHoldings_WithoutBulkRules_KeepsEveryCardAtItsOwnPrice()
+    {
+        using var ctx = new OmniCardDbContext(_options);
+        var common = SeedProduct(ctx, CardGame.Mtg, ProductCategory.Single, "Common", "c-1");
+        SeedLot(ctx, common.Id, 1000, 0.05m, null);
+        var mtg = new FakeCardGameService(CardGame.Mtg, new Dictionary<(string, bool), decimal> { [("c-1", false)] = 0.10m });
+
+        var holdings = CreateService(new FakeBulkPricing(), mtg).GetHoldings();
+
+        Assert.Equal(100m, holdings.TotalMarket);
+        Assert.Equal(0, holdings.BulkUnits);
     }
 
     // --- Test doubles ---

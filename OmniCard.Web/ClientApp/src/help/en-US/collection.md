@@ -34,7 +34,7 @@ On a phone the table becomes a list. Each card shows its picture, name, set and 
 | Lang | A language badge for non-English copies. Blank means English. |
 | Foil | A check mark for foil copies. |
 | Qty | How many copies the row holds. |
-| Market | Current market price per copy, in US dollars. |
+| Market | Current market price per copy, in US dollars. A **Bulk** chip marks a card that counts as bulk: totals count it at the [bulk rate](help:pricing-rules#bulk-pricing), not this price. |
 | Status | **Listed** or **Picked** if the card is listed for sale. |
 | Site | The site the card's location belongs to. Shown when you can see more than one site. |
 | Location | The storage location the card is in. |
@@ -195,7 +195,7 @@ You'll find it:
 OmniCard keeps a price history of every card and linked sealed product you hold. Each time the catalog's prices are updated (by hand on **Settings ▸ Catalog data**, or by the update schedule), it records the market price, and TCGplayer's low price where the catalog has one, of what you own at that moment. It writes a new point only when a price changed. History starts when you start holding a card and isn't filled in for earlier dates.
 
 - **Price history** in the card details panel, under **View on TCGplayer**, draws the card's market and low prices as steps, for the finish set by the **Foil** switch. The line above the chart shows the first and latest market price and the change between them.
-- **Price movers** at the top of the Collection page lists what you hold whose market price moved most. Pick the period in **Over** (the last day, 7, 30 or 90 days), whether you want prices **Going up**, **Going down** or **Up or down** in **Moves**, and the **Smallest move (%)**. Each row shows the price before the period (**Was**), the latest price (**Now**), the **Change**, how many **Copies** you hold and the lowest price they're **Listed at**. A listing well under the new market price is highlighted. The list follows the game and site picked in the top bar.
+- **Price movers** at the top of the Collection page lists what you hold whose market price moved most. Pick the period in **Over** (the last day, 7, 30 or 90 days), whether you want prices **Going up**, **Going down** or **Up or down** in **Moves**, and the **Smallest move (%)**. Each row shows the price before the period (**Was**), the latest price (**Now**), the **Change**, how many **Copies** you hold and the lowest price they're **Listed at**. A listing well under the new market price is highlighted. **Bulk cards** can hide cards that were bulk and still are, or list only cards that left bulk (see [Bulk pricing](help:pricing-rules#bulk-pricing)). The list follows the game and site picked in the top bar.
 
 > [!NOTE]
 > A card needs a recorded price from before the period to show up in **Price movers**, so movers appear once your price updates are far enough apart. Sealed products need to be [linked to the sealed catalog](help:inventory#link-products-you-already-have).

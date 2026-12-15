@@ -51,6 +51,7 @@ import SellIcon from '@mui/icons-material/Sell';
 import ViewWeekIcon from '@mui/icons-material/ViewWeek';
 import { api } from '../api/client';
 import { EXPORT_FORMATS } from '../lib/exportFormats';
+import { BulkChip } from './pricing/BulkChip';
 import { LanguageChip, languageName } from '../lib/cardLanguages';
 import type { CardDto, CardGroupDto, LocationLaneDto } from '../api/types';
 import { CardHoverPreview, type CardHover } from './CardHoverPreview';
@@ -485,10 +486,20 @@ export function CardTable({
     {
       field: 'marketPrice',
       headerName: t('collection.columns.market'),
-      width: 110,
+      width: 130,
       align: 'right',
       headerAlign: 'right',
       valueFormatter: (v: number) => (v ? fmt.money(v) : ''),
+      // A bulk card keeps its own price here; the chip says totals count it at the bulk rate.
+      renderCell: (p) =>
+        p.row.isBulk ? (
+          <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end" sx={{ height: '100%' }}>
+            <BulkChip unitValue={p.row.bulkUnitValue} />
+            <span>{p.formattedValue}</span>
+          </Stack>
+        ) : (
+          p.formattedValue
+        ),
     },
     {
       field: 'listingStatus',
