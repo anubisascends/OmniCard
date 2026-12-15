@@ -448,11 +448,24 @@ public sealed class SalesReportService(
     public static readonly string[] JournalColumns =
     [
         "Date", "Time", "Type", "Order", "Site", "Channel", "Customer", "Cashier", "Items", "Net sales", "Tax",
-        "Shipping", "Total", "Tender", "Amount", "Reference",
+        "Shipping", "Total", "Tender", "Amount", "Reference", "Cost", "Market value",
     ];
 
-    /// <summary>One row per sale (an order's lines sold that day), return, payment and refund, oldest first, for the
-    /// accountant. Times are the server's local time.</summary>
+    /// <summary>How a write-off's reason reads in the journal (the SPA's labels).</summary>
+    public static string WriteOffReasonLabel(WriteOffReason reason) => reason switch
+    {
+        WriteOffReason.Gift => "Gift",
+        WriteOffReason.Giveaway => "Giveaway or prize",
+        WriteOffReason.Damaged => "Damaged",
+        WriteOffReason.Lost => "Lost or stolen",
+        WriteOffReason.PersonalUse => "Personal use",
+        WriteOffReason.OpenedNotKept => "Opened, not kept",
+        _ => "Other",
+    };
+
+    /// <summary>One row per sale (an order's lines sold that day), return, payment, refund, register cash movement and
+    /// write-off (copies removed from inventory without a sale, at their cost and market value then), oldest first,
+    /// for the accountant. Times are the server's local time.</summary>
     public string JournalCsv(DateOnly from, DateOnly to, IReadOnlyCollection<int>? siteIds)
     {
         var (fromUtc, toUtc) = Range(from, to);
@@ -476,7 +489,8 @@ public sealed class SalesReportService(
 
         var rows = new List<(DateTime At, int Order, string[] Cells)>();
         string[] Cells(DateTime at, string type, int? orderId, int site, string? channel, string? cashier, int? items,
-            decimal? net, decimal? tax, decimal? shipping, decimal? total, string tender, decimal? amount, string? reference)
+            decimal? net, decimal? tax, decimal? shipping, decimal? total, string tender, decimal? amount, string? reference,
+            decimal? cost = null, decimal? market = null, string? customer = null)
         {
             var info = orderId is int oid ? orderInfo.GetValueOrDefault(oid) : null;
             var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(at, DateTimeKind.Utc), _clock.LocalTimeZone);
@@ -484,9 +498,9 @@ public sealed class SalesReportService(
             [
                 local.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture), local.ToString("HH:mm:ss", CultureInfo.InvariantCulture),
                 type, OrderLabel(orderId, info?.OrderNumber), siteNames.GetValueOrDefault(site) ?? $"#{site}", channel ?? "",
-                info is null ? "" : customers.GetValueOrDefault(info.CustomerId) ?? "", cashier ?? "",
+                customer ?? (info is null ? "" : customers.GetValueOrDefault(info.CustomerId) ?? ""), cashier ?? "",
                 items?.ToString(CultureInfo.InvariantCulture) ?? "", Money(net), Money(tax), Money(shipping), Money(total), tender,
-                Money(amount), reference ?? "",
+                Money(amount), reference ?? "", Money(cost), Money(market),
             ];
         }
 
@@ -534,6 +548,20 @@ public sealed class SalesReportService(
             };
             rows.Add((m.Movement.CreatedAt, 0, Cells(m.Movement.CreatedAt, type, null, m.SiteId, null, m.Movement.CreatedByName,
                 null, null, null, null, null, "Cash", m.Movement.SignedAmount, m.Movement.Reason)));
+        }
+
+        // Copies that left without a sale: gifts, giveaways, damage, losses (an expense at their cost).
+        var writeOffs = ctx.InventoryWriteOffs.AsNoTracking()
+            .Where(w => w.CreatedAt >= fromUtc && w.CreatedAt < toUtc)
+            .ToList()
+            .Where(w => siteIds is null || siteIds.Contains(w.SiteId));
+        foreach (var w in writeOffs)
+        {
+            var what = $"{WriteOffReasonLabel(w.Reason)}: {w.Quantity} × {w.ProductName}";
+            if (!string.IsNullOrWhiteSpace(w.Note)) what += $" ({w.Note})";
+            rows.Add((w.CreatedAt, 0, Cells(w.CreatedAt, "Write-off", null, w.SiteId, null, w.CreatedByName, w.Quantity,
+                null, null, null, null, "", null, what, (w.UnitCost ?? 0m) * w.Quantity,
+                w.UnitMarket is decimal market ? market * w.Quantity : null, w.RecipientName)));
         }
 
         var csv = new StringBuilder();

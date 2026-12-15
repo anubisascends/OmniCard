@@ -321,6 +321,46 @@ public class SalesReportServiceTests : IDisposable
         Assert.Equal("manager", ret[7]);                                    // who gave the money back
     }
 
+    [Fact]
+    public void Journal_ListsWriteOffs_AtCostAndMarket_InTheirSite()
+    {
+        var box = SeedProduct("Play Booster Display", ProductCategory.Box);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var other = new Site { Name = "Annex" };
+            ctx.Sites.Add(other);
+            ctx.SaveChanges();
+            ctx.InventoryWriteOffs.AddRange(
+                new InventoryWriteOff
+                {
+                    ProductId = box, ProductName = "Play Booster Display", Category = ProductCategory.Box, Quantity = 2,
+                    Reason = WriteOffReason.Gift, UnitCost = 100.125m, UnitMarket = 140m, RecipientName = "Walk-in",
+                    Note = "birthday, staff", SiteId = Site.DefaultSiteId, CreatedAt = DateTime.UtcNow, CreatedByName = "manager",
+                },
+                new InventoryWriteOff
+                {
+                    ProductId = box, ProductName = "Play Booster Display", Category = ProductCategory.Box, Quantity = 1,
+                    Reason = WriteOffReason.Damaged, UnitCost = null, SiteId = other.Id, CreatedAt = DateTime.UtcNow,
+                    CreatedByName = "clerk",
+                });
+            ctx.SaveChanges();
+        }
+
+        var all = Rows(Reports().JournalCsv(Today.AddDays(-1), Today.AddDays(1), null));
+        Assert.Equal("Date,Time,Type,Order,Site,Channel,Customer,Cashier,Items,Net sales,Tax,Shipping,Total,Tender,Amount,Reference,Cost,Market value",
+            all[0]);
+        Assert.Equal(2, all.Count(l => l.Contains(",Write-off,")));
+
+        var mine = Rows(Reports().JournalCsv(Today.AddDays(-1), Today.AddDays(1), [Site.DefaultSiteId]));
+        var gift = Assert.Single(mine.Skip(1));
+        Assert.Contains(",Write-off,,", gift);
+        Assert.Contains(",Walk-in,manager,2,", gift);
+        Assert.EndsWith("\"Gift: 2 × Play Booster Display (birthday, staff)\",200.25,280.00", gift);   // cost × copies, rounded to cents
+
+        static List<string> Rows(string csv) =>
+            csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToList();
+    }
+
     [Theory]
     [InlineData("=SUM(A1)", "'=SUM(A1)")]
     [InlineData("-12.50", "-12.50")]

@@ -1042,6 +1042,21 @@ dashboard widget shows the same list. API: `/api/purchasing/suppliers`, `orders`
 `ordered`, `cancel`, `close`, `receive`), `products`, `products/{id}/reorder/{siteId}`, `low-stock`,
 `reorder`.
 
+## Open product and write-offs
+
+**Open product** (`/open-product`, both editions; permission `inventory.open`) records opening sealed
+product: pick the copies (barcode or search), say what was inside (products into new lots at chosen
+locations, or a count of cards to scan) and the cost is shared among them, evenly or by value, to four
+decimal places (lot unit costs are `decimal(18,4)`). Opening a pack gives a per-card cost that the Scan
+page fills in as each card's purchase price. What a product holds can be saved for next time, and an
+opening can be undone while nothing that came out has changed. **Remove from inventory** (permission
+`inventory.writeoff`) takes copies out without a sale: gifts (to a customer or a named person),
+giveaways, damage, losses, personal use, packs opened and not kept. Each keeps its cost and market value
+for **Reports ▸ Write-offs & gifts** and the Daily journal CSV, and writes an audit event. Listed copies and copies on orders or
+holds can be neither opened nor removed. Grant both permissions to existing roles after upgrading (the
+Staff preset gets `inventory.open`). API: `/api/inventory/open/find`, `open/products/{id}`, `open`,
+`openings` (+ `{id}`, `{id}/undo`), `lots/{id}/write-off`, `write-offs`; `/api/reports/write-offs`.
+
 ## Pre-orders
 
 **Pre-orders** (`/preorders`, OmniCard Server only; permissions `sales.preorders.view`,

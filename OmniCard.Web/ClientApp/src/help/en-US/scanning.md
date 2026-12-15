@@ -103,6 +103,10 @@ The top panel controls apply to every scan you add **after** you set them:
 
 Changing these later does not change cards already in the list. To change existing cards, edit them individually or in bulk (see [Card properties](#card-properties)).
 
+### Cards from an opened pack
+
+When you open a pack on the [Open product](help:open-product#open-a-pack-and-scan-its-cards) page and click **Scan these cards**, the Scan page shows a note naming the pack and its cost per card. Every new scan gets that cost as its **Purchase price** until you click **Stop using this price**. Cards already in the list keep theirs.
+
 ## How matching works
 
 OmniCard compares each picture with the catalog's card artwork and also reads the printed text on the card, such as the set code and collector number, to pin down the exact printing. A card scanned upside down is usually still recognized.

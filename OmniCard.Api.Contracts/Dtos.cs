@@ -3987,3 +3987,55 @@ public sealed record BulkPricingRuleDto(
 
 /// <summary>The bulk pricing rules (Settings ▸ Pricing ▸ Bulk pricing).</summary>
 public sealed record BulkPricingDto(IReadOnlyList<BulkPricingRuleDto> Rules);
+
+// --- Open product + remove from inventory ---
+
+/// <summary>A lot that can be opened (or have copies removed). <see cref="Free"/> leaves out copies on open orders,
+/// pre-orders and kiosk holds and copies listed for sale; only free copies can be opened or removed.</summary>
+public sealed record OpenableLotDto(int LotId, int Quantity, int Free, decimal? UnitCost, int? LocationId, string? LocationName,
+    string? Section, int SiteId, string? SiteName, int Listed, int Reserved);
+
+/// <summary>One row of what a product holds, per opened copy (<see cref="Kind"/>: <c>Product</c> or <c>Cards</c>).
+/// A product row carries the child product's details and market price.</summary>
+public sealed record ProductContentsRowDto(string Kind, int? ProductId, string? Name, string? SetCode, string? Category,
+    decimal? MarketPrice, int Quantity, string? Game = null);
+
+/// <summary>A product on the Open product page: its lots in readable sites and its saved contents.</summary>
+public sealed record OpenProductDto(ProductDto Product, IReadOnlyList<OpenableLotDto> Lots, IReadOnlyList<ProductContentsRowDto> Contents);
+
+/// <summary>One row of what came out (totals, not per opened copy). A <c>Product</c> row names the product and where
+/// its new lot goes (<see cref="Lane"/>: a lane of a box split into lanes, null = automatic); a <c>Cards</c> row is
+/// loose cards to scan. <see cref="ValueEach"/> is what one item is worth, for a split by value.</summary>
+public sealed record OpenProductRowRequest(string Kind, int? ProductId, int Quantity, int? LocationId, string? Lane, decimal? ValueEach);
+
+/// <summary>Open <see cref="Quantity"/> copies of a lot. <see cref="UnitCost"/> is used only when the lot has no cost
+/// (0 = free). <see cref="Split"/>: <c>Even</c> (default) or <c>ByValue</c>. <see cref="RememberContents"/> saves the
+/// rows, per opened copy, as the product's contents.</summary>
+public sealed record OpenProductRequest(int LotId, int Quantity, decimal? UnitCost, string? Split,
+    IReadOnlyList<OpenProductRowRequest> Rows, bool RememberContents, string? Note);
+
+/// <summary>One row of what came out of an opening, with the cost of one item.</summary>
+public sealed record OpeningOutputDto(string Kind, int? ProductId, string Name, int Quantity, decimal UnitCost, int? LotId,
+    string? LocationName, string? Section);
+
+/// <summary>An opening. <see cref="Cards"/>/<see cref="CardUnitCost"/>: loose cards to scan and what one cost.
+/// <see cref="CanUndo"/>: still standing and none of its new lots has changed. <see cref="ContentsSaved"/>: the rows were
+/// remembered as the product's contents (on the answer to an open).</summary>
+public sealed record OpeningDto(int Id, int ProductId, string ProductName, int Quantity, decimal UnitCost, decimal TotalCost,
+    string Split, int SiteId, string? SiteName, DateTime OpenedAt, string OpenedByName, string? Note, DateTime? UndoneAt,
+    string? UndoneByName, IReadOnlyList<OpeningOutputDto> Outputs, int Cards, decimal? CardUnitCost, bool CanUndo,
+    bool ContentsSaved = false);
+
+/// <summary>A lot copies can be removed from: its free copies, cost and market price per copy.</summary>
+public sealed record WriteOffTargetDto(int LotId, int ProductId, string Name, string? SetCode, string Category, string Game,
+    int Quantity, int Free, decimal? UnitCost, decimal? UnitMarket, int SiteId, string? LocationName);
+
+/// <summary>Remove copies from inventory. <see cref="Reason"/>: <c>Gift</c>, <c>Giveaway</c>, <c>Damaged</c>,
+/// <c>Lost</c>, <c>PersonalUse</c>, <c>OpenedNotKept</c> or <c>Other</c>. A gift needs a recipient (a customer, or a
+/// name such as "Walk-in") and a note saying why; <c>Other</c> needs a note.</summary>
+public sealed record WriteOffRequest(int LotId, int Quantity, string Reason, int? CustomerId, string? RecipientName, string? Note);
+
+/// <summary>Copies removed from inventory, with what they cost and were worth then.</summary>
+public sealed record WriteOffDto(int Id, DateTime CreatedAt, string Reason, int ProductId, string ProductName, string Category,
+    string Game, int? LotId, int Quantity, decimal? UnitCost, decimal TotalCost, decimal? UnitMarket, decimal TotalMarket,
+    int? CustomerId, string? RecipientName, string? Note, int SiteId, string? SiteName, string CreatedByName);

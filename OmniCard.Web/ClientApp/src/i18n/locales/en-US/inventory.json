@@ -68,7 +68,9 @@
       "linkedUpdated": "Price from the sealed catalog, updated {{date}}",
       "notLinked": "Not linked to the sealed catalog: the market price is the one you entered.",
       "listForSale": "List for sale",
-      "listedChip": "{{channel}}: {{count}} at {{price}}"
+      "listedChip": "{{channel}}: {{count}} at {{price}}",
+      "openLot": "Open these (record what was inside)",
+      "writeOff": "Remove from inventory"
     },
     "hiddenByFilter": {
       "message": "\"{{name}}\" is saved. It's a {{game}} product, so the game filter is hiding it.",
@@ -100,6 +102,137 @@
       "link_other": "Link {{count}} products",
       "done_one": "Linked {{count}} product.",
       "done_other": "Linked {{count}} products."
+    },
+    "openProduct": "Open product",
+    "open": {
+      "title": "Open product",
+      "intro": "Scan a sealed product you're opening, say what was inside and where it goes. Its cost is shared among what came out, so packs from a box (and cards from a pack) carry their part of what you paid.",
+      "tabs": {
+        "open": "Open",
+        "history": "History"
+      },
+      "find": {
+        "label": "Scan or search",
+        "hint": "Scan the barcode (or type its digits), or type part of the name, then press Enter.",
+        "noBarcode": "Nothing in Inventory has the barcode {{code}}. Add the product and its copies on the Inventory page first.",
+        "none": "No sealed product matches.",
+        "held_one": "{{count}} in stock",
+        "held_other": "{{count}} in stock"
+      },
+      "form": {
+        "otherProduct": "Other product",
+        "whichCopies": "Which copies are you opening?",
+        "noLots": "You hold no copies of this product here.",
+        "free": "Free",
+        "noCost": "No cost",
+        "freeOf": "{{free}} of {{count}}",
+        "reserved_one": "{{count}} on an order or hold",
+        "reserved_other": "{{count}} on orders or holds",
+        "listed_one": "{{count}} listed for sale",
+        "listed_other": "{{count}} listed for sale",
+        "copies": "How many to open",
+        "costEach": "What one cost",
+        "costEachHint": "These copies have no cost recorded. Enter 0 if they were free.",
+        "inside": "What was inside",
+        "pickLot": "Pick the copies you're opening.",
+        "noneFree": "None of these copies is free: they're on orders, held or listed for sale.",
+        "needCost": "Enter what one copy cost.",
+        "needRows": "Add what was inside.",
+        "needQuantity": "Every row needs a quantity.",
+        "needValue": "To split by value, give every row a value above 0.",
+        "cardsRow": "Cards to scan",
+        "cardCount": "Cards",
+        "goesTo": "Goes to",
+        "valueEach": "Value each",
+        "each": "{{cost}} each",
+        "noRows": "Nothing yet. Add a product (such as the booster packs) or cards to scan.",
+        "addProduct": "Add a product",
+        "addCards": "Add cards to scan",
+        "remember": "Remember this as what one of these holds",
+        "note": "Note (optional)",
+        "totalLine_one": "Opening {{count}} copy: {{cost}}, shared out as {{allocated}}.",
+        "totalLine_other": "Opening {{count}} copies: {{cost}}, shared out as {{allocated}}.",
+        "open_one": "Open {{count}} copy",
+        "open_other": "Open {{count}} copies",
+        "cancelConfirm": "Throw away what you entered? Nothing has been opened yet."
+      },
+      "split": {
+        "Even": "Split evenly",
+        "ByValue": "Split by value",
+        "evenHint": "Every item that came out costs the same.",
+        "byValueHint": "Each item takes a share in proportion to its value, so a pricey box topper carries more of the cost than a pack."
+      },
+      "picker": {
+        "title": "What came out?",
+        "search": "Search Inventory",
+        "none": "No product matches. Make it with New product.",
+        "newProduct": "New product"
+      },
+      "done": {
+        "opened_one": "Opened {{count}} × {{name}} ({{cost}}).",
+        "opened_other": "Opened {{count}} × {{name}} ({{cost}}).",
+        "undone_one": "The opening of {{count}} × {{name}} was undone.",
+        "undone_other": "The opening of {{count}} × {{name}} was undone.",
+        "perCard": "{{cost}} per card",
+        "perCardHint_one": "{{count}} card at {{exact}} each. Scan these cards fills that in as each card's purchase price.",
+        "perCardHint_other": "{{count}} cards at {{exact}} each. Scan these cards fills that in as each card's purchase price.",
+        "scanCards": "Scan these cards",
+        "contentsSaved": "Saved as what one of these holds: next time it's filled in.",
+        "another": "Open another"
+      },
+      "undo": "Undo",
+      "undoConfirm_one": "Undo opening {{count}} × {{name}}? What came out is removed and the copy goes back.",
+      "undoConfirm_other": "Undo opening {{count}} × {{name}}? What came out is removed and the copies go back.",
+      "undoConfirmCards_one": "Undo opening {{count}} × {{name}}? What came out is removed and the copy goes back. Cards you already scanned from it stay in your collection.",
+      "undoConfirmCards_other": "Undo opening {{count}} × {{name}}? What came out is removed and the copies go back. Cards you already scanned from them stay in your collection.",
+      "history": {
+        "empty": "Nothing has been opened yet.",
+        "when": "When",
+        "opened": "Opened",
+        "cost": "Cost",
+        "cameOut": "What came out",
+        "costEach": "Cost each",
+        "toScan": "To scan",
+        "site": "Site",
+        "by": "By",
+        "undone": "Undone",
+        "cardsLine_one": "{{count}} card to scan at {{cost}}",
+        "cardsLine_other": "{{count}} cards to scan at {{cost}} each",
+        "productLine_one": "{{count}} × {{name}} at {{cost}}",
+        "productLine_other": "{{count}} × {{name}} at {{cost}} each"
+      }
+    },
+    "writeOff": {
+      "title": "Remove from inventory",
+      "freeOf_one": "{{free}} of {{count}} copy free to remove",
+      "freeOf_other": "{{free}} of {{count}} copies free to remove",
+      "noneFree": "None of these copies can be removed: they're on orders, held or listed for sale. End the listing first.",
+      "reason": "Why are they leaving?",
+      "reasons": {
+        "Gift": "Gift",
+        "Giveaway": "Giveaway or prize",
+        "Damaged": "Damaged",
+        "Lost": "Lost or stolen",
+        "PersonalUse": "Personal use",
+        "OpenedNotKept": "Opened, not kept",
+        "Other": "Other"
+      },
+      "recipient": "Given to",
+      "recipientHint": "Pick a customer, or type a name.",
+      "recipientNameHint": "Type who got it.",
+      "walkIn": "Walk-in",
+      "why": "Why?",
+      "noteOptional": "Note (optional)",
+      "costLine": "They cost {{cost}} ({{each}} each). That's what the reports count.",
+      "noCost": "These copies have no cost recorded, so they count as $0.",
+      "marketLine": "Worth {{market}} at market today.",
+      "confirm_one": "Remove {{count}} copy",
+      "confirm_other": "Remove {{count}} copies"
+    },
+    "gifts": {
+      "button": "Gifts",
+      "title": "Given to {{name}}",
+      "empty": "Nothing has been given to this customer."
     }
   }
 }

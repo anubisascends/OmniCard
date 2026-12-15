@@ -14,9 +14,10 @@ import { PaymentsReportTab } from '../components/reports/PaymentsReportTab';
 import { AgingReportTab } from '../components/reports/AgingReportTab';
 import { SealedStockTab } from '../components/reports/SealedStockTab';
 import { ShiftsReportTab } from '../components/reports/ShiftsReportTab';
+import { WriteOffsReportTab } from '../components/reports/WriteOffsReportTab';
 
-type ReportTab = 'sales' | 'payments' | 'shifts' | 'aging' | 'sealed';
-const ALL_TABS: ReportTab[] = ['sales', 'payments', 'shifts', 'aging', 'sealed'];
+type ReportTab = 'sales' | 'payments' | 'shifts' | 'aging' | 'sealed' | 'writeOffs';
+const ALL_TABS: ReportTab[] = ['sales', 'payments', 'shifts', 'aging', 'sealed', 'writeOffs'];
 
 /** Reports: sales, payments, stock aging and sealed stock for the site picked in the top bar, and the daily
  * journal CSV for the accountant. */
@@ -32,7 +33,7 @@ export function ReportsPage() {
   const tab: ReportTab = requested && TABS.includes(requested) ? requested : 'sales';
   const [preset, setPreset] = useState<RangePreset>('thisMonth');
   const [range, setRange] = useState(() => presetRange('thisMonth'));
-  const datesApply = tab === 'sales' || tab === 'payments' || tab === 'shifts';
+  const datesApply = tab === 'sales' || tab === 'payments' || tab === 'shifts' || tab === 'writeOffs';
   const validRange = !!range.from && !!range.to && range.from <= range.to;
 
   const pickPreset = (p: RangePreset) => {
@@ -106,6 +107,8 @@ export function ReportsPage() {
         <PaymentsReportTab from={range.from} to={range.to} siteId={siteId} />
       ) : tab === 'shifts' ? (
         <ShiftsReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
+      ) : tab === 'writeOffs' ? (
+        <WriteOffsReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
       ) : tab === 'aging' ? (
         <AgingReportTab siteId={siteId} game={game} />
       ) : (

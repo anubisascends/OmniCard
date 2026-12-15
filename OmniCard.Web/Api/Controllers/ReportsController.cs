@@ -10,12 +10,23 @@ namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
 /// Reports (<c>/api/reports</c>): sales by period and breakdown with payments by tender, stock aging, sealed stock
-/// levels and the daily journal CSV. Every report follows the top-bar site (<c>siteId</c>; the readable sites when
+/// levels, write-offs &amp; gifts and the daily journal CSV. Every report follows the top-bar site (<c>siteId</c>; the readable sites when
 /// none) and needs <see cref="Permissions.ReportsRead"/>.
 /// </summary>
 [RequirePermission(Permissions.ReportsRead)]
-public sealed class ReportsController(SalesReportService reports, RequestSiteAccess siteAccess) : ApiControllerBase
+public sealed class ReportsController(SalesReportService reports, RequestSiteAccess siteAccess,
+    OmniCard.Web.Services.Inventory.InventoryWriteOffService writeOffs) : ApiControllerBase
 {
+    /// <summary>Copies removed from inventory without a sale (gifts, giveaways, damage, losses) between two days
+    /// (both included), newest first.</summary>
+    [HttpGet("write-offs")]
+    public ActionResult<IReadOnlyList<WriteOffDto>> WriteOffs([FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] int? siteId = null) =>
+        Run(() =>
+        {
+            var (fromUtc, toUtc) = reports.Range(from, to);
+            return writeOffs.Between(fromUtc, toUtc, siteAccess.Current.ScopeTo(siteId));
+        });
+
     [HttpPost("sales")]
     public ActionResult<SalesReportDto> Sales([FromBody] SalesReportRequest request) =>
         Run(() => reports.Sales(request, siteAccess.Current.ScopeTo(request.SiteId)));

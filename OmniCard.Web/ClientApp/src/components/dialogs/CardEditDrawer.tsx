@@ -28,6 +28,9 @@ import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import SellIcon from '@mui/icons-material/Sell';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
+import { WriteOffDialog } from '../inventory/WriteOffDialog';
+import { usePermissions } from '../../context/usePermissions';
 import { Snackbar } from '@mui/material';
 import { api } from '../../api/client';
 import { ENGLISH, LanguageSelect } from '../../lib/cardLanguages';
@@ -138,6 +141,8 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
 
   const [listOpen, setListOpen] = useState(false);
   const [listToast, setListToast] = useState(false);
+  const { can } = usePermissions();
+  const [writeOffOpen, setWriteOffOpen] = useState(false);
 
   // Split-stack: move some copies of a stacked lot into a new loose lot (e.g. to place each in its
   // own binder slot). Only offered when the lot holds more than one copy.
@@ -348,6 +353,23 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
               </Tooltip>
             )}
 
+            {can('inventory.writeoff') && (
+              <Tooltip title={card.listingStatus ? t('dialogs.cardEdit.writeOffListedTooltip') : ''}>
+                <span>
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    startIcon={<RemoveCircleOutlineIcon />}
+                    onClick={() => setWriteOffOpen(true)}
+                    disabled={!!card.listingStatus || readOnly}
+                    fullWidth
+                  >
+                    {t('dialogs.cardEdit.writeOff')}
+                  </Button>
+                </span>
+              </Tooltip>
+            )}
+
             {/* A failed save or delete says so (e.g. no permission to delete), rather than doing nothing. */}
             {(save.error || del.error) && (
               <Alert severity="error">{((save.error ?? del.error) as Error).message}</Alert>
@@ -447,6 +469,15 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
         }
         onClose={() => setListOpen(false)}
         onListed={() => setListToast(true)}
+      />
+
+      <WriteOffDialog
+        lotId={writeOffOpen && card ? card.id : null}
+        onClose={() => setWriteOffOpen(false)}
+        onDone={() => {
+          invalidate();
+          onClose();
+        }}
       />
 
       <LocationPickerDialog

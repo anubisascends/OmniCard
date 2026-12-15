@@ -24,7 +24,8 @@
       "payments": "Payments",
       "shifts": "Register shifts",
       "aging": "Stock aging",
-      "sealed": "Sealed stock"
+      "sealed": "Sealed stock",
+      "writeOffs": "Write-offs & gifts"
     },
     "sales": {
       "period": "Rows",
@@ -152,6 +153,24 @@
         "expected": "Expected",
         "counted": "Counted",
         "overShort": "Over / short"
+      }
+    },
+    "writeOffs": {
+      "help": "Copies that left without a sale (gifts, giveaways, damage, losses), at what they cost and were worth then.",
+      "empty": "Nothing was removed from inventory in these dates.",
+      "total": "Total",
+      "columns": {
+        "date": "Date",
+        "reason": "Reason",
+        "name": "Product",
+        "game": "Game",
+        "quantity": "Copies",
+        "cost": "Cost",
+        "market": "Market value",
+        "recipient": "Given to",
+        "note": "Note",
+        "site": "Site",
+        "by": "By"
       }
     }
   }

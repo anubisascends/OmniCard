@@ -38,6 +38,10 @@ import LinkOffIcon from '@mui/icons-material/LinkOff';
 import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import SellIcon from '@mui/icons-material/Sell';
 import PriceChangeIcon from '@mui/icons-material/PriceChange';
+import UnarchiveIcon from '@mui/icons-material/Unarchive';
+import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
+import { useNavigate } from 'react-router-dom';
+import { WriteOffDialog } from '../components/inventory/WriteOffDialog';
 import { RepriceDialog } from '../components/pricing/RepriceDialog';
 import { ListForSaleDialog, type ListForSaleTarget } from '../components/dialogs/ListForSaleDialog';
 import { api, ApiError, type LotFields, type ProductFields } from '../api/client';
@@ -547,6 +551,8 @@ function ProductDrawer({
     queryFn: () => api.inventoryLots(product.id, siteId),
   });
   const [listing, setListing] = useState<ListForSaleTarget | null>(null);
+  const [writeOffLot, setWriteOffLot] = useState<number | null>(null);
+  const navigate = useNavigate();
   const [editingProduct, setEditingProduct] = useState(false);
   const [lotDialog, setLotDialog] = useState<{ open: boolean; lot: InventoryLotDto | null }>({
     open: false,
@@ -715,6 +721,28 @@ function ProductDrawer({
                         </IconButton>
                       </Tooltip>
                     )}
+                    {product.category !== 'Single' && can('inventory.open') && (
+                      <Tooltip title={t('inventory.drawer.openLot')}>
+                        <IconButton
+                          size="small"
+                          aria-label={t('inventory.drawer.openLot')}
+                          onClick={() => navigate(`/open-product?product=${product.id}&lot=${lot.id}`)}
+                        >
+                          <UnarchiveIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {can('inventory.writeoff') && (
+                      <Tooltip title={t('inventory.drawer.writeOff')}>
+                        <IconButton
+                          size="small"
+                          aria-label={t('inventory.drawer.writeOff')}
+                          onClick={() => setWriteOffLot(lot.id)}
+                        >
+                          <RemoveCircleOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     <IconButton size="small" onClick={() => setLotDialog({ open: true, lot })}>
                       <EditIcon fontSize="small" />
                     </IconButton>
@@ -749,6 +777,15 @@ function ProductDrawer({
         onClose={() => setLotDialog({ open: false, lot: null })}
       />
       <ListForSaleDialog target={listing} onClose={() => setListing(null)} />
+      <WriteOffDialog
+        lotId={writeOffLot}
+        onClose={() => setWriteOffLot(null)}
+        onDone={() => {
+          qc.invalidateQueries({ queryKey: ['inventory-lots', product.id] });
+          qc.invalidateQueries({ queryKey: ['inventory-products'] });
+          qc.invalidateQueries({ queryKey: ['inventory-valuation'] });
+        }}
+      />
     </Drawer>
   );
 }
@@ -773,6 +810,7 @@ export function InventoryPage() {
   const [repricing, setRepricing] = useState(false);
   const isPhone = useIsPhone();
   const { can } = usePermissions();
+  const navigatePage = useNavigate();
   // The drawer follows the list, so a save or link shows at once.
   const selected = products.data?.find((p) => p.id === selectedId) ?? null;
   // A product just saved (or opened as a duplicate) that the game filter hides: say so and offer to show it.
@@ -785,10 +823,15 @@ export function InventoryPage() {
 
   return (
     <Stack spacing={2} sx={{ height: { xs: 'auto', sm: 'calc(100vh - 120px)' } }}>
-      <Stack direction="row" alignItems="center" spacing={1}>
+      <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
         <Typography variant="h4" sx={{ flexGrow: 1 }}>
           {t('inventory.title')}
         </Typography>
+        {can('inventory.open') && (
+          <Button variant="outlined" startIcon={<UnarchiveIcon />} onClick={() => navigatePage('/open-product')}>
+            {t('inventory.openProduct')}
+          </Button>
+        )}
         {can('inventory.edit') && (
           <Button variant="outlined" startIcon={<LinkIcon />} onClick={() => setLinking(true)}>
             {t('inventory.linkToCatalog')}

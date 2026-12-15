@@ -64,7 +64,7 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         Permissions.CollectionEdit, Permissions.CollectionExport,
         Permissions.LocationsCreate, Permissions.LocationsEdit,
         Permissions.BinderEdit,
-        Permissions.InventoryCreate, Permissions.InventoryEdit,
+        Permissions.InventoryCreate, Permissions.InventoryEdit, Permissions.InventoryOpen,
         Permissions.ListsCreate, Permissions.ListsEdit, Permissions.ListsCommit,
         Permissions.TradesCreate, Permissions.TradesFinalize,
         Permissions.ImportRun, Permissions.ExportRun,

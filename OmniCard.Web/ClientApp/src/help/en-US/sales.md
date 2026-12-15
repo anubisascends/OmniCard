@@ -321,6 +321,7 @@ The **Customers** tab lists everyone you sell to, with their **Name**, **Email**
 - **Delete a customer**: click the trash button and confirm. A customer who still has store credit can't be deleted.
 - **Tax exempt**: tick **Tax exempt** when editing a customer who pays no tax (a reseller, for example). Their [counter sales](help:counter) charge no tax.
 - **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Click a sale in the **Reason** column to open its order. Credit is added when you buy their cards for trade at [intake](help:intake), and spent at the [counter](help:counter) or on an order's payments; with the **Adjust store credit** permission you can also add or take off credit, with a reason.
+- **Gifts**: click the gift button on their row to see what was given to them from inventory (gifts, giveaways and prizes), with what it cost and was worth. See [Remove from inventory](help:open-product#remove-from-inventory).
 
 Customers are also created automatically when you import orders from a CSV file.
 

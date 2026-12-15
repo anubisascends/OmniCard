@@ -235,6 +235,12 @@ import type {
   KioskQueueCountDto,
   KioskQueueEntryDto,
   KioskSettingsDto,
+  OpenProductDto,
+  OpenProductRequest,
+  OpeningDto,
+  WriteOffTargetDto,
+  WriteOffRequest,
+  WriteOffDto,
 } from './types';
 
 /** Write-request bodies (mirror the Contracts upsert records). */
@@ -1248,6 +1254,22 @@ export const api = {
     request<SealedLinkSuggestionDto[]>(`/api/inventory/link-suggestions${qs({ game })}`),
   inventoryLinkBulk: (links: { productId: number; tcgplayerProductId: number }[]) =>
     request<{ linked: number }>('/api/inventory/link-bulk', { method: 'POST', body: JSON.stringify({ links }) }),
+
+  // Open product + remove from inventory
+  openFind: (q: string, siteId?: number) => request<ProductDto[]>(`/api/inventory/open/find${qs({ q, siteId })}`),
+  openProduct: (productId: number, siteId?: number) =>
+    request<OpenProductDto>(`/api/inventory/open/products/${productId}${qs({ siteId })}`),
+  open: (body: OpenProductRequest) =>
+    request<OpeningDto>('/api/inventory/open', { method: 'POST', body: JSON.stringify(body) }),
+  openings: (siteId?: number, take?: number) => request<OpeningDto[]>(`/api/inventory/openings${qs({ siteId, take })}`),
+  opening: (id: number) => request<OpeningDto>(`/api/inventory/openings/${id}`),
+  openingUndo: (id: number) => request<OpeningDto>(`/api/inventory/openings/${id}/undo`, { method: 'POST' }),
+  writeOffTarget: (lotId: number) => request<WriteOffTargetDto>(`/api/inventory/lots/${lotId}/write-off`),
+  writeOff: (body: WriteOffRequest) =>
+    request<WriteOffDto>('/api/inventory/write-offs', { method: 'POST', body: JSON.stringify(body) }),
+  customerGifts: (customerId: number) => request<WriteOffDto[]>(`/api/inventory/write-offs${qs({ customerId })}`),
+  reportWriteOffs: (from: string, to: string, siteId?: number) =>
+    request<WriteOffDto[]>(`/api/reports/write-offs${qs({ from, to, siteId })}`),
 
   // Import / Export
   exportUrl: (format: string, game?: string, q?: string) =>

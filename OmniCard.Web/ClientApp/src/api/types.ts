@@ -3897,3 +3897,145 @@ export interface PreOrderProductDto {
   expectedAt?: string | null;
   short: number;
 }
+
+// --- Open product + remove from inventory ---
+
+/** A lot that can be opened (or have copies removed). Only `free` copies can: not on an order, pre-order or kiosk
+ * hold (`reserved`), not listed for sale (`listed`). */
+export interface OpenableLotDto {
+  lotId: number;
+  quantity: number;
+  free: number;
+  unitCost?: number | null;
+  locationId?: number | null;
+  locationName?: string | null;
+  section?: string | null;
+  siteId: number;
+  siteName?: string | null;
+  listed: number;
+  reserved: number;
+}
+
+export type OpeningOutputKind = 'Product' | 'Cards';
+export type OpeningSplit = 'Even' | 'ByValue';
+
+/** One row of what a product holds, per opened copy. */
+export interface ProductContentsRowDto {
+  kind: OpeningOutputKind;
+  productId?: number | null;
+  name?: string | null;
+  setCode?: string | null;
+  category?: string | null;
+  marketPrice?: number | null;
+  quantity: number;
+  game?: string | null;
+}
+
+export interface OpenProductDto {
+  product: ProductDto;
+  lots: OpenableLotDto[];
+  contents: ProductContentsRowDto[];
+}
+
+/** One row of what came out (totals, not per opened copy). */
+export interface OpenProductRowRequest {
+  kind: OpeningOutputKind;
+  productId?: number | null;
+  quantity: number;
+  locationId?: number | null;
+  lane?: string | null;
+  valueEach?: number | null;
+}
+
+export interface OpenProductRequest {
+  lotId: number;
+  quantity: number;
+  /** Used only when the lot has no cost (0 = free). */
+  unitCost?: number | null;
+  split: OpeningSplit;
+  rows: OpenProductRowRequest[];
+  rememberContents: boolean;
+  note?: string | null;
+}
+
+export interface OpeningOutputDto {
+  kind: OpeningOutputKind;
+  productId?: number | null;
+  name: string;
+  quantity: number;
+  unitCost: number;
+  lotId?: number | null;
+  locationName?: string | null;
+  section?: string | null;
+}
+
+export interface OpeningDto {
+  id: number;
+  productId: number;
+  productName: string;
+  quantity: number;
+  unitCost: number;
+  totalCost: number;
+  split: OpeningSplit;
+  siteId: number;
+  siteName?: string | null;
+  openedAt: string;
+  openedByName: string;
+  note?: string | null;
+  undoneAt?: string | null;
+  undoneByName?: string | null;
+  outputs: OpeningOutputDto[];
+  /** Loose cards to scan, and what one cost. */
+  cards: number;
+  cardUnitCost?: number | null;
+  canUndo: boolean;
+  contentsSaved: boolean;
+}
+
+export type WriteOffReason = 'Gift' | 'Giveaway' | 'Damaged' | 'Lost' | 'PersonalUse' | 'OpenedNotKept' | 'Other';
+
+export interface WriteOffTargetDto {
+  lotId: number;
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  category: string;
+  game: string;
+  quantity: number;
+  free: number;
+  unitCost?: number | null;
+  unitMarket?: number | null;
+  siteId: number;
+  locationName?: string | null;
+}
+
+export interface WriteOffRequest {
+  lotId: number;
+  quantity: number;
+  reason: WriteOffReason;
+  customerId?: number | null;
+  recipientName?: string | null;
+  note?: string | null;
+}
+
+export interface WriteOffDto {
+  id: number;
+  createdAt: string;
+  reason: WriteOffReason;
+  productId: number;
+  productName: string;
+  category: string;
+  game: string;
+  lotId?: number | null;
+  quantity: number;
+  unitCost?: number | null;
+  totalCost: number;
+  unitMarket?: number | null;
+  totalMarket: number;
+  customerId?: number | null;
+  recipientName?: string | null;
+  note?: string | null;
+  siteId: number;
+  siteName?: string | null;
+  createdByName: string;
+}

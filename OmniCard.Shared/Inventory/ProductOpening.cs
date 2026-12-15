@@ -1,0 +1,135 @@
+namespace OmniCard.Shared.Inventory;
+
+/// <summary>What one row of an opening (or of a product's saved contents) is.</summary>
+public enum OpeningOutputKind
+{
+    /// <summary>Copies of another inventory product (booster packs out of a display): they become a new lot.</summary>
+    Product,
+
+    /// <summary>Loose cards to scan later (the cards in a booster pack): no lot is made, the opening only works out
+    /// what each card cost.</summary>
+    Cards,
+}
+
+/// <summary>How an opening shares the opened copies' cost among what came out.</summary>
+public enum OpeningSplit
+{
+    /// <summary>Every item that came out costs the same.</summary>
+    Even,
+
+    /// <summary>In proportion to each item's value (its market price, or a value typed in).</summary>
+    ByValue,
+}
+
+/// <summary>
+/// One row of what a sealed product holds, kept so the next opening of the same product is filled in: a Play Booster
+/// display holds 36 × Play Booster Pack, a pack holds 14 cards. <see cref="Quantity"/> is per opened copy.
+/// <see cref="ChildProductId"/> has no foreign key: a deleted child product just drops out of the list.
+/// </summary>
+public class ProductContentsItem
+{
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public int Position { get; set; }
+    public OpeningOutputKind Kind { get; set; }
+    public int? ChildProductId { get; set; }
+    public int Quantity { get; set; }
+}
+
+/// <summary>
+/// Copies of a sealed product opened into what was inside (Inventory ▸ Open product). The opened copies leave their
+/// lot with an <see cref="MovementType.Open"/> movement at their cost; each <see cref="ProductOpeningOutput"/> takes
+/// its share of that cost, product rows as a new lot with an Acquire movement carrying <see cref="InventoryMovement.OpeningId"/>
+/// (so a P&amp;L can tell a cost moved from a box to its packs from a purchase). Nothing here has a foreign key: the
+/// source lot and products may be gone later, so names are kept.
+/// </summary>
+public class ProductOpening
+{
+    public const int MaxNoteLength = 500;
+
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public string ProductName { get; set; } = "";
+    /// <summary>The lot the copies came out of (gone once it was emptied).</summary>
+    public int? SourceLotId { get; set; }
+    /// <summary>Where the opened copies were, so an undo can put them back after their lot was emptied.</summary>
+    public int? SourceLocationId { get; set; }
+    public string? SourceSection { get; set; }
+    public int Quantity { get; set; }
+    /// <summary>The cost of one opened copy.</summary>
+    public decimal UnitCost { get; set; }
+    /// <summary>The opened copies' cost: <see cref="Quantity"/> × <see cref="UnitCost"/>.</summary>
+    public decimal TotalCost { get; set; }
+    public OpeningSplit Split { get; set; }
+    public int SiteId { get; set; }
+    public DateTime OpenedAt { get; set; }
+    public int? OpenedByUserId { get; set; }
+    public string OpenedByName { get; set; } = "";
+    public string? Note { get; set; }
+    /// <summary>When the opening was undone (the copies went back, the new lots were removed); null = it stands.</summary>
+    public DateTime? UndoneAt { get; set; }
+    public string? UndoneByName { get; set; }
+    public List<ProductOpeningOutput> Outputs { get; set; } = [];
+}
+
+/// <summary>One row of what came out of a <see cref="ProductOpening"/>, with its share of the cost per item.</summary>
+public class ProductOpeningOutput
+{
+    public int Id { get; set; }
+    public int OpeningId { get; set; }
+    public int Position { get; set; }
+    public OpeningOutputKind Kind { get; set; }
+    public int? ProductId { get; set; }
+    public string Name { get; set; } = "";
+    public int Quantity { get; set; }
+    /// <summary>The cost of one item (four places: a box rarely divides into whole cents).</summary>
+    public decimal UnitCost { get; set; }
+    /// <summary>The lot this row made (product rows).</summary>
+    public int? LotId { get; set; }
+}
+
+/// <summary>Why copies left inventory without being sold.</summary>
+public enum WriteOffReason
+{
+    Gift,
+    Giveaway,
+    Damaged,
+    Lost,
+    PersonalUse,
+    OpenedNotKept,
+    Other,
+}
+
+/// <summary>
+/// Copies taken out of inventory without a sale (Remove from inventory): a gift, a giveaway or prize, damage, a
+/// loss, personal use, a pack opened and not kept. Keeps what they cost (the future P&amp;L's expense, by
+/// <see cref="Reason"/>) and what they were worth then. A gift names its recipient: a customer, or a name
+/// ("Walk-in"). The lot leaves with a <see cref="MovementType.WriteOff"/> movement carrying <see cref="InventoryMovement.WriteOffId"/>.
+/// No foreign keys: the product, lot and customer may be gone later, so names are kept.
+/// </summary>
+public class InventoryWriteOff
+{
+    public const int MaxNoteLength = 500;
+    public const int MaxRecipientLength = 200;
+
+    public int Id { get; set; }
+    public int ProductId { get; set; }
+    public string ProductName { get; set; } = "";
+    public ProductCategory Category { get; set; }
+    public Shared.Cards.CardGame Game { get; set; }
+    public int? LotId { get; set; }
+    public int Quantity { get; set; }
+    public WriteOffReason Reason { get; set; }
+    /// <summary>The cost of one copy (null when the copy had none).</summary>
+    public decimal? UnitCost { get; set; }
+    /// <summary>The market price of one copy when it left (null when there was none).</summary>
+    public decimal? UnitMarket { get; set; }
+    public int? CustomerId { get; set; }
+    /// <summary>Who got it: the customer's name when it went to one, else the name typed (e.g. "Walk-in").</summary>
+    public string? RecipientName { get; set; }
+    public string? Note { get; set; }
+    public int SiteId { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public int? CreatedByUserId { get; set; }
+    public string CreatedByName { get; set; } = "";
+}
