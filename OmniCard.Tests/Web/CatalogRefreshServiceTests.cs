@@ -20,7 +20,12 @@ public class CatalogRefreshServiceTests
     private static CardImageCacheService ImageCache() =>
         new(new StubDataPath(), new StubHttpClientFactory(), NullLogger<CardImageCacheService>.Instance);
 
-    private static async Task WaitUntil(Func<bool> condition, int timeoutMs = 2000)
+    // The jobs run on the thread pool. Under coverage on a CI runner, with the parallel imaging tests holding pool
+    // threads, a job can take seconds just to be scheduled, so the limit is generous: a passing wait returns as
+    // soon as its condition holds.
+    private const int TimeoutMs = 15_000;
+
+    private static async Task WaitUntil(Func<bool> condition, int timeoutMs = TimeoutMs)
     {
         var start = Environment.TickCount64;
         while (!condition())
@@ -82,9 +87,12 @@ public class CatalogRefreshServiceTests
         await Task.Delay(50);
         Assert.False(queued.IsCompleted);
         Assert.Equal("prices", svc.Status().Running!.Operation);
+        // Progress<T> delivers "working" later on the thread pool, and the service drops a message that arrives
+        // after its job has finished, so let it land before the job is let go.
+        await WaitUntil(() => svc.Status().Running?.Message == "working");
 
         stub.Release();
-        var job = await queued.WaitAsync(TimeSpan.FromSeconds(2));
+        var job = await queued.WaitAsync(TimeSpan.FromMilliseconds(TimeoutMs));
         Assert.Equal("succeeded", job.State);
         Assert.Equal("bulk", job.Operation);
         Assert.True(job.Scheduled);
