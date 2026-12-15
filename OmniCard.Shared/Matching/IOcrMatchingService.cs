@@ -64,6 +64,11 @@ public interface IOcrMatchingService
     /// Default <see cref="StarWarsUnlimitedPrintedCode.Empty"/> so test doubles needn't implement it.</summary>
     Task<StarWarsUnlimitedPrintedCode> ReadStarWarsUnlimitedCodeAsync(byte[] imageData)
         => Task.FromResult(StarWarsUnlimitedPrintedCode.Empty);
+    /// <summary>Reads a Scarlet &amp; Violet-era Pokémon card's bottom-left code line ("[H] [SCR EN] 017/142": set
+    /// code, language, number over set size). Older cards read as <see cref="PokemonPrintedCode.Empty"/>, as does
+    /// the default, so test doubles needn't implement it.</summary>
+    Task<PokemonPrintedCode> ReadPokemonCodeAsync(byte[] imageData)
+        => Task.FromResult(PokemonPrintedCode.Empty);
     /// <summary>Reads the printing cues of an old-frame (pre-2015) MTG card — title, border colour and the
     /// bottom credit/copyright line — for when there is no set code + collector number to OCR. Default
     /// returns no evidence so test doubles needn't implement it; the real service overrides it.</summary>

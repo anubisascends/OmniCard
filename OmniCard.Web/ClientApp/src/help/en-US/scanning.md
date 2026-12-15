@@ -114,6 +114,9 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > On Disney Lorcana cards, OmniCard reads the line under the artist's name in the bottom-left corner, for example *54/204 • EN • 1*: the card number, the language and the set number (*1* is The First Chapter). The set number matters because every set reuses the same card numbers. The language on the line becomes the copy's language, so a French card is added as French even if **Card language** is set to English.
 
 > [!NOTE]
+> On Pokémon cards from Scarlet & Violet on (2023 and later), OmniCard reads the line in the bottom-left corner, for example *POR EN 051/088*: the set code, the language and the card number over the set size. The set code is what tells a card from a later reprint with the same number and art. When the language on the line can be read, it becomes the copy's language. Older Pokémon cards print no set code, so OmniCard reads their number and the artwork picks the set; check those matches more carefully.
+
+> [!NOTE]
 > On Star Wars: Unlimited cards, OmniCard reads the line in the bottom-right corner, for example *TWI • EN 080/257*: the set code, the language and the card number. The language on the line becomes the copy's language. Leaders and bases are landscape cards; if your scanner takes them in sideways or a card goes in upside down, OmniCard turns the picture to read the line. A leader scanned on its unit side has no such line, so it's found by its artwork. Tokens aren't in the TCGplayer catalog for every set and may come up as **No match**.
 
 > [!NOTE]

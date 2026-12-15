@@ -162,30 +162,6 @@ public sealed class StarWarsUnlimitedService : TcgCsvGameService<StarWarsUnlimit
         return slash < 0 ? (canonical, null) : (canonical[..slash], canonical[(slash + 1)..]);
     }
 
-    /// <summary>The catalog set codes a read code may mean: itself when it exists, else those one edit away
-    /// ("TS28" → TS26, "STL" → JTL, "TWIO" → TWI), else null (any set).</summary>
-    internal static HashSet<string>? CandidateSets(string? read, IReadOnlySet<string> known)
-    {
-        if (string.IsNullOrWhiteSpace(read)) return null;
-        if (known.Contains(read)) return new HashSet<string>([read], StringComparer.OrdinalIgnoreCase);
-        var near = known.Where(k => EditDistance(k.ToUpperInvariant(), read.ToUpperInvariant()) <= 1).ToList();
-        return near.Count > 0 ? new HashSet<string>(near, StringComparer.OrdinalIgnoreCase) : null;
-    }
-
-    internal static int EditDistance(string a, string b)
-    {
-        var prev = Enumerable.Range(0, b.Length + 1).ToArray();
-        for (int i = 1; i <= a.Length; i++)
-        {
-            var cur = new int[b.Length + 1];
-            cur[0] = i;
-            for (int j = 1; j <= b.Length; j++)
-                cur[j] = Math.Min(Math.Min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
-            prev = cur;
-        }
-        return prev[b.Length];
-    }
-
     /// <summary>A read whose rows' art is nothing like the scan (a misread digit naming another card) is dropped
     /// so the image decides instead. Rows without art can't be judged and keep the read.</summary>
     protected override List<TcgCsvCard> NarrowOcrCandidates(List<TcgCsvCard> candidates, OcrMatchResult ocr,

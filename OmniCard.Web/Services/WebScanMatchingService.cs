@@ -52,6 +52,9 @@ public sealed class WebScanMatchingService : IScanMatcher
     // A parsed Star Wars: Unlimited code line ("TWI • EN 080/257"), likewise.
     private const double StarWarsUnlimitedReadConfidence = 0.9;
 
+    // A parsed Pokémon code line ("POR EN 009/088"), likewise.
+    private const double PokemonReadConfidence = 0.9;
+
     // MatchDiagnostics.DecisionPhase a game service reports when its collector-number read decided the match.
     private const string OcrCollectorNumberPhase = "OcrCollectorNumber";
 
@@ -338,14 +341,18 @@ public sealed class WebScanMatchingService : IScanMatcher
                     }
                 case CardGame.Riftbound:
                     return await RefineRiftboundAsync(imageBytes, gameService, hash, edgeHash, setFilter, current);
-                case CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy:
+                case CardGame.Pokemon:
                     {
-                        var spec = game switch
-                        {
-                            CardGame.Pokemon => PokemonService.OcrSpec,
-                            CardGame.YuGiOh => YugiohService.OcrSpec,
-                            _ => FinalFantasyService.OcrSpec,
-                        };
+                        // Scarlet & Violet on: the code line "[H] [POR EN] 009/088" names the printing. Older
+                        // cards print a bare number (no set code), read as before.
+                        if (await RefinePokemonCodeLineAsync(imageBytes, gameService, hash, edgeHash, setFilter, languageEvidence) is { } fromLine)
+                            return fromLine;
+                        var (cn, conf) = await _ocrService.DetectCollectorNumberAsync(imageBytes, PokemonService.OcrSpec);
+                        return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter, cn, conf, current);
+                    }
+                case CardGame.YuGiOh or CardGame.FinalFantasy:
+                    {
+                        var spec = game == CardGame.YuGiOh ? YugiohService.OcrSpec : FinalFantasyService.OcrSpec;
                         var (cn, conf) = await _ocrService.DetectCollectorNumberAsync(imageBytes, spec);
                         cn = NormalizeCollectorRead(game, cn, languageEvidence);
                         return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter, cn, conf, current);
@@ -596,6 +603,52 @@ public sealed class WebScanMatchingService : IScanMatcher
         return art;
     }
 
+    /// <summary>
+    /// Resolve a Scarlet &amp; Violet-era Pokémon scan from its bottom-left code line ("[H] [POR EN] 009/088"): the set
+    /// code and number name the printing, every other number the OCR passes read rides along so the image picks among
+    /// them (<see cref="PokemonService"/>), and the language marker is the copy's language. Whole-card image hashes
+    /// tell Pokémon cards apart poorly, so this is what decides a modern card. Null when the line isn't there (an
+    /// older card) or names nothing in the catalog — the caller then reads the bare number as before.
+    /// </summary>
+    private async Task<CardMatch?> RefinePokemonCodeLineAsync(
+        byte[] imageBytes, ICardGameService gameService, ulong hash, ulong? edgeHash,
+        IReadOnlySet<string>? setFilter, LanguageEvidence languageEvidence)
+    {
+        var code = await _ocrService.ReadPokemonCodeAsync(imageBytes);
+        if (code.SetCode is null) return null;
+        CardMatch? match = null;
+        // A lone number with no set code names a card in any of hundreds of sets: not on its own.
+        if (code.CatalogNumber is not null)
+        {
+            var ocr = PokemonCodeOcr(code);
+            (match, var fromRead) = await RunGatedAsync(() =>
+            {
+                var m = gameService.FindClosestMatch(hash, null, ocr, setFilter, null, scanEdgeHash: edgeHash);
+                return (m, gameService.LastMatchDiagnostics?.DecisionPhase == OcrCollectorNumberPhase);
+            });
+            if (!fromRead) match = null;
+        }
+        // The set code read but the number didn't name a card: the image picks within that set, which it does far
+        // better than across the whole catalog. (A misread code names no set and finds nothing; a two-letter read
+        // lost a letter and could name an older two-letter set.)
+        if (match is null && code.SetCode.Length >= 3 && (setFilter is null || setFilter.Contains(code.SetCode)))
+        {
+            var inSet = new HashSet<string>([code.SetCode], StringComparer.OrdinalIgnoreCase);
+            match = await RunGatedAsync(() => gameService.FindClosestMatch(hash, null, null, inSet, null, scanEdgeHash: edgeHash));
+        }
+        if (match is null) return null;
+        if (CardLanguages.Normalize(code.Language) is { } lang) languageEvidence.Detected ??= lang;
+        return match;
+    }
+
+    private static OcrMatchResult PokemonCodeOcr(PokemonPrintedCode code) => new()
+    {
+        CollectorNumber = code.CatalogNumber,
+        CollectorNumberConfidence = PokemonReadConfidence,
+        SetCode = code.SetCode,
+        CollectorTexts = code.AlternateNumbers,
+    };
+
     // Star Wars: Unlimited orientations to read the code line in: upright, then a quarter turn each way (a
     // landscape leader front or base fed sideways), then upside down.
     private static readonly int[] StarWarsUnlimitedOrientations = [0, 90, 270, 180];
@@ -739,6 +792,10 @@ public sealed class WebScanMatchingService : IScanMatcher
                         if (cn is not null && conf >= 0.5) ocr = new OcrMatchResult { CollectorNumber = cn, CollectorNumberConfidence = conf };
                         break;
                     }
+                case CardGame.Pokemon when (await _ocrService.ReadPokemonCodeAsync(rotatedBytes)) is { CatalogNumber: not null, SetCode: not null } pokemonCode:
+                    ocr = PokemonCodeOcr(pokemonCode);
+                    if (CardLanguages.Normalize(pokemonCode.Language) is { } pokemonLang) languageEvidence.Detected ??= pokemonLang;
+                    break;
                 case CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy:
                     {
                         var spec = game switch

@@ -934,6 +934,275 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    public Task<PokemonPrintedCode> ReadPokemonCodeAsync(byte[] imageData)
+        => Task.Run(() => ReadPokemonCodeWithReads(imageData).Code);
+
+    // Passes over the set-code box: the box height it's scaled to, and how far above Otsu's threshold a pixel
+    // must be to count as (white) letter — the JPEG bleeds the letters into each other at Otsu's own level.
+    private static readonly (int Height, double Bias)[] PokemonSetPasses = [(70, 0.35), (50, 0.2), (90, 0.5)];
+    // Box heights (px) the number crops are scaled to, one per crop.
+    private static readonly int[] PokemonNumberHeights = [60, 80, 50];
+    // When the number's ink can't be traced: where it ends, in box heights right of the box. It starts ~0.55 box
+    // heights after it and runs to ~4.2; the rarity symbol follows from ~4.6 and would read as a junk digit.
+    private static readonly double[] PokemonNumberEnds = [4.35, 4.15, 4.45];
+
+    /// <summary>Reads a Scarlet &amp; Violet-era Pokémon card's bottom-left code line ("[H] [SCR EN] 017/142", see
+    /// <see cref="PokemonCodeReader"/>). The black set-code box is found on the scan; the set code is read inside
+    /// it (white on black, binarized to black on white) and the number from the band right of it (dark ink: the
+    /// brightest channel, so the type-coloured background goes white). The parses vote separately on the set
+    /// (+ language) and the number; every other number read rides along as an alternate. No box, no read.
+    /// Also returns the raw reads, for diagnostics and tests.</summary>
+    internal (PokemonPrintedCode Code, List<string> Reads) ReadPokemonCodeWithReads(byte[] imageData)
+    {
+        var reads = new List<string>();
+        if (!_ocrAvailable) return (PokemonPrintedCode.Empty, reads);
+        try
+        {
+            using var bitmap = ImageOps.Decode(imageData);
+            if (bitmap.Width > bitmap.Height) return (PokemonPrintedCode.Empty, reads);
+
+            var area = ToPixelRect(PokemonCodeReader.SearchArea, bitmap.Width, bitmap.Height);
+            PokemonCodeReader.Box? found;
+            using (var areaCrop = ImageOps.Crop(bitmap, area))
+                found = PokemonCodeReader.FindSetBox(ImageOps.GetBgra(areaCrop), areaCrop.Width, areaCrop.Height, bitmap.Height);
+            if (found is not { } box)
+            {
+                _logger.LogDebug("Pokémon code line: no set-code box found");
+                return (PokemonPrintedCode.Empty, reads);
+            }
+
+            var setVotes = new Dictionary<(string Set, string? Language), double>();
+            var numberVotes = new Dictionary<(string Number, string? Total), double>();
+            int h = box.Height;
+
+            // The letters sit inside the box's rounded rim: an inset crop keeps the rim's corners out of the read.
+            int insetX = Math.Max(1, h * 12 / 100), insetY = Math.Max(1, h * 10 / 100);
+            var setRect = new Rectangle(area.X + box.X0 + insetX, area.Y + box.Y0 + insetY,
+                Math.Max(1, box.Width - 2 * insetX), Math.Max(1, h - 2 * insetY));
+            foreach (var (target, bias) in PokemonSetPasses)
+            {
+                using var crop = ImageOps.Crop(bitmap, setRect);
+                using var prepared = PokemonBoxPrepare(crop, (double)target / h, bias, box.Inverted);
+                using var padded = PadWhite(prepared, prepared.Height / 2);
+                var (text, _) = RunOcr(padded, PageSegMode.SingleLine, PokemonCodeReader.SetWhitelist);
+                reads.Add(text);
+                // A whole code outweighs two-letter reads (a thin letter lost) of it.
+                if (PokemonCodeReader.ParseSet(text) is { } set)
+                    setVotes[set] = setVotes.GetValueOrDefault(set) + (set.Set.Length < 3 ? 0.4 : 1);
+            }
+
+            int padY = Math.Max(1, h * 15 / 100);
+            int numberTop = Math.Max(0, area.Y + box.Y0 - padY);
+            int numberBottom = Math.Min(bitmap.Height, area.Y + box.Y1 + padY + 1);
+            // The crops to read the number in: around the run of ink found after the box, then (or else) ending at
+            // fixed distances from the box.
+            List<Rectangle> NumberCrops((int Start, int End)? span)
+            {
+                var list = new List<Rectangle>();
+                if (span is { } s)
+                {
+                    int pad = Math.Max(1, h * 2 / 10);
+                    list.Add(Rectangle.FromLTRB(Math.Max(0, s.Start - pad), numberTop, Math.Min(bitmap.Width, s.End + pad + 1), numberBottom));
+                    list.Add(Rectangle.FromLTRB(Math.Max(0, s.Start - pad), numberTop, Math.Min(bitmap.Width, s.End + pad / 2 + 1), numberBottom));
+                }
+                int left = area.X + box.X1 + Math.Max(1, h / 4);
+                foreach (var end in PokemonNumberEnds)
+                    list.Add(Rectangle.FromLTRB(left, numberTop, Math.Min(bitmap.Width, area.X + box.X1 + (int)Math.Round(end * h)), numberBottom));
+                return list;
+            }
+
+            // How the number is printed: beside a white box, dark on a white backing or white on the dark band;
+            // beside a dark box, dark — but some dark-band cards outline a dark box in white and print the number
+            // white on the band, so with no dark run of ink after a dark box a light one is tried too.
+            var span = PokemonCodeReader.FindNumberSpan(bitmap, area.X + box.X1 + 1, area.Y + box.Y0, area.Y + box.Y1, h, box.Inverted);
+            var layouts = new List<(List<Rectangle> Crops, PokemonInk Ink)>();
+            if (box.Inverted)
+            {
+                var crops = NumberCrops(span);
+                layouts.Add((crops, PokemonInk.DarkOnBacking));
+                layouts.Add((crops, PokemonInk.Light));
+            }
+            else
+            {
+                layouts.Add((NumberCrops(span), PokemonInk.Dark));
+                if (span is null && PokemonCodeReader.FindNumberSpan(bitmap, area.X + box.X1 + 1, area.Y + box.Y0, area.Y + box.Y1, h, inverted: true) is { } light)
+                    layouts.Add((NumberCrops(light), PokemonInk.Light));
+            }
+
+            // Tesseract reads the italic "1" as "7" all too often: read the glyphs against the digit templates too
+            // (sheared upright). A whole read weighs more than one Tesseract pass; a part read ("07?/08?") backs the
+            // Tesseract reads that fit it. The layout whose glyphs read best is the one Tesseract reads too.
+            string? glyphs = null;
+            var (numberCrops, ink) = layouts[0];
+            foreach (var layout in layouts)
+            {
+                if (layout.Crops[0].Width < h) continue;
+                using var crop = ImageOps.Crop(bitmap, layout.Crops[0]);
+                var read = ReadPokemonGlyphs(crop, (double)PokemonGlyphHeight / h, layout.Ink);
+                if (glyphs is null || KnownGlyphs(read) > KnownGlyphs(glyphs)) (glyphs, numberCrops, ink) = (read, layout.Crops, layout.Ink);
+            }
+            if (glyphs is not null)
+            {
+                reads.Add($"glyphs:{glyphs}");
+                if (!glyphs.Contains('?') && PokemonCodeReader.ParseNumber(glyphs) is { } g)
+                    numberVotes[g] = numberVotes.GetValueOrDefault(g) + PokemonGlyphVotes;
+            }
+
+            for (int i = 0; i < numberCrops.Count && i < PokemonNumberHeights.Length; i++)
+            {
+                var rect = numberCrops[i];
+                if (rect.Width < h) continue;
+                using var crop = ImageOps.Crop(bitmap, rect);
+                using var prepared = PokemonNumberPrepare(crop, (double)PokemonNumberHeights[i] / h, ink);
+                using var padded = PadWhite(prepared, prepared.Height / 2);
+                var (text, _) = RunOcr(padded, PageSegMode.SingleLine, PokemonCodeReader.NumberWhitelist);
+                reads.Add(text);
+                if (PokemonCodeReader.ParseNumber(text) is { } n) numberVotes[n] = numberVotes.GetValueOrDefault(n) + 1;
+            }
+
+            // A read with the total beats the same number without one.
+            var numbers = numberVotes
+                .OrderByDescending(v => v.Value + (v.Key.Total is null ? 0 : 0.5)
+                    + (glyphs is not null && PokemonCodeReader.FitsGlyphs(v.Key.Number, v.Key.Total, glyphs) ? PokemonGlyphFitBonus : 0))
+                .Select(v => v.Key).ToList();
+            var bestSet = setVotes.Count == 0 ? ((string, string?)?)null
+                : setVotes.OrderByDescending(v => v.Value + (v.Key.Language is null ? 0 : 0.5)).First().Key;
+            var code = new PokemonPrintedCode(bestSet?.Item1, bestSet?.Item2,
+                numbers.Count > 0 ? numbers[0].Number : null, numbers.Count > 0 ? numbers[0].Total : null)
+            {
+                AlternateNumbers = numbers.Skip(1).Select(n => n.Total is null ? n.Number : $"{n.Number}/{n.Total}").ToList(),
+            };
+            if (code.Number is null)
+                _logger.LogDebug("Pokémon code line not read (reads: {Reads})", string.Join(" | ", reads));
+            else
+                _logger.LogInformation("Pokémon code line read: {Set} {Language} {Number} (alternates {Alternates}; reads: {Reads})",
+                    code.SetCode, code.Language, code.CatalogNumber, string.Join(", ", code.AlternateNumbers), string.Join(" | ", reads));
+            return (code, reads);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Pokémon code line read failed");
+            return (PokemonPrintedCode.Empty, reads);
+        }
+    }
+
+    /// <summary>Scales a Pokémon set-code box (white letters on black) and turns it black-on-white: grey, then a
+    /// pixel is letter when it is brighter than Otsu's threshold moved <paramref name="bias"/> of the way to white —
+    /// or, for a white box with dark letters (<paramref name="darkLetters"/>), darker than it moved that far to black.</summary>
+    private static SKBitmap PokemonBoxPrepare(SKBitmap crop, double scale, double bias, bool darkLetters)
+    {
+        int tw = Math.Max(1, (int)Math.Round(crop.Width * scale));
+        using var gray = UpscaleGray(crop, tw, 1.0f);
+        var px = ImageOps.GetBgra(gray);
+        int total = gray.Width * gray.Height;
+        var hist = new int[256];
+        for (int i = 0; i < total; i++) hist[px[i * 4 + 2]]++;
+        int otsu = OtsuThreshold(hist, total);
+        int thr = darkLetters ? otsu - (int)Math.Round(otsu * bias) : otsu + (int)Math.Round((255 - otsu) * bias);
+        for (int i = 0; i < total; i++)
+        {
+            bool letter = darkLetters ? px[i * 4 + 2] < thr : px[i * 4 + 2] > thr;
+            byte v = letter ? (byte)0 : (byte)255;
+            px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+            px[i * 4 + 3] = 255;
+        }
+        return ImageOps.FromBgra(px, gray.Width, gray.Height);
+    }
+
+    /// <summary>How a Pokémon card prints its number: dark on the type-coloured band, dark on a white backing inside
+    /// a dark band, or white straight on a dark band.</summary>
+    internal enum PokemonInk { Dark, DarkOnBacking, Light }
+
+    private static int KnownGlyphs(string glyphs) => glyphs.Count(c => c != '?');
+
+    /// <summary>The number crop read by digit template (<see cref="PokemonCodeReader.ReadGlyphs"/>), sheared upright.</summary>
+    private static string ReadPokemonGlyphs(SKBitmap crop, double scale, PokemonInk inkStyle)
+    {
+        using var prepared = PokemonNumberPrepare(crop, scale, inkStyle, PokemonGlyphSlant);
+        var px = ImageOps.GetBgra(prepared);
+        var ink = new bool[prepared.Width * prepared.Height];
+        for (int p = 0; p < ink.Length; p++) ink[p] = px[p * 4 + 2] < 128;
+        return PokemonCodeReader.ReadGlyphs(ink, prepared.Width, prepared.Height);
+    }
+
+    /// <summary>Scales a Pokémon number crop and turns it black-on-white. Dark ink: each pixel's brightest channel
+    /// (the ink is dark in every channel, the type-coloured band is bright in at least one), Otsu-thresholded; on a
+    /// white backing (<see cref="PokemonInk.DarkOnBacking"/>) only dark pixels with backing above and below them in
+    /// their column are ink, which clears the band around it. Light ink: each pixel's darkest channel, brighter than
+    /// Otsu's threshold.</summary>
+    private static SKBitmap PokemonNumberPrepare(SKBitmap crop, double scale, PokemonInk inkStyle, double slant = PokemonNumberSlant)
+    {
+        int w = crop.Width, h = crop.Height;
+        int th = Math.Max(1, (int)Math.Round(h * scale));
+        var px = ImageOps.GetBgra(crop);
+        var hist = new int[256];
+        var values = new byte[w * h];
+        bool light = inkStyle == PokemonInk.Light;
+        for (int i = 0, p = 0; i < px.Length; i += 4, p++)
+        {
+            var value = light
+                ? Math.Min(px[i], Math.Min(px[i + 1], px[i + 2]))
+                : Math.Max(px[i], Math.Max(px[i + 1], px[i + 2]));
+            values[p] = value;
+            hist[value]++;
+        }
+        // On a backing, only pixels between a column's first and last pixel of white backing count, for the
+        // threshold too: the dark band around it would pull Otsu's threshold down and thin the digits.
+        var inside = new bool[w * h];
+        if (inkStyle == PokemonInk.DarkOnBacking)
+        {
+            Array.Clear(hist);
+            for (int x = 0; x < w; x++)
+            {
+                int top = -1, bottom = -1;
+                for (int y = 0; y < h; y++)
+                {
+                    int i = (y * w + x) * 4;
+                    if (Math.Min(px[i], Math.Min(px[i + 1], px[i + 2])) <= 165) continue;
+                    if (top < 0) top = y;
+                    bottom = y;
+                }
+                for (int y = top + 1; y < bottom; y++)
+                {
+                    inside[y * w + x] = true;
+                    hist[values[y * w + x]]++;
+                }
+            }
+        }
+        else Array.Fill(inside, true);
+        int thr = OtsuThreshold(hist, Math.Max(1, hist.Sum()));
+        var ink = new bool[w * h];
+        for (int p = 0; p < ink.Length; p++) ink[p] = inside[p] && (light ? values[p] > thr : values[p] <= thr);
+
+        for (int i = 0, p = 0; i < px.Length; i += 4, p++)
+        {
+            byte v = ink[p] ? (byte)0 : (byte)255;
+            px[i] = px[i + 1] = px[i + 2] = v;
+            px[i + 3] = 255;
+        }
+
+        // Shear the lower rows right by the slant (the number is set in italics), so the digits stand upright.
+        int extra = (int)Math.Ceiling(h * slant);
+        int sw = w + extra;
+        var sheared = new byte[sw * h * 4];
+        Array.Fill(sheared, (byte)255);
+        for (int y = 0; y < h; y++)
+        {
+            int shift = (int)Math.Round(y * slant);
+            Buffer.BlockCopy(px, y * w * 4, sheared, (y * sw + shift) * 4, w * 4);
+        }
+        using var binary = ImageOps.FromBgra(sheared, sw, h);
+        return ImageOps.Resize(binary, Math.Max(1, (int)Math.Round(sw * scale)), th);
+    }
+
+    // Tesseract reads the number as printed (shearing it upright gave it junk digits); the template read shears it
+    // by the italics' slant (horizontal run per unit of height) at this height.
+    private const double PokemonNumberSlant = 0;
+    private const double PokemonGlyphSlant = 0.2;
+    private const int PokemonGlyphHeight = 60;
+    private const double PokemonGlyphVotes = 2.5;
+    private const double PokemonGlyphFitBonus = 1;
+
     /// <summary>Scales a code-line crop by <paramref name="scale"/> and turns it black-on-white: Otsu on luminance,
     /// or the darkest channel inverted (white ink is bright in every channel, coloured frame and icon aren't),
     /// as grey or thresholded.</summary>

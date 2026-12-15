@@ -76,6 +76,30 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     /// when several are left, settled by the image hash. Called on the shared read context, under the match gate.</summary>
     protected virtual List<TcgCsvCard>? FindOcrNumberCandidates(OcrMatchResult ocr) => null;
 
+    /// <summary>The catalog set codes a read code may mean: itself when it exists, else those one edit away
+    /// ("TS28" → TS26, "STL" → JTL, "TWIO" → TWI), else null (any set).</summary>
+    internal static HashSet<string>? CandidateSets(string? read, IReadOnlySet<string> known)
+    {
+        if (string.IsNullOrWhiteSpace(read)) return null;
+        if (known.Contains(read)) return new HashSet<string>([read], StringComparer.OrdinalIgnoreCase);
+        var near = known.Where(k => EditDistance(k.ToUpperInvariant(), read.ToUpperInvariant()) <= 1).ToList();
+        return near.Count > 0 ? new HashSet<string>(near, StringComparer.OrdinalIgnoreCase) : null;
+    }
+
+    internal static int EditDistance(string a, string b)
+    {
+        var prev = Enumerable.Range(0, b.Length + 1).ToArray();
+        for (int i = 1; i <= a.Length; i++)
+        {
+            var cur = new int[b.Length + 1];
+            cur[0] = i;
+            for (int j = 1; j <= b.Length; j++)
+                cur[j] = Math.Min(Math.Min(cur[j - 1] + 1, prev[j] + 1), prev[j - 1] + (a[i - 1] == b[j - 1] ? 0 : 1));
+            prev = cur;
+        }
+        return prev[b.Length];
+    }
+
     /// <summary>Called whenever the read context is replaced (catalog download, hash computation…), so a game's
     /// own catalog caches can be dropped with the base's.</summary>
     protected virtual void OnCatalogReloaded() { }
