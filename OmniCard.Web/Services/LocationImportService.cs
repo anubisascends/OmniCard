@@ -441,6 +441,7 @@ public sealed class LocationImportService(
         CardGame.Lorcana => "Disney Lorcana",
         CardGame.StarWarsUnlimited => "Star Wars: Unlimited",
         CardGame.UnionArena => "Union Arena",
+        CardGame.FleshAndBlood => "Flesh and Blood",
         _ => game.ToString(),
     };
 

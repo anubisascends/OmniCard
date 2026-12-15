@@ -215,6 +215,19 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         sort = 0;
         list.Add(Def(CardGame.UnionArena, "unionarena.standard", "Standard", sort++, 50, 50, 4, copiesByNumber: true));
 
+        // --- Flesh and Blood (a hero + the card-pool: deck and arena cards — equipment and weapons) ---
+        // The hero is tagged "commander" and counts toward the size, as do the equipment and weapons, which the
+        // rules cap together with the deck: Classic Constructed / Living Legend 60-card deck, 80-card pool → 61–81;
+        // Blitz exactly 40, pool 52 → 41–53, one of each; Silver Age exactly 40, pool 55 → 41–56, two of each.
+        // Copies count by full name, which carries the pitch ("Snatch (Red)"), as the rules count them; a Marvel or
+        // Extended Art ("… (Marvel)") counts apart, as with Lorcana. Not checked: young vs adult heroes, the
+        // Living Legend list, Silver Age's common/rare-only rule and the exact deck size behind the equipment.
+        sort = 0;
+        list.Add(Def(CardGame.FleshAndBlood, "fab.classic", "Classic Constructed", sort++, 61, 81, 3, commanderSlots: 1));
+        list.Add(Def(CardGame.FleshAndBlood, "fab.blitz", "Blitz", sort++, 41, 53, 1, singleton: true, commanderSlots: 1));
+        list.Add(Def(CardGame.FleshAndBlood, "fab.silverage", "Silver Age", sort++, 41, 56, 2, commanderSlots: 1));
+        list.Add(Def(CardGame.FleshAndBlood, "fab.livinglegend", "Living Legend", sort++, 61, 81, 3, commanderSlots: 1));
+
         return list;
     }
 }

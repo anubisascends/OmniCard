@@ -197,7 +197,8 @@ public sealed class CardService : ICardService
         if (DefaultIsFoil && (SelectedGame == CardGame.OnePiece || SelectedGame == CardGame.Riftbound
             || SelectedGame == CardGame.Pokemon || SelectedGame == CardGame.YuGiOh || SelectedGame == CardGame.FinalFantasy
             || SelectedGame == CardGame.Cyberpunk || SelectedGame == CardGame.Lorcana
-            || SelectedGame == CardGame.StarWarsUnlimited || SelectedGame == CardGame.UnionArena))
+            || SelectedGame == CardGame.StarWarsUnlimited || SelectedGame == CardGame.UnionArena
+            || SelectedGame == CardGame.FleshAndBlood))
         {
             scanEdgeHash = _hashService.ComputeEdgeHash(new MemoryStream(rawBytes));
         }
@@ -484,7 +485,8 @@ public sealed class CardService : ICardService
                         if (scannedCard.IsFoil && (game == CardGame.OnePiece || game == CardGame.Riftbound
                             || game == CardGame.Pokemon || game == CardGame.YuGiOh || game == CardGame.FinalFantasy
                             || game == CardGame.Cyberpunk || game == CardGame.Lorcana
-                            || game == CardGame.StarWarsUnlimited || game == CardGame.UnionArena))
+                            || game == CardGame.StarWarsUnlimited || game == CardGame.UnionArena
+                            || game == CardGame.FleshAndBlood))
                             rotatedEdgeHash = _hashService.ComputeEdgeHash(new MemoryStream(rotatedBytes));
 
                         var (rotatedMatch, rotatedGame) = FindBestMatch(rotatedHash, null, rotatedOcr, capturedSetFilter, null, rotatedEdgeHash);

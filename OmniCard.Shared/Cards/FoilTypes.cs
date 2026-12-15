@@ -42,6 +42,11 @@ public static class FoilTypes
     private static readonly IReadOnlyList<string> UnionArena =
         ["Foil", "Gold Foil", "Box Topper Foil", "Serial Numbered", "Other"];
 
+    // Flesh and Blood's everyday foil is Rainbow Foil; Cold Foil (and its gold-stamped version) is the premium
+    // finish. Marvels and Extended Arts are their own products.
+    private static readonly IReadOnlyList<string> FleshAndBlood =
+        ["Rainbow Foil", "Cold Foil", "Gold Cold Foil", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -58,6 +63,7 @@ public static class FoilTypes
         CardGame.Lorcana => Lorcana,
         CardGame.StarWarsUnlimited => StarWarsUnlimited,
         CardGame.UnionArena => UnionArena,
+        CardGame.FleshAndBlood => FleshAndBlood,
         _ => ["Foil"],
     };
 
@@ -70,6 +76,7 @@ public static class FoilTypes
         CardGame.Pokemon => "Holofoil",
         CardGame.FinalFantasy => "Premium",
         CardGame.Lorcana => "Cold Foil",
+        CardGame.FleshAndBlood => "Rainbow Foil",
         _ => "Foil",
     };
 }

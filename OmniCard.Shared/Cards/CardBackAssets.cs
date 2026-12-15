@@ -23,6 +23,7 @@ public static class CardBackAssets
         CardGame.Lorcana => "lorcana",
         CardGame.StarWarsUnlimited => "swu",
         CardGame.UnionArena => "unionarena",
+        CardGame.FleshAndBlood => "fab",
         _ => "mtg",
     };
 

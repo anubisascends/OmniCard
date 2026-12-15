@@ -426,7 +426,30 @@ Set codes are the codes printed on the cards, so `set:sor` finds Spark of Rebell
 
 Set codes are TCGplayer's product codes, so `set=ue01bt` finds the BLEACH booster. Release event cards have their own code ending in `_RE` (`set=ue01bt_re`), and `set:ue01bt` finds both, because `set:` also matches the set name.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited and Union Arena, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Flesh and Blood
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| color | `colour`, `c` | `c:red` | Pitch color: Red, Yellow or Blue. Shorthands: `r`, `y`, `b` (or `u`). |
+| pitch | `pv` | `pitch=3` | Pitch value: 1 for red, 2 for yellow, 3 for blue. Supports < >. |
+| class | `cls` | `class:ninja` | Class, for example Warrior, Guardian, Ninja or Generic. |
+| talent | `tal` | `talent:draconic` | Talent, for example Light, Shadow, Draconic or Elemental. |
+| subtype | `sub` | `sub:aura` | Subtype, for example Attack, Aura, Item, Head or Young. |
+| cost | | `cost<=1` | Resource cost. Supports < >. |
+| power | `pow` | `pow>=6` | Power. Supports < >. |
+| defense | `defence`, `def` | `def=3` | Defense. Supports < >. |
+| life | `hp` | `life>=40` | A hero's life. Supports < >. |
+| intellect | `int` | `int=4` | A hero's intellect. Supports < >. |
+| text | `o`, `oracle` | `o:"go again"` | Rules text. |
+
+- **Several values.** A card with two classes or talents (for example Necromancer and Pirate) is found by either: `class:pirate`. `class=pirate` finds only cards whose one class is Pirate.
+- **Rarity** follows Token, Basic, Common, Rare, Super Rare, Majestic, Legendary, Fabled: `r>=majestic` finds Majestics, Legendaries and Fableds. Marvel, Promo and other special rarities are outside that order; find Marvels with `r:v` and promos with `r:p`.
+- **Card types** include Action, Attack Reaction, Defense Reaction, Instant, Equipment, Weapon and Hero: `t:equipment`.
+- **Card names** carry the pitch color, as TCGplayer lists them: *Snatch (Red)*.
+
+Set codes are the codes printed in the card numbers, so `set:hnt` finds The Hunted and `cn:hnt001` finds its first card. A product that holds cards from several printed codes, such as a Silver Age chapter, keeps TCGplayer's code.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena and Flesh and Blood, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -456,6 +479,7 @@ Select a single game for the full set of short forms.
 | `ink:amethyst class:villain cost<=4` | Amethyst villains costing 4 or less (Disney Lorcana). |
 | `aspect:villainy arena:space cost<=3` | Villainy space units costing 3 or less (Star Wars: Unlimited). |
 | `series:"jujutsu kaisen" c:purple trigger:raid` | Purple Jujutsu Kaisen cards with a Raid trigger (Union Arena). |
+| `class:ninja c:red cost<=1` | Red Ninja cards costing 1 or less (Flesh and Blood). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting
