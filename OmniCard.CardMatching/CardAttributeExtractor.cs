@@ -23,6 +23,7 @@ public static class CardAttributeExtractor
             CardGame.StarWarsUnlimited => TcgCsvAttribute(match.Source as TcgCsvCard, "Aspect"),
             CardGame.UnionArena => TcgCsvAttribute(match.Source as TcgCsvCard, "ActivationEnergy"),
             CardGame.FleshAndBlood => TcgCsvAttribute(match.Source as TcgCsvCard, Games.FleshAndBloodService.PitchColorKey),
+            CardGame.Gundam => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
             _ => null
         };
     }
@@ -55,6 +56,7 @@ public static class CardAttributeExtractor
             CardGame.StarWarsUnlimited => (match.Source as TcgCsvCard)?.CardType,
             CardGame.UnionArena => (match.Source as TcgCsvCard)?.CardType,
             CardGame.FleshAndBlood => (match.Source as TcgCsvCard)?.CardType,
+            CardGame.Gundam => (match.Source as TcgCsvCard)?.CardType,
             _ => null
         };
     }

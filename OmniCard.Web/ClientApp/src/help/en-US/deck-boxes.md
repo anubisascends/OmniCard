@@ -111,6 +111,7 @@ OmniCard uses two special tags to understand your deck. Add them in a card's det
 | Star Wars: Unlimited | Premier, Twin Suns, Limited |
 | Union Arena | Standard |
 | Flesh and Blood | Classic Constructed, Blitz, Silver Age, Living Legend |
+| Gundam Card Game | Standard |
 
 A few things to know about the built-in rules:
 
@@ -121,6 +122,7 @@ A few things to know about the built-in rules:
 - In One Piece, copies are counted by card number, so alternate arts of the same number count as the same card.
 - In Union Arena, a Standard deck is exactly 50 cards. Copies are counted by card number (for example *BLC-1-001*), so a parallel (★) or a promo reprint of the same number counts as the same card. Keep your three Action Point cards out of the deck box, or they count toward the 50. The limits on Special and Final trigger cards aren't checked.
 - In Flesh and Blood, tag your hero `commander`. The hero, equipment and weapons count toward the deck size along with the deck, so Classic Constructed and Living Legend take 61 to 81 cards in all, Blitz 41 to 53 and Silver Age 41 to 56. Copies are counted by full card name, which includes the pitch, so *Snatch (Red)* and *Snatch (Blue)* are different cards and a Marvel or Extended Art printing counts separately. Blitz allows one copy of each card, Silver Age two and Classic Constructed three. Young versus adult heroes and Silver Age's common-and-rare-only rule aren't checked.
+- In Gundam Card Game, a Standard deck is exactly 50 cards. Copies are counted by card number (for example *GD01-070*), so a parallel (such as R+ or LR+) or a promo version of the same number counts as the same card, up to four. Keep your 10-card resource deck out of the deck box, or it counts toward the 50. The two-color limit isn't checked.
 - The checks cover deck size, copy limits and commanders only. They don't check banned lists or card legality in a format.
 
 ### Customize deck types

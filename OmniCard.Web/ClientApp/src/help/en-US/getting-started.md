@@ -28,6 +28,7 @@ OmniCard supports these games:
 | Star Wars: Unlimited | English catalog from TCGplayer |
 | Union Arena | English catalog from TCGplayer |
 | Flesh and Blood | English catalog from TCGplayer |
+| Gundam Card Game | English catalog from TCGplayer |
 
 ## Sign in
 

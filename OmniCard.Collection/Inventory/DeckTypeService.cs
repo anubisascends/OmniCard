@@ -228,6 +228,13 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         list.Add(Def(CardGame.FleshAndBlood, "fab.silverage", "Silver Age", sort++, 41, 56, 2, commanderSlots: 1));
         list.Add(Def(CardGame.FleshAndBlood, "fab.livinglegend", "Living Legend", sort++, 61, 81, 3, commanderSlots: 1));
 
+        // --- Gundam Card Game (a 50-card deck + a separate 10-card resource deck) ---
+        // Copies count by card number ("GD01-070"), so a parallel (R+, LR+ …) or a promo version of the same number
+        // counts as the same card. The resource deck is kept out of the deck box (it would count toward the 50); the
+        // two-colour limit is not checked.
+        sort = 0;
+        list.Add(Def(CardGame.Gundam, "gundam.standard", "Standard", sort++, 50, 50, 4, copiesByNumber: true));
+
         return list;
     }
 }

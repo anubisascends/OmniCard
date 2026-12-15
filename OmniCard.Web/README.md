@@ -29,7 +29,7 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   Server for true multi-user concurrency (shadow `rowversion` tokens on the edited entities). EF
   migrations under `Migrations/` are applied automatically at startup.
 - **Per-game catalogs on SQL Server** — one database per game (`OmniCard_Scryfall`, `OmniCard_Optcg`,
-  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`, `OmniCard_FleshAndBlood`), plus
+  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`, `OmniCard_FleshAndBlood`, `OmniCard_Gundam`), plus
   `OmniCard_Sealed`, every game's TCGplayer sealed products for the Inventory page's catalog links. They're
   disposable reference caches (refresh wipes + reloads), so they use `EnsureCreated` at startup, not
   migrations. Refreshed in-place via the catalog "refresh" operations (Settings → Catalog data).
@@ -83,6 +83,11 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   to the attributes as `Pitch Color`. Prices: Normal, then Rainbow Foil as the foil price, Cold Foil only
   when a printing has no rainbow foil; the 1st/Unlimited edition prices of the early sets fold in, Unlimited
   first.
+  Gundam Card Game is image-only as well (its printed number, e.g. `GD01-070`, is next to read once there are
+  sample scans). Its set codes are TCGplayer's abbreviations, which match the cards (`GD01`, `ST02`, promos
+  `GCG-PR`); parallels (C+, R+, LR+ …) and promo versions are their own products sharing the card number, so
+  the deck type counts copies by number. Traits arrive as `(Zeon) (Newtype)` and are stored as `Zeon;Newtype`
+  (`GundamService.NormalizeTraits`) so `trait:zeon` doesn't find Neo Zeon. Prices: Normal and Holofoil.
 - **Server-hosted artwork** — card images cached under `{dataDir}/card-images`, served at
   `/card-images` (see [Catalog data](#catalog-data)).
 - **Localized UI** — every SPA string runs through `react-i18next`; the display language follows the
@@ -465,7 +470,7 @@ scratch. Columns added in later versions (e.g. the catalog `Lang` column) are ad
 catalog DBs automatically at startup.
 
 **Sources.** MTG comes from Scryfall. Every other game — One Piece, Riftbound, Pokémon, Yu-Gi-Oh!,
-Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood — comes from [TCGCSV](https://tcgcsv.com) (TCGplayer data, republished daily).
+Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game — comes from [TCGCSV](https://tcgcsv.com) (TCGplayer data, republished daily).
 One Piece and Riftbound used to come from poneglyph / Riftcodex. Their existing catalog rows are matched
 by TCGplayer product id and keep their ids (so owned copies are unaffected) and their own card data, which
 is more accurate than TCGplayer's listing; TCGCSV only gives them prices and fills fields they lack. Rows
@@ -529,7 +534,7 @@ the code (`Intl.DisplayNames`), else the code itself. Add a translation to `comm
 | MTG | all Scryfall languages | Scryfall `all_cards` (~400 MB gz) instead of `default_cards` once any non-English language is ticked | Same set + collector number as English; prices fall back to the English printing; placeholder scans borrow English art |
 | One Piece | English only | TCGCSV (English) | Japanese/French rows downloaded earlier from poneglyph (`OP01-001@ja`) are kept, with an English price fallback |
 | Pokémon | en, ja | TCGCSV category 85 "Pokemon Japan" | Separate sets (codes prefixed `JP-`), Japanese art, **real prices** |
-| Yu-Gi-Oh!, FFTCG, Riftbound, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood | English only | — | Copies can still be tagged with any printed language |
+| Yu-Gi-Oh!, FFTCG, Riftbound, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game | English only | — | Copies can still be tagged with any printed language |
 
 When scanning, a copy's language is: the language **printed on the card** where OCR can read it (MTG's
 `• JP` marker next to the set code; Yu-Gi-Oh!'s `-DE`/`-JP` region code, which is also swapped to `-EN`

@@ -449,7 +449,28 @@ Set codes are TCGplayer's product codes, so `set=ue01bt` finds the BLEACH booste
 
 Set codes are the codes printed in the card numbers, so `set:hnt` finds The Hunted and `cn:hnt001` finds its first card. A product that holds cards from several printed codes, such as a Silver Age chapter, keeps TCGplayer's code.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena and Flesh and Blood, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Gundam Card Game
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| color | `colour`, `c` | `c:blue` | Color: Blue, Green, Purple, Red or White. Shorthands: `b` (or `u`), `g`, `p`, `r`, `w`. |
+| level | `lv`, `lvl` | `lv<=3` | Level. Supports < >. |
+| cost | | `cost=2` | Cost. Supports < >. |
+| ap | `attack`, `power`, `pow` | `ap>=4` | Attack points (AP). Supports < >. |
+| hp | `health` | `hp>=5` | Hit points (HP). Supports < >. |
+| trait | `traits` | `trait:zeon` | Trait, for example Earth Federation, Zeon, Newtype or Academy. |
+| zone | | `zone:space` | The zone a Unit can fight in: Space or Earth. |
+| link | | `link:"amuro ray"` | Link condition: the Pilot or trait a Unit links with. |
+| text | `o`, `oracle` | `o:repair` | Rules text. |
+
+- **Several traits.** A card with two traits is found by either: `trait:newtype`. `trait=zeon` finds only cards whose one trait is Zeon, and `trait:zeon` doesn't find Neo Zeon cards; use `trait:"neo zeon"` for those.
+- **Rarity** follows Common, Uncommon, Rare, Legend Rare, with each parallel just above its base rarity (C, C+, C++, U, U+, R, R+, LR, LR+, LR++): `r>=lr` finds Legend Rares and their parallels, and `r=r+` finds only R+ cards. Promo cards are outside that order; find them with `r:p`.
+- **Card types** are Unit, Pilot, Command, Base, Resource, EX Base and EX Resource: `t:pilot`.
+- **Card numbers** are shared by a card's parallels and promo versions, so `cn:gd01-070` finds them all.
+
+Set codes are TCGplayer's codes, which match the cards, so `set:gd01` finds Newtype Rising and `set:st02` the second starter deck. Promotional cards are in `GCG-PR`.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood and Gundam Card Game, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -480,6 +501,7 @@ Select a single game for the full set of short forms.
 | `aspect:villainy arena:space cost<=3` | Villainy space units costing 3 or less (Star Wars: Unlimited). |
 | `series:"jujutsu kaisen" c:purple trigger:raid` | Purple Jujutsu Kaisen cards with a Raid trigger (Union Arena). |
 | `class:ninja c:red cost<=1` | Red Ninja cards costing 1 or less (Flesh and Blood). |
+| `trait:zeon t:unit lv<=4` | Zeon Units of level 4 or less (Gundam Card Game). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting

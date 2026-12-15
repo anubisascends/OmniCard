@@ -198,7 +198,7 @@ public sealed class CardService : ICardService
             || SelectedGame == CardGame.Pokemon || SelectedGame == CardGame.YuGiOh || SelectedGame == CardGame.FinalFantasy
             || SelectedGame == CardGame.Cyberpunk || SelectedGame == CardGame.Lorcana
             || SelectedGame == CardGame.StarWarsUnlimited || SelectedGame == CardGame.UnionArena
-            || SelectedGame == CardGame.FleshAndBlood))
+            || SelectedGame == CardGame.FleshAndBlood || SelectedGame == CardGame.Gundam))
         {
             scanEdgeHash = _hashService.ComputeEdgeHash(new MemoryStream(rawBytes));
         }
@@ -486,7 +486,7 @@ public sealed class CardService : ICardService
                             || game == CardGame.Pokemon || game == CardGame.YuGiOh || game == CardGame.FinalFantasy
                             || game == CardGame.Cyberpunk || game == CardGame.Lorcana
                             || game == CardGame.StarWarsUnlimited || game == CardGame.UnionArena
-                            || game == CardGame.FleshAndBlood))
+                            || game == CardGame.FleshAndBlood || game == CardGame.Gundam))
                             rotatedEdgeHash = _hashService.ComputeEdgeHash(new MemoryStream(rotatedBytes));
 
                         var (rotatedMatch, rotatedGame) = FindBestMatch(rotatedHash, null, rotatedOcr, capturedSetFilter, null, rotatedEdgeHash);

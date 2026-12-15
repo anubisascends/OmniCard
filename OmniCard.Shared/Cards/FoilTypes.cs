@@ -47,6 +47,10 @@ public static class FoilTypes
     private static readonly IReadOnlyList<string> FleshAndBlood =
         ["Rainbow Foil", "Cold Foil", "Gold Cold Foil", "Other"];
 
+    // Gundam Card Game's parallels (C+, R+, LR+ …) and promo versions are their own products; a card's foil
+    // printing is "Foil".
+    private static readonly IReadOnlyList<string> Gundam = ["Foil", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -64,6 +68,7 @@ public static class FoilTypes
         CardGame.StarWarsUnlimited => StarWarsUnlimited,
         CardGame.UnionArena => UnionArena,
         CardGame.FleshAndBlood => FleshAndBlood,
+        CardGame.Gundam => Gundam,
         _ => ["Foil"],
     };
 
