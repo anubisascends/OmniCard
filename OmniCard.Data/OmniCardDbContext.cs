@@ -88,6 +88,10 @@ public class OmniCardDbContext : DbContext
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<RegisterDevice> RegisterDevices => Set<RegisterDevice>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
+    public DbSet<ProductContentsItem> ProductContents => Set<ProductContentsItem>();
+    public DbSet<ProductOpening> ProductOpenings => Set<ProductOpening>();
+    public DbSet<ProductOpeningOutput> ProductOpeningOutputs => Set<ProductOpeningOutput>();
+    public DbSet<InventoryWriteOff> InventoryWriteOffs => Set<InventoryWriteOff>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
@@ -149,6 +153,8 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(l => l.LocationId);
             e.Property(l => l.FlagReason).HasConversion<string?>();
             e.Property(l => l.Language).HasMaxLength(16);
+            // Four places: an opened box's cost shared among its packs rarely divides into whole cents.
+            e.Property(l => l.UnitCost).HasPrecision(18, 4);
         });
 
         modelBuilder.Entity<InventoryMovement>(e =>
@@ -160,6 +166,8 @@ public class OmniCardDbContext : DbContext
             e.Property(m => m.UnitValue).HasPrecision(18, 4);
             e.HasIndex(m => new { m.ProductId, m.Timestamp });
             e.HasIndex(m => m.OrderLineId);
+            e.HasIndex(m => m.OpeningId);
+            e.HasIndex(m => m.WriteOffId);
         });
 
         modelBuilder.Entity<StorageContainer>(e =>
@@ -523,6 +531,64 @@ public class OmniCardDbContext : DbContext
             e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.ProductId, x.SiteId }).IsUnique();
             e.HasIndex(x => x.SiteId);
+        });
+
+        // What a sealed product holds (Inventory ▸ Open product fills an opening from it).
+        modelBuilder.Entity<ProductContentsItem>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.ProductId);
+        });
+
+        // Opened sealed product and what came out of it (no foreign keys: the lots and products may go).
+        modelBuilder.Entity<ProductOpening>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.ProductName).HasMaxLength(500);
+            e.Property(x => x.SourceSection).HasMaxLength(100);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.TotalCost).HasPrecision(18, 4);
+            e.Property(x => x.Split).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.OpenedByName).HasMaxLength(256);
+            e.Property(x => x.UndoneByName).HasMaxLength(256);
+            e.Property(x => x.Note).HasMaxLength(ProductOpening.MaxNoteLength);
+            e.HasMany(x => x.Outputs).WithOne().HasForeignKey(o => o.OpeningId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.OpenedAt);
+            e.HasIndex(x => x.SiteId);
+            e.HasIndex(x => x.ProductId);
+        });
+
+        modelBuilder.Entity<ProductOpeningOutput>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Name).HasMaxLength(500);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.HasIndex(x => x.LotId);
+        });
+
+        // Copies taken out of inventory without a sale: gifts, giveaways, damage, losses (no foreign keys).
+        modelBuilder.Entity<InventoryWriteOff>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.ProductName).HasMaxLength(500);
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.Reason).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.UnitCost).HasPrecision(18, 4);
+            e.Property(x => x.UnitMarket).HasPrecision(18, 2);
+            e.Property(x => x.RecipientName).HasMaxLength(InventoryWriteOff.MaxRecipientLength);
+            e.Property(x => x.Note).HasMaxLength(InventoryWriteOff.MaxNoteLength);
+            e.Property(x => x.CreatedByName).HasMaxLength(256);
+            e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => x.SiteId);
+            e.HasIndex(x => x.CustomerId);
         });
 
         modelBuilder.Entity<RegisterShift>(e =>

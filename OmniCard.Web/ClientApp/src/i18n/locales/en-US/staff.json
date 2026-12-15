@@ -76,7 +76,8 @@
         "PinLockout": "PIN locked out",
         "PinCleared": "PIN cleared",
         "RegisterEnrolled": "Register set up",
-        "RegisterRevoked": "Register removed"
+        "RegisterRevoked": "Register removed",
+        "WriteOff": "Removed from inventory"
       }
     }
   }

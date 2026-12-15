@@ -64,6 +64,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import VideocamIcon from '@mui/icons-material/Videocam';
 import ZoomInIcon from '@mui/icons-material/ZoomIn';
 import { api, ApiError } from '../api/client';
+import { useSearchParams } from 'react-router-dom';
 import { useFormatters } from '../i18n/format';
 import { useGame } from '../context/GameContext';
 import { LocationPickerDialog } from '../components/dialogs/LocationPickerDialog';
@@ -2173,6 +2174,22 @@ export function ScanPage({
   const [items, setItems] = useState<ScanItem[]>([]);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [controls, setControls] = useState<ScanListControls>(DEFAULT_CONTROLS);
+  // Cards from an opened pack (Open product ▸ Scan these cards, `?opening=`): each new scan takes what one card
+  // cost as its purchase price.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openingId = !auditMode && !batch && !intake ? Number(searchParams.get('opening')) || null : null;
+  const openingQuery = useQuery({
+    queryKey: ['opening', openingId],
+    queryFn: () => api.opening(openingId!),
+    enabled: openingId != null,
+  });
+  const opening = openingQuery.data && !openingQuery.data.undoneAt ? openingQuery.data : null;
+  const openingPrice = opening?.cardUnitCost != null ? String(opening.cardUnitCost) : '';
+  const stopOpening = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('opening');
+    setSearchParams(next, { replace: true });
+  };
   // Scan validation: the query typed (or loaded from a saved rule) and the last run's outcome. Every
   // run replaces the outcome wholesale, so an earlier pass can never vouch for a card.
   const [validationQuery, setValidationQuery] = useState('');
@@ -2572,7 +2589,7 @@ export function ScanPage({
       isFoil,
       foilType: null,
       quantity: 1,
-      purchasePrice: '',
+      purchasePrice: openingPrice,
       tags: [],
       note: '',
     }));
@@ -3675,6 +3692,26 @@ export function ScanPage({
             used: scannerMismatch.usedName,
             suggested: scannerMismatch.suggestedName,
           })}
+        </Alert>
+      )}
+
+      {opening && (
+        <Alert
+          severity="info"
+          onClose={stopOpening}
+          closeText={t('scan.opening.stop')}
+        >
+          {t('scan.opening.banner', {
+            name: opening.productName,
+            id: opening.id,
+            cost: fmt.money(opening.cardUnitCost),
+            count: opening.cards,
+          })}
+        </Alert>
+      )}
+      {openingQuery.data?.undoneAt && (
+        <Alert severity="warning" onClose={stopOpening}>
+          {t('scan.opening.undone', { name: openingQuery.data.productName })}
         </Alert>
       )}
 

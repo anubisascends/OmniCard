@@ -61,10 +61,12 @@ public static class AuditKinds
     public const string PinCleared = "PinCleared";
     public const string RegisterEnrolled = "RegisterEnrolled";
     public const string RegisterRevoked = "RegisterRevoked";
+    /// <summary>Copies taken out of inventory without a sale: a gift, giveaway, damage, loss (Remove from inventory).</summary>
+    public const string WriteOff = "WriteOff";
 
     public static readonly IReadOnlyList<string> All =
     [
         PriceOverride, Discount, Void, Refund, StoreCreditAdjust, GiftCardAdjust, RegisterClose, CashMovement, Reprice,
-        PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked,
+        PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff,
     ];
 }

@@ -422,6 +422,12 @@
       "failedChip": "Failed validation",
       "detailFailed": "This card doesn't match the validation rule: {{query}}",
       "detailFailedNoMatch": "This scan has no matched card, so it can't pass the validation rule: {{query}}"
+    },
+    "opening": {
+      "banner_one": "Cards from {{name}} (opening #{{id}}): each new scan gets {{cost}} as its purchase price.",
+      "banner_other": "Cards from {{name}} (opening #{{id}}, {{count}} cards): each new scan gets {{cost}} as its purchase price.",
+      "stop": "Stop using this price",
+      "undone": "The opening of {{name}} was undone, so its price isn't used."
     }
   }
 }

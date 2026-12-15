@@ -34,6 +34,7 @@ const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m
 const ShipPage = lazy(() => import('./pages/ShipPage').then((m) => ({ default: m.ShipPage })));
 const PURCHASING_PERMS = ['purchasing.view', 'purchasing.manage', 'purchasing.receive'];
 const PurchasingPage = lazy(() => import('./pages/PurchasingPage').then((m) => ({ default: m.PurchasingPage })));
+const OpenProductPage = lazy(() => import('./pages/OpenProductPage').then((m) => ({ default: m.OpenProductPage })));
 const PurchaseOrderPage = lazy(() => import('./pages/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })));
 const PreOrdersPage = lazy(() => import('./pages/PreOrdersPage').then((m) => ({ default: m.PreOrdersPage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
@@ -57,6 +58,7 @@ export function App() {
         <Route path="/binder/:id" element={<RequirePermission anyOf={['binder.view', 'binder.edit']}><BinderPage /></RequirePermission>} />
         <Route path="/sets" element={<RequirePermission anyOf={['sets.view']}><SetsPage /></RequirePermission>} />
         <Route path="/inventory" element={<RequirePermission anyOf={['inventory.view']}><InventoryPage /></RequirePermission>} />
+        <Route path="/open-product" element={<RequirePermission anyOf={['inventory.open']}><Suspense fallback={<LinearProgress />}><OpenProductPage /></Suspense></RequirePermission>} />
         <Route path="/purchasing" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
         <Route path="/purchasing/orders/:id" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchaseOrderPage /></Suspense></RequirePermission>} />
         <Route path="/import" element={<RequirePermission anyOf={['import.run']}><ImportPage /></RequirePermission>} />

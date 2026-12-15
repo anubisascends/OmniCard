@@ -30,10 +30,13 @@ import {
   Tabs,
   TextField,
   MenuItem,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
+import RedeemIcon from '@mui/icons-material/Redeem';
+import { CustomerGiftsDialog } from '../components/inventory/CustomerGiftsDialog';
 import DeleteIcon from '@mui/icons-material/Delete';
 import Snackbar from '@mui/material/Snackbar';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
@@ -391,6 +394,9 @@ function CustomersTable() {
   const [editing, setEditing] = useState<CustomerDto | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [creditFor, setCreditFor] = useState<CustomerDto | null>(null);
+  const [giftsFor, setGiftsFor] = useState<CustomerDto | null>(null);
+  const { canAny } = usePermissions();
+  const canSeeGifts = canAny('inventory.writeoff', 'inventory.view', 'reports.read');
 
   const del = useMutation({
     mutationFn: (id: number) => api.customerDelete(id),
@@ -445,6 +451,13 @@ function CustomersTable() {
                   </Link>
                 </TableCell>
                 <TableCell align="right">
+                  {canSeeGifts && (
+                    <Tooltip title={t('inventory.gifts.button')}>
+                      <IconButton size="small" aria-label={t('inventory.gifts.button')} onClick={() => setGiftsFor(c)}>
+                        <RedeemIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   <IconButton
                     size="small"
                     onClick={() => {
@@ -470,6 +483,7 @@ function CustomersTable() {
       </Paper>
       <CustomerDialog open={dialogOpen} initial={editing} onClose={() => setDialogOpen(false)} />
       <StoreCreditDialog customer={creditFor} onClose={() => setCreditFor(null)} />
+      <CustomerGiftsDialog customer={giftsFor} onClose={() => setGiftsFor(null)} />
     </Stack>
   );
 }

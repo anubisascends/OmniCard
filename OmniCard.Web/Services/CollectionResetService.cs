@@ -139,6 +139,8 @@ public sealed class CollectionResetService(
         doomedViews.ExecuteDelete();
         db.PurchaseOrders.Where(p => p.ReceivingLocationId != null && doomedContainers.Contains(p.ReceivingLocationId.Value))
             .ExecuteUpdate(s => s.SetProperty(p => p.ReceivingLocationId, (int?)null));
+        db.ProductOpenings.Where(o => o.SourceLocationId != null && doomedContainers.Contains(o.SourceLocationId.Value))
+            .ExecuteUpdate(s => s.SetProperty(o => o.SourceLocationId, (int?)null).SetProperty(o => o.SourceSection, (string?)null));
         var locations = db.StorageContainers.Where(c => doomedContainers.Contains(c.Id)).ExecuteDelete();
         db.StorageContainers.Where(c => c.CoverCardId != null && !db.Lots.Any(l => l.Id == c.CoverCardId))
             .ExecuteUpdate(s => s.SetProperty(c => c.CoverCardId, (int?)null));

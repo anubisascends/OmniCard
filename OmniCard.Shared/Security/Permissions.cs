@@ -51,6 +51,11 @@ public static class Permissions
     public const string InventoryCreate = "inventory.create";
     public const string InventoryEdit = "inventory.edit";
     public const string InventoryDelete = "inventory.delete";
+    /// <summary>Open sealed product into what was inside (Inventory ▸ Open product): the cost moves to the new lots.</summary>
+    public const string InventoryOpen = "inventory.open";
+    /// <summary>Take copies out of inventory without a sale: gifts, giveaways, damage, losses. Gives value away, so it
+    /// is its own right.</summary>
+    public const string InventoryWriteOff = "inventory.writeoff";
 
     // Purchasing (buying sealed stock from suppliers). View shows purchase orders with their costs, like the
     // Inventory page shows lot costs.
@@ -216,6 +221,8 @@ public static class Permissions
             new(InventoryCreate, "create", "Create"),
             new(InventoryEdit, "edit", "Edit"),
             new(InventoryDelete, "delete", "Delete"),
+            new(InventoryOpen, "open", "Open sealed product"),
+            new(InventoryWriteOff, "writeoff", "Remove from inventory (gifts, damage, losses)"),
         ]),
         new("purchasing", "Purchasing",
         [

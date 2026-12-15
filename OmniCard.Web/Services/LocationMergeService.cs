@@ -161,6 +161,13 @@ public sealed class LocationMergeService(
             po.ReceivingLocationId = keep.Id;
         foreach (var receipt in context.PurchaseReceipts.Where(r => r.LocationId != null && sourceIds.Contains(r.LocationId.Value)))
             receipt.LocationId = keep.Id;
+        // Opened copies that an undo would put back into one of these locations go back to the merged one.
+        foreach (var opening in context.ProductOpenings.Where(o => o.SourceLocationId != null && ids.Contains(o.SourceLocationId.Value)))
+        {
+            var idx = plan.IndexFor(opening.SourceLocationId!.Value, opening.SourceSection);
+            opening.SourceLocationId = keep.Id;
+            opening.SourceSection = SectionAt(idx);
+        }
         RepointSavedViews(context, keep.Id, sourceIds);
         keep.CoverCardId ??= plan.Sources.Select(s => s.CoverCardId).FirstOrDefault(c => c != null);
 
@@ -355,6 +362,7 @@ public sealed class LocationMergeService(
         Add("intakes", context.Intakes.Count(i => sourceIds.Contains(i.LocationId)));
         Add("scanBatches", context.ScanBatches.Count(b => b.DefaultContainerId != null && sourceIds.Contains(b.DefaultContainerId.Value)));
         Add("purchaseOrders", context.PurchaseOrders.Count(p => p.ReceivingLocationId != null && sourceIds.Contains(p.ReceivingLocationId.Value)));
+        Add("openings", context.ProductOpenings.Count(o => o.SourceLocationId != null && sourceIds.Contains(o.SourceLocationId.Value)));
         Add("deckOrigins", context.Lots.Count(l => l.OriginLocationId != null && ids.Contains(l.OriginLocationId.Value)));
         Add("soldFrom", context.OrderLines.Count(l => l.LocationIdSnapshot != null && ids.Contains(l.LocationIdSnapshot.Value)));
         return result;

@@ -54,6 +54,8 @@ public static class TransferColumns
         new(typeof(PurchaseReceipt), nameof(PurchaseReceipt.ReceivedByUserId)),
         new(typeof(AuditEvent), nameof(AuditEvent.UserId)),
         new(typeof(AuditEvent), nameof(AuditEvent.ApprovedByUserId)),
+        new(typeof(ProductOpening), nameof(ProductOpening.OpenedByUserId)),
+        new(typeof(InventoryWriteOff), nameof(InventoryWriteOff.CreatedByUserId)),
     ];
 
     /// <summary>Columns that may hold a full path into the data folder (older rows; trade photos). A path

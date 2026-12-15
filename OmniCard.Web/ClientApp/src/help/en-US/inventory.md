@@ -116,7 +116,9 @@ The product's **Qty** and the page totals update right away.
 
 In the product's details panel, each lot shows its **Qty**, **Cost**, **Location** (with its site underneath when you can see more than one) and **Source**, with buttons on the right.
 
-- **Edit a lot**: click the pencil button, change the fields and click **Save**. Lower the **Quantity** after you open or sell some units.
+- **Edit a lot**: click the pencil button, change the fields and click **Save**. Use it to correct a count. To record that you opened units, use **Open** instead.
+- **Open units**: click the open-box button (**Open these (record what was inside)**). The [Open product](help:open-product) page opens with this lot picked, so you can say what was inside (packs, cards) and share its cost among them.
+- **Remove units without a sale**: click the minus button (**Remove from inventory**) for a gift, a prize, damage or a loss. OmniCard keeps a record of who got it and why, at what it cost. See [Remove from inventory](help:open-product#remove-from-inventory).
 - **Move a lot**: click the pencil button and pick a different **Location (optional)**. To clear it, click the **×** at the end of the box. The lot then shows as **— none —**, meaning it isn't stored anywhere in particular.
 - **Delete a lot**: click the trash button and confirm. This removes the lot and its units for good.
 
