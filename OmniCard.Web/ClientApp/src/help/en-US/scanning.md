@@ -125,6 +125,9 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > [!NOTE]
 > Flesh and Blood cards are matched by their artwork only. The red, yellow and blue versions of a card share their art and differ mainly in the color strip at the top, so check the pitch color of each match and correct it with **Search catalog** if needed. The same goes for a Marvel or Extended Art printing and the regular card.
 
+> [!NOTE]
+> Gundam Card Game cards are matched by their artwork only. A parallel (C+, R+, LR+ and so on) shares its card number with the regular printing, and promo versions often share its art too, so check those matches and correct them with **Search catalog** if needed.
+
 The colored chip on each row tells you how sure the match is:
 
 | Chip | Meaning |

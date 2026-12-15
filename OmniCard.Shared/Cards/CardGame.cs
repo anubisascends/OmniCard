@@ -12,5 +12,6 @@ public enum CardGame
     Lorcana,
     StarWarsUnlimited,
     UnionArena,
-    FleshAndBlood
+    FleshAndBlood,
+    Gundam
 }

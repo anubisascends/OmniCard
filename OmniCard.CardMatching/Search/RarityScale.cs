@@ -65,6 +65,15 @@ public static class RarityScale
                 ["sr"] = "Super Rare", ["m"] = "Majestic", ["l"] = "Legendary", ["f"] = "Fabled", ["v"] = "Marvel",
                 ["p"] = "Promo",
             }),
+        // Each parallel (C+, R+, LR+, LR++ …) ranks just above its base rarity, so r>=lr finds the LR parallels too.
+        // Promo is off the ladder.
+        [CardGame.Gundam] = new(
+            ["Common", "C+", "C++", "Uncommon", "U+", "Rare", "R+", "Legend Rare", "LR+", "LR++"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["c"] = "Common", ["u"] = "Uncommon", ["uc"] = "Uncommon", ["r"] = "Rare", ["lr"] = "Legend Rare",
+                ["l"] = "Legend Rare", ["legend"] = "Legend Rare", ["p"] = "Promo",
+            }),
         [CardGame.Riftbound] = new(
             ["Common", "Uncommon", "Rare", "Epic", "Showcase"],
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)),

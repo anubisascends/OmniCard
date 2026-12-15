@@ -18,7 +18,8 @@ Expected files (served at /img/... by the app's static-file middleware):
   card-back-lorcana.png    Disney Lorcana
   card-back-swu.png        Star Wars: Unlimited
   card-back-unionarena.png Union Arena (not bundled yet)
-  card-back-fab.png        Flesh and Blood (not bundled yet)
+  card-back-fab.png        Flesh and Blood
+  card-back-gundam.png     Gundam Card Game
 
 Use a standard trading-card aspect ratio (roughly 63:88). Card-back art is the game
 publisher's intellectual property — supply images you have the right to bundle.
