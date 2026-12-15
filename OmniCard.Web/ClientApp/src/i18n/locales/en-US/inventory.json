@@ -153,7 +153,8 @@
         "totalLine_one": "Opening {{count}} copy: {{cost}}, shared out as {{allocated}}.",
         "totalLine_other": "Opening {{count}} copies: {{cost}}, shared out as {{allocated}}.",
         "open_one": "Open {{count}} copy",
-        "open_other": "Open {{count}} copies"
+        "open_other": "Open {{count}} copies",
+        "cancelConfirm": "Throw away what you entered? Nothing has been opened yet."
       },
       "split": {
         "Even": "Split evenly",

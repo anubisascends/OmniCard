@@ -1052,7 +1052,7 @@ page fills in as each card's purchase price. What a product holds can be saved f
 opening can be undone while nothing that came out has changed. **Remove from inventory** (permission
 `inventory.writeoff`) takes copies out without a sale: gifts (to a customer or a named person),
 giveaways, damage, losses, personal use, packs opened and not kept. Each keeps its cost and market value
-for **Reports ▸ Write-offs & gifts** and writes an audit event. Listed copies and copies on orders or
+for **Reports ▸ Write-offs & gifts** and the Daily journal CSV, and writes an audit event. Listed copies and copies on orders or
 holds can be neither opened nor removed. Grant both permissions to existing roles after upgrading (the
 Staff preset gets `inventory.open`). API: `/api/inventory/open/find`, `open/products/{id}`, `open`,
 `openings` (+ `{id}`, `{id}/undo`), `lots/{id}/write-off`, `write-offs`; `/api/reports/write-offs`.

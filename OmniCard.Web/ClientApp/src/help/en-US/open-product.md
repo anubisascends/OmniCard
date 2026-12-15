@@ -15,6 +15,8 @@ Open it from the **Open product** item in the navigation menu, or go to [Open pr
 
 OmniCard takes the opened copies out of their lot and puts what came out into new lots at their share of the cost. A summary shows each row with its cost per item.
 
+Nothing changes until you click **Open**. To give up, click **Cancel**: what you entered is thrown away (it asks first if you changed anything) and you're back at **Scan or search**. To undo an opening you already made, see [History and undo](#history-and-undo).
+
 ## Say what was inside
 
 Each row is one of:

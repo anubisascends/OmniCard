@@ -279,6 +279,18 @@ function rowsFromContents(data: OpenProductDto, copies: number, locationId: numb
 }
 
 /** Steps 2 and 3: pick the lot and how many, say what was inside and where it goes, check the cost, open. */
+/** What the Open form holds, to tell whether Cancel would throw anything away. */
+function formKey(
+  lotId: number | null,
+  copies: number,
+  cost: string,
+  rows: RowState[],
+  split: OpeningSplit,
+  note: string,
+): string {
+  return JSON.stringify({ lotId, copies, cost, rows, split, note: note.trim() });
+}
+
 function OpenForm({
   productId,
   lotId,
@@ -313,14 +325,23 @@ function OpenForm({
 
   // Once loaded: the lot asked for, else the oldest with a free copy; the saved contents, going where the lot is.
   const [initialized, setInitialized] = useState(false);
+  const [initialForm, setInitialForm] = useState('');
   if (data && !initialized) {
     setInitialized(true);
     const first =
       data.lots.find((l) => l.lotId === lotId && l.free > 0) ?? data.lots.find((l) => l.free > 0) ?? data.lots[0];
+    const firstRows = rowsFromContents(data, 1, first?.locationId ?? null);
     setSelectedLot(first?.lotId ?? null);
-    setRows(rowsFromContents(data, 1, first?.locationId ?? null));
+    setRows(firstRows);
     setRemember(data.contents.length === 0);
+    setInitialForm(formKey(first?.lotId ?? null, 1, '', firstRows, 'Even', ''));
   }
+
+  // Cancel throws the form away (nothing is saved before Open); it asks first once something was typed or changed.
+  const cancel = () => {
+    const changed = initialized && formKey(selectedLot, copies, cost, rows, split, note) !== initialForm;
+    if (!changed || confirm(t('inventory.open.form.cancelConfirm'))) onBack();
+  };
 
   // Opening more copies scales the rows, as long as each still divides by the copies opened before.
   const changeCopies = (next: number) => {
@@ -662,6 +683,9 @@ function OpenForm({
               </Typography>
             )}
           </Box>
+          <Button size="large" onClick={cancel} disabled={open.isPending}>
+            {t('common.actions.cancel')}
+          </Button>
           <Button
             variant="contained"
             size="large"

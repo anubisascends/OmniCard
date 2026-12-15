@@ -52,10 +52,10 @@ Copies listed for sale, traded away or marked missing don't count. The report fo
 
 ## Write-offs & gifts
 
-**Write-offs & gifts** lists copies that left without a sale in the dates: gifts, giveaways and prizes, damage, losses, personal use and packs opened but not kept. Each row shows the reason, the product, how many copies, what they cost, what they were worth at market then, who got them and the note. The totals show the cost per reason, the amount these took out of your profit.
+**Write-offs & gifts** lists copies that left without a sale in the dates: gifts, giveaways and prizes, damage, losses, personal use and packs opened but not kept. Each row shows the reason, the product, how many copies, what they cost, what they were worth at market then, who got them and the note. The totals show the cost per reason, the amount these took out of your profit. They are also rows in the [Daily journal](#daily-journal).
 
 Copies are removed with **Remove from inventory**. See [Open product and remove from inventory](help:open-product#remove-from-inventory).
 
 ## Daily journal
 
-**Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved.
+**Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved. Copies removed from inventory show as **Write-off** rows: the reason, product and note under **Reference**, who got them under **Customer**, and what they cost and were worth at market under **Cost** and **Market value**.
