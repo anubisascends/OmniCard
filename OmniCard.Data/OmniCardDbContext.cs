@@ -471,6 +471,7 @@ public class OmniCardDbContext : DbContext
             e.Property(l => l.ShelfPrice).HasPrecision(18, 2);
             e.Property(l => l.DiscountAmount).HasPrecision(18, 2).HasDefaultValue(0m);
             e.Property(l => l.CartDiscountShare).HasPrecision(18, 2).HasDefaultValue(0m);
+            e.Property(l => l.IsAdHoc).HasDefaultValue(false);
             // Lines from before taxes count as taxable. The sentinel is true (the property's own default), so EF
             // leaves an untouched line to the store default and always writes a false.
             e.Property(l => l.Taxable).HasDefaultValue(true).HasSentinel(true);

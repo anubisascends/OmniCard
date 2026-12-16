@@ -14,6 +14,9 @@ Ring up a sale at the till: find or scan what the customer brings, adjust the sa
 > [!NOTE]
 > The counter is part of OmniCard Server. If you don't see **Counter** in the menu, ask an administrator for the **Ring up sales** permission.
 
+> [!TIP]
+> On a touchscreen, use the [Register](help:register) instead: the same sales, with big buttons, scanning without tapping a box, and items rung up by department.
+
 ### Selling at more than one site
 
 If you have more than one site, choose the site you're selling at in the site selector at the top of the app. The counter only offers that site's stock, each site charges its own tax, and the sale belongs to that site. With **All Sites** chosen, the counter asks you to pick a site first. You need permission to change cards at that site to ring up a sale.
@@ -22,7 +25,7 @@ If you have more than one site, choose the site you're selling at in the site se
 
 Type in the search box at the top of the page. It finds singles and sealed products by name, set or collector number, and by UPC. It also finds a copy by its [card label](help:labels).
 
-- **With a USB barcode scanner**, scan a UPC or a card label. When the scan finds exactly one item, it goes straight into the sale.
+- **With a USB barcode scanner**, scan a UPC or a card label. When the scan finds exactly one item, it goes straight into the sale. The scan is looked up even when the search box isn't selected, as long as you aren't typing in another box.
 - **With a camera**, click the barcode button at the right end of the search box and hold the barcode up to it.
 - **By typing**, click **Add to sale** on a row of the results.
 

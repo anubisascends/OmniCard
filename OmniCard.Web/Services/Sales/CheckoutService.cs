@@ -60,6 +60,10 @@ public sealed class CheckoutService(
     /// <summary>Carts left this long are dropped (their copies go back on sale).</summary>
     public static readonly TimeSpan AbandonedAfter = TimeSpan.FromDays(1);
     public const int MaxNoteLength = 200;
+    /// <summary>The most an ad-hoc item may be rung up at, per copy (a typo guard, not a business rule).</summary>
+    public const decimal MaxAdHocPrice = 100_000m;
+    public const int MaxAdHocQuantity = 999;
+    public const int MaxAdHocNoteLength = 80;
 
     private readonly object _lock = new();
     private readonly SaleRecorder _recorder = new(listingService, ebayListingService, logger);
@@ -74,6 +78,31 @@ public sealed class CheckoutService(
         return stock.Search(new SellableStockQuery(query, Game: null, SiteIds: [siteId], PreferredSiteId: siteId,
                 ListedOnly: false, Take: take, ConditionPercent: counter.ConditionPercent))
             .Select(ToStockDto)
+            .ToList();
+    }
+
+    /// <summary>
+    /// A scanned barcode at the register, matched exactly (never as a name search): a card label link names its lot,
+    /// a UPC every lot of the products carrying it at the site. <see cref="CounterBarcodeResultDto.LotId"/> is the lot
+    /// to ring up: the first (oldest) with a free copy; null when nothing matched or every copy is taken.
+    /// </summary>
+    public CounterBarcodeResultDto Barcode(string? code, int siteId)
+    {
+        var text = (code ?? "").Trim();
+        if (text.Length == 0) return new CounterBarcodeResultDto(text, null, []);
+        var matches = stock.ByCode(text, siteId, settings.Get().ConditionPercent);
+        var pick = matches.Where(s => s.Available > 0).OrderBy(s => s.LotId).FirstOrDefault();
+        return new CounterBarcodeResultDto(text, pick?.LotId, matches.Select(ToStockDto).ToList());
+    }
+
+    /// <summary>The departments the register can ring ad-hoc items under (active ones, in their order).</summary>
+    public IReadOnlyList<CounterDepartmentDto> Departments()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.Departments.AsNoTracking().Where(d => d.IsActive)
+            .OrderBy(d => d.SortOrder).ThenBy(d => d.Name).ThenBy(d => d.Id)
+            .AsEnumerable()
+            .Select(d => new CounterDepartmentDto(d.Id, d.SystemKey, d.Name, d.TaxRatePercent))
             .ToList();
     }
 
@@ -215,6 +244,50 @@ public sealed class CheckoutService(
         }
     }
 
+    /// <summary>
+    /// Rings up an ad-hoc item: <paramref name="quantity"/> × <paramref name="unitPrice"/> under an active department,
+    /// with no lot behind it (nothing is reserved or taken out of stock). The price is the cashier's own, so it can
+    /// be changed later without the price permission. Taxed at the department's rate; whether it is taxed at all
+    /// follows the site's rule for singles (TCG Singles) or for everything else.
+    /// </summary>
+    public CounterCartDto AddAdHoc(int orderId, CounterAdHocRequest request, Cashier cashier)
+    {
+        var price = CheckoutMath.Round(request.UnitPrice);
+        if (price <= 0m || price > MaxAdHocPrice)
+            throw new CheckoutException(400, $"An item's price is more than 0 and at most {MaxAdHocPrice:0}.");
+        if (request.Quantity < 1 || request.Quantity > MaxAdHocQuantity)
+            throw new CheckoutException(400, $"Ring up 1 to {MaxAdHocQuantity} of an item.");
+        var note = request.Note?.Trim();
+        if (string.IsNullOrEmpty(note)) note = null;
+        else if (note.Length > MaxAdHocNoteLength) note = note[..MaxAdHocNoteLength];
+
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            var department = ctx.Departments.AsNoTracking().FirstOrDefault(d => d.Id == request.DepartmentId)
+                             ?? throw new CheckoutException(404, "That department no longer exists.");
+            if (!department.IsActive)
+                throw new CheckoutException(409, $"{department.Name} is archived: pick another department.");
+            var tax = settings.Get().TaxFor(order.SiteId);
+            ctx.OrderLines.Add(new OrderLine
+            {
+                OrderId = orderId,
+                IsAdHoc = true,
+                DepartmentId = department.Id,
+                DepartmentNameSnapshot = department.Name,
+                NameSnapshot = note is null ? department.Name : $"{department.Name}: {note}",
+                Quantity = request.Quantity,
+                UnitSalePrice = price,
+                ShelfPrice = price,
+                Taxable = TaxableByDefault(tax,
+                    department.Id == OmniCard.Shared.Inventory.Departments.TcgSinglesId ? ProductCategory.Single : ProductCategory.Other),
+            });
+            ctx.SaveChanges();
+            return ToDto(ctx, order);
+        }
+    }
+
     public CounterCartDto UpdateLine(int orderId, int lineId, CounterLineUpdateRequest change, Cashier cashier)
     {
         lock (_lock)
@@ -244,6 +317,8 @@ public sealed class CheckoutService(
             {
                 if (quantity < 1)
                     throw new CheckoutException(400, "Quantity must be at least 1. Remove the line instead.");
+                if (line.IsAdHoc && quantity > MaxAdHocQuantity)
+                    throw new CheckoutException(400, $"Ring up 1 to {MaxAdHocQuantity} of an item.");
                 if (quantity > line.Quantity && line.LotId is int lotId)
                 {
                     var free = stock.Available(lotId);
@@ -254,7 +329,16 @@ public sealed class CheckoutService(
                 }
                 line.Quantity = quantity;
             }
-            if (change.UnitPrice is decimal price && price != line.UnitSalePrice)
+            if (line.IsAdHoc && change.UnitPrice is decimal typed && typed != line.UnitSalePrice)
+            {
+                // The cashier typed this price in the first place: changing it is no override.
+                typed = CheckoutMath.Round(typed);
+                if (typed <= 0m || typed > MaxAdHocPrice)
+                    throw new CheckoutException(400, $"An item's price is more than 0 and at most {MaxAdHocPrice:0}.");
+                line.UnitSalePrice = typed;
+                line.ShelfPrice = typed;
+            }
+            else if (change.UnitPrice is decimal price && price != line.UnitSalePrice)
             {
                 if (price < 0)
                     throw new CheckoutException(400, "A price can't be negative.");
@@ -496,6 +580,10 @@ public sealed class CheckoutService(
             shiftId, $"Counter sale #{order.Id}", now);
         var paid = payments.Sum(p => p.Amount);
 
+        // Ad-hoc items have no stock to take out: they are sold the moment they're paid for.
+        foreach (var line in lines.Where(l => l.IsAdHoc))
+            line.StockRecordedAt = now;
+
         // Gift cards sold in this sale are loaded now that they're paid for.
         foreach (var line in lines.Where(l => l.GiftCardId is not null))
         {
@@ -571,24 +659,23 @@ public sealed class CheckoutService(
     private static bool TaxableByDefault(SiteTaxSettings tax, ProductCategory category) =>
         category == ProductCategory.Single ? tax.TaxSingles : tax.TaxSealed;
 
-    /// <summary>The department of each line's product (by product id).</summary>
-    internal static Dictionary<int, Department> DepartmentsOf(OmniCardDbContext ctx, IEnumerable<OrderLine> lines) =>
-        DepartmentLookup.ForProducts(ctx, lines.Where(l => l.GiftCardId is null && l.ProductId is not null).Select(l => l.ProductId!.Value));
+    /// <summary>The department each line sells under (an ad-hoc line's own, else its product's).</summary>
+    internal static LineDepartments DepartmentsOf(OmniCardDbContext ctx, IEnumerable<OrderLine> lines) =>
+        DepartmentLookup.ForLines(ctx, lines);
 
     /// <summary>A line's own tax rate: its department's, else null (the site's rate). Gift cards are never taxed.</summary>
-    internal static decimal? RateOf(OrderLine line, IReadOnlyDictionary<int, Department> departments) =>
-        line.ProductId is int pid && departments.TryGetValue(pid, out var d) ? d.TaxRatePercent : null;
+    internal static decimal? RateOf(OrderLine line, LineDepartments departments) => departments.Of(line)?.TaxRatePercent;
 
     /// <summary>Writes what each line sold under and the tax it was charged, as the sale completes: a later rename or
     /// rate change never alters it.</summary>
-    internal static void RecordTax(IReadOnlyList<OrderLine> lines, CheckoutTotals totals, IReadOnlyDictionary<int, Department> departments)
+    internal static void RecordTax(IReadOnlyList<OrderLine> lines, CheckoutTotals totals, LineDepartments departments)
     {
         for (var i = 0; i < lines.Count; i++)
         {
             var line = lines[i];
             line.TaxRatePercent = totals.Lines[i].RatePercent;
             line.TaxAmount = totals.Lines[i].Tax;
-            if (line.GiftCardId is null && line.ProductId is int pid && departments.TryGetValue(pid, out var d))
+            if (departments.Of(line) is { } d)
             {
                 line.DepartmentId = d.Id;
                 line.DepartmentNameSnapshot = d.Name;
@@ -603,7 +690,7 @@ public sealed class CheckoutService(
     }
 
     private static CheckoutTotals Totals(Order order, IReadOnlyList<OrderLine> lines, TaxRule tax,
-        IReadOnlyDictionary<int, Department> departments) =>
+        LineDepartments departments) =>
         CheckoutMath.Compute(
             lines.Select(l => new CheckoutLineInput(l.Quantity, l.UnitSalePrice, l.DiscountAmount, l.Taxable,
                 Discountable: l.GiftCardId is null, RatePercent: RateOf(l, departments))).ToList(),
@@ -657,7 +744,7 @@ public sealed class CheckoutService(
         {
             var place = l.LotId is int id ? places.GetValueOrDefault(id) : null;
             var category = l.ProductId is int pid && categories.TryGetValue(pid, out var cat) ? cat.ToString()
-                : l.GiftCardId is not null ? "GiftCard" : nameof(ProductCategory.Single);
+                : l.GiftCardId is not null ? "GiftCard" : l.IsAdHoc ? "AdHoc" : nameof(ProductCategory.Single);
             // More copies this line could still take: the lot's copies not reserved by anyone (this line's own
             // copies are counted in the reservation, so they're free for it).
             var available = open && place is not null ? Math.Max(0, place.Quantity - reserved.GetValueOrDefault(place.Id)) + l.Quantity : l.Quantity;
@@ -669,8 +756,9 @@ public sealed class CheckoutService(
                 GiftCardCode = l.GiftCardId is int card && cardCodes.TryGetValue(card, out var code) ? GiftCards.Format(code) : null,
                 Unpriced = (l.ShelfPrice ?? 0m) == 0m,
                 Department = open || l.DepartmentNameSnapshot is null
-                    ? (l.ProductId is int lineProduct && departments.TryGetValue(lineProduct, out var d) ? d.Name : null)
+                    ? departments.Of(l)?.Name ?? l.DepartmentNameSnapshot
                     : l.DepartmentNameSnapshot,
+                AdHoc = l.IsAdHoc,
                 TaxRatePercent = totals.Lines[i].RatePercent,
                 Tax = totals.Lines[i].Tax,
             };

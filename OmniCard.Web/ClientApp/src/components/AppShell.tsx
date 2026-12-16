@@ -35,6 +35,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
 import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
 import ShoppingCartCheckoutIcon from '@mui/icons-material/ShoppingCartCheckout';
+import CalculateIcon from '@mui/icons-material/Calculate';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import LocalShippingIcon from '@mui/icons-material/LocalShipping';
 import AssessmentIcon from '@mui/icons-material/Assessment';
@@ -67,7 +68,7 @@ const DRAWER_WIDTH = 200;
 const BOTTOM_NAV = ['/', '/scan', '/intake', '/collection', '/locations', '/sets', '/lists', '/sales'];
 const BOTTOM_NAV_HEIGHT = 56;
 /** What a PIN sign-in (at a register) can open. */
-const PIN_SESSION_PATHS = ['/counter', '/preorders', '/help'];
+const PIN_SESSION_PATHS = ['/counter', '/register', '/preorders', '/help'];
 const SECTION_ALIASES: Record<string, string[]> = {
   '/locations': ['/location/', '/binder/', '/audit/'],
   '/collection': ['/card/'],
@@ -93,6 +94,7 @@ const NAV: { to: string; labelKey: string; icon: ReactNode; perm?: string[]; bad
   { to: '/intake', labelKey: 'intake', icon: <RequestQuoteIcon />, perm: ['intake.quote', 'intake.history'] },
   { to: '/trades', labelKey: 'trades', icon: <SwapHorizIcon />, perm: ['trades.view'] },
   { to: '/import', labelKey: 'import', icon: <UploadFileIcon />, perm: ['import.run'] },
+  { to: '/register', labelKey: 'register', icon: <CalculateIcon />, perm: ['sales.counter.sell'] },
   { to: '/counter', labelKey: 'counter', icon: <ShoppingCartCheckoutIcon />, perm: ['sales.counter.sell'] },
   { to: '/preorders', labelKey: 'preorders', icon: <EventAvailableIcon />, perm: ['sales.preorders.view', 'sales.preorders.manage'] },
   { to: '/sales', labelKey: 'sales', icon: <PointOfSaleIcon />, perm: ['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view'], badge: 'kioskQueue' },

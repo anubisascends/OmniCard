@@ -674,6 +674,133 @@ public class CheckoutServiceTests : IDisposable
         Assert.Equal(cart.LineDiscounts + cart.CartDiscount, entry.Amount);
     }
 
+    [Fact]
+    public async Task AdHocItem_RingsUpADepartmentAtATypedPrice_TaxedAtItsRate_AndSellsWithoutStock()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 10m });
+        SetDepartment(Departments.Concessions, rate: 5m);
+        var concessions = DepartmentId(Departments.Concessions);
+        var accessories = DepartmentId(Departments.Accessories);
+
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        _checkout.AddAdHoc(cart.Id, new CounterAdHocRequest { DepartmentId = concessions, UnitPrice = 2.50m, Quantity = 2, Note = "  Cola  " }, Clerk);
+        cart = _checkout.AddAdHoc(cart.Id, new CounterAdHocRequest { DepartmentId = accessories, UnitPrice = 10m }, Clerk);
+
+        Assert.Equal(["Snacks & Drinks: Cola", "Accessories & Supplies"], cart.Lines.Select(l => l.Name));
+        Assert.All(cart.Lines, l => { Assert.True(l.AdHoc); Assert.Equal("AdHoc", l.Category); Assert.Null(l.LotId); });
+        Assert.Equal(["Snacks & Drinks", "Accessories & Supplies"], cart.Lines.Select(l => l.Department));
+        // 5.00 × 5 % + 10.00 × 10 % = 0.25 + 1.00.
+        Assert.Equal(1.25m, cart.Tax);
+        Assert.Equal(16.25m, cart.Total);
+
+        await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 16.25m, Payments = [new() { Tender = "Cash", Amount = 20m }],
+        }, Clerk);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        var lines = ctx.OrderLines.Where(l => l.OrderId == cart.Id).OrderBy(l => l.Id).ToList();
+        Assert.All(lines, l =>
+        {
+            Assert.True(l.IsAdHoc);
+            Assert.Null(l.LotId);
+            Assert.Null(l.ProductId);
+            Assert.NotNull(l.StockRecordedAt);
+        });
+        Assert.Equal([concessions, accessories], lines.Select(l => l.DepartmentId ?? 0));
+        Assert.Equal([0.25m, 1.00m], lines.Select(l => l.TaxAmount ?? -1m));
+        Assert.Empty(ctx.Movements);
+        Assert.Equal(OrderStatus.Completed, ctx.Orders.Single(o => o.Id == cart.Id).Status);
+    }
+
+    [Fact]
+    public void AdHocItem_RefusesNoPrice_BadQuantities_AndUnusableDepartments()
+    {
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        var misc = DepartmentId(Departments.Misc);
+        CounterAdHocRequest Ask(decimal price, int quantity = 1, int? department = null) =>
+            new() { DepartmentId = department ?? misc, UnitPrice = price, Quantity = quantity };
+
+        Assert.Equal(400, Assert.Throws<CheckoutException>(() => _checkout.AddAdHoc(cart.Id, Ask(0m), Clerk)).StatusCode);
+        Assert.Equal(400, Assert.Throws<CheckoutException>(() => _checkout.AddAdHoc(cart.Id, Ask(-5m), Clerk)).StatusCode);
+        Assert.Equal(400, Assert.Throws<CheckoutException>(() => _checkout.AddAdHoc(cart.Id, Ask(1m, quantity: 0), Clerk)).StatusCode);
+        Assert.Equal(404, Assert.Throws<CheckoutException>(() => _checkout.AddAdHoc(cart.Id, Ask(1m, department: 9999), Clerk)).StatusCode);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Departments.Single(d => d.Id == misc).IsActive = false;
+            ctx.SaveChanges();
+        }
+        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.AddAdHoc(cart.Id, Ask(1m), Clerk)).StatusCode);
+        Assert.Empty(_checkout.Get(cart.Id).Lines);
+        Assert.DoesNotContain(_checkout.Departments(), d => d.Id == misc);
+    }
+
+    [Fact]
+    public void AdHocItem_PriceIsTheCashiersOwn_SoAnyCashierChangesItWithoutAnOverride()
+    {
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        cart = _checkout.AddAdHoc(cart.Id, new CounterAdHocRequest { DepartmentId = DepartmentId(Departments.Bulk), UnitPrice = 5m }, Clerk);
+        var line = cart.Lines[0].Id;
+
+        cart = _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { UnitPrice = 7.5m, Quantity = 3 }, Clerk);
+        Assert.Equal(22.5m, cart.Subtotal);
+        Assert.False(cart.Lines[0].PriceOverridden);
+        // Discounts still need their permission, and the price stays above 0.
+        Assert.Equal(403, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { Discount = 1m }, Clerk)).StatusCode);
+        Assert.Equal(400, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { UnitPrice = 0m }, Clerk)).StatusCode);
+        Assert.Equal(400, Assert.Throws<CheckoutException>(() =>
+            _checkout.UpdateLine(cart.Id, line, new CounterLineUpdateRequest { Quantity = CheckoutService.MaxAdHocQuantity + 1 }, Clerk)).StatusCode);
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Empty(ctx.AuditEvents);
+    }
+
+    [Fact]
+    public void Barcode_FindsALabelledLot_OrEveryLotOfAUpc_PicksOneWithAFreeCopy_AndIsNeverANameSearch()
+    {
+        var first = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m, upc: "0195166123456");
+        int second;
+        using (var ctx = new OmniCardDbContext(_opts))
+            second = AddLot(ctx, ctx.Lots.Single(l => l.Id == first).ProductId, 2, null);
+        var single = SeedSingle("Sol Ring", listedPrice: 2m);
+
+        // Leading zeros don't matter; the oldest lot with a free copy is the one to ring up.
+        var scan = _checkout.Barcode("195166123456", Site.DefaultSiteId);
+        Assert.Equal(first, scan.LotId);
+        Assert.Equal([first, second], scan.Matches.Select(m => m.LotId));
+
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Clerk).Id, first, 1, Clerk);
+        Assert.Equal(second, _checkout.Barcode("0195166123456", Site.DefaultSiteId).LotId);
+        _checkout.Add(cart.Id, second, 2, Clerk);
+        var taken = _checkout.Barcode("0195166123456", Site.DefaultSiteId);
+        Assert.Null(taken.LotId);          // every copy is in the cart now
+        Assert.Equal(2, taken.Matches.Count);
+
+        Assert.Equal(single, _checkout.Barcode($"https://shop.example/app/card/{single}", Site.DefaultSiteId).LotId);
+        Assert.Empty(_checkout.Barcode("Play Booster", Site.DefaultSiteId).Matches);
+        Assert.Empty(_checkout.Barcode("99999999", Site.DefaultSiteId).Matches);
+        Assert.Empty(_checkout.Barcode("00000000", Site.DefaultSiteId).Matches);
+        // Another site's copies are not this site's.
+        SeedSealed("Collector Box", quantity: 1, shelfPrice: 200m, siteId: SeedSite(), upc: "12345678");
+        Assert.Empty(_checkout.Barcode("12345678", Site.DefaultSiteId).Matches);
+    }
+
+    private int SeedSite()
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        var site = new Site { Name = "Annex" };
+        ctx.Sites.Add(site);
+        ctx.SaveChanges();
+        return site.Id;
+    }
+
+    private int DepartmentId(string key)
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        return ctx.Departments.Single(d => d.SystemKey == key).Id;
+    }
+
     [Theory]
     [InlineData(10.0, 100.0, 15.0, null)]
     [InlineData(20.0, 100.0, 15.0, 20.0)]
@@ -683,12 +810,13 @@ public class CheckoutServiceTests : IDisposable
         Assert.Equal(expected is null ? null : (decimal)expected.Value,
             CheckoutService.OverLimit((decimal)discounts, (decimal)discountable, limit is null ? null : (decimal)limit.Value));
 
-    private int SeedSealed(string name, int quantity, decimal? shelfPrice, decimal? market = null, int? siteId = null, string? department = null)
+    private int SeedSealed(string name, int quantity, decimal? shelfPrice, decimal? market = null, int? siteId = null, string? department = null,
+        string? upc = null)
     {
         using var ctx = new OmniCardDbContext(_opts);
         var product = new Product
         {
-            Game = CardGame.Mtg, Category = ProductCategory.Box, Name = name, SellPrice = shelfPrice, LastMarketPrice = market,
+            Game = CardGame.Mtg, Category = ProductCategory.Box, Name = name, SellPrice = shelfPrice, LastMarketPrice = market, Upc = upc,
             DepartmentId = department is null ? null : ctx.Departments.Single(d => d.SystemKey == department).Id,
         };
         ctx.Products.Add(product);

@@ -367,6 +367,50 @@ public class ReturnServiceTests : IDisposable
 
     // ── Seeding ──────────────────────────────────────────────────────────────────────────────────────
 
+    [Fact]
+    public async Task AdHocItems_AreRefundedButNeverRestocked_AndAVoidGivesTheirMoneyBack()
+    {
+        int accessories;
+        using (var c = new OmniCardDbContext(_opts))
+            accessories = c.Departments.Single(d => d.SystemKey == Departments.Accessories).Id;
+        var cart = _checkout.Create(Site.DefaultSiteId, Clerk);
+        cart = _checkout.AddAdHoc(cart.Id, new CounterAdHocRequest { DepartmentId = accessories, UnitPrice = 5m, Quantity = 2, Note = "Sleeves" }, Clerk);
+        Assert.Equal(11m, cart.Total);   // 10 + 10 % tax
+        await _checkout.Complete(cart.Id, new CounterCompleteRequest { ExpectedTotal = 11m, Payments = [new() { Tender = "Cash", Amount = 11m }] }, Clerk);
+
+        var line = Assert.Single(_returns.Preview(cart.Id, SiteAccess.Unrestricted, Manager).Lines);
+        Assert.True(line.RefundOnly);
+        Assert.Null(line.NotReturnable);
+        Assert.Null(line.LocationId);
+        Assert.Equal([5.5m, 11m], line.RefundSteps);
+
+        var restock = Assert.Throws<CheckoutException>(() => _returns.Return(cart.Id, new ReturnRequest
+        {
+            Lines = [new ReturnLineRequest { OrderLineId = line.OrderLineId, Quantity = 1, Restock = true, LocationId = SeedLocation("Shelf") }],
+        }, SiteAccess.Unrestricted, Manager));
+        Assert.Equal(409, restock.StatusCode);
+
+        var ret = _returns.Return(cart.Id, new ReturnRequest
+        {
+            Lines = [new ReturnLineRequest { OrderLineId = line.OrderLineId, Quantity = 1, Restock = false }],
+            Refunds = [new CounterPaymentRequest { Tender = "Cash", Amount = 5.5m }],
+        }, SiteAccess.Unrestricted, Manager);
+        Assert.False(Assert.Single(ret.Lines).Restocked);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            Assert.Empty(ctx.Lots);
+            Assert.Empty(ctx.Movements);
+        }
+
+        // A same-day void of another ad-hoc sale gives all the money back.
+        var other = _checkout.Create(Site.DefaultSiteId, Clerk);
+        other = _checkout.AddAdHoc(other.Id, new CounterAdHocRequest { DepartmentId = accessories, UnitPrice = 20m }, Clerk);
+        await _checkout.Complete(other.Id, new CounterCompleteRequest { ExpectedTotal = 22m, Payments = [new() { Tender = "Card", Amount = 22m }] }, Clerk);
+        var voided = _returns.Void(other.Id, "Rang up wrong", SiteAccess.Unrestricted, Manager);
+        Assert.True(voided.IsVoid);
+        Assert.Equal(22m, voided.RefundTotal);
+    }
+
     private async Task<int> Sell(IReadOnlyList<(int Lot, int Quantity, decimal Price)> items, (string Tender, decimal Amount) payment, int? customer = null)
     {
         var cart = _checkout.Create(Site.DefaultSiteId, Clerk);

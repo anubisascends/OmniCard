@@ -3474,7 +3474,28 @@ public sealed record CounterLineDto(
     public decimal TaxRatePercent { get; init; }
     /// <summary>This line's share of the tax.</summary>
     public decimal Tax { get; init; }
+    /// <summary>An ad-hoc item rung up under a department at a typed price (Category "AdHoc"): no stock behind it,
+    /// and anyone who sells may change its price.</summary>
+    public bool AdHoc { get; init; }
 }
+
+/// <summary>A department the register can ring an ad-hoc item under. <see cref="TaxRatePercent"/>: its own tax rate
+/// (null = the site's, 0 = exempt).</summary>
+public sealed record CounterDepartmentDto(int Id, string? SystemKey, string Name, decimal? TaxRatePercent);
+
+/// <summary>Ring up an ad-hoc item: a department, a price per copy (more than 0), how many, and an optional short note
+/// shown on the ticket and receipt after the department's name.</summary>
+public sealed record CounterAdHocRequest
+{
+    public int DepartmentId { get; init; }
+    public decimal UnitPrice { get; init; }
+    public int Quantity { get; init; } = 1;
+    public string? Note { get; init; }
+}
+
+/// <summary>A scanned barcode at the register: every copy it names at the site (exact matches only: a card label
+/// or a UPC), and <see cref="LotId"/>, the one to ring up (null when nothing matched or every copy is taken).</summary>
+public sealed record CounterBarcodeResultDto(string Code, int? LotId, IReadOnlyList<CounterStockDto> Matches);
 
 /// <summary>The tax at one rate on a sale (a sale whose departments have different rates has several).</summary>
 public sealed record CounterTaxGroupDto(decimal RatePercent, decimal Taxable, decimal Tax);
@@ -3608,7 +3629,11 @@ public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, deci
 public sealed record ReturnLinePreviewDto(
     int OrderLineId, string Name, string? Set, string? Condition, bool IsFoil, string? Language,
     int Sold, int Returned, int Returnable, IReadOnlyList<decimal> RefundSteps,
-    int? LocationId, string? LocationName, string? NotReturnable);
+    int? LocationId, string? LocationName, string? NotReturnable)
+{
+    /// <summary>An ad-hoc item (a department and a price, no stock): it can be refunded, never put back into stock.</summary>
+    public bool RefundOnly { get; init; }
+}
 
 /// <param name="MaxRefund">The most that can still be refunded on the order (what was paid, less refunds), or null
 /// when it has no payments on record (a marketplace order: the refund is capped by the lines only).</param>

@@ -131,6 +131,39 @@ public sealed partial class SellableStockService(
         return ToStock(ctx, rows, query.ListedOnly, query.ConditionPercent, take);
     }
 
+    /// <summary>
+    /// Sellable stock at <paramref name="siteId"/> for a scanned barcode, matched exactly: a card label link
+    /// (<c>…/card/123</c>) is that lot; an all-digit code of 8+ digits is a UPC (leading zeros ignored) and finds every
+    /// lot of the products carrying it. Anything else matches nothing: a barcode is never a name search. Lots with
+    /// every copy taken are kept (Available 0) so the caller can say so.
+    /// </summary>
+    public IReadOnlyList<SellableStock> ByCode(string code, int siteId, Func<string?, decimal>? conditionPercent = null)
+    {
+        var text = code.Trim();
+        var labelled = LabelLotId(text);
+        if (labelled is null && (!IsUpc(text) || SealedCatalogService.UpcKey(text).Length == 0)) return [];
+        using var ctx = dbFactory.CreateDbContext();
+        var lots = from lot in LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, [siteId])
+                   where lot.Quantity > 0 && !lot.IsMissing && !lot.IsTraded
+                   join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
+                   join c in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals (int?)c.Id into cj
+                   from c in cj.DefaultIfEmpty()
+                   select new Row { Lot = lot, Product = p, SiteId = c == null ? Site.DefaultSiteId : c.SiteId, LocationName = c == null ? null : c.Name };
+        if (labelled is int lotId)
+            lots = lots.Where(r => r.Lot.Id == lotId);
+        else
+        {
+            // Stored UPCs may carry leading zeros the scan lacks (or the other way round): compare without them.
+            var key = SealedCatalogService.UpcKey(text);
+            lots = lots.Where(r => r.Product.Upc != null && EF.Functions.Like(r.Product.Upc, $"%{key}"));
+        }
+        var rows = lots.OrderBy(r => r.Lot.Id).Take(100).ToList();
+        if (labelled is null)
+            rows = rows.Where(r => SealedCatalogService.UpcKey(r.Product.Upc!) == SealedCatalogService.UpcKey(text)).ToList();
+        if (rows.Count == 0) return [];
+        return ToStock(ctx, rows, listedOnly: false, conditionPercent, take: rows.Count, keepEmpty: true);
+    }
+
     /// <summary>One lot as sellable stock (its listing, free copies and suggested price), or null when it is gone,
     /// missing or traded. <see cref="SellableStock.Available"/> may be 0.</summary>
     public SellableStock? Find(int lotId, Func<string?, decimal>? conditionPercent = null)

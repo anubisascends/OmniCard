@@ -39,6 +39,21 @@ public sealed class CounterController(
         return Ok(checkout.Search(q, site, take));
     }
 
+    /// <summary>A scanned barcode (card label or UPC), matched exactly against the site's stock.</summary>
+    [HttpGet("barcode")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public ActionResult<CounterBarcodeResultDto> Barcode([FromQuery] string? code, [FromQuery] int? siteId = null)
+    {
+        var site = siteId ?? Site.DefaultSiteId;
+        if (Denied(site) is { } denied) return denied;
+        return Ok(checkout.Barcode(code, site));
+    }
+
+    /// <summary>The departments ad-hoc items can be rung up under.</summary>
+    [HttpGet("departments")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public ActionResult<IReadOnlyList<CounterDepartmentDto>> Departments() => Ok(checkout.Departments());
+
     [HttpGet("carts")]
     [RequirePermission(Permissions.SalesCounterSell)]
     public ActionResult<IReadOnlyList<CounterDraftDto>> Drafts([FromQuery] int? siteId = null)
@@ -67,6 +82,15 @@ public sealed class CounterController(
     {
         var cashier = await CashierAsync();
         return RunForCart(id, write: true, () => checkout.Add(id, request.LotId, request.Quantity, cashier));
+    }
+
+    /// <summary>Ring up an ad-hoc item (a department and a price, no stock).</summary>
+    [HttpPost("carts/{id:int}/ad-hoc")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public async Task<ActionResult<CounterCartDto>> AddAdHoc(int id, [FromBody] CounterAdHocRequest request)
+    {
+        var cashier = await CashierAsync();
+        return RunForCart(id, write: true, () => checkout.AddAdHoc(id, request, cashier));
     }
 
     [HttpPatch("carts/{id:int}/lines/{lineId:int}")]

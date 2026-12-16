@@ -2282,6 +2282,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<int?>("GiftCardId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("IsAdHoc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsFoilSnapshot")
                         .HasColumnType("INTEGER");
 

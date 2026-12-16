@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.CardMatching.Sealed;
+using OmniCard.Collection.Inventory;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -743,7 +744,7 @@ public sealed class PreOrderService(
     private static decimal? ShelfPrice(Product product) =>
         product.SellPrice ?? (product.LastMarketPrice is decimal m && m > 0 ? CheckoutMath.Round(m) : null);
 
-    private static CheckoutTotals Totals(IReadOnlyList<OrderLine> lines, TaxRule tax, IReadOnlyDictionary<int, Department> departments) =>
+    private static CheckoutTotals Totals(IReadOnlyList<OrderLine> lines, TaxRule tax, LineDepartments departments) =>
         CheckoutMath.Compute(lines.Select(l => new CheckoutLineInput(l.Quantity, l.UnitSalePrice, 0m, l.Taxable,
                 RatePercent: CheckoutService.RateOf(l, departments))).ToList(),
             CartDiscount.None, tax);
@@ -823,7 +824,7 @@ public sealed class PreOrderService(
         var taxRule = open ? new TaxRule(tax.RatePercent, tax.PricesIncludeTax, order.TaxExempt)
             : new TaxRule(order.TaxRate, order.PricesIncludeTax, order.TaxExempt);
         var subtotal = CheckoutMath.Round(lines.Sum(l => l.NetTotal));
-        var departments = open ? CheckoutService.DepartmentsOf(ctx, lines) : [];
+        var departments = open ? CheckoutService.DepartmentsOf(ctx, lines) : LineDepartments.None;
         decimal taxTotal, total;
         if (open)
         {

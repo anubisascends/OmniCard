@@ -30,6 +30,7 @@ import labels from './locales/en-US/labels.json';
 import kiosk from './locales/en-US/kiosk.json';
 import intake from './locales/en-US/intake.json';
 import counter from './locales/en-US/counter.json';
+import register from './locales/en-US/register.json';
 import buyList from './locales/en-US/buylist.json';
 import reports from './locales/en-US/reports.json';
 import purchasing from './locales/en-US/purchasing.json';
@@ -61,6 +62,7 @@ const enUS = {
   ...kiosk,
   ...intake,
   ...counter,
+  ...register,
   ...buyList,
   ...reports,
   ...purchasing,

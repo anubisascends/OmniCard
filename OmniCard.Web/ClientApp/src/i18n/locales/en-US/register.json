@@ -1,0 +1,66 @@
+{
+  "register": {
+    "title": "Register",
+    "titleAtSite": "Register · {{site}}",
+    "findItem": "Find an item",
+    "counterView": "Counter view",
+    "scanHint": "Scan a barcode at any time: no need to tap a box first.",
+    "ticket": {
+      "title": "Ticket",
+      "titleNumbered": "Ticket #{{id}}",
+      "empty": "Scan an item, find one, or pick a department to ring something up.",
+      "adHoc": "Rung up by department",
+      "each": "{{quantity}} × {{price}}",
+      "price": "Price {{price}}",
+      "discount": "Discount",
+      "discountAmount": "{{amount}} off",
+      "tax": "Taxed",
+      "noTax": "No tax",
+      "remove": "Remove",
+      "less": "One fewer",
+      "more": "One more",
+      "quantity": "Quantity",
+      "edit": {
+        "quantity": "How many: {{name}}",
+        "price": "Price each: {{name}}",
+        "discount": "Discount on this line: {{name}}"
+      }
+    },
+    "adHoc": {
+      "title": "Ring up by department",
+      "pickDepartment": "Pick a department",
+      "amountFor": "Price each · {{department}}",
+      "quantity": "Qty",
+      "note": "Note (optional)",
+      "add": "Add to ticket",
+      "addAmount": "Add {{amount}} to ticket",
+      "taxFree": "No tax",
+      "taxRate": "{{rate}}% tax",
+      "noDepartments": "There are no departments yet. An administrator adds them in Administration ▸ Departments."
+    },
+    "keypad": {
+      "backspace": "Delete the last digit",
+      "clear": "Clear",
+      "done": "Done"
+    },
+    "scan": {
+      "notFound": "Nothing in stock here has the barcode {{code}}.",
+      "allTaken": "Every copy of {{name}} is already on a ticket, an order or held at the kiosk.",
+      "search": "Search",
+      "addAdHoc": "Ring up by department"
+    },
+    "summary": {
+      "startHint": "The total shows here once something is on the ticket.",
+      "percentOff": "% off",
+      "percentOffValue": "{{percent}} off",
+      "percentOffTitle": "Percent off the whole sale",
+      "amountOff": "Amount off",
+      "amountOffValue": "{{amount}} off",
+      "amountOffTitle": "Amount off the whole sale",
+      "noDiscount": "No discount",
+      "noTax": "No tax",
+      "taxOff": "Tax is off",
+      "voidTicket": "Void ticket"
+    }
+  }
+}
