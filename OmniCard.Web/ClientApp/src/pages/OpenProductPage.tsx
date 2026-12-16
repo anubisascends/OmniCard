@@ -24,14 +24,12 @@ import {
   Paper,
   Radio,
   Stack,
-  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
-  Tabs,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -60,6 +58,8 @@ import { usePermissions } from '../context/usePermissions';
 import { useFormatters } from '../i18n/format';
 import { openingUnitCosts } from '../lib/openingMath';
 import { ProductDialog } from './InventoryPage';
+import { OPEN_PRODUCT_SECTIONS } from '../components/nav/navConfig';
+import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
 const BarcodeScanner = lazy(() => import('../components/BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })));
 
@@ -81,7 +81,6 @@ interface RowState {
 let rowSeq = 0;
 const newKey = () => `r${++rowSeq}`;
 
-type PageTab = 'open' | 'history';
 
 /**
  * Inventory ▸ Open product: scan (or search) a sealed product, open copies of one of its lots, say what was inside
@@ -91,30 +90,19 @@ type PageTab = 'open' | 'history';
  */
 export function OpenProductPage() {
   const { t } = useTranslation();
-  const [params, setParams] = useSearchParams();
-  const tab: PageTab = params.get('tab') === 'history' ? 'history' : 'open';
+  const { section, redirect } = useSectionRoute('/open-product', OPEN_PRODUCT_SECTIONS);
+  if (redirect) return redirect;
+  if (!section) return null;
 
   return (
     <Stack spacing={2}>
       <Box>
-        <Typography variant="h4">{t('inventory.open.title')}</Typography>
+        <SectionHeading pageKey="nav.groups.collection" section={section} />
         <Typography variant="body2" color="text.secondary">
           {t('inventory.open.intro')}
         </Typography>
       </Box>
-      <Tabs
-        value={tab}
-        onChange={(_, v: PageTab) => {
-          const next = new URLSearchParams(params);
-          if (v === 'history') next.set('tab', 'history');
-          else next.delete('tab');
-          setParams(next, { replace: true });
-        }}
-      >
-        <Tab value="open" label={t('inventory.open.tabs.open')} />
-        <Tab value="history" label={t('inventory.open.tabs.history')} />
-      </Tabs>
-      {tab === 'open' ? <OpenTab /> : <HistoryTab />}
+      {section.key === 'open' ? <OpenTab /> : <HistoryTab />}
     </Stack>
   );
 }

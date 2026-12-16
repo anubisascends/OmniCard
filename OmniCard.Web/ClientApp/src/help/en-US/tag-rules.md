@@ -31,7 +31,7 @@ If the search has a problem, such as a misspelled field or a field rules can't u
 
 New rules only tag new cards. To tag the cards already in your collection:
 
-1. On the **Tag Rules** tab, click **Run now** (the play button) on the rule's row.
+1. In **Administration ▸ Tag Rules**, click **Run now** (the play button) on the rule's row.
 2. Check the number of cards that will be tagged and the examples.
 3. Click **Run now**.
 
@@ -62,7 +62,7 @@ Where the import shows a result message, it says how many new cards the rules ta
 
 ## Edit, turn off or delete a rule
 
-![The Tag Rules tab listing two Magic rules with their searches, tags and Enabled switches](tag-rules-list.png)
+![Administration ▸ Tag Rules listing two Magic rules with their searches, tags and Enabled switches](tag-rules-list.png)
 
 - Click the pencil on a rule's row to edit it.
 - Use the **Enabled** switch to turn a rule off or on.
@@ -72,4 +72,4 @@ Where the import shows a result message, it says how many new cards the rules ta
 
 - [Search syntax](help:search-syntax): the fields you can use in a rule
 - [Scanning cards](help:scanning): reviewing scans and their tags
-- [Administration](help:administration): the other Administration tabs
+- [Administration](help:administration): the other Administration sections

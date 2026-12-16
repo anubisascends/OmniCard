@@ -41,7 +41,7 @@ When you create a location you choose its type. The type controls how the locati
 
 ## The Locations page
 
-Open [Locations](/locations) from the navigation menu to see every location you can access.
+Click **Locations & Binders** under **Collection & Inventory** in the sidebar, or go to [Locations](/locations), to see every location you can access.
 
 ![The Locations page with grouped location tables](locations-page-overview.png)
 

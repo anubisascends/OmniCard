@@ -12,7 +12,7 @@ Ring up a sale at the till: find or scan what the customer brings, adjust the sa
 6. Click **Print receipt**.
 
 > [!NOTE]
-> The counter is part of OmniCard Server. If you don't see **Counter** in the menu, ask an administrator for the **Ring up sales** permission.
+> The counter is part of OmniCard Server. If you don't see **Counter** under **Sales** in the sidebar, ask an administrator for the **Ring up sales** permission.
 
 > [!TIP]
 > On a touchscreen, use the [Register](help:register) instead: the same sales, with big buttons, scanning without tapping a box, and items rung up by department.
@@ -181,7 +181,7 @@ A completed counter sale appears on the **Orders** board of the [Sales](help:sal
 
 ## Set up the counter
 
-Administrators set the counter up on the **Administration** page, **Counter** tab:
+Administrators set the counter up in **Administration ▸ Counter**:
 
 - **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed (**Tax singles**, **Tax sealed**). A department can charge its own rate instead of the site's: see [Departments](help:administration#departments).
 - **Open register to sell**: in the same table, the sites whose counter sells only while the [register](#the-register) is open.

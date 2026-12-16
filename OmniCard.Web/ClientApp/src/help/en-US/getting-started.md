@@ -70,31 +70,32 @@ From then on, sign in with your password. You see the same screen if an administ
 
 ### Sidebar
 
-The sidebar on the left lists the sections you have access to. You might not see all of them. Which ones appear depends on the permissions an administrator gave you.
+The sidebar on the left lists the pages you have access to, in groups. You might not see all of them. Which ones appear depends on the permissions an administrator gave you, and a group with nothing in it for you isn't shown.
 
-| Section | What it's for | Learn more |
+Click a group's name to open or close it. OmniCard remembers which groups you left open, in this browser, and always opens the group of the page you're on.
+
+| Group | What's in it | Learn more |
 |---|---|---|
-| **Dashboard** | Totals, tables and charts of your collection's cost, market value and profit, arranged the way you like | [Dashboard](help:dashboard) |
-| **Scan** | Photograph or upload cards and add them to a location | [Scanning cards](help:scanning) |
-| **Collection** | Search, edit, move, export and sell cards you own | [Collection](help:collection) |
-| **Locations** | Binders, boxes, deck boxes and display cases | [Locations](help:locations) |
-| **Sets** | Set checklists showing what you own | [Sets](help:sets) |
-| **Inventory** | Sealed product such as boxes, packs and decks | [Inventory](help:inventory) |
-| **Lists** | Want lists and decklists checked against your collection | [Lists](help:lists) |
-| **Trades** | Build and record trades | [Trades](help:trades) |
-| **Import** | Bring in cards from CSV files and deck sites, or export them | [Importing](help:importing) |
-| **Sales** | Orders, customers, listings and kiosk pick lists | [Sales](help:sales) |
-| **Ship** | Scan shipping labels to mark orders as shipped | [Shipping](help:shipping) |
-| **Administration** | Settings and, for administrators, user management | [Administration](help:administration) |
+| **Dashboard** | Totals, tables and charts of your collection's cost, market value and profit, arranged the way you like. Always at the top. | [Dashboard](help:dashboard) |
+| **Collection & Inventory** | **Cards** (search, edit, move, export and sell cards you own), **Sealed & Lots** (sealed product such as boxes, packs and decks), **Open product** and **Opening history**, **Locations & Binders** (binders, boxes, deck boxes and display cases), **Sets & Want Lists** (set checklists showing what you own), **Lists** (want lists and decklists), **Buy List** and **Trades** | [Collection](help:collection), [Inventory](help:inventory), [Locations](help:locations), [Sets](help:sets), [Lists](help:lists), [Trades](help:trades) |
+| **Scan & Import** | **Card Scanner** (photograph or upload cards and add them to a location) and **Import / Export** (bring in cards from CSV files and deck sites, or export them) | [Scanning cards](help:scanning), [Importing](help:importing) |
+| **Sales** | **POS Register** and **Counter** (selling in the store), **Orders**, **Listings**, **Customers**, **Kiosk queue**, **Pre-orders** and **Ship** (scan shipping labels to mark orders as shipped) | [Sales](help:sales), [POS Register](help:register), [Counter](help:counter), [Shipping](help:shipping) |
+| **Buying** | **Intake** and **Intake history** (buying singles from customers), **Purchase orders**, **Low stock** and **Suppliers** | [Intake](help:intake), [Purchasing](help:purchasing) |
+| **Reports** | One item per report: **Sales**, **Departments**, **Payments**, **Register shifts**, **Stock aging**, **Sealed stock** and **Write-offs & gifts** | [Reports](help:reports) |
+| **Administration** | One item per settings section, from **Sales** to **Components** | [Administration](help:administration) |
 | **Help** | This help center, at the bottom of the sidebar | |
 
-A number on the **Scan** icon counts scan batches that are waiting for someone to review them. See [Scan batches](help:scan-batches). A number on the **Sales** icon counts pick lists customers sent from a kiosk that nobody has started picking. See [Customer kiosk](help:kiosk).
+A number on the **Card Scanner** icon counts scan batches that are waiting for someone to review them. See [Scan batches](help:scan-batches). A number on the **Kiosk queue** icon counts pick lists customers sent from a kiosk that nobody has started picking. See [Customer kiosk](help:kiosk). While a group is closed, its icon shows the numbers of the pages inside it.
 
-### On a phone
+### Make the sidebar narrow
 
-On a phone the sidebar is replaced by a bar along the bottom of the screen with **Dashboard**, **Scan**, **Collection** and **Locations** (the first four of these you're allowed to see). Tap **More** to open the full menu with every other section and **Help**.
+Click **Collapse sidebar** at the bottom of the sidebar to shrink it to a narrow strip of icons and give the page more room, for example on the **POS Register**. Point at an icon to see its name. Click a group's icon to open a menu of its pages. Click the arrow at the bottom (**Expand sidebar**) to widen it again. OmniCard remembers your choice in this browser.
 
-On a tablet the sidebar is hidden instead. Tap the **menu button** (three lines) at the top left to open it.
+### On a phone or tablet
+
+On a phone the sidebar is replaced by a bar along the bottom of the screen with **Dashboard**, **Scan**, **Collection** and **Locations** (the first four of these you're allowed to see). Tap **More** to open the full sidebar with every other page and **Help**.
+
+On a tablet the sidebar is always the narrow strip of icons. Tap the **menu button** (three lines) at the top left, or the arrow at the bottom of the strip, to slide the full sidebar over the page. It closes when you pick a page.
 
 The game selector and the account menu stay in the top bar. You can also add OmniCard to your home screen so it opens like an app. See [Using OmniCard on a phone](help:mobile).
 
@@ -162,7 +163,7 @@ OmniCard recognizes cards by comparing them with each game's card catalog. The c
 5. Optionally, click **Download artwork** so card images load from your own server.
 6. Repeat for each game you collect.
 
-Only one job runs at a time. A big catalog such as Magic: The Gathering can take a while. To keep catalogs and prices current from then on, turn on **Automatic updates** on the same tab. See [Administration](help:administration).
+Only one job runs at a time. A big catalog such as Magic: The Gathering can take a while. To keep catalogs and prices current from then on, turn on **Automatic updates** in the same section. See [Administration](help:administration).
 
 ### Step 2: Add users (administrator)
 

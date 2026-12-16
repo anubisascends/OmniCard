@@ -13,7 +13,7 @@ Selling usually follows these steps:
 
 To sell to a customer standing at your till, use the [Counter](help:counter) instead: it takes payment and records the sale in one step.
 
-The [Sales](/sales) page has three tabs: **Orders**, **Listings** and **Customers**. If you use the [customer kiosk](help:kiosk), a fourth tab, **Kiosk**, holds the pick lists customers send to the counter.
+The **Sales** group in the sidebar has a page each for **Orders**, **Listings** and **Customers**. If you use the [customer kiosk](help:kiosk), **Kiosk queue** holds the pick lists customers send to the counter.
 
 ![The Sales page Orders board](sales-orders-board.png)
 
@@ -28,7 +28,7 @@ If you have more than one [site](help:locations), sales belong to sites too:
 - An order belongs to the site it's sold and shipped from.
 - A kiosk pick list belongs to the site of the kiosk it came from.
 
-The site selector at the top of the app narrows the **Orders**, **Listings** and **Kiosk** tabs to one site. Choose **All Sites** to see every site you have access to. You never see listings, orders or pick lists from sites you don't have access to. Sites you can only view show their sales, but you can't change them.
+The site selector at the top of the app narrows **Orders**, **Listings** and **Kiosk queue** to one site. Choose **All Sites** to see every site you have access to. You never see listings, orders or pick lists from sites you don't have access to. Sites you can only view show their sales, but you can't change them.
 
 ## List cards for sale
 
@@ -57,18 +57,18 @@ Choosing **eBay** adds an eBay section and publishes the listing on eBay. See [e
 2. Click **List for sale** in the selection bar.
 3. Choose a **Channel** and optionally add a **Note**, then click **List for sale**.
 
-Each selected card is listed as a whole stack at its current market price. Cards that are already listed are skipped. Fine-tune prices afterwards on the **Listings** tab.
+Each selected card is listed as a whole stack at its current market price. Cards that are already listed are skipped. Fine-tune prices afterwards in **Sales ▸ Listings**.
 
 > [!NOTE]
 > Bulk listing with the **eBay** channel only marks the cards as listed in OmniCard. It doesn't publish anything on eBay. To publish on eBay, list each card on its own. See [eBay](help:ebay).
 
-A card that's already listed shows **Already listed for sale** in its details. Unlist it from the **Listings** tab before listing it again.
+A card that's already listed shows **Already listed for sale** in its details. Unlist it from **Sales ▸ Listings** before listing it again.
 
 ## Manage listings
 
-The **Listings** tab shows every active listing in a grid that works like the [Collection](help:collection) list. You can search, sort, group, choose columns and save the layout as a view. Each row also shows the card's current market price, so you can see which listings are priced above or below the market.
+**Sales ▸ Listings** shows every active listing in a grid that works like the [Collection](help:collection) list. You can search, sort, group, choose columns and save the layout as a view. Each row also shows the card's current market price, so you can see which listings are priced above or below the market.
 
-![The Listings tab](sales-listings.png)
+![Sales ▸ Listings](sales-listings.png)
 
 | Column | Meaning |
 |---|---|
@@ -100,7 +100,7 @@ Above the grid, a summary shows how many listings and copies match, what they're
 
 - Click a column header to sort by it. Sorting covers every matching listing, not just the page you're on. Sort by **vs Market** to find the listings furthest below or above market. Listings with no market price always come last.
 - Click **Group by** to group rows by **Channel**, **Listing status**, **Set**, **Rarity**, **Condition**, **Language**, **Foil**, **Game** or **Location**. Each group header shows how many copies it holds and their market value.
-- Use the view button beside the filters to save the layout. See [Saved views](help:saved-views). Listings views are offered only on the **Listings** tab.
+- Use the view button beside the filters to save the layout. See [Saved views](help:saved-views). Listings views are offered only in **Sales ▸ Listings**.
 
 ### Act on several listings at once
 
@@ -142,20 +142,20 @@ If picking fails because no for-sale location is set, an error appears with a li
 
 ### Set up the for-sale location
 
-These options are on the **Administration** page, **Sales** tab:
+These options are in **Administration ▸ Sales**:
 
 - **For-sale location**: the location picked cards move to. Click **Change** to pick one, or **Clear** to remove it. Each site has its own for-sale location, and picked cards move to the one at their own site, never to another site. With more than one site, choose a site in the site selector first. The box is then labeled **For-sale location at** and the site's name. If a picked card's site has no for-sale location, picking stops and names that site.
 - **Move picked cards to the for-sale location**: when on, marking a listing picked moves the card to the for-sale location. When off, picking only changes the status and the card stays where it is.
 - **Order card search covers all games**: when on, the add-card search in an order finds listed cards of every game, whatever the game selector is set to. This applies to everyone who edits orders. When off, the search only finds cards of the selected game.
 
-![The Sales tab on the Administration page](sales-settings-for-sale-location.png)
+![Administration ▸ Sales](sales-settings-for-sale-location.png)
 
 > [!TIP]
 > Create a location called "For Sale" on the [Locations](help:locations) page and choose it here. Your pulled cards then stay together in one place until they ship.
 
 ## Work with orders
 
-The **Orders** tab is a board. Each column, or lane, is a stage of the order, and each order is a card in a lane. A card shows the customer, the channel, the order number, the item count and the order total.
+**Sales ▸ Orders** is a board. Each column, or lane, is a stage of the order, and each order is a card in a lane. A card shows the customer, the channel, the order number, the item count and the order total.
 
 The standard lanes are:
 
@@ -175,7 +175,7 @@ Each lane's dot and the colored stripe on its order cards help you scan the boar
 ### Create an order
 
 1. Click **New order**.
-2. Choose a **Customer**. If the buyer isn't listed yet, add them on the **Customers** tab first.
+2. Choose a **Customer**. If the buyer isn't listed yet, add them in **Sales ▸ Customers** first.
 3. Choose the **Channel** and optionally enter an **Order # (optional)**, such as a marketplace order number.
 4. If you have more than one site, choose the **Site** the order is sold at. It starts at the site chosen in the site selector, or **Default**. Only sites you can change are offered.
 5. Click **Create**. The order's details panel opens so you can add cards.
@@ -266,7 +266,7 @@ While an order is in **Created** or **Packed**, open it and click **Delete order
 2. Click **Print receipt**. A print-ready receipt opens in a new tab, sized for your receipt printer, and your browser's print dialog appears.
 3. Or click **PDF** to download the receipt as a PDF file.
 
-An administrator sets the store name, address, logo, paper width, font size, footer text and whether prices are shown. These options are on the **Administration** page, **Receipts** tab. See [Administration](help:administration).
+An administrator sets the store name, address, logo, paper width, font size, footer text and whether prices are shown. These options are in **Administration ▸ Receipts**. See [Administration](help:administration).
 
 ![A printed receipt preview](sales-receipt.png)
 
@@ -274,7 +274,7 @@ An administrator sets the store name, address, logo, paper width, font size, foo
 
 Bring in orders from a marketplace export, such as a TCGplayer shipping export, instead of typing them in.
 
-1. On the **Orders** tab, click **Import CSV**.
+1. In **Sales ▸ Orders**, click **Import CSV**.
 2. **Choose file**: click **Choose CSV file…** and pick your file.
 3. **Map columns**: tell OmniCard which column in your file holds each order field.
    - Pick a **Template**. **TCGPlayer Shipping Export (built-in)** is selected to start, and it already matches TCGplayer's columns.
@@ -312,9 +312,9 @@ Next time, pick your template from the **Template** list. To remove a template y
 
 ## Manage customers
 
-The **Customers** tab lists everyone you sell to, with their **Name**, **Email**, **Phone**, **Location** (city and state) and **Store credit**.
+**Sales ▸ Customers** lists everyone you sell to, with their **Name**, **Email**, **Phone**, **Location** (city and state) and **Store credit**.
 
-![The Customers tab](sales-customers.png)
+![Sales ▸ Customers](sales-customers.png)
 
 - **Add a customer**: click **New customer**, fill in at least the **Name**, and click **Save**. You can also add email, phone and a full mailing address.
 - **Edit a customer**: click the pencil button on their row.
@@ -327,9 +327,9 @@ Customers are also created automatically when you import orders from a CSV file.
 
 ## Troubleshooting
 
-- **"Mark picked" shows an error about the for-sale location.** No for-sale location is set, or the one you chose was deleted. Set one on the **Administration** page, **Sales** tab, or turn off **Move picked cards to the for-sale location**.
+- **"Mark picked" shows an error about the for-sale location.** No for-sale location is set, or the one you chose was deleted. Set one in **Administration ▸ Sales**, or turn off **Move picked cards to the for-sale location**.
 - **I can't edit an order.** It's past **Packed**. See [Edit a shipped or completed order](help:sales#edit-a-shipped-or-completed-order).
-- **A card won't list.** It's already listed. Find it on the **Listings** tab and click **Unlist** first.
+- **A card won't list.** It's already listed. Find it in **Sales ▸ Listings** and click **Unlist** first.
 - **My search for items to add finds nothing.** Type at least two letters, and check that the game selector at the top of the app is set to the item's game or **All Games**. With **Listed only**, only listed items are offered: switch to **In stock** to sell anything you own. Check the copy isn't already on another open order or held at the kiosk.
 
 For more help, see [Troubleshooting](help:troubleshooting).

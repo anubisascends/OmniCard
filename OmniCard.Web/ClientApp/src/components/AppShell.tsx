@@ -12,8 +12,6 @@ import {
   Divider,
   Drawer,
   IconButton,
-  List,
-  ListItemButton,
   ListItemIcon,
   ListItemText,
   Menu,
@@ -27,28 +25,8 @@ import MenuIcon from '@mui/icons-material/Menu';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import AccountCircleIcon from '@mui/icons-material/AccountCircle';
 import LogoutIcon from '@mui/icons-material/Logout';
-import DashboardIcon from '@mui/icons-material/Dashboard';
-import CollectionsBookmarkIcon from '@mui/icons-material/CollectionsBookmark';
-import GridViewIcon from '@mui/icons-material/GridView';
-import ChecklistIcon from '@mui/icons-material/Checklist';
-import UploadFileIcon from '@mui/icons-material/UploadFile';
-import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
-import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
-import ShoppingCartCheckoutIcon from '@mui/icons-material/ShoppingCartCheckout';
-import CalculateIcon from '@mui/icons-material/Calculate';
-import EventAvailableIcon from '@mui/icons-material/EventAvailable';
-import LocalShippingIcon from '@mui/icons-material/LocalShipping';
-import AssessmentIcon from '@mui/icons-material/Assessment';
-import LocalMallIcon from '@mui/icons-material/LocalMall';
-import UnarchiveIcon from '@mui/icons-material/Unarchive';
-import Inventory2Icon from '@mui/icons-material/Inventory2';
-import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
-import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
-import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ManageAccountsIcon from '@mui/icons-material/ManageAccounts';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import TrackChangesIcon from '@mui/icons-material/TrackChanges';
 import LockIcon from '@mui/icons-material/Lock';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -58,50 +36,26 @@ import { useSite } from '../context/SiteContext';
 import { usePermissions } from '../context/usePermissions';
 import { useEdition } from '../context/useEdition';
 import { SelectField } from './SelectField';
+import { SideNav } from './nav/SideNav';
+import { BOTTOM_NAV, NAV_TREE } from './nav/navConfig';
+import {
+  activeItem,
+  allItems,
+  loadMiniMode,
+  PIN_SESSION_PATHS,
+  saveMiniMode,
+  startsWithPath,
+  visibleTree,
+  type NavBadge,
+} from './nav/navModel';
+import { useNavGate } from './nav/useSectionRoute';
 import { ApprovalProvider } from './staff/ManagerApproval';
 import { useIdleLock } from './staff/useIdleLock';
 
-const DRAWER_WIDTH = 200;
-
-// Phones get a bottom tab bar: the first four of these sections the user can see, then "More" (the
-// full drawer).
-const BOTTOM_NAV = ['/', '/scan', '/intake', '/collection', '/locations', '/sets', '/lists', '/sales'];
+const DRAWER_WIDTH = 240;
+/** The icon-only rail (desktop when collapsed; always on a tablet). */
+const RAIL_WIDTH = 64;
 const BOTTOM_NAV_HEIGHT = 56;
-/** What a PIN sign-in (at a register) can open. */
-const PIN_SESSION_PATHS = ['/counter', '/register', '/preorders', '/help'];
-const SECTION_ALIASES: Record<string, string[]> = {
-  '/locations': ['/location/', '/binder/', '/audit/'],
-  '/collection': ['/card/'],
-};
-
-// `labelKey` resolves against the `nav` namespace at render time. `perm` lists the view permission(s)
-// that reveal the item — a user needs at least one. Items with no `perm` are always shown
-// (Administration hosts self-service password change + the always-viewable Components tab).
-// `badge` names a live count shown on the icon.
-type NavBadge = 'scanBatches' | 'kioskQueue';
-
-const NAV: { to: string; labelKey: string; icon: ReactNode; perm?: string[]; badge?: NavBadge }[] = [
-  { to: '/', labelKey: 'dashboard', icon: <DashboardIcon />, perm: ['dashboard.view'] },
-  { to: '/scan', labelKey: 'scan', icon: <PhotoCameraIcon />, perm: ['scan.view'], badge: 'scanBatches' },
-  { to: '/collection', labelKey: 'collection', icon: <CollectionsBookmarkIcon />, perm: ['collection.view'] },
-  { to: '/locations', labelKey: 'locations', icon: <GridViewIcon />, perm: ['locations.view'] },
-  { to: '/sets', labelKey: 'sets', icon: <ChecklistIcon />, perm: ['sets.view'] },
-  { to: '/inventory', labelKey: 'inventory', icon: <Inventory2Icon />, perm: ['inventory.view'] },
-  { to: '/open-product', labelKey: 'openProduct', icon: <UnarchiveIcon />, perm: ['inventory.open'] },
-  { to: '/purchasing', labelKey: 'purchasing', icon: <LocalMallIcon />, perm: ['purchasing.view', 'purchasing.manage', 'purchasing.receive'] },
-  { to: '/lists', labelKey: 'lists', icon: <FormatListBulletedIcon />, perm: ['lists.view'] },
-  { to: '/buy-list', labelKey: 'buyList', icon: <TrackChangesIcon /> },
-  { to: '/intake', labelKey: 'intake', icon: <RequestQuoteIcon />, perm: ['intake.quote', 'intake.history'] },
-  { to: '/trades', labelKey: 'trades', icon: <SwapHorizIcon />, perm: ['trades.view'] },
-  { to: '/import', labelKey: 'import', icon: <UploadFileIcon />, perm: ['import.run'] },
-  { to: '/register', labelKey: 'register', icon: <CalculateIcon />, perm: ['sales.counter.sell'] },
-  { to: '/counter', labelKey: 'counter', icon: <ShoppingCartCheckoutIcon />, perm: ['sales.counter.sell'] },
-  { to: '/preorders', labelKey: 'preorders', icon: <EventAvailableIcon />, perm: ['sales.preorders.view', 'sales.preorders.manage'] },
-  { to: '/sales', labelKey: 'sales', icon: <PointOfSaleIcon />, perm: ['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view'], badge: 'kioskQueue' },
-  { to: '/ship', labelKey: 'ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
-  { to: '/reports', labelKey: 'reports', icon: <AssessmentIcon />, perm: ['reports.read'] },
-  { to: '/settings', labelKey: 'administration', icon: <AdminPanelSettingsIcon /> },
-];
 
 /** The top bar's pickers (site, game): white text and outline on the coloured bar. */
 const topBarSelectSx = {
@@ -159,9 +113,15 @@ export function AppShell({ children }: { children: ReactNode }) {
     qc.invalidateQueries({ queryKey: ['auth-status'] });
   }, [location.pathname, qc]);
 
-  const visibleNav = NAV.filter(
-    (item) => (!item.perm || canAny(...item.perm)) && (!pinSession || PIN_SESSION_PATHS.includes(item.to)),
-  );
+  const gate = useNavGate();
+  const tree = visibleTree(NAV_TREE, gate);
+  const items = allItems(tree);
+  const [mini, setMini] = useState(loadMiniMode);
+  const toggleMini = () =>
+    setMini((m) => {
+      saveMiniMode(!m);
+      return !m;
+    });
 
   // Background scan batches nobody has opened yet (watched scan folders) — the Scan item's badge.
   const batchCount = useQuery({
@@ -181,55 +141,33 @@ export function AppShell({ children }: { children: ReactNode }) {
   });
   const badges = { scanBatches: batchCount.data?.unclaimed ?? 0, kioskQueue: kioskCount.data?.queued ?? 0 };
 
-  // A section also owns its detail pages (a location's cards and binder, a card's page).
-  const isActive = (to: string) =>
-    to === '/'
-      ? location.pathname === '/'
-      : [to, ...(SECTION_ALIASES[to] ?? [])].some((p) => location.pathname.startsWith(p));
-  const navIcon = (item: { icon: ReactNode; badge?: NavBadge }) =>
-    item.badge ? (
-      <Badge badgeContent={badges[item.badge]} color="secondary" max={99}>
-        {item.icon}
+  const withBadge = (icon: ReactNode, badge?: NavBadge) =>
+    badge ? (
+      <Badge badgeContent={badges[badge]} color="secondary" max={99}>
+        {icon}
       </Badge>
     ) : (
-      item.icon
+      icon
     );
 
-  const bottomNav = BOTTOM_NAV.map((to) => visibleNav.find((n) => n.to === to))
-    .filter((n) => n !== undefined)
-    .slice(0, 4);
-  const bottomValue = bottomNav.find((n) => isActive(n.to))?.to ?? 'more';
+  // A tab shows when the user can reach something under it; it's lit for the page on screen (detail pages
+  // count for the item that owns them: a binder lights Locations).
+  const bottomNav = BOTTOM_NAV.filter((b) => items.some((i) => startsWithPath(i.to, b.prefix))).slice(0, 4);
+  const activeTo = activeItem(tree, location.pathname)?.to;
+  const bottomValue = bottomNav.find((b) => activeTo && startsWithPath(activeTo, b.prefix))?.to ?? 'more';
 
-  const navItem = (item: { to: string; labelKey: string; icon: ReactNode; badge?: NavBadge }) => {
-    const selected = isActive(item.to);
-    return (
-      <ListItemButton
-        key={item.to}
-        component={RouterLink}
-        to={item.to}
-        selected={selected}
-        onClick={() => setMobileOpen(false)}
-      >
-        <ListItemIcon sx={{ minWidth: 40 }}>{navIcon(item)}</ListItemIcon>
-        <ListItemText primary={t(`nav.${item.labelKey}`)} />
-      </ListItemButton>
-    );
-  };
-
-  // Main sections at the top; Help is pinned to the bottom of the drawer (the paper is a flex column).
-  const navList = (
-    <>
-      <List>{visibleNav.map(navItem)}</List>
-      <Box sx={{ flexGrow: 1 }} />
-      <Divider />
-      <List>{navItem({ to: '/help', labelKey: 'help', icon: <HelpOutlineIcon /> })}</List>
-    </>
-  );
+  // Desktop: the full drawer or, collapsed, the icon rail. Tablet: the rail, whose expand button (like the
+  // top bar's menu button) slides the full drawer over the page. Phone: the bottom tabs, More slides it over.
+  const railOnly = !isDesktop && !isPhone;
+  const permanentMini = railOnly || mini;
+  const permanentWidth = permanentMini ? RAIL_WIDTH : DRAWER_WIDTH;
+  const closeMobile = () => setMobileOpen(false);
 
   return (
     <Box sx={{ display: 'flex' }}>
-      {/* Above the permanent desktop sidebar; below that, under drawers (card editor, menu) like any page. */}
-      <AppBar position="fixed" sx={{ zIndex: (t) => (isDesktop ? t.zIndex.drawer + 1 : t.zIndex.appBar) }}>
+      {/* Above the permanent sidebar (desktop drawer, tablet rail); on a phone, under drawers (card editor,
+          menu) like any page. */}
+      <AppBar position="fixed" sx={{ zIndex: (t) => (isPhone ? t.zIndex.appBar : t.zIndex.drawer + 1) }}>
         <Toolbar variant="dense">
           {!isDesktop && !isPhone && (
             <IconButton
@@ -324,7 +262,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 {isAdmin && !pinSession && (
                   <MenuItem
                     component={RouterLink}
-                    to="/settings?tab=users"
+                    to="/settings/users"
                     onClick={() => setAccountAnchor(null)}
                   >
                     <ListItemIcon>
@@ -345,27 +283,41 @@ export function AppShell({ children }: { children: ReactNode }) {
         </Toolbar>
       </AppBar>
 
-      {isDesktop ? (
+      {!isPhone && (
         <Drawer
           variant="permanent"
           sx={{
-            width: DRAWER_WIDTH,
+            width: permanentWidth,
             flexShrink: 0,
-            [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: 'border-box' },
+            transition: (th) => th.transitions.create('width', { duration: th.transitions.duration.shorter }),
+            [`& .MuiDrawer-paper`]: {
+              width: permanentWidth,
+              boxSizing: 'border-box',
+              overflowX: 'hidden',
+              transition: (th) => th.transitions.create('width', { duration: th.transitions.duration.shorter }),
+            },
           }}
         >
           <Toolbar variant="dense" />
-          {navList}
+          <SideNav
+            tree={tree}
+            mini={permanentMini}
+            badges={badges}
+            onToggleMini={railOnly ? () => setMobileOpen(true) : toggleMini}
+          />
         </Drawer>
-      ) : (
+      )}
+      {!isDesktop && (
         <Drawer
           variant="temporary"
           open={mobileOpen}
-          onClose={() => setMobileOpen(false)}
+          onClose={closeMobile}
           ModalProps={{ keepMounted: true }}
-          sx={{ [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: 'border-box', pb: 'env(safe-area-inset-bottom)' } }}
+          sx={{
+            [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: 'border-box', pb: 'env(safe-area-inset-bottom)' },
+          }}
         >
-          {navList}
+          <SideNav tree={tree} mini={false} badges={badges} onNavigate={closeMobile} />
         </Drawer>
       )}
 
@@ -409,8 +361,8 @@ export function AppShell({ children }: { children: ReactNode }) {
                 value={item.to}
                 component={RouterLink}
                 to={item.to}
-                label={t(`nav.${item.labelKey}`)}
-                icon={navIcon(item)}
+                label={t(item.labelKey)}
+                icon={withBadge(item.icon, item.badge)}
                 sx={{ minWidth: 0, px: 0.5 }}
               />
             ))}

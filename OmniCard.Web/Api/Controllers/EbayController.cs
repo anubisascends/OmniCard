@@ -51,7 +51,7 @@ public sealed class EbayController(
     public IActionResult Connect()
     {
         if (auth.GetMissingConfiguration().Count > 0)
-            return Redirect("/app/settings?ebay=misconfigured");
+            return Redirect("/app/settings/ebay?ebay=misconfigured");
         var callbackUrl = $"{Request.Scheme}://{Request.Host}{Request.PathBase}/api/ebay/callback";
         return Redirect(auth.GetAuthorizationUrl(oauthState.Create(callbackUrl)));
     }
@@ -67,16 +67,16 @@ public sealed class EbayController(
         if (!string.IsNullOrEmpty(error) || string.IsNullOrEmpty(code))
         {
             logger.LogWarning("eBay OAuth callback returned without a code (error: {Error})", error);
-            return Redirect("/app/settings?ebay=failed");
+            return Redirect("/app/settings/ebay?ebay=failed");
         }
         if (!oauthState.Consume(state))
         {
             logger.LogWarning("eBay OAuth callback rejected: unknown or expired state");
-            return Redirect("/app/settings?ebay=failed");
+            return Redirect("/app/settings/ebay?ebay=failed");
         }
 
         var ok = await auth.ExchangeCodeForTokensAsync(code);
-        return Redirect(ok ? "/app/settings?ebay=connected" : "/app/settings?ebay=failed");
+        return Redirect(ok ? "/app/settings/ebay?ebay=connected" : "/app/settings/ebay?ebay=failed");
     }
 
     /// <summary>The no-callback way to finish connecting: the user pastes the address eBay sent them to

@@ -1,6 +1,6 @@
 # Reports
 
-**Reports** shows what you sold, how you were paid and what stock has been sitting the longest. Every report follows the site picked in the top bar, and you can export each table as a CSV file. You need the **Sales and stock reports** permission.
+**Reports** shows what you sold, how you were paid and what stock has been sitting the longest. Every report follows the site picked in the top bar, and you can export each table as a CSV file. Each report is its own item under **Reports** in the sidebar; the dates you pick stay put as you move between them. You need the **Sales and stock reports** permission.
 
 ## Pick the dates
 

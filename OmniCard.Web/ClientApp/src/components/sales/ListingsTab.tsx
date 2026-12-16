@@ -674,7 +674,7 @@ export function ListingsTab() {
             <>
               {' — '}
               {t('sales.listings.setSalesLocationIn')}{' '}
-              <Link component={RouterLink} to="/settings">{t('sales.listings.settings')}</Link>.
+              <Link component={RouterLink} to="/settings/sales">{t('sales.listings.settings')}</Link>.
             </>
           )}
         </Alert>

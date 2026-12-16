@@ -1,0 +1,263 @@
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import LibraryBooksIcon from '@mui/icons-material/LibraryBooks';
+import CollectionsBookmarkIcon from '@mui/icons-material/CollectionsBookmark';
+import Inventory2Icon from '@mui/icons-material/Inventory2';
+import UnarchiveIcon from '@mui/icons-material/Unarchive';
+import HistoryIcon from '@mui/icons-material/History';
+import GridViewIcon from '@mui/icons-material/GridView';
+import ChecklistIcon from '@mui/icons-material/Checklist';
+import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
+import TrackChangesIcon from '@mui/icons-material/TrackChanges';
+import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import DocumentScannerIcon from '@mui/icons-material/DocumentScanner';
+import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import PointOfSaleIcon from '@mui/icons-material/PointOfSale';
+import CalculateIcon from '@mui/icons-material/Calculate';
+import ShoppingCartCheckoutIcon from '@mui/icons-material/ShoppingCartCheckout';
+import ViewKanbanIcon from '@mui/icons-material/ViewKanban';
+import SellIcon from '@mui/icons-material/Sell';
+import PeopleAltIcon from '@mui/icons-material/PeopleAlt';
+import TabletMacIcon from '@mui/icons-material/TabletMac';
+import EventAvailableIcon from '@mui/icons-material/EventAvailable';
+import ViewListIcon from '@mui/icons-material/ViewList';
+import LocalShippingIcon from '@mui/icons-material/LocalShipping';
+import ShoppingBasketIcon from '@mui/icons-material/ShoppingBasket';
+import RequestQuoteIcon from '@mui/icons-material/RequestQuote';
+import LocalMallIcon from '@mui/icons-material/LocalMall';
+import TrendingDownIcon from '@mui/icons-material/TrendingDown';
+import BusinessIcon from '@mui/icons-material/Business';
+import AssessmentIcon from '@mui/icons-material/Assessment';
+import TrendingUpIcon from '@mui/icons-material/TrendingUp';
+import CategoryIcon from '@mui/icons-material/Category';
+import PaymentsIcon from '@mui/icons-material/Payments';
+import ScheduleIcon from '@mui/icons-material/Schedule';
+import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
+import RedeemIcon from '@mui/icons-material/Redeem';
+import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
+import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
+import SellOutlinedIcon from '@mui/icons-material/SellOutlined';
+import PriceChangeIcon from '@mui/icons-material/PriceChange';
+import LabelIcon from '@mui/icons-material/Label';
+import StyleIcon from '@mui/icons-material/Style';
+import PaletteIcon from '@mui/icons-material/Palette';
+import CloudSyncIcon from '@mui/icons-material/CloudSync';
+import StorefrontIcon from '@mui/icons-material/Storefront';
+import BadgeIcon from '@mui/icons-material/Badge';
+import StoreMallDirectoryIcon from '@mui/icons-material/StoreMallDirectory';
+import PeopleIcon from '@mui/icons-material/People';
+import ManageSearchIcon from '@mui/icons-material/ManageSearch';
+import BackupIcon from '@mui/icons-material/Backup';
+import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
+import MoveToInboxIcon from '@mui/icons-material/MoveToInbox';
+import RestartAltIcon from '@mui/icons-material/RestartAlt';
+import WidgetsIcon from '@mui/icons-material/Widgets';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import type { ReactNode } from 'react';
+import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
+
+/**
+ * The sidebar, in one place. Pages split into sections (Sales, Reports, Purchasing, Pre-orders, Open product,
+ * Administration) have one sidebar item per section at `/<page>/<section>`; their section lists below are shared
+ * by the sidebar and by the page, which shows the one in the URL (`useSectionRoute`). Visibility rules mirror
+ * the server's: a permission the edition doesn't offer is never granted, so `perm` alone hides Server-only
+ * pages in OmniCard Personal; `requiresStoreEdition` says so where it matters for clarity.
+ */
+
+export type Section = NavSection & { icon: ReactNode; /** Sidebar label when the section's own is too terse. */ navLabelKey?: string };
+
+const PURCHASING_PERMS = ['purchasing.view', 'purchasing.manage', 'purchasing.receive'];
+
+export const SALES_SECTIONS: Section[] = [
+  { key: 'orders', labelKey: 'sales.tabs.orders', icon: <ViewKanbanIcon />, perm: ['sales.orders.view'] },
+  { key: 'listings', labelKey: 'sales.tabs.listings', icon: <SellIcon />, perm: ['sales.listings.view'] },
+  { key: 'customers', labelKey: 'sales.tabs.customers', icon: <PeopleAltIcon />, perm: ['sales.customers.view'] },
+  {
+    key: 'kiosk',
+    labelKey: 'sales.tabs.kiosk',
+    navLabelKey: 'nav.items.kioskQueue',
+    icon: <TabletMacIcon />,
+    perm: ['sales.kiosk.view'],
+    requiresStoreEdition: true,
+  },
+];
+
+export const PREORDER_SECTIONS: Section[] = [
+  { key: 'list', labelKey: 'preorders.tabs.list', icon: <EventAvailableIcon />, requiresStoreEdition: true },
+  {
+    key: 'products',
+    labelKey: 'preorders.tabs.products',
+    navLabelKey: 'nav.items.preorderProducts',
+    icon: <ViewListIcon />,
+    requiresStoreEdition: true,
+  },
+];
+
+export const PURCHASING_SECTIONS: Section[] = [
+  { key: 'orders', labelKey: 'purchasing.tabs.orders', icon: <LocalMallIcon />, perm: PURCHASING_PERMS },
+  // A buyer's view: receivers only work through the orders.
+  { key: 'low-stock', labelKey: 'purchasing.tabs.lowStock', icon: <TrendingDownIcon />, perm: ['purchasing.view', 'purchasing.manage'] },
+  { key: 'suppliers', labelKey: 'purchasing.tabs.suppliers', icon: <BusinessIcon />, perm: PURCHASING_PERMS },
+];
+/** `?tab=` values of the old tabbed page that aren't the new URL segment. */
+export const PURCHASING_LEGACY: Record<string, string> = { lowStock: 'low-stock' };
+
+export const OPEN_PRODUCT_SECTIONS: Section[] = [
+  { key: 'open', labelKey: 'inventory.open.tabs.open', navLabelKey: 'nav.items.openProduct', icon: <UnarchiveIcon /> },
+  { key: 'history', labelKey: 'inventory.open.tabs.history', navLabelKey: 'nav.items.openingHistory', icon: <HistoryIcon /> },
+];
+
+export const REPORT_SECTIONS: Section[] = [
+  { key: 'sales', labelKey: 'reports.tabs.sales', icon: <TrendingUpIcon /> },
+  { key: 'departments', labelKey: 'reports.tabs.departments', icon: <CategoryIcon /> },
+  { key: 'payments', labelKey: 'reports.tabs.payments', icon: <PaymentsIcon /> },
+  // Register shifts are part of the counter, which OmniCard Personal doesn't have.
+  { key: 'shifts', labelKey: 'reports.tabs.shifts', icon: <ScheduleIcon />, requiresStoreEdition: true },
+  { key: 'aging', labelKey: 'reports.tabs.aging', icon: <HourglassBottomIcon /> },
+  { key: 'sealed', labelKey: 'reports.tabs.sealed', icon: <Inventory2Icon /> },
+  { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon /> },
+];
+export const REPORT_LEGACY: Record<string, string> = { writeOffs: 'write-offs' };
+
+// Administration is always reachable (Appearance and Components are everyone's); each section gates itself.
+// OmniCard Personal has one user and one site, and no kiosk, intake or counter: those sections are Server-only.
+const SETTINGS = ['settings.view'];
+export const SETTINGS_SECTIONS: Section[] = [
+  { key: 'sales', labelKey: 'settings.tabs.sales', icon: <SellOutlinedIcon />, perm: SETTINGS },
+  { key: 'receipt', labelKey: 'settings.tabs.receipt', icon: <ReceiptLongIcon />, perm: SETTINGS },
+  { key: 'scan', labelKey: 'settings.tabs.scan', icon: <DocumentScannerIcon />, perm: SETTINGS },
+  { key: 'tag-rules', labelKey: 'settings.tabs.tagRules', icon: <AutoFixHighIcon />, requiresAdmin: true },
+  { key: 'pricing', labelKey: 'settings.tabs.pricing', icon: <PriceChangeIcon />, perm: ['sales.pricing.manage'] },
+  { key: 'labels', labelKey: 'settings.tabs.labels', icon: <LabelIcon />, perm: ['labels.edit', 'labels.print'] },
+  { key: 'departments', labelKey: 'settings.tabs.departments', icon: <CategoryIcon />, requiresAdmin: true },
+  { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', icon: <StyleIcon />, perm: ['decktypes.view'] },
+  { key: 'appearance', labelKey: 'settings.tabs.appearance', icon: <PaletteIcon /> },
+  { key: 'catalog', labelKey: 'settings.tabs.catalog', icon: <CloudSyncIcon />, perm: ['catalog.view'] },
+  { key: 'ebay', labelKey: 'settings.tabs.ebay', icon: <StorefrontIcon />, perm: ['ebay.view'] },
+  { key: 'roles', labelKey: 'settings.tabs.roles', icon: <BadgeIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'sites', labelKey: 'settings.tabs.sites', icon: <StoreMallDirectoryIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'kiosk', labelKey: 'settings.tabs.kiosk', icon: <TabletMacIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'intake', labelKey: 'settings.tabs.intake', icon: <RequestQuoteIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'counter', labelKey: 'settings.tabs.counter', icon: <PointOfSaleIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'users', labelKey: 'settings.tabs.users', icon: <PeopleIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'audit', labelKey: 'settings.tabs.audit', icon: <ManageSearchIcon />, perm: ['audit.read'], requiresStoreEdition: true },
+  { key: 'backup', labelKey: 'settings.tabs.backup', icon: <BackupIcon />, personalOnly: true },
+  { key: 'transfer', labelKey: 'settings.tabs.moveToServer', icon: <DriveFileMoveIcon />, personalOnly: true },
+  {
+    key: 'import-personal',
+    labelKey: 'settings.tabs.importPersonal',
+    icon: <MoveToInboxIcon />,
+    requiresAdmin: true,
+    requiresStoreEdition: true,
+  },
+  { key: 'reset', labelKey: 'settings.tabs.reset', icon: <RestartAltIcon />, requiresAdmin: true },
+  { key: 'components', labelKey: 'settings.tabs.components', icon: <WidgetsIcon /> },
+];
+
+/** One sidebar item per section of the page at `base`; `extra` adds the page's own rule (its route's
+ *  permission) where the sections have none of their own. */
+function sectionItems(base: string, sections: Section[], extra: (s: Section) => Partial<NavItem> = () => ({})): NavItem[] {
+  return sections.map((s) => {
+    const { key, navLabelKey, labelKey, ...rule } = s;
+    return { ...rule, id: `${base.slice(1)}.${key}`, to: `${base}/${key}`, labelKey: navLabelKey ?? labelKey, ...extra(s) };
+  });
+}
+
+const COUNTER = ['sales.counter.sell'];
+const PREORDERS = ['sales.preorders.view', 'sales.preorders.manage'];
+
+const GROUPS: NavGroup[] = [
+  {
+    id: 'collection',
+    labelKey: 'nav.groups.collection',
+    icon: <LibraryBooksIcon />,
+    items: [
+      { id: 'collection', to: '/collection', labelKey: 'nav.items.cards', icon: <CollectionsBookmarkIcon />, perm: ['collection.view'], owns: ['/card/'] },
+      { id: 'inventory', to: '/inventory', labelKey: 'nav.items.sealed', icon: <Inventory2Icon />, perm: ['inventory.view'] },
+      ...sectionItems('/open-product', OPEN_PRODUCT_SECTIONS, () => ({ perm: ['inventory.open'] })),
+      {
+        id: 'locations',
+        to: '/locations',
+        labelKey: 'nav.items.locations',
+        icon: <GridViewIcon />,
+        perm: ['locations.view'],
+        owns: ['/location/', '/binder/', '/audit/'],
+      },
+      { id: 'sets', to: '/sets', labelKey: 'nav.items.sets', icon: <ChecklistIcon />, perm: ['sets.view'] },
+      { id: 'lists', to: '/lists', labelKey: 'nav.lists', icon: <FormatListBulletedIcon />, perm: ['lists.view'] },
+      { id: 'buy-list', to: '/buy-list', labelKey: 'nav.buyList', icon: <TrackChangesIcon /> },
+      // Personal keeps trades: it's here, not under Sales.
+      { id: 'trades', to: '/trades', labelKey: 'nav.trades', icon: <SwapHorizIcon />, perm: ['trades.view'] },
+    ],
+  },
+  {
+    id: 'scan',
+    labelKey: 'nav.groups.scan',
+    icon: <DocumentScannerIcon />,
+    items: [
+      { id: 'scan', to: '/scan', labelKey: 'nav.items.scanner', icon: <PhotoCameraIcon />, perm: ['scan.view'], badge: 'scanBatches' },
+      { id: 'import', to: '/import', labelKey: 'nav.items.import', icon: <UploadFileIcon />, perm: ['import.run'] },
+    ],
+  },
+  {
+    id: 'sales',
+    labelKey: 'nav.groups.sales',
+    icon: <PointOfSaleIcon />,
+    items: [
+      { id: 'register', to: '/register', labelKey: 'nav.items.register', icon: <CalculateIcon />, perm: COUNTER, requiresStoreEdition: true },
+      { id: 'counter', to: '/counter', labelKey: 'nav.counter', icon: <ShoppingCartCheckoutIcon />, perm: COUNTER, requiresStoreEdition: true },
+      ...sectionItems('/sales', SALES_SECTIONS, (s) => (s.key === 'kiosk' ? { badge: 'kioskQueue' } : {})),
+      ...sectionItems('/preorders', PREORDER_SECTIONS, () => ({ perm: PREORDERS })),
+      { id: 'ship', to: '/ship', labelKey: 'nav.ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
+    ],
+  },
+  {
+    id: 'buying',
+    labelKey: 'nav.groups.buying',
+    icon: <ShoppingBasketIcon />,
+    items: [
+      { id: 'intake', to: '/intake', labelKey: 'nav.intake', icon: <RequestQuoteIcon />, perm: ['intake.quote'], requiresStoreEdition: true },
+      {
+        id: 'intake-history',
+        to: '/intake/history',
+        labelKey: 'nav.items.intakeHistory',
+        icon: <HistoryIcon />,
+        perm: ['intake.history'],
+        requiresStoreEdition: true,
+      },
+      ...sectionItems('/purchasing', PURCHASING_SECTIONS),
+    ],
+  },
+  {
+    id: 'reports',
+    labelKey: 'nav.groups.reports',
+    icon: <AssessmentIcon />,
+    items: sectionItems('/reports', REPORT_SECTIONS, () => ({ perm: ['reports.read'] })),
+  },
+  {
+    id: 'administration',
+    labelKey: 'nav.groups.administration',
+    icon: <AdminPanelSettingsIcon />,
+    items: sectionItems('/settings', SETTINGS_SECTIONS),
+  },
+];
+
+export const NAV_TREE: NavTree = {
+  pinned: [{ id: 'dashboard', to: '/', labelKey: 'nav.dashboard', icon: <DashboardIcon />, perm: ['dashboard.view'] }],
+  groups: GROUPS,
+  footer: [{ id: 'help', to: '/help', labelKey: 'nav.help', icon: <HelpOutlineIcon /> }],
+};
+
+/** A phone's bottom tab bar: the first four of these the user can reach, then More (the drawer). `prefix`
+ *  decides when the tab is lit and whether the user has anything there. */
+export const BOTTOM_NAV: { to: string; prefix: string; labelKey: string; icon: ReactNode; badge?: 'scanBatches' | 'kioskQueue' }[] = [
+  { to: '/', prefix: '/', labelKey: 'nav.dashboard', icon: <DashboardIcon /> },
+  { to: '/scan', prefix: '/scan', labelKey: 'nav.scan', icon: <PhotoCameraIcon />, badge: 'scanBatches' },
+  { to: '/intake', prefix: '/intake', labelKey: 'nav.intake', icon: <RequestQuoteIcon /> },
+  { to: '/collection', prefix: '/collection', labelKey: 'nav.collection', icon: <CollectionsBookmarkIcon /> },
+  { to: '/locations', prefix: '/locations', labelKey: 'nav.locations', icon: <GridViewIcon /> },
+  { to: '/sets', prefix: '/sets', labelKey: 'nav.sets', icon: <ChecklistIcon /> },
+  { to: '/lists', prefix: '/lists', labelKey: 'nav.lists', icon: <FormatListBulletedIcon /> },
+  { to: '/sales', prefix: '/sales', labelKey: 'nav.sales', icon: <PointOfSaleIcon />, badge: 'kioskQueue' },
+];

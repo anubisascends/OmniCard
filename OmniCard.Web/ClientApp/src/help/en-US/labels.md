@@ -17,9 +17,9 @@ Print labels to stick on your card holders, such as toploaders, semi-rigids or o
 5. Lay out the label (see [Design the label](#design-the-label)).
 6. Click **Test print** to check it, then click **Save**.
 
-![The Labels tab listing two label templates](labels-templates.png)
+![Administration ▸ Labels listing two label templates](labels-templates.png)
 
-On the **Labels** tab, click the pencil to change a template, the copy button to start a new template from an existing one, or the bin to delete one.
+In **Administration ▸ Labels**, click the pencil to change a template, the copy button to start a new template from an existing one, or the bin to delete one.
 
 ## Set up the sheet
 
@@ -124,4 +124,4 @@ Every card in your collection has its own page in OmniCard showing its game, set
 
 - [Collection](help:collection): selecting cards
 - [Locations](help:locations): a location's page
-- [Administration](help:administration): the Labels tab and permissions
+- [Administration](help:administration): the Labels section and permissions

@@ -1,6 +1,6 @@
 # Purchasing
 
-**Purchasing** is where you order sealed product from your distributors and receive it into stock. Each copy goes in at what it really cost, shipping and fees included. Set reorder levels on products and Purchasing shows what's running low, then puts the right quantities on draft orders for you.
+**Purchasing** is where you order sealed product from your distributors and receive it into stock. Each copy goes in at what it really cost, shipping and fees included. Set reorder levels on products and Purchasing shows what's running low, then puts the right quantities on draft orders for you. Its pages are **Purchase orders**, **Low stock** and **Suppliers**, under **Buying** in the sidebar.
 
 ## What you need
 
@@ -12,11 +12,11 @@ Purchase orders belong to a site. They follow the site picked in the top bar, an
 
 ## Suppliers
 
-On the **Suppliers** tab, click **Add supplier** and enter its **Name**. **Contact name**, **Email**, **Phone**, **Account number** and **Notes** are optional. Click a supplier to edit it. A supplier that has purchase orders can't be deleted.
+In **Buying ▸ Suppliers**, click **Add supplier** and enter its **Name**. **Contact name**, **Email**, **Phone**, **Account number** and **Notes** are optional. Click a supplier to edit it. A supplier that has purchase orders can't be deleted.
 
 ## Make a purchase order
 
-1. On the **Purchase orders** tab, click **New purchase order**.
+1. In **Buying ▸ Purchase orders**, click **New purchase order**.
 2. Pick the **Supplier**, or click **New supplier** to add one. If you have more than one site, pick the **Site** the stock is for.
 3. Pick the **Receiving location**, where deliveries go unless you pick another place when receiving. You can leave it empty and pick a place each time.
 4. Optionally enter a **Reference** (the distributor's order or invoice number), the **Expected** date, **Shipping**, **Fees** and **Notes**, then click **Save**.
@@ -65,7 +65,7 @@ Click **Set** to save, or **Stop watching** to remove the levels for that site. 
 
 ## Low stock and Reorder
 
-The **Low stock** tab lists every sealed product at or below its **Reorder at** level, fewest on hand first. **Suggested** is **Order up to** − **On hand** − **On order**, so copies already on an open order (draft included) aren't ordered twice. Copies customers have [pre-ordered](help:preorders) don't count as on hand: the **Pre-ordered** column shows them, and Suggested orders enough for them too.
+**Buying ▸ Low stock** lists every sealed product at or below its **Reorder at** level, fewest on hand first. **Suggested** is **Order up to** − **On hand** − **On order**, so copies already on an open order (draft included) aren't ordered twice. Copies customers have [pre-ordered](help:preorders) don't count as on hand: the **Pre-ordered** column shows them, and Suggested orders enough for them too.
 
 ![Low stock](purchasing-low-stock.png)
 

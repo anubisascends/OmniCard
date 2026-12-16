@@ -328,7 +328,7 @@ function ImportFromPersonalCard() {
               {report.games.length > 0 && (
                 <span>
                   {t('settings.transfer.server.downloadCatalogs', { games: report.games.join(', ') })}{' '}
-                  <Link component={RouterLink} to="/settings?tab=catalog">
+                  <Link component={RouterLink} to="/settings/catalog">
                     {t('settings.transfer.server.openCatalog')}
                   </Link>
                 </span>

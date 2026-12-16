@@ -57,7 +57,7 @@ The first time you open OmniCard Personal, it has no card data yet, so it offers
 2. Leave **Keep card data and prices up to date** on to update them every day at 6:00, or turn it off to update them yourself.
 3. Choose **Download**.
 
-The download carries on in the background, so you can choose **Continue** and start using OmniCard. Magic: The Gathering is the largest and takes the longest. Its progress is shown in [Administration](/settings?tab=catalog) ▸ **Catalog Data**, where you can also change the games and the schedule later.
+The download carries on in the background, so you can choose **Continue** and start using OmniCard. Magic: The Gathering is the largest and takes the longest. Its progress is shown in [Administration](/settings/catalog) ▸ **Catalog Data**, where you can also change the games and the schedule later.
 
 > [!TIP]
 > Chose **Skip for now**? Download a game's cards any time from **Catalog Data** with **Download catalog**.
@@ -79,7 +79,7 @@ OmniCard Personal backs up your collection on its own:
 - **Safety:** before an update changes the database, and before a restore. The last 14 are kept.
 - **Manual:** whenever you choose **Back up now**. These are kept until you delete them.
 
-Manage them in [Administration](/settings?tab=backup) ▸ **Backup**. A backup holds your collection, your settings and what OmniCard has learned from your scan corrections. Card data isn't included, because it downloads again.
+Manage them in [Administration](/settings/backup) ▸ **Backup**. A backup holds your collection, your settings and what OmniCard has learned from your scan corrections. Card data isn't included, because it downloads again.
 
 > [!WARNING]
 > Backups are kept on the same PC as your collection. Use **Download** to copy one to another drive or to cloud storage now and then, so you still have it if the PC fails.

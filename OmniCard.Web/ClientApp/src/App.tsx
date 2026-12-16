@@ -46,6 +46,9 @@ export function App() {
     <AppShell>
       {/* OmniCard Personal's first run: offers to download card data while there is none. */}
       <PersonalWelcome />
+      {/* Pages split into sidebar sections (Sales, Reports, Purchasing, Pre-orders, Open product,
+          Administration) take `/<page>/:section?`: the bare page, an old `?tab=` link, or a section the user
+          can't see redirects to one they can (useSectionRoute). */}
       <Routes>
         <Route path="/" element={<RequirePermission anyOf={['dashboard.view']}><DashboardPage /></RequirePermission>} />
         <Route path="/scan" element={<RequirePermission anyOf={['scan.view']}><ScanPage /></RequirePermission>} />
@@ -59,8 +62,8 @@ export function App() {
         <Route path="/binder/:id" element={<RequirePermission anyOf={['binder.view', 'binder.edit']}><BinderPage /></RequirePermission>} />
         <Route path="/sets" element={<RequirePermission anyOf={['sets.view']}><SetsPage /></RequirePermission>} />
         <Route path="/inventory" element={<RequirePermission anyOf={['inventory.view']}><InventoryPage /></RequirePermission>} />
-        <Route path="/open-product" element={<RequirePermission anyOf={['inventory.open']}><Suspense fallback={<LinearProgress />}><OpenProductPage /></Suspense></RequirePermission>} />
-        <Route path="/purchasing" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
+        <Route path="/open-product/:section?" element={<RequirePermission anyOf={['inventory.open']}><Suspense fallback={<LinearProgress />}><OpenProductPage /></Suspense></RequirePermission>} />
+        <Route path="/purchasing/:section?" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
         <Route path="/purchasing/orders/:id" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchaseOrderPage /></Suspense></RequirePermission>} />
         <Route path="/import" element={<RequirePermission anyOf={['import.run']}><ImportPage /></RequirePermission>} />
         <Route path="/lists" element={<RequirePermission anyOf={['lists.view']}><ListsPage /></RequirePermission>} />
@@ -69,14 +72,14 @@ export function App() {
         <Route path="/intake/history" element={<RequirePermission anyOf={['intake.history']}><IntakeHistoryPage /></RequirePermission>} />
         <Route path="/trades" element={<RequirePermission anyOf={['trades.view']}><TradesPage /></RequirePermission>} />
         <Route path="/ship" element={<RequirePermission anyOf={['sales.orders.ship', 'sales.orders.edit']}><Suspense fallback={<LinearProgress />}><ShipPage /></Suspense></RequirePermission>} />
-        <Route path="/reports" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
+        <Route path="/reports/:section?" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
         <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']}><CounterPage /></RequirePermission>} />
         <Route path="/register" element={<RequirePermission anyOf={['sales.counter.sell']}><RegisterPage /></RequirePermission>} />
-        <Route path="/preorders" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']}><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
-        <Route path="/sales" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
-        {/* Administration is always reachable: it hosts self-service password change + the
-            always-viewable Components tab. Individual tabs gate themselves. */}
-        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/preorders/:section?" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']}><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
+        <Route path="/sales/:section?" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
+        {/* Administration is always reachable: Appearance and Components are everyone's. Each section gates
+            itself (SETTINGS_SECTIONS). */}
+        <Route path="/settings/:section?" element={<SettingsPage />} />
         <Route path="/account" element={<AccountPage />} />
         {/* Help is open to everyone (no permission gate). */}
         <Route path="/help/:topicId?" element={<Suspense fallback={<LinearProgress />}><HelpPage /></Suspense>} />

@@ -4,7 +4,7 @@ Open sealed product into what was inside, so the packs from a box (and the cards
 
 ## Open sealed product
 
-Open it from the **Open product** item in the navigation menu, or go to [Open product](/open-product). You can also click the open-box button (**Open these (record what was inside)**) on a lot in a product's details panel on the [Inventory](help:inventory) page.
+Open it from **Open product** under **Collection & Inventory** in the sidebar, or go to [Open product](/open-product/open). You can also click the open-box button (**Open these (record what was inside)**) on a lot in a product's details panel on the [Inventory](help:inventory) page.
 
 1. In **Scan or search**, scan the product's barcode (or type its digits) and press Enter. Click the barcode button to scan with your camera; a USB barcode scanner works in the box too. You can also type part of the name.
 2. When the barcode names a product you hold, it opens straight away. Otherwise click the product in the list.
@@ -65,7 +65,7 @@ The lot list shows how many copies are on orders or holds and how many are liste
 
 ## History and undo
 
-The **History** tab lists every opening at the site picked in the top bar: when, what was opened and its cost, what came out at what cost, and who opened it. On a row with cards, the camera button opens **Scan these cards** again.
+**Opening history** (under **Collection & Inventory** in the sidebar) lists every opening at the site picked in the top bar: when, what was opened and its cost, what came out at what cost, and who opened it. On a row with cards, the camera button opens **Scan these cards** again.
 
 Click **Undo** to take an opening back: the new lots are removed and the opened copies go back where they were, at their cost. Undo is offered only while nothing that came out has changed. Once a new lot has been sold, listed, opened, removed or recounted, the opening stays. Cards you already scanned from an opened pack stay in your collection after an undo.
 
@@ -92,8 +92,8 @@ The dialog shows what the copies cost (what the reports count) and what they're 
 
 Removed copies are listed:
 
-- on the **Write-offs & gifts** tab of [Reports](help:reports#write-offs-gifts), with totals per reason,
-- under the gift button (**Gifts**) on a customer's row in **Sales**, **Customers** tab, for gifts and giveaways to that customer, and
+- in **Reports ▸ Write-offs & gifts** (see [Reports](help:reports#write-offs-gifts)), with totals per reason,
+- under the gift button (**Gifts**) on a customer's row in **Sales ▸ Customers**, for gifts and giveaways to that customer, and
 - in the audit log as **Removed from inventory** (OmniCard Server).
 
 > [!NOTE]

@@ -6,7 +6,7 @@ Record the cards you trade away, including cards picked up at a show that were n
 
 When you trade cards with someone, the Trades page keeps your collection accurate. You build a trade from the cards you're giving away, then finalize it with a note about what you received. You can add the value you received and a photo too. OmniCard marks the cards as traded away and adds the trade to your history. The history shows whether each trade gained or lost value.
 
-Open it from **Trades** in the navigation menu, or go to [Trades](/trades).
+Open it from **Trades** under **Collection & Inventory** in the sidebar, or go to [Trades](/trades).
 
 ![The Trades page with a trade in progress above the trade history](trades-builder.png)
 

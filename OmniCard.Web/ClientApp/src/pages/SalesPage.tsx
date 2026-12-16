@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
-  Badge,
   Box,
   Button,
   Card,
@@ -21,13 +19,11 @@ import {
   Link,
   Paper,
   Stack,
-  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
-  Tabs,
   TextField,
   MenuItem,
   Tooltip,
@@ -53,6 +49,9 @@ import { ListingsTab } from '../components/sales/ListingsTab';
 import { SelectField } from '../components/SelectField';
 import { useSite } from '../context/SiteContext';
 import { useEdition } from '../context/useEdition';
+import { SALES_SECTIONS } from '../components/nav/navConfig';
+import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
+
 function laneOf(order: OrderDto, lanes: WorkflowLaneDto[]): string {
   const byKey = lanes.find((l) => l.key === order.stageKey);
   if (byKey) return byKey.key;
@@ -488,51 +487,18 @@ function CustomersTable() {
   );
 }
 
-type SalesTab = 'orders' | 'listings' | 'customers' | 'kiosk';
-
+/** Sales: one sidebar item per section (`/sales/orders`, `/sales/listings`, …); the old `?tab=` links redirect. */
 export function SalesPage() {
-  const { t } = useTranslation();
-  const { can } = usePermissions();
-  const [params, setParams] = useSearchParams();
-  const showKiosk = can('sales.kiosk.view');
-  const { siteId } = useSite();
-  const kioskCount = useQuery({
-    queryKey: ['kiosk-queue-count', siteId ?? null],
-    queryFn: () => api.kioskQueueCount(siteId),
-    enabled: showKiosk,
-    refetchInterval: 20_000,
-  });
-  const requested = params.get('tab') as SalesTab | null;
-  const tab: SalesTab = requested === 'kiosk' && !showKiosk ? 'orders' : (requested ?? 'orders');
+  const { section, redirect } = useSectionRoute('/sales', SALES_SECTIONS);
+  if (redirect) return redirect;
+  if (!section) return null;
   return (
     <Stack spacing={2}>
-      <Typography variant="h4">{t('sales.title')}</Typography>
-      <Tabs
-        value={tab}
-        onChange={(_, v: SalesTab) => {
-          const next = new URLSearchParams(params);
-          next.set('tab', v);
-          setParams(next, { replace: true });
-        }}
-      >
-        <Tab value="orders" label={t('sales.tabs.orders')} />
-        <Tab value="listings" label={t('sales.tabs.listings')} />
-        <Tab value="customers" label={t('sales.tabs.customers')} />
-        {showKiosk && (
-          <Tab
-            value="kiosk"
-            label={
-              <Badge badgeContent={kioskCount.data?.queued ?? 0} color="secondary" sx={{ pr: 1.5 }}>
-                {t('sales.tabs.kiosk')}
-              </Badge>
-            }
-          />
-        )}
-      </Tabs>
-      {tab === 'orders' && <OrdersBoard />}
-      {tab === 'listings' && <ListingsTab />}
-      {tab === 'customers' && <CustomersTable />}
-      {tab === 'kiosk' && <KioskQueue />}
+      <SectionHeading pageKey="sales.title" section={section} />
+      {section.key === 'orders' && <OrdersBoard />}
+      {section.key === 'listings' && <ListingsTab />}
+      {section.key === 'customers' && <CustomersTable />}
+      {section.key === 'kiosk' && <KioskQueue />}
     </Stack>
   );
 }

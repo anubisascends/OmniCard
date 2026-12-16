@@ -4,13 +4,13 @@ Pricing rules price your stock for you. Each rule is a search for one game, such
 
 ## How pricing rules work
 
-- **The first matching rule wins.** For each copy, OmniCard tries the rules for the copy's site first, then the rules for every site, each in the order shown on the **Pricing Rules** tab. If the first rule that matches has no price for the card (no market price in the catalog), the card isn't priced. A rule further down doesn't step in.
+- **The first matching rule wins.** For each copy, OmniCard tries the rules for the copy's site first, then the rules for every site, each in the order shown in **Administration ▸ Pricing Rules**. If the first rule that matches has no price for the card (no market price in the catalog), the card isn't priced. A rule further down doesn't step in.
 - **Rules set your prices, never catalog prices.** Applying a reprice changes listing prices and sealed shelf prices. At the [counter](help:counter), unlisted singles are priced by the rules too. Market prices still come from the catalog.
 - **A price you type in is kept.** When you change a listing's price or a product's shelf price by hand, it is locked. Reprice leaves locked prices alone unless you turn on **Include prices set by hand**. A lock shows next to the price on Sales ▸ Listings.
 - **Rules can use everything about a copy.** Unlike [tag rules](help:tag-rules), a pricing rule may use where a copy is (`loc:`, `site:`, `lane:`), its tags (`tag:`), its market price (`price:`), whether it is bulk (`is:bulk`, see [Bulk pricing](#bulk-pricing)) and when it came in (`date:`). An empty search prices every card of the game, which makes a good last rule.
 - You need the **Pricing rules and reprice** permission. To change sealed shelf prices you also need the right to edit inventory.
 
-![The Pricing Rules tab on the Administration page](pricing-rules.png)
+![Administration ▸ Pricing Rules](pricing-rules.png)
 
 ## Create a rule
 
@@ -56,7 +56,7 @@ On **Inventory**, click **Reprice** to set the shelf price of every sealed produ
 
 ## Automatic reprice
 
-The automatic reprice runs after each [scheduled price update](help:administration#automatic-updates). It's off until you tick something under **Automatic reprice** on the **Pricing Rules** tab:
+The automatic reprice runs after each [scheduled price update](help:administration#automatic-updates). It's off until you tick something under **Automatic reprice** in **Administration ▸ Pricing Rules**:
 
 - **Reprice listings** (one box per site when you have several): Manual and eBay listings of that site. TCGplayer listings wait for a reprice you run, because their prices have to be typed in by hand.
 - **Reprice sealed shelf prices**.
@@ -66,7 +66,7 @@ Prices set by hand are never changed by the automatic reprice.
 
 ## Bulk pricing
 
-Cheap cards don't sell one by one: they sell as bulk, a set price for a stack of cards (for example $5 per 1,000). **Bulk pricing**, below the pricing rules on the **Pricing Rules** tab, tells OmniCard which cards are bulk and what bulk is worth, so your totals don't count thousands of commons at their market price.
+Cheap cards don't sell one by one: they sell as bulk, a set price for a stack of cards (for example $5 per 1,000). **Bulk pricing**, below the pricing rules in **Administration ▸ Pricing Rules**, tells OmniCard which cards are bulk and what bulk is worth, so your totals don't count thousands of commons at their market price.
 
 Each rule is for one game, or **All games (default)** for every game without a rule of its own, and for some of its cards:
 
@@ -89,4 +89,4 @@ What bulk pricing changes:
 
 ## See what changed
 
-**Recent reprices** on the **Pricing Rules** tab lists each reprice: when, who (or **Automatic**), how many prices changed, how many need typing in on TCGplayer, and how many failed. Click **View** for the lines.
+**Recent reprices** in **Administration ▸ Pricing Rules** lists each reprice: when, who (or **Automatic**), how many prices changed, how many need typing in on TCGplayer, and how many failed. Click **View** for the lines.

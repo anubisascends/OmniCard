@@ -6,7 +6,7 @@ Pre-orders are part of OmniCard Server. OmniCard Personal doesn't have them.
 
 ## What you need
 
-- **View pre-orders** to see pre-orders and the **By product** tab.
+- **View pre-orders** to see pre-orders and **Pre-orders by product**.
 - **Book and manage pre-orders** to book pre-orders, change them, take deposits, set stock aside and cancel them.
 - **Ring up sales** to hand a pre-order over at the counter.
 - **Change prices** to book a product at a price other than its shelf price.
@@ -86,9 +86,9 @@ Open the pre-order and click **Cancel pre-order**. If money was paid, type how m
 
 ## By product
 
-The **By product** tab adds up the open pre-orders per product and site: how many pre-orders, how many copies are pre-ordered, set aside and waiting, the free copies on hand, what's on order and when it's expected.
+**Pre-orders by product** (under **Sales** in the sidebar) adds up the open pre-orders per product and site: how many pre-orders, how many copies are pre-ordered, set aside and waiting, the free copies on hand, what's on order and when it's expected.
 
-**Short** is waiting − free on hand − on order: order that many more to fill every pre-order. In [Purchasing ▸ Low stock](help:purchasing#low-stock-and-reorder), pre-ordered copies don't count as on hand, so Reorder orders enough for your shelves as well as your pre-orders.
+**Short** is waiting − free on hand − on order: order that many more to fill every pre-order. In [Buying ▸ Low stock](help:purchasing#low-stock-and-reorder), pre-ordered copies don't count as on hand, so Reorder orders enough for your shelves as well as your pre-orders.
 
 ## Related topics
 
