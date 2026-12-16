@@ -40,6 +40,8 @@ When is something sold? When its stock leaves: when you complete a counter sale 
 - **Tax collected**: the tax charged on the department's items, less tax given back on returns.
 - **Share**: the department's part of all the net sales shown.
 
+![Reports ▸ Departments with each department's sales, tax and share, and the Total row](reports-departments.png)
+
 A sale counts under the department it was sold under, so renaming or archiving a department doesn't change past sales. Use **Departments** to show **All**, **Active only** or **Archived only** departments (an archived department shows while it has sales in the dates), and **Paid with** to keep only sales paid at least partly by cash, card, store credit, gift card or another way. **Export CSV** downloads the table.
 
 ## Payments

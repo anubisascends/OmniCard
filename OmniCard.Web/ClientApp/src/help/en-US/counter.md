@@ -46,6 +46,8 @@ Each line in the sale has:
 
 Each line also shows its department. When a department has its own tax rate (tournament entries tax-free, snacks at a lower rate), that line is taxed at that rate, and the totals show one tax line per rate. See [Department tax rates](help:administration#department-tax-rates).
 
+![A sale with a single at the site's rate, a tax-free tournament entry and a soda at 5%: the totals show Sales tax (5%) and Sales tax (8.25%)](counter-department-tax.png)
+
 Below the lines, **Discount on the whole sale** takes a percentage or an amount off everything (gift cards excepted), and **Charge no tax on this sale** takes the tax off. Both need the **Give discounts** permission. The totals at the bottom show what the receipt will show.
 
 If an administrator set a **Discount limit**, a sale whose discounts add up to more than that share of its price also needs the **Give discounts over the limit** permission.

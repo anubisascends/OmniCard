@@ -72,7 +72,7 @@ The catalog is downloaded per game on the **Administration** page, **Catalog Dat
 5. Optionally enter a **Shelf price (optional)**: what you sell one for. Leave it blank to sell at the market price. A shelf price you type in is kept when you [reprice](help:pricing-rules#reprice-sealed-shelf-prices) unless you turn off **Keep this shelf price when repricing**.
 6. Click **Save**.
 
-![The New sealed product dialog](inventory-new-product.png)
+![The New sealed product dialog with a Department picked](inventory-new-product.png)
 
 If the product isn't in the catalog, skip **Find in catalog** and fill in the fields yourself: a **Name** is the only required field. Choose the **Game** and the **Type** (Case, Box, Pack, Deck, Bundle or Other), and optionally fill in **Set name**, **Set code**, **UPC** and **Market price**.
 

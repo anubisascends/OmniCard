@@ -395,6 +395,8 @@ Label templates describe a label sheet (page size, margins, columns, rows and sp
 
 Departments group what the store sells: **TCG Singles**, **TCG Sealed**, **Accessories & Supplies**, **Graded / Slabs**, **Events & Tournaments**, **Board Games & Tabletop**, **Snacks & Drinks**, **Bulk & Lots** and **Other / Miscellaneous** to start with. Each sealed product can be put in a department on the [Inventory](help:inventory#add-a-new-product) page; a product without one counts under **TCG Sealed**, and every single card under **TCG Singles**. Every sale records the department it sold under, and [Reports ▸ Departments](help:reports#departments) totals sales by department.
 
+![The Departments tab: the standard departments, Events & Tournaments tax-exempt and Snacks & Drinks at its own 5% rate](administration-departments.png)
+
 - Click **Add department** to make your own, or the pencil to rename one and change its description and tax. The standard departments are marked **Standard**: you can rename them (to "Single Cards", say) and OmniCard still knows which one is which.
 - The arrows set the order the departments appear in pickers and reports.
 - The archive button hides a department from the pickers. Its products keep it and its past sales stay in the reports. Turn on **Show archived** to see archived departments and restore one. **TCG Singles** and **TCG Sealed** can't be archived, because products without a department belong to them.
@@ -404,6 +406,8 @@ Departments group what the store sells: **TCG Singles**, **TCG Sealed**, **Acces
 ### Department tax rates
 
 Each department either uses **the site's tax rate** (set on the [Counter](#counter) tab) or charges **its own rate at every site**. Set its own rate to 0 to make it tax-exempt, for example tournament entries; set a lower rate for snacks and drinks. The **Tax** column shows which: **Site rate** or **Own rate**.
+
+![Editing a department: Charge its own rate at every site, with a Tax rate of 5%](administration-department-edit.png)
 
 At the counter, the tax on each line is worked out in this order:
 
