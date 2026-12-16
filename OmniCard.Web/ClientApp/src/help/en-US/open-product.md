@@ -21,12 +21,12 @@ Nothing changes until you click **Open**. To give up, click **Cancel**: what you
 
 Each row is one of:
 
-- **A product**: click **Add a product** and pick it, for example the set's play booster pack. The search starts with the set code of the product you're opening, with packs first. If it isn't in Inventory yet, click **New product** to make it. Set the **Quantity** and where it **Goes to**: it starts as the location of the copies you're opening. Lanes of a box split into lanes are picked automatically.
-- **Cards to scan**: click **Add cards to scan** and enter how many **Cards** came out. No lot is made for them. OmniCard works out what each card cost, so you can give that price to the cards when you scan them.
+- **A product**: click **Add a product** and pick it, for example the set's play booster pack. The search starts with the set code of the product you're opening, with packs first. If it isn't in Inventory yet, click **New product** to make it. Set how many are **In each** copy you're opening and where it **Goes to**: it starts as the location of the copies you're opening. Lanes of a box split into lanes are picked automatically.
+- **Cards to scan**: click **Add cards to scan** and enter how many **Cards in each** copy you're opening. No lot is made for them. OmniCard works out what each card cost, so you can give that price to the cards when you scan them.
 
-Quantities are totals: opening 2 displays of 36 packs is one row of 72 packs. Changing **How many to open** scales the rows for you.
+Quantities are per copy: opening 2 displays of 36 packs is one row of 36 packs, and the row shows **72 in all**. Changing **How many to open** changes the totals, not the rows.
 
-Tick **Remember this as what one of these holds** to save the rows, per opened copy, for this product. Next time you open one, the rows are filled in. Rows that don't divide evenly by the copies opened (say, 71 packs from 2 displays) aren't saved.
+Tick **Remember this as what one of these holds** to save the rows for this product. Next time you open one, the rows are filled in.
 
 Add an optional **Note**, such as "box was short a pack".
 
