@@ -15,9 +15,10 @@ import { AgingReportTab } from '../components/reports/AgingReportTab';
 import { SealedStockTab } from '../components/reports/SealedStockTab';
 import { ShiftsReportTab } from '../components/reports/ShiftsReportTab';
 import { WriteOffsReportTab } from '../components/reports/WriteOffsReportTab';
+import { DepartmentsReportTab } from '../components/reports/DepartmentsReportTab';
 
-type ReportTab = 'sales' | 'payments' | 'shifts' | 'aging' | 'sealed' | 'writeOffs';
-const ALL_TABS: ReportTab[] = ['sales', 'payments', 'shifts', 'aging', 'sealed', 'writeOffs'];
+type ReportTab = 'sales' | 'departments' | 'payments' | 'shifts' | 'aging' | 'sealed' | 'writeOffs';
+const ALL_TABS: ReportTab[] = ['sales', 'departments', 'payments', 'shifts', 'aging', 'sealed', 'writeOffs'];
 
 /** Reports: sales, payments, stock aging and sealed stock for the site picked in the top bar, and the daily
  * journal CSV for the accountant. */
@@ -33,7 +34,7 @@ export function ReportsPage() {
   const tab: ReportTab = requested && TABS.includes(requested) ? requested : 'sales';
   const [preset, setPreset] = useState<RangePreset>('thisMonth');
   const [range, setRange] = useState(() => presetRange('thisMonth'));
-  const datesApply = tab === 'sales' || tab === 'payments' || tab === 'shifts' || tab === 'writeOffs';
+  const datesApply = tab === 'sales' || tab === 'departments' || tab === 'payments' || tab === 'shifts' || tab === 'writeOffs';
   const validRange = !!range.from && !!range.to && range.from <= range.to;
 
   const pickPreset = (p: RangePreset) => {
@@ -103,6 +104,8 @@ export function ReportsPage() {
 
       {datesApply && !validRange ? null : tab === 'sales' ? (
         <SalesReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} isPersonal={isPersonal} />
+      ) : tab === 'departments' ? (
+        <DepartmentsReportTab from={range.from} to={range.to} siteId={siteId} isPersonal={isPersonal} />
       ) : tab === 'payments' ? (
         <PaymentsReportTab from={range.from} to={range.to} siteId={siteId} />
       ) : tab === 'shifts' ? (

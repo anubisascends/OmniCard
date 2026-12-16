@@ -565,7 +565,8 @@ public sealed class PreOrderService(
         var tax = counter.TaxFor(order.SiteId);
         foreach (var line in ready) line.Taxable = tax.TaxSealed;
         var taxRule = new TaxRule(tax.RatePercent, tax.PricesIncludeTax, order.TaxExempt);
-        var totals = Totals(ready, taxRule);
+        var departments = CheckoutService.DepartmentsOf(ctx, ready);
+        var totals = Totals(ready, taxRule, departments);
         if (totals.Total != CheckoutMath.Round(expectedTotal))
             throw new CheckoutException(409, $"The pickup total is now {totals.Total:0.00}. Check it and take payment again.");
 
@@ -637,6 +638,7 @@ public sealed class PreOrderService(
         order.PricesIncludeTax = taxRule.PricesIncludeTax;
         order.TaxTotal = totals.Tax;
         order.DiscountTotal = 0m;
+        CheckoutService.RecordTax(ready, totals, departments);
 
         var sale = _recorder.TakeOut(ctx, order, ready, now);
         if (sale.Lines.Count != ready.Count)
@@ -741,8 +743,9 @@ public sealed class PreOrderService(
     private static decimal? ShelfPrice(Product product) =>
         product.SellPrice ?? (product.LastMarketPrice is decimal m && m > 0 ? CheckoutMath.Round(m) : null);
 
-    private static CheckoutTotals Totals(IReadOnlyList<OrderLine> lines, TaxRule tax) =>
-        CheckoutMath.Compute(lines.Select(l => new CheckoutLineInput(l.Quantity, l.UnitSalePrice, 0m, l.Taxable)).ToList(),
+    private static CheckoutTotals Totals(IReadOnlyList<OrderLine> lines, TaxRule tax, IReadOnlyDictionary<int, Department> departments) =>
+        CheckoutMath.Compute(lines.Select(l => new CheckoutLineInput(l.Quantity, l.UnitSalePrice, 0m, l.Taxable,
+                RatePercent: CheckoutService.RateOf(l, departments))).ToList(),
             CartDiscount.None, tax);
 
     /// <summary>Free copies per lot of the products (nobody's: not on orders, held or listed elsewhere), with the lot's site.</summary>
@@ -820,10 +823,11 @@ public sealed class PreOrderService(
         var taxRule = open ? new TaxRule(tax.RatePercent, tax.PricesIncludeTax, order.TaxExempt)
             : new TaxRule(order.TaxRate, order.PricesIncludeTax, order.TaxExempt);
         var subtotal = CheckoutMath.Round(lines.Sum(l => l.NetTotal));
+        var departments = open ? CheckoutService.DepartmentsOf(ctx, lines) : [];
         decimal taxTotal, total;
         if (open)
         {
-            var estimate = Totals(lines.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = tax.TaxSealed; return copy; }).ToList(), taxRule);
+            var estimate = Totals(lines.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = tax.TaxSealed; return copy; }).ToList(), taxRule, departments);
             (taxTotal, total) = (estimate.Tax, estimate.Total);
         }
         else
@@ -836,7 +840,7 @@ public sealed class PreOrderService(
         var ready = lines.Where(l => l.LotId != null).ToList();
         if (open && ready.Count > 0)
         {
-            var readyTotals = Totals(ready.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = tax.TaxSealed; return copy; }).ToList(), taxRule);
+            var readyTotals = Totals(ready.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = tax.TaxSealed; return copy; }).ToList(), taxRule, departments);
             var partial = ready.Count < lines.Count;
             var beyond = Math.Max(0m, paid - readyTotals.Total);
             pickUp = new PreOrderPickUpDto(ready.Sum(l => l.Quantity), readyTotals.Subtotal, readyTotals.Tax, readyTotals.Total,

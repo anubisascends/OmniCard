@@ -10,7 +10,7 @@ The dates apply to **Sales**, **Payments** and **Register shifts**. **Stock agin
 
 ## Sales
 
-**Sales** has one row per day, week or month (**Rows**), or one row for the whole range. Weeks start on Monday. Use **Split by** to break each row down by **Channel**, **Site**, **Game**, **Product type** or **Cashier**. With **Cashier**, a return counts under whoever gave the money back.
+**Sales** has one row per day, week or month (**Rows**), or one row for the whole range. Weeks start on Monday. Use **Split by** to break each row down by **Channel**, **Site**, **Game**, **Product type**, **Department** or **Cashier**. With **Cashier**, a return counts under whoever gave the money back.
 
 ![The Sales report](reports-sales.png)
 
@@ -29,6 +29,18 @@ When is something sold? When its stock leaves: when you complete a counter sale 
 
 > [!NOTE]
 > Shipping, fees and the order count belong to a whole order, not one card. When you split by **Game** or **Product type**, they appear on a row marked —.
+
+## Departments
+
+**Departments** shows sales by [department](help:administration#departments) for the dates, with a **Total** row:
+
+- **Transactions**: sales with something from the department.
+- **Units**: copies sold, less copies returned to stock.
+- **Gross sales**, **Discounts**, **Returns** and **Net sales**: as on the Sales report, before tax.
+- **Tax collected**: the tax charged on the department's items, less tax given back on returns.
+- **Share**: the department's part of all the net sales shown.
+
+A sale counts under the department it was sold under, so renaming or archiving a department doesn't change past sales. Use **Departments** to show **All**, **Active only** or **Archived only** departments (an archived department shows while it has sales in the dates), and **Paid with** to keep only sales paid at least partly by cash, card, store credit, gift card or another way. **Export CSV** downloads the table.
 
 ## Payments
 

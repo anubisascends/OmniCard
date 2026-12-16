@@ -11,6 +11,8 @@ using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
 
+using OmniCard.Web.Services.Inventory;
+
 namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>Sealed-product inventory: products (non-single), their lots, and total valuation; and the
@@ -118,6 +120,9 @@ public sealed class InventoryController(
             return BadRequest(new { error = "The shelf price can't be negative." });
         if (Duplicate(request.TcgplayerProductId, request.Upc, exceptId: null) is { } duplicate)
             return duplicate;
+        using (var check = dbFactory.CreateDbContext())
+            if (DepartmentService.CheckForProduct(check, request.DepartmentId, currentId: null) is string departmentError)
+                return BadRequest(new { error = departmentError });
 
         var product = new Product
         {
@@ -131,6 +136,7 @@ public sealed class InventoryController(
             SellPrice = request.SellPrice,
             // A shelf price typed in by hand is kept by reprices unless the user says otherwise.
             SellPriceLocked = request.SellPriceLocked ?? request.SellPrice is not null,
+            DepartmentId = request.DepartmentId,
         };
         if (source is not null)
             SealedCatalogLinkService.Apply(product, source, fillBlanks: true);
@@ -170,6 +176,8 @@ public sealed class InventoryController(
         var newUpc = UpcChanged(existing.Upc, request.Upc) ? request.Upc : null;
         if (Duplicate(newLink, newUpc, exceptId: id) is { } duplicate)
             return duplicate;
+        if (DepartmentService.CheckForProduct(ctx, request.DepartmentId, existing.DepartmentId) is string departmentError)
+            return BadRequest(new { error = departmentError });
 
         existing.Game = game;
         existing.Category = category;
@@ -182,6 +190,7 @@ public sealed class InventoryController(
         else if (request.SellPrice != existing.SellPrice)
             existing.SellPriceLocked = request.SellPrice is not null;
         existing.SellPrice = request.SellPrice;
+        existing.DepartmentId = request.DepartmentId;
         if (request.TcgplayerProductId is null)
         {
             existing.TcgplayerProductId = null;

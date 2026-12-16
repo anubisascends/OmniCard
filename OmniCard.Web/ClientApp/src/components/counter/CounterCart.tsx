@@ -66,6 +66,9 @@ export function CounterCart({
   const options = (customers.data ?? []).filter((c) => c.id !== walkInId);
   const selected = cart.walkIn ? null : (options.find((c) => c.id === cart.customerId) ?? null);
   const discountTotal = cart.lineDiscounts + cart.cartDiscount;
+  // Departments with their own tax rate: one tax row per rate.
+  const taxGroups = cart.taxGroups ?? [];
+  const byRate = !cart.taxExempt && taxGroups.length > 1;
 
   return (
     <Stack spacing={1.5}>
@@ -170,23 +173,35 @@ export function CounterCart({
       <Paper variant="outlined" sx={{ p: 1.5 }}>
         <TotalRow label={t('counter.cart.subtotal')} value={fmt.money(cart.subtotal)} />
         {discountTotal > 0 && <TotalRow label={t('counter.cart.discounts')} value={fmt.money(-discountTotal)} />}
-        {!cart.pricesIncludeTax && (
-          <TotalRow
-            label={
-              cart.taxExempt
-                ? t('counter.cart.taxExempt', { label: cart.taxLabel })
-                : t('counter.cart.taxLine', { label: cart.taxLabel, rate: fmt.number(cart.taxRate) })
-            }
-            value={fmt.money(cart.tax)}
-          />
-        )}
+        {!cart.pricesIncludeTax &&
+          (byRate ? (
+            taxGroups.map((g) => (
+              <TotalRow
+                key={g.ratePercent}
+                label={t('counter.cart.taxLine', { label: cart.taxLabel, rate: fmt.number(g.ratePercent) })}
+                value={fmt.money(g.tax)}
+              />
+            ))
+          ) : (
+            <TotalRow
+              label={
+                cart.taxExempt
+                  ? t('counter.cart.taxExempt', { label: cart.taxLabel })
+                  : t('counter.cart.taxLine', { label: cart.taxLabel, rate: fmt.number(taxGroups[0]?.ratePercent ?? cart.taxRate) })
+              }
+              value={fmt.money(cart.tax)}
+            />
+          ))}
         <TotalRow label={t('counter.cart.total')} value={fmt.money(cart.total)} big />
-        {cart.pricesIncludeTax && cart.tax > 0 && (
-          <TotalRow
-            label={t('counter.cart.includedTax', { label: cart.taxLabel, rate: fmt.number(cart.taxRate) })}
-            value={fmt.money(cart.tax)}
-          />
-        )}
+        {cart.pricesIncludeTax &&
+          cart.tax > 0 &&
+          (byRate ? taxGroups : [{ ratePercent: taxGroups[0]?.ratePercent ?? cart.taxRate, tax: cart.tax }]).map((g) => (
+            <TotalRow
+              key={g.ratePercent}
+              label={t('counter.cart.includedTax', { label: cart.taxLabel, rate: fmt.number(g.ratePercent) })}
+              value={fmt.money(g.tax)}
+            />
+          ))}
       </Paper>
 
       <NewCustomerDialog
@@ -236,6 +251,7 @@ function CartLine({
         line.language && line.language !== 'en' ? languageName(t, line.language) : null,
         line.foilType ?? (line.isFoil ? t('counter.cart.foil') : null),
         line.category !== 'Single' ? t(`inventory.categories.${line.category}`, { defaultValue: line.category }) : null,
+        line.department,
       ];
   const where = giftCard ? '' : whereKept(t, line);
   return (

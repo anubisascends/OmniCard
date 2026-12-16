@@ -264,6 +264,7 @@ public static class DtoMapping
         SellPriceLocked = p.SellPriceLocked,
         ImageUri = p.ImageUri,
         PriceUpdatedAt = p.PriceUpdatedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc).ToString("o") : null,
+        DepartmentId = p.DepartmentId,
     };
 
     public static SealedCatalogProductDto ToDto(SealedCatalogProduct p) => new()

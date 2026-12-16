@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
+using OmniCard.Collection.Inventory;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Ebay;
@@ -86,12 +87,14 @@ public sealed class CheckoutService(
         var walkIn = settings.WalkInCustomerId(ctx);
         var carts = OpenCarts(ctx).Where(o => o.SiteId == siteId).OrderByDescending(o => o.CreatedAt).ToList();
         var ids = carts.Select(o => o.Id).ToList();
-        var lines = ctx.OrderLines.AsNoTracking().Where(l => ids.Contains(l.OrderId)).ToList().ToLookup(l => l.OrderId);
+        var allLines = ctx.OrderLines.AsNoTracking().Where(l => ids.Contains(l.OrderId)).ToList();
+        var lines = allLines.ToLookup(l => l.OrderId);
+        var departments = DepartmentsOf(ctx, allLines);
         var customerIds = carts.Select(o => o.CustomerId).Distinct().ToList();
         var names = ctx.Customers.AsNoTracking().Where(c => customerIds.Contains(c.Id)).ToDictionary(c => c.Id, c => c.Name);
         return carts.Select(o =>
         {
-            var totals = Totals(o, lines[o.Id].ToList(), TaxRuleFor(ctx, o, counter));
+            var totals = Totals(o, lines[o.Id].ToList(), TaxRuleFor(ctx, o, counter), departments);
             return new CounterDraftDto(o.Id, o.CreatedAt, names.GetValueOrDefault(o.CustomerId, ""), o.CustomerId == walkIn,
                 lines[o.Id].Sum(l => l.Quantity), totals.Total, o.Notes, o.CashierName);
         }).ToList();
@@ -449,7 +452,8 @@ public sealed class CheckoutService(
 
         var counter = settings.Get();
         var taxRule = TaxRuleFor(ctx, order, counter);
-        var totals = Totals(order, lines, taxRule);
+        var departments = DepartmentsOf(ctx, lines);
+        var totals = Totals(order, lines, taxRule, departments);
         if (totals.Total != CheckoutMath.Round(expectedTotal))
             throw new CheckoutException(409, $"The total is now {totals.Total:0.00}. Check the cart and take payment again.");
 
@@ -486,6 +490,7 @@ public sealed class CheckoutService(
             lines[i].DiscountAmount = totals.Lines[i].Discount;
             lines[i].CartDiscountShare = totals.Lines[i].CartShare;
         }
+        RecordTax(lines, totals, departments);
 
         var (change, balance) = CounterTenders.Record(ctx, order, totals.Total, payments, walkIn, cashier.UserId, cashier.Name,
             shiftId, $"Counter sale #{order.Id}", now);
@@ -566,27 +571,56 @@ public sealed class CheckoutService(
     private static bool TaxableByDefault(SiteTaxSettings tax, ProductCategory category) =>
         category == ProductCategory.Single ? tax.TaxSingles : tax.TaxSealed;
 
+    /// <summary>The department of each line's product (by product id).</summary>
+    internal static Dictionary<int, Department> DepartmentsOf(OmniCardDbContext ctx, IEnumerable<OrderLine> lines) =>
+        DepartmentLookup.ForProducts(ctx, lines.Where(l => l.GiftCardId is null && l.ProductId is not null).Select(l => l.ProductId!.Value));
+
+    /// <summary>A line's own tax rate: its department's, else null (the site's rate). Gift cards are never taxed.</summary>
+    internal static decimal? RateOf(OrderLine line, IReadOnlyDictionary<int, Department> departments) =>
+        line.ProductId is int pid && departments.TryGetValue(pid, out var d) ? d.TaxRatePercent : null;
+
+    /// <summary>Writes what each line sold under and the tax it was charged, as the sale completes: a later rename or
+    /// rate change never alters it.</summary>
+    internal static void RecordTax(IReadOnlyList<OrderLine> lines, CheckoutTotals totals, IReadOnlyDictionary<int, Department> departments)
+    {
+        for (var i = 0; i < lines.Count; i++)
+        {
+            var line = lines[i];
+            line.TaxRatePercent = totals.Lines[i].RatePercent;
+            line.TaxAmount = totals.Lines[i].Tax;
+            if (line.GiftCardId is null && line.ProductId is int pid && departments.TryGetValue(pid, out var d))
+            {
+                line.DepartmentId = d.Id;
+                line.DepartmentNameSnapshot = d.Name;
+            }
+        }
+    }
+
     private static TaxRule TaxRuleFor(OmniCardDbContext ctx, Order order, CounterSettings counter)
     {
         var tax = counter.TaxFor(order.SiteId);
         return new TaxRule(tax.RatePercent, tax.PricesIncludeTax, order.TaxExempt);
     }
 
-    private static CheckoutTotals Totals(Order order, IReadOnlyList<OrderLine> lines, TaxRule tax) =>
+    private static CheckoutTotals Totals(Order order, IReadOnlyList<OrderLine> lines, TaxRule tax,
+        IReadOnlyDictionary<int, Department> departments) =>
         CheckoutMath.Compute(
             lines.Select(l => new CheckoutLineInput(l.Quantity, l.UnitSalePrice, l.DiscountAmount, l.Taxable,
-                Discountable: l.GiftCardId is null)).ToList(),
+                Discountable: l.GiftCardId is null, RatePercent: RateOf(l, departments))).ToList(),
             new CartDiscount(order.CartDiscountPercent, order.CartDiscountAmount),
             tax);
 
     /// <summary>A completed sale's totals as they were recorded.</summary>
     private static CheckoutTotals Stored(Order order, IReadOnlyList<OrderLine> lines)
     {
+        var shares = OrderTax.LineShares(order, lines);
         var lineTotals = lines.Select(l => new CheckoutLineTotal(
-            CheckoutMath.Round(l.Quantity * l.UnitSalePrice), l.DiscountAmount, l.CartDiscountShare, l.NetTotal)).ToList();
+            CheckoutMath.Round(l.Quantity * l.UnitSalePrice), l.DiscountAmount, l.CartDiscountShare, l.NetTotal,
+            l.TaxRatePercent ?? (l.Taxable && !order.TaxExempt && l.GiftCardId is null ? order.TaxRate : 0m),
+            shares.GetValueOrDefault(l.Id))).ToList();
         return new CheckoutTotals(lineTotals, lineTotals.Sum(t => t.Gross), lineTotals.Sum(t => t.Discount),
             lines.Sum(l => l.CartDiscountShare), lines.Where(l => l.Taxable).Sum(l => l.NetTotal), order.TaxTotal,
-            order.GrandTotal(lines) - order.ShippingChargedToBuyer);
+            order.GrandTotal(lines) - order.ShippingChargedToBuyer) { TaxGroups = OrderTax.Groups(order, lines) };
     }
 
     private CounterCartDto ToDto(OmniCardDbContext ctx, Order order)
@@ -601,7 +635,8 @@ public sealed class CheckoutService(
         var taxRule = open
             ? TaxRuleFor(ctx, order, counter)
             : new TaxRule(order.TaxRate, order.PricesIncludeTax, order.TaxExempt);
-        var totals = open ? Totals(order, lines, taxRule) : Stored(order, lines);
+        var departments = DepartmentsOf(ctx, lines);
+        var totals = open ? Totals(order, lines, taxRule, departments) : Stored(order, lines);
 
         var lotIds = lines.Where(l => l.LotId is not null).Select(l => l.LotId!.Value).Distinct().ToList();
         var places = (from lot in ctx.Lots.AsNoTracking()
@@ -633,6 +668,11 @@ public sealed class CheckoutService(
             {
                 GiftCardCode = l.GiftCardId is int card && cardCodes.TryGetValue(card, out var code) ? GiftCards.Format(code) : null,
                 Unpriced = (l.ShelfPrice ?? 0m) == 0m,
+                Department = open || l.DepartmentNameSnapshot is null
+                    ? (l.ProductId is int lineProduct && departments.TryGetValue(lineProduct, out var d) ? d.Name : null)
+                    : l.DepartmentNameSnapshot,
+                TaxRatePercent = totals.Lines[i].RatePercent,
+                Tax = totals.Lines[i].Tax,
             };
         }).ToList();
 
@@ -642,7 +682,10 @@ public sealed class CheckoutService(
             order.CartDiscountPercent, order.CartDiscountAmount, lineDtos, totals.Subtotal, totals.LineDiscounts,
             totals.CartDiscount, totals.TaxableAmount, totals.Tax, taxRule.Exempt ? 0m : taxRule.RatePercent,
             open ? counter.TaxFor(order.SiteId).Label : order.TaxLabel ?? "", taxRule.PricesIncludeTax, totals.Total,
-            order.Notes, order.CashierName, order.CreatedAt, order.CompletedAt);
+            order.Notes, order.CashierName, order.CreatedAt, order.CompletedAt)
+        {
+            TaxGroups = totals.TaxGroups.Select(g => new CounterTaxGroupDto(g.RatePercent, g.Taxable, g.Tax)).ToList(),
+        };
     }
 
     private static CounterStockDto ToStockDto(SellableStock s) => new(

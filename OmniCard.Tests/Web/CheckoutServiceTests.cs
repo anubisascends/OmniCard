@@ -437,6 +437,82 @@ public class CheckoutServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Departments_TaxEachLineAtTheirOwnRate_AndTheSaleKeepsWhatItWasSoldAt()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 8.25m, Label = "Sales tax" });
+        SetDepartment(Departments.Events, rate: 0m);        // tax-exempt entries
+        SetDepartment(Departments.Concessions, rate: 5m);   // reduced rate
+        var box = SeedSealed("Play Booster Box", quantity: 1, shelfPrice: 100m);   // TCG Sealed: the site's rate
+        var entry = SeedSealed("FNM entry", quantity: 5, shelfPrice: 20m, department: Departments.Events);
+        var soda = SeedSealed("Soda", quantity: 5, shelfPrice: 10m, department: Departments.Concessions);
+
+        var cart = _checkout.Create(Site.DefaultSiteId, Manager);
+        _checkout.Add(cart.Id, box, 1, Manager);
+        _checkout.Add(cart.Id, entry, 1, Manager);
+        cart = _checkout.Add(cart.Id, soda, 1, Manager);
+
+        // 100 × 8.25 % + 20 × 0 % + 10 × 5 % = 8.25 + 0 + 0.50.
+        Assert.Equal(8.75m, cart.Tax);
+        Assert.Equal(138.75m, cart.Total);
+        Assert.Equal([8.25m, 0m, 5m], cart.Lines.Select(l => l.TaxRatePercent));
+        Assert.Equal(["TCG Sealed", "Events & Tournaments", "Snacks & Drinks"], cart.Lines.Select(l => l.Department));
+        Assert.Equal([5m, 8.25m], cart.TaxGroups.Select(g => g.RatePercent));
+
+        await _checkout.Complete(cart.Id, new CounterCompleteRequest
+        {
+            ExpectedTotal = 138.75m, Payments = [new() { Tender = "Cash", Amount = 140m }],
+        }, Manager);
+
+        // Renaming a department and changing rates later leaves the sale as it was.
+        SetDepartment(Departments.Concessions, rate: 10m, name: "Food");
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId].RatePercent = 9m);
+        var done = _checkout.Get(cart.Id);
+        Assert.Equal(8.75m, done.Tax);
+        Assert.Equal(138.75m, done.Total);
+        Assert.Equal("Snacks & Drinks", done.Lines[2].Department);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        var lines = ctx.OrderLines.Where(l => l.OrderId == cart.Id).OrderBy(l => l.Id).ToList();
+        Assert.Equal([Departments.TcgSealedId, 5, 7], lines.Select(l => l.DepartmentId ?? 0));
+        Assert.Equal(["TCG Sealed", "Events & Tournaments", "Snacks & Drinks"], lines.Select(l => l.DepartmentNameSnapshot));
+        Assert.Equal([8.25m, 0m, 5m], lines.Select(l => l.TaxRatePercent ?? -1m));
+        Assert.Equal([8.25m, 0m, 0.50m], lines.Select(l => l.TaxAmount ?? -1m));
+
+        // The receipt shows one tax row per rate.
+        var factory = new Factory(_opts);
+        var sales = new Moq.Mock<ISalesSettingsService>();
+        sales.Setup(x => x.GetCompany()).Returns(new CompanyProfile());
+        sales.Setup(x => x.GetReceipt()).Returns(new ReceiptSettings());
+        var orders = new OrderService(factory, new ListingService(factory, sales.Object), new FakeEbayListingService(),
+            NullLogger<OrderService>.Instance);
+        var doc = new ReceiptService(orders, new CustomerService(factory), sales.Object, new DataPath(_dir)).BuildReceipt(cart.Id);
+        var rows = ReceiptTotals.Rows(doc).Select(r => $"{r.Label}: {r.Amount}").ToList();
+        Assert.Contains("Sales tax 5%: $0.50", rows);
+        Assert.Contains("Sales tax 8.25%: $8.25", rows);
+    }
+
+    [Fact]
+    public void TaxExemptSale_BeatsADepartmentsRate()
+    {
+        _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 8m });
+        SetDepartment(Departments.Concessions, rate: 5m);
+        var soda = SeedSealed("Soda", quantity: 1, shelfPrice: 10m, department: Departments.Concessions);
+        var cart = _checkout.Add(_checkout.Create(Site.DefaultSiteId, Manager).Id, soda, 1, Manager);
+        Assert.Equal(0.50m, cart.Tax);
+        cart = _checkout.UpdateCart(cart.Id, new CounterCartUpdateRequest { TaxExempt = true }, Manager);
+        Assert.Equal(0m, cart.Tax);
+    }
+
+    private void SetDepartment(string key, decimal? rate, string? name = null)
+    {
+        using var ctx = new OmniCardDbContext(_opts);
+        var department = ctx.Departments.Single(d => d.SystemKey == key);
+        department.TaxRatePercent = rate;
+        if (name is not null) department.Name = name;
+        ctx.SaveChanges();
+    }
+
+    [Fact]
     public async Task GiftCard_SoldUntaxedAndUndiscounted_IsLoadedOnlyWhenPaid()
     {
         _settings.Update(s => s.SiteTax[Site.DefaultSiteId] = new SiteTaxSettings { RatePercent = 10m });
@@ -607,12 +683,13 @@ public class CheckoutServiceTests : IDisposable
         Assert.Equal(expected is null ? null : (decimal)expected.Value,
             CheckoutService.OverLimit((decimal)discounts, (decimal)discountable, limit is null ? null : (decimal)limit.Value));
 
-    private int SeedSealed(string name, int quantity, decimal? shelfPrice, decimal? market = null, int? siteId = null)
+    private int SeedSealed(string name, int quantity, decimal? shelfPrice, decimal? market = null, int? siteId = null, string? department = null)
     {
         using var ctx = new OmniCardDbContext(_opts);
         var product = new Product
         {
             Game = CardGame.Mtg, Category = ProductCategory.Box, Name = name, SellPrice = shelfPrice, LastMarketPrice = market,
+            DepartmentId = department is null ? null : ctx.Departments.Single(d => d.SystemKey == department).Id,
         };
         ctx.Products.Add(product);
         ctx.SaveChanges();

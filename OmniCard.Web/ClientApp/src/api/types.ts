@@ -1159,6 +1159,32 @@ export interface ProductDto {
   imageUri?: string | null;
   /** ISO-8601 UTC. */
   priceUpdatedAt?: string | null;
+  /** The product's own department; null = its category's (singles: TCG Singles, sealed: TCG Sealed). */
+  departmentId?: number | null;
+}
+
+// ── Departments ──────────────────────────────────────────────────────────────────────────────────────
+
+/** A store department. taxRatePercent null = the site's rate, 0 = tax-exempt. */
+export interface DepartmentDto {
+  id: number;
+  systemKey: string | null;
+  name: string;
+  description: string | null;
+  taxRatePercent: number | null;
+  isActive: boolean;
+  sortOrder: number;
+  /** Products in it (products without a department count in their category's). */
+  products: number;
+  hasSales: boolean;
+  canArchive: boolean;
+  canDelete: boolean;
+}
+
+export interface DepartmentSaveRequest {
+  name: string;
+  description: string | null;
+  taxRatePercent: number | null;
 }
 
 /** A sealed product in the TCGplayer sealed catalog. `category` is a guess from the name. */
@@ -2369,6 +2395,18 @@ export interface CounterLineDto {
   giftCardCode?: string | null;
   /** The copy had no shelf price: anyone who sells may price it. */
   unpriced?: boolean;
+  /** The department the line sells under. */
+  department?: string | null;
+  /** Its tax rate in percent: the department's, else the site's; 0 when untaxed. */
+  taxRatePercent?: number;
+  tax?: number;
+}
+
+/** The tax at one rate on a sale. */
+export interface CounterTaxGroupDto {
+  ratePercent: number;
+  taxable: number;
+  tax: number;
 }
 
 export interface CounterCartDto {
@@ -2397,6 +2435,8 @@ export interface CounterCartDto {
   cashierName?: string | null;
   createdAt: string;
   completedAt?: string | null;
+  /** The tax per rate, lowest first (several when departments have their own rates). */
+  taxGroups?: CounterTaxGroupDto[];
 }
 
 export interface CounterDraftDto {
@@ -3418,7 +3458,7 @@ export interface RepriceRunDto {
 // ── Reports ──────────────────────────────────────────────────────────────────────────────────────────
 
 export type ReportPeriod = 'day' | 'week' | 'month' | 'total';
-export type ReportBreakdown = 'channel' | 'site' | 'game' | 'category' | 'cashier';
+export type ReportBreakdown = 'channel' | 'site' | 'game' | 'category' | 'cashier' | 'department';
 
 export interface SalesReportRequest {
   from: string;
@@ -3461,6 +3501,29 @@ export interface SalesReportDto {
   rows: SalesReportRowDto[];
   totals: SalesReportRowDto;
   tenders: TenderReportRowDto[];
+}
+
+export type DepartmentReportStatus = 'all' | 'active' | 'archived';
+
+/** One department's sales, before tax. departmentId/name null = no department (or, on totals, every one);
+ *  share is a fraction of all net sales in the report. */
+export interface DepartmentReportRowDto {
+  departmentId: number | null;
+  name: string | null;
+  isActive: boolean;
+  transactions: number;
+  units: number;
+  gross: number;
+  discounts: number;
+  returns: number;
+  netSales: number;
+  tax: number;
+  share: number | null;
+}
+
+export interface DepartmentReportDto {
+  rows: DepartmentReportRowDto[];
+  totals: DepartmentReportRowDto;
 }
 
 export interface AgingRowDto {

@@ -473,6 +473,7 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Reports.SalesReportService>(
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.RegisterShiftService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.ProductOpeningService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.DepartmentService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.InventoryWriteOffService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();

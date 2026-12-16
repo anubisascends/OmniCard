@@ -21,6 +21,7 @@
     "exportCsv": "Export CSV",
     "tabs": {
       "sales": "Sales",
+      "departments": "Departments",
       "payments": "Payments",
       "shifts": "Register shifts",
       "aging": "Stock aging",
@@ -42,7 +43,8 @@
         "site": "Site",
         "game": "Game",
         "category": "Product type",
-        "cashier": "Cashier"
+        "cashier": "Cashier",
+        "department": "Department"
       },
       "weekOf": "Week of {{date}}",
       "total": "Total",
@@ -171,6 +173,31 @@
         "note": "Note",
         "site": "Site",
         "by": "By"
+      }
+    },
+    "departments": {
+      "help": "Sales per department before tax. A sale counts under the department it was sold under, so a renamed or archived department keeps its past sales. Units are net of copies returned to stock; share is of all net sales shown.",
+      "status": "Departments",
+      "statuses": {
+        "all": "All",
+        "active": "Active only",
+        "archived": "Archived only"
+      },
+      "paidWith": "Paid with",
+      "anyPayment": "Any payment",
+      "noDepartment": "No department",
+      "archived": "Archived",
+      "empty": "No sales in these dates.",
+      "columns": {
+        "department": "Department",
+        "transactions": "Transactions",
+        "units": "Units",
+        "gross": "Gross sales",
+        "discounts": "Discounts",
+        "returns": "Returns",
+        "netSales": "Net sales",
+        "tax": "Tax collected",
+        "share": "Share"
       }
     }
   }

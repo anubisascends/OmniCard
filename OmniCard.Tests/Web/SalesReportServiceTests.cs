@@ -389,6 +389,63 @@ public class SalesReportServiceTests : IDisposable
 
     // ── Seeding ──────────────────────────────────────────────────────────────────────────────────────
 
+    [Fact]
+    public async Task DepartmentsReport_SplitsSalesTaxAndUnits_KeepsArchivedDepartments_AndFiltersByTender()
+    {
+        var shelf = SeedLocation("Shelf");
+        var box = SeedLot(SeedProduct("Play Booster Box", ProductCategory.Box), 2, shelf, cost: 50m);
+        var sleeves = SeedLot(SeedProduct("Sleeves", ProductCategory.Other, Departments.Accessories), 5, shelf, cost: 4m);
+        var card = SeedLot(SeedProduct("Sol Ring", ProductCategory.Single), 1, shelf, cost: 1m);
+
+        // Sale 1 (cash): a box at 120 and two sleeves at 10, 10 % tax → 140 + 14.
+        var first = _checkout.Create(Site.DefaultSiteId, Clerk);
+        Price(first.Id, box, 1, 120m);
+        Price(first.Id, sleeves, 2, 10m);
+        await Pay(first.Id, ("Cash", 154m));
+        // Sale 2 (card): a single at 30 → 33.
+        var second = _checkout.Create(Site.DefaultSiteId, Clerk);
+        Price(second.Id, card, 1, 30m);
+        await Pay(second.Id, ("Card", 33m));
+
+        // Accessories is archived afterwards: its sales still show.
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Departments.Single(d => d.SystemKey == Departments.Accessories).IsActive = false;
+            ctx.SaveChanges();
+        }
+
+        DepartmentReportDto Run(string? status = null, string? tender = null) =>
+            Reports().Departments(new DepartmentReportRequest(Today.AddDays(-1), Today.AddDays(1), null, status, tender), null);
+
+        var all = Run();
+        var rows = all.Rows.ToDictionary(r => r.Name ?? "—");
+        Assert.Equal((1, 1, 120m, 12m), (rows["TCG Sealed"].Transactions, rows["TCG Sealed"].Units, rows["TCG Sealed"].NetSales, rows["TCG Sealed"].Tax));
+        Assert.Equal((1, 2, 20m, 2m), (rows["Accessories & Supplies"].Transactions, rows["Accessories & Supplies"].Units,
+            rows["Accessories & Supplies"].NetSales, rows["Accessories & Supplies"].Tax));
+        Assert.False(rows["Accessories & Supplies"].IsActive);
+        Assert.Equal((1, 30m, 3m), (rows["TCG Singles"].Transactions, rows["TCG Singles"].NetSales, rows["TCG Singles"].Tax));
+        Assert.Equal(0m, rows["Events & Tournaments"].NetSales);   // active departments show with nothing sold
+        Assert.Equal((2, 4, 170m, 17m, 1m), (all.Totals.Transactions, all.Totals.Units, all.Totals.NetSales, all.Totals.Tax, all.Totals.Share));
+        Assert.Equal(0.1176m, rows["Accessories & Supplies"].Share);
+
+        Assert.DoesNotContain(Run("active").Rows, r => r.Name == "Accessories & Supplies");
+        Assert.Equal(["Accessories & Supplies"], Run("archived").Rows.Select(r => r.Name));
+        var card30 = Run(tender: "Card");
+        Assert.Equal(["TCG Singles"], card30.Rows.Select(r => r.Name));
+        Assert.Equal(30m, card30.Totals.NetSales);
+        Assert.Throws<ReportRequestException>(() => Run(tender: "Barter"));
+
+        // The Sales report's department breakdown agrees.
+        var byDepartment = Report(breakdown: "department").Rows.ToDictionary(r => r.Key ?? "—");
+        Assert.Equal(120m, byDepartment["TCG Sealed"].NetSales);
+        Assert.Equal(20m, byDepartment["Accessories & Supplies"].NetSales);
+
+        var csv = Reports().DepartmentsCsv(new DepartmentReportRequest(Today.AddDays(-1), Today.AddDays(1), null, null, null), null);
+        Assert.StartsWith("Department,Status,Transactions,Units,Gross sales", csv);
+        Assert.Contains("Accessories & Supplies,Archived,1,2,20.00,0.00,0.00,20.00,2.00,11.76%", csv);
+        Assert.Contains("Total,,2,4,170.00,0.00,0.00,170.00,17.00,100%", csv);
+    }
+
     private void Price(int cartId, int lot, int quantity, decimal price)
     {
         var added = _checkout.Add(cartId, lot, quantity, Clerk);
@@ -424,10 +481,14 @@ public class SalesReportServiceTests : IDisposable
         return c.Id;
     }
 
-    private int SeedProduct(string name, ProductCategory category)
+    private int SeedProduct(string name, ProductCategory category, string? department = null)
     {
         using var ctx = new OmniCardDbContext(_opts);
-        var product = new Product { Game = CardGame.Mtg, Category = category, Name = name, SetCode = "C21", SetName = "C21" };
+        var product = new Product
+        {
+            Game = CardGame.Mtg, Category = category, Name = name, SetCode = "C21", SetName = "C21",
+            DepartmentId = department is null ? null : ctx.Departments.Single(d => d.SystemKey == department).Id,
+        };
         ctx.Products.Add(product);
         ctx.SaveChanges();
         return product.Id;

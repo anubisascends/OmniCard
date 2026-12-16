@@ -92,6 +92,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<ProductOpening> ProductOpenings => Set<ProductOpening>();
     public DbSet<ProductOpeningOutput> ProductOpeningOutputs => Set<ProductOpeningOutput>();
     public DbSet<InventoryWriteOff> InventoryWriteOffs => Set<InventoryWriteOff>();
+    public DbSet<Department> Departments => Set<Department>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
@@ -123,6 +124,26 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(p => p.Upc);
             e.HasIndex(p => p.TcgplayerProductId);
             e.HasIndex(p => new { p.Game, p.GameCardId, p.Foil, p.FoilType });
+            // A department in use can't be deleted (archive it instead).
+            e.HasOne<Department>().WithMany().HasForeignKey(p => p.DepartmentId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Store departments (Settings ▸ Departments). The seeded ones are part of the schema contract: their system
+        // keys are looked up by code, so they're model data like the default site.
+        modelBuilder.Entity<Department>(e =>
+        {
+            e.HasKey(d => d.Id);
+            e.Property(d => d.Id).ValueGeneratedOnAdd();
+            e.Property(d => d.SystemKey).HasMaxLength(32);
+            e.Property(d => d.Name).IsRequired().HasMaxLength(Department.MaxNameLength);
+            e.Property(d => d.Description).HasMaxLength(Department.MaxDescriptionLength);
+            e.Property(d => d.TaxRatePercent).HasPrecision(7, 4);
+            e.HasIndex(d => d.SystemKey).IsUnique();
+            e.HasData(OmniCard.Shared.Inventory.Departments.Seeds.Select(d => new Department
+            {
+                Id = d.Id, SystemKey = d.SystemKey, Name = d.Name, Description = d.Description, IsActive = true,
+                SortOrder = d.SortOrder, CreatedAt = d.CreatedAt, UpdatedAt = d.UpdatedAt,
+            }));
         });
 
         modelBuilder.Entity<InventoryLot>(e =>
@@ -454,6 +475,9 @@ public class OmniCardDbContext : DbContext
             // leaves an untouched line to the store default and always writes a false.
             e.Property(l => l.Taxable).HasDefaultValue(true).HasSentinel(true);
             e.Property(l => l.SectionSnapshot).HasMaxLength(100);
+            e.Property(l => l.DepartmentNameSnapshot).HasMaxLength(Department.MaxNameLength);
+            e.Property(l => l.TaxRatePercent).HasPrecision(7, 4);
+            e.Property(l => l.TaxAmount).HasPrecision(18, 2);
         });
 
         // Tenders on an order (counter sales): append-only, a refund is a negative payment.

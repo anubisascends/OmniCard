@@ -1012,7 +1012,8 @@ Inventory previews the changes, then applies the ticked ones:
 
 **Reports** (`/reports`, permission `reports.read` — not a `*.view` permission, so the Viewer role never
 sees costs and margins) reads sales, payments and stock for the top-bar site: net sales before tax, cost,
-margin and profit by day/week/month and by channel/site/game/category/cashier; payments by tender;
+margin and profit by day/week/month and by channel/site/game/category/department/cashier; sales by
+department (`/api/reports/departments`, `departments.csv`); payments by tender;
 stock aging (30/90/180/365 days); sealed stock; and a **Daily journal** CSV for the accountant. Days split
 at midnight in the server's time zone. A line counts when its stock went out, returns on the day they
 came back, and gift cards sold aren't sales. API: `/api/reports/sales`, `aging`, `sealed`, `journal.csv`.
@@ -1026,6 +1027,16 @@ printer (`/api/counter/shifts/{id}/report.html|pdf`, roll width from the Receipt
 per site: **Open register to sell** (`counter-settings.json`) refuses counter payments and cash refunds
 while the register is closed. Shifts are listed on Reports ▸ Register shifts. API: `/api/counter/shifts`
 (`current`, `open`, `{id}/cash`, `{id}/close`, `{id}`).
+
+## Departments
+
+**Administration ▸ Departments** (admins; both editions) lists the store's departments, seeded with TCG
+Singles, TCG Sealed, Accessories & Supplies, Graded / Slabs, Events & Tournaments, Board Games & Tabletop,
+Snacks & Drinks, Bulk & Lots and Other / Miscellaneous (migration `AddDepartments`). Any can be renamed (the
+seeded ones keep an internal key), reordered, archived (not TCG Singles/Sealed) or, if unused and custom,
+deleted. A sealed product picks one in its editor; products without one count under TCG Sealed (singles:
+TCG Singles). On OmniCard Server a department can charge its own tax rate at every site (0 = exempt) instead
+of the site's; completed sales keep each line's department, rate and tax. API: `/api/departments`.
 
 ## Purchasing (suppliers, purchase orders, receiving)
 

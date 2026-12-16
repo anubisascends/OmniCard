@@ -53,6 +53,18 @@ public class OrderLine
     /// <summary>Who typed a price other than the shelf price, if anyone (null on a site without sign-in).</summary>
     public int? PriceOverriddenByUserId { get; set; }
 
+    /// <summary>The department the line sold under, written when the sale completes or its stock goes out (no FK:
+    /// reports keep it even if the department changes). Null on older lines: the product's department then.</summary>
+    public int? DepartmentId { get; set; }
+    /// <summary>The department's name when the line sold, so renaming it later doesn't rewrite past receipts.</summary>
+    public string? DepartmentNameSnapshot { get; set; }
+    /// <summary>The tax rate (percent) applied to this line when the sale completed: 0 when it wasn't taxed. Null on
+    /// lines sold before departments (the order's <see cref="Order.TaxRate"/> then) and on orders not taxed here.</summary>
+    public decimal? TaxRatePercent { get; set; }
+    /// <summary>This line's share of the sale's tax, written with <see cref="TaxRatePercent"/>. Null = shared out
+    /// of <see cref="Order.TaxTotal"/> by net value (<c>OrderTax.LineShares</c>).</summary>
+    public decimal? TaxAmount { get; set; }
+
     /// <summary>What the line sells for after its own discount and its share of the cart discount, before tax.</summary>
     [NotMapped]
     public decimal NetTotal => Quantity * UnitSalePrice - DiscountAmount - CartDiscountShare;

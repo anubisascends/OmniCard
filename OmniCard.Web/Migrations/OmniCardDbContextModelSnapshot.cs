@@ -419,6 +419,153 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("Intakes", (string)null);
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Inventory.Department", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SystemKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<decimal?>("TaxRatePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("decimal(7,4)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SystemKey")
+                        .IsUnique()
+                        .HasFilter("[SystemKey] IS NOT NULL");
+
+                    b.ToTable("Departments");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Individual cards pulled from inventory and collections.",
+                            IsActive = true,
+                            Name = "TCG Singles",
+                            SortOrder = 0,
+                            SystemKey = "tcg_singles",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Booster boxes, packs, bundles, starter decks, cases.",
+                            IsActive = true,
+                            Name = "TCG Sealed",
+                            SortOrder = 1,
+                            SystemKey = "tcg_sealed",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Sleeves, binders, deck boxes, playmats, toploaders.",
+                            IsActive = true,
+                            Name = "Accessories & Supplies",
+                            SortOrder = 2,
+                            SystemKey = "accessories",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "PSA, BGS, CGC and other graded cards.",
+                            IsActive = true,
+                            Name = "Graded / Slabs",
+                            SortOrder = 3,
+                            SystemKey = "graded",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Prerelease entries, FNM, local tournament fees.",
+                            IsActive = true,
+                            Name = "Events & Tournaments",
+                            SortOrder = 4,
+                            SystemKey = "events",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 6,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Board games, RPGs, miniatures, dice.",
+                            IsActive = true,
+                            Name = "Board Games & Tabletop",
+                            SortOrder = 5,
+                            SystemKey = "tabletop",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 7,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Concessions and refreshments.",
+                            IsActive = true,
+                            Name = "Snacks & Drinks",
+                            SortOrder = 6,
+                            SystemKey = "concessions",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 8,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Unsorted bulk, mystery boxes, curated lots.",
+                            IsActive = true,
+                            Name = "Bulk & Lots",
+                            SortOrder = 7,
+                            SystemKey = "bulk",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 9,
+                            CreatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc),
+                            Description = "Fallback for uncategorized items.",
+                            IsActive = true,
+                            Name = "Other / Miscellaneous",
+                            SortOrder = 8,
+                            SystemKey = "misc",
+                            UpdatedAt = new DateTime(2026, 12, 15, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Inventory.InventoryLot", b =>
                 {
                     b.Property<int>("Id")
@@ -675,6 +822,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("Color")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
                     b.Property<bool>("Foil")
                         .HasColumnType("bit");
 
@@ -730,6 +880,8 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DepartmentId");
 
                     b.HasIndex("TcgplayerProductId");
 
@@ -2077,6 +2229,13 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("ConditionSnapshot")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<int?>("DepartmentId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("DepartmentNameSnapshot")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<decimal>("DiscountAmount")
                         .ValueGeneratedOnAdd()
                         .HasPrecision(18, 2)
@@ -2143,6 +2302,14 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<DateTime?>("StockRecordedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<decimal?>("TaxAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("TaxRatePercent")
+                        .HasPrecision(7, 4)
+                        .HasColumnType("decimal(7,4)");
 
                     b.Property<bool>("Taxable")
                         .ValueGeneratedOnAdd()
@@ -3694,6 +3861,14 @@ namespace OmniCard.Web.Migrations
                         .IsRequired();
 
                     b.Navigation("Product");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.Product", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Inventory.Department", null)
+                        .WithMany()
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Inventory.ProductContentsItem", b =>

@@ -20,13 +20,15 @@ public static class ReceiptTotals
         yield return ("Items", Money(doc.ItemsTotal), false);
         if (doc.DiscountTotal != 0m)
             yield return ("Discount", "-" + Money(doc.DiscountTotal), false);
-        if (doc.TaxLine is not null && !doc.PricesIncludeTax)
-            yield return (doc.TaxLine, Money(doc.TaxTotal), false);
+        if (!doc.PricesIncludeTax)
+            foreach (var (label, amount) in TaxRows(doc))
+                yield return (label, Money(amount), false);
         if (!doc.IsCounterSale || doc.Shipping != 0m)
             yield return ("Shipping", Money(doc.Shipping), false);
         yield return ("Total", Money(doc.GrandTotal), true);
-        if (doc.TaxLine is not null && doc.PricesIncludeTax)
-            yield return ($"Incl. {doc.TaxLine}", Money(doc.TaxTotal), false);
+        if (doc.PricesIncludeTax)
+            foreach (var (label, amount) in TaxRows(doc))
+                yield return ($"Incl. {label}", Money(amount), false);
         foreach (var payment in doc.Payments)
             yield return (string.IsNullOrWhiteSpace(payment.Reference) ? payment.Tender : $"{payment.Tender} ({payment.Reference})",
                 Money(payment.Amount), false);
@@ -37,6 +39,12 @@ public static class ReceiptTotals
         if (doc.BalanceDue > 0m)
             yield return ("Balance due", Money(doc.BalanceDue), true);
     }
+
+    /// <summary>The tax rows: one per rate when the sale had several, else the one tax line (if any).</summary>
+    private static IEnumerable<(string Label, decimal Amount)> TaxRows(ReceiptDocument doc) =>
+        doc.TaxLines.Count > 1 ? doc.TaxLines
+        : doc.TaxLine is not null ? [(doc.TaxLine, doc.TaxTotal)]
+        : [];
 
     private static string Money(decimal value) => "$" + value.ToString("N2", CultureInfo.InvariantCulture);
 }
