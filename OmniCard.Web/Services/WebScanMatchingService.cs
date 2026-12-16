@@ -300,6 +300,7 @@ public sealed class WebScanMatchingService : IScanMatcher
         Language = m.Language,
         Confidence = confidence,
         Source = m.Source,
+        Alternatives = m.Alternatives,
     };
 
     /// <summary>Game-specific clean-up of an OCR'd collector number before the catalog lookup. Yu-Gi-Oh!
@@ -385,6 +386,8 @@ public sealed class WebScanMatchingService : IScanMatcher
                     return current;
                 case CardGame.StarWarsUnlimited:
                     return await RefineStarWarsUnlimitedAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
+                case CardGame.Sorcery:
+                    return await RefineSorceryAsync(imageBytes, gameService, allHashes ?? [hash], edgeHash, setFilter, current);
                 default: // MTG
                     {
                         // Ground truth: bottom-left (set, collector) uniquely identifies a Scryfall printing.
@@ -540,6 +543,52 @@ public sealed class WebScanMatchingService : IScanMatcher
     /// line resolves, the image decides: the 0° match (<paramref name="current"/>) or, if the sideways
     /// landscape art is closer, a Battlefield.
     /// </summary>
+    /// <summary>Decision phase of a Sorcery match that the name read decided (SorceryService.MatchByName).</summary>
+    private const string OcrNamePhase = "OcrName";
+
+    /// <summary>
+    /// Sorcery: Contested Realm prints no set code or number, so the card's name finds it and the image picks the
+    /// printing (SorceryService.MatchByName: the read picks the card, the image its printing). The name is read in every place and
+    /// orientation it can be (OcrMatchingService.ReadSorceryNamesAsync); the reads are weighed against the scan's
+    /// hashes as fed and turned half way (a card fed upside down reads fine but hashes far from its art), and the
+    /// best match the name decided wins. When the name decided nothing the image match stands.
+    /// </summary>
+    private async Task<CardMatch?> RefineSorceryAsync(byte[] imageBytes, ICardGameService gameService,
+        IReadOnlyList<ulong> hashes, ulong? edgeHash, IReadOnlySet<string>? setFilter, CardMatch? current)
+    {
+        var reads = await _ocrService.ReadSorceryNamesAsync(imageBytes);
+        if (reads.Count == 0) return current;
+        var ocr = new OcrMatchResult { NameReads = reads };
+
+        List<ulong> turnedHashes;
+        ulong? turnedEdge = null;
+        using (var decoded = OmniCard.Imaging.ImageOps.Decode(imageBytes))
+        using (var turned = OmniCard.Imaging.ImageOps.Rotate(decoded, 180))
+        {
+            turnedHashes = ComputeHashCandidates(turned).Select(c => c.Hash).ToList();
+            if (edgeHash is not null) turnedEdge = _hashService.ComputeEdgeHash(turned);
+        }
+
+        var best = await RunGatedAsync(() =>
+        {
+            CardMatch? top = null;
+            foreach (var (candidates, edge) in new[] { (hashes, edgeHash), ((IReadOnlyList<ulong>)turnedHashes, turnedEdge) })
+                foreach (var h in candidates)
+                {
+                    var m = gameService.FindClosestMatch(h, null, ocr, setFilter, null, scanEdgeHash: edge);
+                    if (m is null || gameService.LastMatchDiagnostics?.DecisionPhase != OcrNamePhase) continue;
+                    if (top is null || (m.Confidence ?? 0) > (top.Confidence ?? 0)) top = m;
+                }
+            return top;
+        });
+        if (best is null)
+        {
+            _logger.LogInformation("Sorcery name reads decided nothing (reads: {Reads})", string.Join(" | ", reads));
+            return current;
+        }
+        return best;
+    }
+
     private async Task<CardMatch?> RefineRiftboundAsync(
         byte[] imageBytes, ICardGameService gameService, ulong hash, ulong? edgeHash,
         IReadOnlySet<string>? setFilter, CardMatch? current)
@@ -899,7 +948,7 @@ public sealed class WebScanMatchingService : IScanMatcher
     private static bool IsEdgeHashGame(CardGame game) =>
         game is CardGame.OnePiece or CardGame.Riftbound or CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy
             or CardGame.Cyberpunk or CardGame.Lorcana or CardGame.StarWarsUnlimited or CardGame.UnionArena
-            or CardGame.FleshAndBlood or CardGame.Gundam;
+            or CardGame.FleshAndBlood or CardGame.Gundam or CardGame.Sorcery;
 
     /// <summary>Lazily loads the MTG set-symbol hashes into the OCR service (needed for symbol
     /// detection). Cheap no-op after the first call.</summary>
@@ -942,5 +991,13 @@ public sealed class WebScanMatchingService : IScanMatcher
         Confidence = match?.Confidence,
         Language = match?.Language,
         ScanHash = hash.ToString(),
+        Alternatives = match?.Alternatives is { Count: > 0 } alternatives
+            ? alternatives.Select(a =>
+            {
+                var (foil, foilType) = PrintingFinish.Of(a.Source);
+                return new ScanSearchResultDto(a.GameSpecificId, a.Name, a.SetCode, a.SetName, a.CollectorNumber,
+                    a.Rarity, a.ImageUri, a.Language, foil, foilType);
+            }).ToList()
+            : null,
     };
 }

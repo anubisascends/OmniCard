@@ -18,6 +18,7 @@ public class CardBackAssetsTests
     [InlineData(CardGame.UnionArena, "unionarena")]
     [InlineData(CardGame.FleshAndBlood, "fab")]
     [InlineData(CardGame.Gundam, "gundam")]
+    [InlineData(CardGame.Sorcery, "sorcery")]
     public void Slug_CoversEveryGame(CardGame game, string expected)
     {
         Assert.Equal(expected, CardBackAssets.Slug(game));

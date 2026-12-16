@@ -33,6 +33,7 @@ public sealed class SealedCatalogService(
         [CardGame.Lorcana] = 71,
         [CardGame.StarWarsUnlimited] = 79,
         [CardGame.Gundam] = 86,
+        [CardGame.Sorcery] = 77,
         [CardGame.UnionArena] = 81,
         [CardGame.Riftbound] = 89,
         [CardGame.Cyberpunk] = 92,

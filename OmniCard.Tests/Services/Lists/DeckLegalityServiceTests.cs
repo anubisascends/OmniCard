@@ -122,6 +122,23 @@ public class DeckLegalityServiceTests : IDisposable
     }
 
     [Fact]
+    public void Sorcery_VariantTags_CountAsTheSameCard()
+    {
+        // TCGplayer tags variants ("(Box Topper)"); Sorcery prints no number, so 3 + 2 copies are 5 of one card.
+        var deckTypes = DeckTypes();
+        var boxId = SeedDeckBox("Constructed", CardGame.Sorcery, new (string, int, string?, string?)[]
+        {
+            ("Scorched", 3, null, "Magic"),
+            ("Scorched (Box Topper)", 2, null, "Magic"),
+            ("Sorcerer", 1, "commander", "Avatar"),
+        });
+
+        var result = CreateService(deckTypes).Check(boxId);
+
+        Assert.Contains(result.Warnings, w => w.Code == "copy-limit" && w.Message.Contains("Scorched"));
+    }
+
+    [Fact]
     public void Standard_CopyLimitExceeded_Warns()
     {
         var deckTypes = DeckTypes();

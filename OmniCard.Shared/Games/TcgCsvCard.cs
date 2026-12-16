@@ -1,7 +1,7 @@
 using OmniCard.Shared.Cards;
 namespace OmniCard.Shared.Games;
 
-// Shared persistence entity for all TCGCSV-backed games (Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game).
+// Shared persistence entity for all TCGCSV-backed games (Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm).
 // One row per printing (per TCGplayer productId). Populated by TcgCsvGameService subclasses.
 public class TcgCsvCard
 {
@@ -43,6 +43,13 @@ public class TcgCsvCard
     // Matched like ImageHash, so a copy scanned on either face finds the printing.
     public ulong? BackImageHash { get; set; }
     public string? LocalImagePath { get; set; }
+
+    /// <summary>The TCGplayer product that sells this printing's foil, when TCGplayer lists the foil as a product
+    /// of its own ("Scorched Earth (Foil)" beside "Scorched Earth") instead of as a price subtype. The foil product
+    /// is folded into this row (see <c>TcgCsvGameService.PrepareGroupRows</c>) and its price fills the foil
+    /// prices here, so a foil copy stays one printing with its foil flag set. Null for games that price foils as
+    /// a subtype.</summary>
+    public int? FoilProductId { get; set; }
 
     // Pricing — populated from TCGCSV prices, keyed by ProductId.
     public decimal? MarketPrice { get; set; }        // "Normal" subtype market price

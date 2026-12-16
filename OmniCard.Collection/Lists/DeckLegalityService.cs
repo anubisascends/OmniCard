@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using OmniCard.CardMatching.Games;
 using OmniCard.Data;
+using OmniCard.Shared.Cards;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Storage;
 
@@ -69,7 +71,10 @@ public sealed class DeckLegalityService(
             var name = (lot.Name ?? "").Trim();
             var number = (lot.CollectorNumber ?? "").Trim();
             // Group by set code when the game demands it (fall back to name when the number is missing).
-            var key = byNumber && number.Length > 0 ? number : name;
+            var key = byNumber && number.Length > 0 ? number
+                // Sorcery prints no number, and TCGplayer tags variants ("Scorched (Box Topper)"): one card either way.
+                : deckType.Game == CardGame.Sorcery ? SorceryNameMatcher.PrintedName(name)
+                : name;
             var label = byNumber && number.Length > 0
                 ? (name.Length > 0 ? $"{name} ({number})" : number)
                 : name;

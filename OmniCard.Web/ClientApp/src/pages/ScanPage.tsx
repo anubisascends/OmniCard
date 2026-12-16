@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
+  Avatar,
   Autocomplete,
   Box,
   Button,
@@ -692,7 +693,7 @@ function CorrectionSearch({
       }}
       onClick={() => pick(r)}
     >
-      {r.name} · {r.setCode.toUpperCase()} #{r.collectorNumber}
+      {r.name} · {printingCode(r.setCode, r.collectorNumber)}
       {r.rarity ? ` · ${r.rarity}` : ''}
       {/* Language-aware catalogs hold one row per language, so name it to tell them apart. */}
       {r.language ? ` · ${languageName(t, r.language)}` : ''}
@@ -1188,7 +1189,7 @@ const MasterRow = memo(function MasterRow({
         </Stack>
         <Typography variant="body2" color="text.secondary" noWrap display="block">
           {id
-            ? `${id.setName} · ${id.setCode.toUpperCase()} #${id.collectorNumber}`
+            ? `${id.setName} · ${printingCode(id.setCode, id.collectorNumber)}`
             : (item.error ?? t('scan.status.noMatch'))}
         </Typography>
         <Typography variant="caption" color="text.secondary" noWrap display="block">
@@ -1412,6 +1413,12 @@ function GoToScan({
 }
 
 /** Detail panel for the selected scan: compare + verify/correct/remove + per-copy properties. */
+/** "SET #12", or just "SET" for games that print no collector number (Sorcery). */
+function printingCode(setCode: string, collectorNumber?: string | null) {
+  const code = setCode.toUpperCase();
+  return collectorNumber ? `${code} #${collectorNumber}` : code;
+}
+
 function DetailPanel({
   item,
   game,
@@ -1514,12 +1521,33 @@ function DetailPanel({
           <Box>
             <Typography variant="h5">{id.name}</Typography>
             <Typography variant="subtitle1" color="text.secondary">
-              {id.setName} · {id.setCode.toUpperCase()} #{id.collectorNumber}
+              {id.setName} · {printingCode(id.setCode, id.collectorNumber)}
               {id.rarity ? ` · ${id.rarity}` : ''}
             </Typography>
           </Box>
         ) : (
           <Alert severity="warning">{t('scan.detail.noConfidentMatch')}</Alert>
+        )}
+
+        {!readOnly && !item.override && !!item.match?.alternatives?.length && (
+          <Alert severity="info">
+            <Typography variant="subtitle2">{t('scan.detail.otherPrintings')}</Typography>
+            <Typography variant="body2" sx={{ mb: 1 }}>
+              {t('scan.detail.otherPrintingsHint')}
+            </Typography>
+            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+              {item.match.alternatives.map((r) => (
+                <Chip
+                  key={r.gameCardId}
+                  clickable
+                  variant="outlined"
+                  avatar={r.imageUri ? <Avatar src={r.imageUri} alt="" variant="rounded" /> : undefined}
+                  label={`${r.setName}${r.rarity ? ` · ${r.rarity}` : ''}`}
+                  onClick={() => onCorrect(r)}
+                />
+              ))}
+            </Stack>
+          </Alert>
         )}
 
         {item.buyList && (

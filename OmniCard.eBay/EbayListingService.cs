@@ -569,6 +569,7 @@ public class EbayListingService : IEbayListingService
         CardGame.UnionArena => "Union Arena",
         CardGame.FleshAndBlood => "Flesh and Blood",
         CardGame.Gundam => "Gundam Card Game",
+        CardGame.Sorcery => "Sorcery: Contested Realm",
         _ => "Magic: The Gathering",
     };
 

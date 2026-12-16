@@ -159,6 +159,7 @@ builder.Services.AddDbContextFactory<StarWarsUnlimitedDbContext>(storeDb.Configu
 builder.Services.AddDbContextFactory<UnionArenaDbContext>(storeDb.ConfigureCatalog<UnionArenaDbContext>);
 builder.Services.AddDbContextFactory<FleshAndBloodDbContext>(storeDb.ConfigureCatalog<FleshAndBloodDbContext>);
 builder.Services.AddDbContextFactory<GundamDbContext>(storeDb.ConfigureCatalog<GundamDbContext>);
+builder.Services.AddDbContextFactory<SorceryDbContext>(storeDb.ConfigureCatalog<SorceryDbContext>);
 // The sealed-product catalog (every game's TCGplayer sealed products, OmniCard_Sealed / catalog-sealed.db).
 builder.Services.AddDbContextFactory<SealedCatalogDbContext>(o => storeDb.ConfigureCatalog(o, SealedCatalogDbContext.Suffix));
 
@@ -197,6 +198,8 @@ builder.Services.AddSingleton<FleshAndBloodService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<FleshAndBloodService>());
 builder.Services.AddSingleton<GundamService>();
 builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<GundamService>());
+builder.Services.AddSingleton<SorceryService>();
+builder.Services.AddSingleton<ICardGameService>(sp => sp.GetRequiredService<SorceryService>());
 
 // Card & decklist services
 builder.Services.AddSingleton<ICardService, WebCardService>();
@@ -662,6 +665,7 @@ using (var scope = app.Services.CreateScope())
     EnsureCatalog<UnionArenaDbContext>();
     EnsureCatalog<FleshAndBloodDbContext>();
     EnsureCatalog<GundamDbContext>();
+    EnsureCatalog<SorceryDbContext>();
     try
     {
         using var sealedCatalog = scope.ServiceProvider.GetRequiredService<IDbContextFactory<SealedCatalogDbContext>>().CreateDbContext();

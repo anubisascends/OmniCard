@@ -76,6 +76,25 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     /// when several are left, settled by the image hash. Called on the shared read context, under the match gate.</summary>
     protected virtual List<TcgCsvCard>? FindOcrNumberCandidates(OcrMatchResult ocr) => null;
 
+    /// <summary>Phase 0 for a game identified by its printed name instead of a number (Sorcery: Contested Realm):
+    /// given the OCR reads of the name (<see cref="OcrMatchResult.NameReads"/>), the match, or null to fall through
+    /// to the image-hash phases. Called on the shared read context, under the match gate, before every other phase,
+    /// so it must weigh the image and the learned corrections itself (see <see cref="HashIndex"/> and
+    /// <see cref="CorrectionIndex"/>). Default: no name phase.</summary>
+    protected virtual CardMatch? MatchByName(OcrMatchResult ocr, ulong imageHash, IReadOnlySet<string>? setFilter,
+        int maxDistance, ulong? scanEdgeHash) => null;
+
+    /// <summary>The rows of one TCGCSV group as they will be stored, given every product of the group mapped by
+    /// <see cref="MapProduct"/>. A game whose source lists products the card catalog shouldn't hold (sealed
+    /// product), or sells a printing's foil as a product of its own, reshapes them here (see
+    /// <see cref="TcgCsvCard.FoilProductId"/>). Default keeps every row.</summary>
+    protected virtual IEnumerable<TcgCsvCard> PrepareGroupRows(IReadOnlyList<TcgCsvCard> rows) => rows;
+
+    /// <summary>When true, set checklists and completion count every printing as its own card instead of grouping
+    /// the rows by collector number — for a game whose cards print no number (Sorcery: Contested Realm), where
+    /// every row's number is blank. Checklist rows are then ordered by name.</summary>
+    protected virtual bool ChecklistByPrinting => false;
+
     /// <summary>The catalog set codes a read code may mean: itself when it exists, else those one edit away
     /// ("TS28" → TS26, "STL" → JTL, "TWIO" → TWI), else null (any set).</summary>
     internal static HashSet<string>? CandidateSets(string? read, IReadOnlySet<string> known)
@@ -340,7 +359,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                         setCode = $"{LanguageSetPrefix(lang)}-{setCode}";
                         setName = $"{setName} ({LanguageSetPrefix(lang)})";
                     }
-                    var rows = (products?.Results ?? []).Select(p => MapProduct(p, setCode, setName, lang)).ToList();
+                    var rows = PrepareGroupRows((products?.Results ?? []).Select(p => MapProduct(p, setCode, setName, lang)).ToList()).ToList();
                     lock (cardsLock) allCards.AddRange(rows);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
@@ -405,6 +424,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                         existing.ImageUrl = c.ImageUrl;
                         existing.Url = c.Url;
                         existing.ExtendedDataJson = c.ExtendedDataJson;
+                        existing.FoilProductId = c.FoilProductId;
                     }
                 }
                 await importContext.SaveChangesAsync(ct);
@@ -605,6 +625,12 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                     existing.FoilMarketPrice = prices.Foil;
                     existing.LowPrice = prices.NormalLow;
                     existing.FoilLowPrice = prices.FoilLow;
+                    // A foil sold as its own product (FoilProductId): its price is this printing's foil price.
+                    if (existing.FoilProductId is int foilId && priceMap.TryGetValue(foilId, out var foil))
+                    {
+                        existing.FoilMarketPrice = foil.Foil ?? foil.Normal;
+                        existing.FoilLowPrice = foil.FoilLow ?? foil.NormalLow;
+                    }
                     existing.PriceUpdatedAt = now;
                     updated++;
                 }
@@ -705,7 +731,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
                             await File.WriteAllBytesAsync(artFullPath, imageBytes, token);
                         }
 
-                        using var buffer = new MemoryStream(imageBytes);
+                        using var buffer = new MemoryStream(ArtForHashing(imageBytes));
                         var hash = _hashService.ComputeHash(buffer);
                         buffer.Position = 0;
                         var edgeHash = _hashService.ComputeEdgeHash(buffer);
@@ -739,6 +765,11 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         _logger.LogInformation("{Game} hash computation complete: {Hashed} hashed, {Failed} failed in {Sec:F1}s", Game, completed - failed, failed, sw.Elapsed.TotalSeconds);
         progress?.Report($"Done — hashed {completed - failed} cards ({failed} failed).");
     }
+
+    /// <summary>The catalog image as it should be hashed, given the downloaded bytes (kept as they are on disk). A
+    /// game whose source stores some cards in another orientation than a scanner feeds them turns them here, so the
+    /// hash compares with scans (Sorcery's landscape Site images). Default: as downloaded.</summary>
+    protected virtual byte[] ArtForHashing(byte[] imageBytes) => imageBytes;
 
     /// <summary>True when some of the game's printings have a second face worth matching (see
     /// <see cref="BackImageUrl"/>); enables the back-image pass of <see cref="ComputeImageHashesAsync"/>.</summary>
@@ -929,10 +960,81 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
             : items[0];
     }
 
+    /// <summary>Every catalog image hash (front faces, plus second faces when <see cref="HasBackImages"/>) with its
+    /// row id, and the row's set code — the index the image-hash phases search. Built on first use; dropped
+    /// whenever the catalog is reloaded.</summary>
+    protected IReadOnlyList<(int Id, ulong Hash)> HashIndex
+    {
+        get { EnsureHashCache(); return _hashCache!; }
+    }
+
+    /// <summary>The set code of a row in <see cref="HashIndex"/>.</summary>
+    protected string? HashIndexSetCode(int id)
+    {
+        EnsureHashCache();
+        return _hashSetLookup!.GetValueOrDefault(id);
+    }
+
+    /// <summary>Every catalog edge hash (the colour-robust hash foil scans match on) with its row id.</summary>
+    protected IReadOnlyList<(int Id, ulong EdgeHash, string SetCode)> EdgeHashIndex =>
+        _edgeHashCache ??= _readContext.Cards.Where(c => c.EdgeHash != null)
+            .Select(c => new { c.ProductId, Edge = c.EdgeHash!.Value, c.SetCode })
+            .AsNoTracking().AsEnumerable().Select(c => (c.ProductId, c.Edge, c.SetCode)).ToList();
+
+    /// <summary>The learned corrections (a scan's hash → the card it really was), as the image-hash phases use them.</summary>
+    protected IReadOnlyList<(ulong ScanHash, string CorrectCardId)> CorrectionIndex
+    {
+        get { EnsureCorrectionsCache(); return _correctionsCache!; }
+    }
+
+    /// <summary>How many bits closer a learned correction's scan hash counts than its raw distance — a scan
+    /// like one the user corrected before is trusted over the catalog art.</summary>
+    protected const int CorrectionBonusBits = CorrectionTrustBonus;
+
+    /// <summary>A catalog row by id on the shared read context.</summary>
+    protected TcgCsvCard? CardById(int id) => LookupById(id);
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_hashCache), nameof(_hashSetLookup))]
+    private void EnsureHashCache()
+    {
+        if (_hashCache is not null && _hashSetLookup is not null) return;
+        var entries = _readContext.Cards.Where(c => c.ImageHash != null)
+            .Select(c => new { c.ProductId, Hash = c.ImageHash!.Value, c.SetCode })
+            .AsNoTracking().AsEnumerable().ToList();
+        var hashes = entries.Select(c => (c.ProductId, c.Hash)).ToList();
+        var sets = entries.ToDictionary(c => c.ProductId, c => c.SetCode);
+        // A printing's other face (a leader's unit side) matches as that printing too.
+        if (HasBackImages)
+            foreach (var back in _readContext.Cards.Where(c => c.BackImageHash != null)
+                         .Select(c => new { c.ProductId, Hash = c.BackImageHash!.Value, c.SetCode })
+                         .AsNoTracking().AsEnumerable())
+            {
+                hashes.Add((back.ProductId, back.Hash));
+                sets.TryAdd(back.ProductId, back.SetCode);
+            }
+        _hashSetLookup = sets;
+        _hashCache = hashes;
+    }
+
+    [System.Diagnostics.CodeAnalysis.MemberNotNull(nameof(_correctionsCache))]
+    private void EnsureCorrectionsCache()
+    {
+        if (_correctionsCache is not null) return;
+        using var ctx = _dbContextFactory.CreateDbContext();
+        _correctionsCache = ctx.HashCorrections.AsNoTracking()
+            .Select(h => new { h.ScanHash, h.CorrectCardId }).AsEnumerable()
+            .Select(h => (h.ScanHash, h.CorrectCardId)).ToList();
+    }
+
     public CardMatch? FindClosestMatch(ulong imageHash, ulong[]? artHashes = null, OcrMatchResult? ocrResult = null,
         IReadOnlySet<string>? setFilter = null, IReadOnlySet<string>? preferredSets = null, int maxDistance = 14, ulong? scanEdgeHash = null)
     {
         LastMatchDiagnostics = new MatchDiagnostics { SetFilterActive = setFilter is not null };
+
+        // Phase 0 (by name): a game that prints no number is named by its title; the image picks the printing.
+        if (ocrResult is { NameReads.Count: > 0 }
+            && MatchByName(ocrResult, imageHash, setFilter, maxDistance, scanEdgeHash) is { } byName)
+            return byName;
 
         // Phase 0: OCR collector-number lookup. Number is ground truth from extendedData.
         if (ocrResult?.CollectorNumber is not null && ocrResult.CollectorNumberConfidence >= 0.5)
@@ -1002,12 +1104,8 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         // Foil path: color-robust edge hash.
         if (scanEdgeHash is ulong scanEdge)
         {
-            _edgeHashCache ??= _readContext.Cards.Where(c => c.EdgeHash != null)
-                .Select(c => new { c.ProductId, Edge = c.EdgeHash!.Value, c.SetCode })
-                .AsNoTracking().AsEnumerable().Select(c => (c.ProductId, c.Edge, c.SetCode)).ToList();
-
             int bestEdgeId = -1; int bestEdgeDist = int.MaxValue;
-            foreach (var (id, edge, setCode) in _edgeHashCache)
+            foreach (var (id, edge, setCode) in EdgeHashIndex)
             {
                 if (setFilter is not null && !setFilter.Contains(setCode)) continue;
                 var dist = PerceptualHashService.HammingDistance(scanEdge, edge);
@@ -1025,30 +1123,8 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
             return null;
         }
 
-        if (_hashCache is null)
-        {
-            var entries = _readContext.Cards.Where(c => c.ImageHash != null)
-                .Select(c => new { c.ProductId, Hash = c.ImageHash!.Value, c.SetCode })
-                .AsNoTracking().AsEnumerable().ToList();
-            _hashCache = entries.Select(c => (c.ProductId, c.Hash)).ToList();
-            _hashSetLookup = entries.ToDictionary(c => c.ProductId, c => c.SetCode);
-            // A printing's other face (a leader's unit side) matches as that printing too.
-            if (HasBackImages)
-                foreach (var back in _readContext.Cards.Where(c => c.BackImageHash != null)
-                             .Select(c => new { c.ProductId, Hash = c.BackImageHash!.Value, c.SetCode })
-                             .AsNoTracking().AsEnumerable())
-                {
-                    _hashCache.Add((back.ProductId, back.Hash));
-                    _hashSetLookup.TryAdd(back.ProductId, back.SetCode);
-                }
-        }
-        if (_correctionsCache is null)
-        {
-            using var ctx = _dbContextFactory.CreateDbContext();
-            _correctionsCache = ctx.HashCorrections.AsNoTracking()
-                .Select(h => new { h.ScanHash, h.CorrectCardId }).AsEnumerable()
-                .Select(h => (h.ScanHash, h.CorrectCardId)).ToList();
-        }
+        EnsureHashCache();
+        EnsureCorrectionsCache();
 
         // Phase 1: exact correction.
         var exact = _correctionsCache.FirstOrDefault(c => c.ScanHash == imageHash);
@@ -1124,15 +1200,21 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     public Task<List<SetCompletionSummary>> GetSetCompletionAsync(IEnumerable<CollectionCard> ownedCards, IProgress<string>? progress = null)
     {
         using var ctx = _dbContextFactory.CreateDbContext();
+        // Without printed numbers every printing is its own checklist entry (ChecklistByPrinting).
+        var byPrinting = ChecklistByPrinting;
         var setTotals = ctx.Cards.AsNoTracking()
-            .Select(c => new { c.SetCode, c.SetName, c.CollectorNumber }).Distinct()
+            .Select(c => new { c.SetCode, c.SetName, c.CollectorNumber, c.ProductId })
             .AsEnumerable()
+            .Select(c => new { c.SetCode, c.SetName, Key = byPrinting ? c.ProductId.ToString() : c.CollectorNumber })
+            .Distinct()
             .GroupBy(c => new { c.SetCode, c.SetName })
             .Select(g => new { g.Key.SetCode, g.Key.SetName, Total = g.Count() })
             .ToDictionary(s => s.SetCode, s => (s.SetName, s.Total));
 
         var ownedPerSet = ownedCards.GroupBy(c => c.SetCode)
-            .ToDictionary(g => g.Key, g => (Distinct: g.Select(c => c.Number).Distinct().Count(), Physical: g.Count()));
+            .ToDictionary(g => g.Key, g => (
+                Distinct: g.Select(c => ChecklistByPrinting ? c.GameCardId : c.Number).Distinct().Count(),
+                Physical: g.Count()));
 
         var results = new List<SetCompletionSummary>();
         foreach (var (setCode, (setName, total)) in setTotals)
@@ -1158,7 +1240,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
         return ctx.Cards.AsNoTracking()
             .Where(c => c.SetCode == setCode).AsEnumerable()
             .Where(c => !ownedSet.Contains(c.CollectorNumber))
-            .GroupBy(c => c.CollectorNumber)
+            .GroupBy(c => ChecklistByPrinting ? c.ProductId.ToString() : c.CollectorNumber)
             .Select(g => g.First())
             .Select(c => new MissingCard
             {
@@ -1175,10 +1257,13 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     public List<SetCatalogCard> GetSetCards(string setCode)
     {
         using var ctx = _dbContextFactory.CreateDbContext();
-        return ctx.Cards.AsNoTracking()
+        var rows = ctx.Cards.AsNoTracking()
             .Where(c => c.SetCode == setCode).AsEnumerable()
-            .GroupBy(c => c.CollectorNumber)
-            .Select(g => g.First())
+            .GroupBy(c => ChecklistByPrinting ? c.ProductId.ToString() : c.CollectorNumber)
+            .Select(g => g.First());
+        // Number-less printings are listed by name (the checklist's number order then keeps it: every number is blank).
+        if (ChecklistByPrinting) rows = rows.OrderBy(c => c.Name, StringComparer.OrdinalIgnoreCase);
+        return rows
             .Select(c => new SetCatalogCard
             {
                 GameCardId = c.ProductId.ToString(),

@@ -51,6 +51,9 @@ public static class FoilTypes
     // printing is "Foil".
     private static readonly IReadOnlyList<string> Gundam = ["Foil", "Other"];
 
+    // Sorcery: Contested Realm has one foil finish; box toppers, precon and promo versions are their own products.
+    private static readonly IReadOnlyList<string> Sorcery = ["Foil", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -69,6 +72,7 @@ public static class FoilTypes
         CardGame.UnionArena => UnionArena,
         CardGame.FleshAndBlood => FleshAndBlood,
         CardGame.Gundam => Gundam,
+        CardGame.Sorcery => Sorcery,
         _ => ["Foil"],
     };
 

@@ -13,5 +13,6 @@ public enum CardGame
     StarWarsUnlimited,
     UnionArena,
     FleshAndBlood,
-    Gundam
+    Gundam,
+    Sorcery
 }

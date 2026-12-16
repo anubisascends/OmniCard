@@ -471,7 +471,30 @@ Set codes are the codes printed in the card numbers, so `set:hnt` finds The Hunt
 
 Set codes are TCGplayer's codes, which match the cards, so `set:gd01` finds Newtype Rising and `set:st02` the second starter deck. Promotional cards are in `GCG-PR`.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood and Gundam Card Game, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Sorcery: Contested Realm
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| color | `colour`, `c`, `element`, `el` | `c:fire` | Element: Air, Earth, Fire or Water. Shorthands: `a`, `e`, `f`, `w`. |
+| cost | `mana`, `mv` | `cost<=2` | Mana cost. Supports < >. |
+| threshold | `th` | `th:ff` | Threshold, one letter per element symbol (A, E, F, W), for example `th:ff` or `th:aefw`. |
+| power | `pow`, `atk` | `pow>=4` | Power. Supports < >. |
+| defense | `def` | `def>=3` | Defense. Supports < >. |
+| life | | `life=20` | An Avatar's or Site's life. Supports < >. |
+| category | `cat` | `cat:site` | Card category: Avatar, Site, Spell or Token. |
+| subtype | `st` | `st:beast` | Subtype, for example Mortal, Beast, Spirit or Undead. |
+| typeline | `tl` | `tl:desperation` | The printed type line, for example *Elite Magic of dire desperation*. |
+| text | `o`, `oracle` | `o:genesis` | Rules text. |
+| flavor | `ft` | `ft:unicorn` | Flavor text. |
+
+- **Several elements.** A card of two elements is found by either: `c:water`. `c=water` finds only cards whose one element is Water.
+- **Rarity** follows Ordinary, Exceptional, Elite, Unique: `r>=elite` finds Elites and Uniques. Shorthands: `o`, `e`, `el`, `u`. Promo cards are outside that order; find them with `r:p`.
+- **Card types** are Minion, Magic, Aura, Artifact, Site and Avatar: `t:minion`.
+- **Card numbers.** Sorcery cards print none, so `cn:` finds nothing.
+
+Set codes are TCGplayer's codes, so `set:a` finds Alpha, `set:b` Beta and `set:art` Arthurian Legends.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game and Sorcery: Contested Realm, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -503,6 +526,7 @@ Select a single game for the full set of short forms.
 | `series:"jujutsu kaisen" c:purple trigger:raid` | Purple Jujutsu Kaisen cards with a Raid trigger (Union Arena). |
 | `class:ninja c:red cost<=1` | Red Ninja cards costing 1 or less (Flesh and Blood). |
 | `trait:zeon t:unit lv<=4` | Zeon Units of level 4 or less (Gundam Card Game). |
+| `c:fire cat:spell cost<=2` | Fire spells costing 2 or less (Sorcery: Contested Realm). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting

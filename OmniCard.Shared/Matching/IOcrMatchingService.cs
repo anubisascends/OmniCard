@@ -69,6 +69,12 @@ public interface IOcrMatchingService
     /// the default, so test doubles needn't implement it.</summary>
     Task<PokemonPrintedCode> ReadPokemonCodeAsync(byte[] imageData)
         => Task.FromResult(PokemonPrintedCode.Empty);
+    /// <summary>Reads a Sorcery: Contested Realm card's printed name: the title bar along the top, or a Site's name
+    /// bar down the side, either way up. Every plausible read is returned (best placed first; a Site's read carries
+    /// its type line after the name) for the catalog to match fuzzily. Default empty so test doubles needn't
+    /// implement it.</summary>
+    Task<IReadOnlyList<string>> ReadSorceryNamesAsync(byte[] imageData)
+        => Task.FromResult<IReadOnlyList<string>>([]);
     /// <summary>Reads the printing cues of an old-frame (pre-2015) MTG card — title, border colour and the
     /// bottom credit/copyright line — for when there is no set code + collector number to OCR. Default
     /// returns no evidence so test doubles needn't implement it; the real service overrides it.</summary>
