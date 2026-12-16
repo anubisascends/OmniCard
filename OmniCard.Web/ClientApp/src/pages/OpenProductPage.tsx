@@ -63,7 +63,8 @@ import { ProductDialog } from './InventoryPage';
 
 const BarcodeScanner = lazy(() => import('../components/BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })));
 
-/** One row of what came out, as edited on the page. `quantity` is the total (not per opened copy). */
+/** One row of what came out, as edited on the page. `quantity` is what ONE opened copy holds; the total sent
+ * to the server (and costed) is `quantity × copies`, so the order the fields are filled in never matters. */
 interface RowState {
   key: string;
   kind: 'Product' | 'Cards';
@@ -263,8 +264,8 @@ function FindProduct({ onPick }: { onPick: (productId: number) => void }) {
   );
 }
 
-/** The rows a product's saved contents give for `copies` opened copies, going to `locationId`. */
-function rowsFromContents(data: OpenProductDto, copies: number, locationId: number | null): RowState[] {
+/** The rows a product's saved contents (what one copy holds) give, going to `locationId`. */
+function rowsFromContents(data: OpenProductDto, locationId: number | null): RowState[] {
   return data.contents.map((c) => ({
     key: newKey(),
     kind: c.kind,
@@ -272,7 +273,7 @@ function rowsFromContents(data: OpenProductDto, copies: number, locationId: numb
     name: c.name ?? undefined,
     setCode: c.setCode,
     game: c.game ?? data.product.game,
-    quantity: c.quantity * copies,
+    quantity: c.quantity,
     locationId: c.kind === 'Product' ? locationId : null,
     value: c.marketPrice != null && c.marketPrice > 0 ? String(c.marketPrice) : '',
   }));
@@ -330,7 +331,7 @@ function OpenForm({
     setInitialized(true);
     const first =
       data.lots.find((l) => l.lotId === lotId && l.free > 0) ?? data.lots.find((l) => l.free > 0) ?? data.lots[0];
-    const firstRows = rowsFromContents(data, 1, first?.locationId ?? null);
+    const firstRows = rowsFromContents(data, first?.locationId ?? null);
     setSelectedLot(first?.lotId ?? null);
     setRows(firstRows);
     setRemember(data.contents.length === 0);
@@ -343,27 +344,20 @@ function OpenForm({
     if (!changed || confirm(t('inventory.open.form.cancelConfirm'))) onBack();
   };
 
-  // Opening more copies scales the rows, as long as each still divides by the copies opened before.
-  const changeCopies = (next: number) => {
-    const n = Math.max(1, Math.min(lot?.free || 1, next));
-    if (n !== copies && rows.every((r) => r.quantity % copies === 0))
-      setRows((rs) => rs.map((r) => ({ ...r, quantity: (r.quantity / copies) * n })));
-    setCopies(n);
-  };
+  // Rows are per opened copy, so changing the copies only changes the totals.
+  const changeCopies = (next: number) => setCopies(Math.max(1, Math.min(lot?.free || 1, next)));
 
-  // Another lot starts again at one copy (the rows scale back with it).
+  // Another lot starts again at one copy.
   const selectLot = (id: number) => {
-    if (copies !== 1 && rows.every((r) => r.quantity % copies === 0))
-      setRows((rs) => rs.map((r) => ({ ...r, quantity: r.quantity / copies })));
     setCopies(1);
     setSelectedLot(id);
   };
 
   const unitCost = lot?.unitCost ?? (cost.trim() === '' ? null : Number(cost));
   const totalCost = unitCost != null && Number.isFinite(unitCost) ? Math.round(unitCost * copies * 10000) / 10000 : null;
-  const shares = rows.map((r) => ({ quantity: r.quantity, value: Number(r.value) || 0 }));
+  const shares = rows.map((r) => ({ quantity: r.quantity * copies, value: Number(r.value) || 0 }));
   const unitCosts = totalCost != null ? openingUnitCosts(totalCost, split, shares) : [];
-  const allocated = unitCosts.reduce((sum, u, i) => sum + u * rows[i].quantity, 0);
+  const allocated = unitCosts.reduce((sum, u, i) => sum + u * rows[i].quantity * copies, 0);
 
   const patch = (key: string, change: Partial<RowState>) =>
     setRows((rs) => rs.map((r) => (r.key === key ? { ...r, ...change } : r)));
@@ -388,7 +382,7 @@ function OpenForm({
           (r): OpenProductRowRequest => ({
             kind: r.kind,
             productId: r.kind === 'Product' ? r.productId : null,
-            quantity: r.quantity,
+            quantity: r.quantity * copies,
             locationId: r.kind === 'Product' ? r.locationId : null,
             lane: null,
             valueEach: split === 'ByValue' ? Number(r.value) : null,
@@ -570,12 +564,13 @@ function OpenForm({
                   </Box>
                   <TextField
                     size="small"
-                    label={r.kind === 'Cards' ? t('inventory.open.form.cardCount') : t('common.labels.quantity')}
+                    label={r.kind === 'Cards' ? t('inventory.open.form.cardsPerCopy') : t('inventory.open.form.perCopy')}
                     type="number"
                     value={r.quantity}
                     onChange={(e) => patch(r.key, { quantity: Math.max(1, Math.floor(Number(e.target.value) || 1)) })}
+                    helperText={copies > 1 ? t('inventory.open.form.inAll', { count: r.quantity * copies }) : undefined}
                     slotProps={{ htmlInput: { min: 1 } }}
-                    sx={{ width: 110 }}
+                    sx={{ width: 130 }}
                   />
                   {r.kind === 'Product' && (
                     <LocationPickerField
@@ -608,7 +603,7 @@ function OpenForm({
                     </Typography>
                     {unitCosts[i] != null && (
                       <Typography variant="caption" color="text.secondary">
-                        {fmt.money(unitCosts[i] * r.quantity)}
+                        {fmt.money(unitCosts[i] * r.quantity * copies)}
                       </Typography>
                     )}
                   </Box>
@@ -717,7 +712,7 @@ function OpenForm({
               name: p.name,
               setCode: p.setCode,
               game: p.game,
-              quantity: copies,
+              quantity: 1,
               locationId: lot?.locationId ?? null,
               value: p.lastMarketPrice != null && p.lastMarketPrice > 0 ? String(p.lastMarketPrice) : '',
             },
