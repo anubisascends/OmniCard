@@ -216,6 +216,8 @@
       "resizeLabel": "Resize the compare images",
       "viewScan": "View scan",
       "noConfidentMatch": "No confident match. Use “Search catalog” to pick the correct card, or “View scan” to read it.",
+      "otherPrintings": "Other printings that match",
+      "otherPrintingsHint": "These printings share this card's art, so the scan alone can't tell them apart. Check the card and pick the right one.",
       "confirmMatch": "Confirm match",
       "looksCorrect": "Looks correct",
       "searchCatalog": "Search catalog",

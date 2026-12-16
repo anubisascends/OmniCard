@@ -65,6 +65,14 @@ public static class RarityScale
                 ["sr"] = "Super Rare", ["m"] = "Majestic", ["l"] = "Legendary", ["f"] = "Fabled", ["v"] = "Marvel",
                 ["p"] = "Promo",
             }),
+        // Sorcery: Contested Realm's rarities double as its copy limits (Ordinary 4 … Unique 1).
+        [CardGame.Sorcery] = new(
+            ["Ordinary", "Exceptional", "Elite", "Unique"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["o"] = "Ordinary", ["ord"] = "Ordinary", ["e"] = "Exceptional", ["ex"] = "Exceptional",
+                ["el"] = "Elite", ["u"] = "Unique", ["p"] = "Promo",
+            }),
         // Each parallel (C+, R+, LR+, LR++ …) ranks just above its base rarity, so r>=lr finds the LR parallels too.
         // Promo is off the ladder.
         [CardGame.Gundam] = new(

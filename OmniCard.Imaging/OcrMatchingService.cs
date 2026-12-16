@@ -934,6 +934,55 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    public Task<IReadOnlyList<string>> ReadSorceryNamesAsync(byte[] imageData)
+        => Task.Run(() => (IReadOnlyList<string>)ReadSorceryNamesWithVariants(imageData).Select(r => r.Text).Distinct().ToList());
+
+    // How a Sorcery name crop is prepared: as scanned (upscaled colour), and as a light-ink mask (the names are
+    // light glyphs outlined in black on a coloured bar or over the art).
+    internal enum SorceryPrepare { Color, LightInk }
+
+    /// <summary>Reads a Sorcery: Contested Realm card's name wherever it may be printed (see
+    /// <see cref="SorceryNameReader"/>): the title bar and a Site's sideways name bar, with the card as scanned and
+    /// turned half way, each crop read as scanned and as a light-ink mask. Every read with some letters is
+    /// returned (upright title first); the catalog decides which named a card.</summary>
+    internal List<(string Text, int Orientation, bool Site, SorceryPrepare Prepare)> ReadSorceryNamesWithVariants(byte[] imageData)
+    {
+        var reads = new List<(string, int, bool, SorceryPrepare)>();
+        if (!_ocrAvailable) return reads;
+        try
+        {
+            using var scan = CropToCard(ImageOps.Decode(imageData));
+            using var card = ImageOps.Rotate(scan, SorceryNameReader.ToPortrait(scan.Width, scan.Height));
+            foreach (var orientation in SorceryNameReader.Orientations)
+            {
+                using var oriented = ImageOps.Rotate(card, orientation);
+                foreach (var (site, region) in SorceryNameReader.TitleRegions.Select(r => (false, r))
+                             .Append((true, SorceryNameReader.SiteNameRegion)))
+                {
+                    // A Site is read landscape: a quarter turn back puts its name bar along the bottom, upright.
+                    using var view = ImageOps.Rotate(oriented, site ? 270 : 0);
+                    var rect = ToPixelRect(region, view.Width, view.Height);
+                    if (rect.Width < 10 || rect.Height < 10) continue;
+                    using var crop = ImageOps.Crop(view, rect);
+                    foreach (var prepare in new[] { SorceryPrepare.Color, SorceryPrepare.LightInk })
+                    {
+                        using var prepared = prepare == SorceryPrepare.Color
+                            ? UpscaleColor(crop, SorceryNameReader.ReadWidth)
+                            : InkMask(crop, SorceryNameReader.ReadWidth, IsLightInk, clean: true, levels: true);
+                        if (SorceryNameReader.Clean(RunOcr(prepared, PageSegMode.SingleLine, null).Text) is { } text)
+                            reads.Add((text, orientation, site, prepare));
+                    }
+                }
+            }
+            _logger.LogDebug("Sorcery name reads: {Reads}", string.Join(" | ", reads.Select(r => r.Item1)));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Sorcery name read failed");
+        }
+        return reads;
+    }
+
     public Task<PokemonPrintedCode> ReadPokemonCodeAsync(byte[] imageData)
         => Task.Run(() => ReadPokemonCodeWithReads(imageData).Code);
 

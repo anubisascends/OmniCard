@@ -3,6 +3,12 @@ namespace OmniCard.Shared.Matching;
 public class OcrMatchResult
 {
     public string? RecognizedName { get; init; }
+
+    /// <summary>The OCR reads of the card's printed name, best first — for a game whose cards print no number
+    /// (Sorcery: Contested Realm), where the name finds the card and the image picks the printing (the game
+    /// service's name phase, <c>TcgCsvGameService.MatchByName</c>). Reads are raw: they may carry trailing text
+    /// read with the name (a Site's type line).</summary>
+    public IReadOnlyList<string> NameReads { get; init; } = [];
     public double NameConfidence { get; init; }
     public List<string> CandidateSetCodes { get; init; } = [];
     public double SymbolConfidence { get; init; }

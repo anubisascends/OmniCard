@@ -1874,6 +1874,10 @@ public sealed record ScanMatchDto
     /// a bullet a non-foil). Null when not read — the scan's own foil setting stands. When set, matching
     /// and <see cref="MarketPrice"/> already used it in place of the requested finish.</summary>
     public bool? FoilDetected { get; init; }
+    /// <summary>Other printings that matched about as well as this one, for the reviewer to choose between (Sorcery:
+    /// Contested Realm's Alpha and Beta printings share their art, and the cards print no set code). Null when the
+    /// match was clear; the match's <see cref="Confidence"/> is then capped so the card shows as one to check.</summary>
+    public IReadOnlyList<ScanSearchResultDto>? Alternatives { get; init; }
 }
 
 /// <summary>One catalog card returned by the correction search (<c>GET /api/scan/search</c>).</summary>

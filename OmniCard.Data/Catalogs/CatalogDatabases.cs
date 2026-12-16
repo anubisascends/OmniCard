@@ -24,6 +24,7 @@ public static class CatalogDatabases
         new(CardGame.UnionArena, "UnionArena", typeof(UnionArenaDbContext)),
         new(CardGame.FleshAndBlood, "FleshAndBlood", typeof(FleshAndBloodDbContext)),
         new(CardGame.Gundam, "Gundam", typeof(GundamDbContext)),
+        new(CardGame.Sorcery, "Sorcery", typeof(SorceryDbContext)),
     ];
 
     public static CatalogDatabase For<TContext>() =>

@@ -29,6 +29,7 @@ OmniCard supports these games:
 | Union Arena | English catalog from TCGplayer |
 | Flesh and Blood | English catalog from TCGplayer |
 | Gundam Card Game | English catalog from TCGplayer |
+| Sorcery: Contested Realm | English catalog from TCGplayer |
 
 ## Sign in
 

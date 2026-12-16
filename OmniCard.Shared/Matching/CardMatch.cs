@@ -23,4 +23,8 @@ public class CardMatch
     /// Used by the detail panel DataTemplates to display game-specific fields.
     /// </summary>
     public object Source { get; init; } = null!;
+
+    /// <summary>Other printings that matched about as well as this one — the runners-up a reviewer should check
+    /// (Sorcery's Alpha and Beta printings share their art). Null or empty when the match was clear.</summary>
+    public IReadOnlyList<CardMatch>? Alternatives { get; init; }
 }

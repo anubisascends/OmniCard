@@ -1500,6 +1500,9 @@ export interface ScanMatchDto {
   /** The finish read off the card (MTG: star between set code and language = foil, bullet = non-foil);
    * null when not read. Matching and `marketPrice` already used it. */
   foilDetected?: boolean | null;
+  /** Other printings that matched about as well (Sorcery: Alpha/Beta prints share their art). Set only
+   * when the match was flagged for review; one click picks one instead. */
+  alternatives?: ScanSearchResultDto[] | null;
 }
 
 export interface ScanSearchResultDto {

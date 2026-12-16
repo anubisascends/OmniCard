@@ -235,6 +235,13 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         sort = 0;
         list.Add(Def(CardGame.Gundam, "gundam.standard", "Standard", sort++, 50, 50, 4, copiesByNumber: true));
 
+        // --- Sorcery: Contested Realm (an Avatar + a spellbook of 60+ spells + an atlas of 30+ sites) ---
+        // The Avatar takes the commander slot and, like every commander, counts toward the size; the spellbook and
+        // atlas share the deck box, so the minimum is 1 + 60 + 30. Copies are limited by rarity (Ordinary 4,
+        // Exceptional 3, Elite 2, Unique 1): only the Ordinary limit is checked.
+        sort = 0;
+        list.Add(Def(CardGame.Sorcery, "sorcery.constructed", "Constructed", sort++, 91, null, 4, commanderSlots: 1));
+
         return list;
     }
 }
