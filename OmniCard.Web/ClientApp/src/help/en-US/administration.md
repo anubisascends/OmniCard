@@ -1,14 +1,14 @@
 # Administration
 
-Depending on your access, the Administration page is where you manage users, roles, sites, catalog data and OmniCard's settings. To change your own email or password, use [Your account](help:account) instead. This topic explains every tab and who can see it.
+Depending on your access, the Administration page is where you manage users, roles, sites, catalog data and OmniCard's settings. To change your own email or password, use [Your account](help:account) instead. This topic explains every section and who can see it.
 
 ## Open Administration
 
-Click **Administration** in the sidebar. Everyone can open this page, but you only see the tabs your account allows. Administrators can also open **Account ▸ Manage users** from the top bar to jump straight to the **Users** tab.
+Open the **Administration** group in the sidebar and click a section. Everyone has some sections, but you only see the ones your account allows. Administrators can also open **Account ▸ Manage users** from the top bar to jump straight to the **Users** section.
 
-![The Administration page with its row of tabs](administration-tabs.png)
+![The Administration group open in the sidebar, with the Catalog Data section showing](administration-tabs.png)
 
-| Tab | What it's for | Who sees it |
+| Section | What it's for | Who sees it |
 |---|---|---|
 | **Sales** | Where picked sale cards are moved | People with the Settings view permission |
 | **Receipts** | Store details and layout for printed receipts | People with the Settings view permission (only administrators can change it) |
@@ -34,18 +34,18 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Reset Collection** | Remove the whole collection to start over, keeping sales data | Administrators only |
 | **Components** | Software versions and licenses | Everyone |
 
-If the page scrolls sideways on a small screen, use the arrows at either end of the tab row to see more tabs. On a phone the tabs are replaced by a **Section** list: tap it and pick the section to open.
+Each section has its own address, so you can bookmark one. Older links to a section (ending in `?tab=`) still open it. On a phone, tap **More** in the bottom bar to reach the sidebar.
 
 ## Users
 
-Only administrators see this tab. It lists every account, with each person's **Username** (and email, if they have one) and **Role**.
+Only administrators see this section. It lists every account, with each person's **Username** (and email, if they have one) and **Role**.
 
 - **system** marks the built-in Admin account. It can't be deleted and always has full access, but you can require a password reset for it.
 - **awaiting password** means the person hasn't used their setup key yet, so they can't sign in until they do.
 - **custom** means the person has extra permissions given or taken away on top of their role.
 - **PIN** means the person can sign in at a [register](help:counter#registers-and-pins) with a PIN. Click the clear-PIN button to remove a forgotten PIN; the person sets a new one on their Account page.
 
-![The Users tab with the list of accounts](administration-users.png)
+![The Users section with the list of accounts](administration-users.png)
 
 ### Add a user
 
@@ -95,7 +95,7 @@ Click the **Delete user** button (bin) on the row and confirm. The built-in Admi
 
 ## Roles
 
-A role is a reusable bundle of permissions you assign to users. Only administrators see this tab.
+A role is a reusable bundle of permissions you assign to users. Only administrators see this section.
 
 OmniCard comes with three built-in roles. You can change their permissions, but you can't rename or delete them.
 
@@ -152,7 +152,7 @@ Managing users, roles, sites, gift card balances and the customer kiosk's, intak
 
 ## Sites
 
-A site is a major physical place, such as a home, a shop or a storage unit, that holds many locations. Use sites when several people share one OmniCard and shouldn't all see everything. Only administrators see this tab.
+A site is a major physical place, such as a home, a shop or a storage unit, that holds many locations. Use sites when several people share one OmniCard and shouldn't all see everything. Only administrators see this section.
 
 The **Default** site is always visible to every user and holds every location that isn't assigned elsewhere, including Bulk. It can be renamed but not deleted, and it has no access list.
 
@@ -186,19 +186,19 @@ If the other site already has a location with the same name and game as one bein
 
 ## Kiosk
 
-Only administrators see this tab. It sets up the [customer kiosk](help:kiosk): whether kiosks are open, which locations customers can browse, the idle timeout, whether prices are shown, and the welcome message. Below the settings, **Kiosk devices** lists every device set up as a kiosk, with **Revoke** to lock one out.
+Only administrators see this section. It sets up the [customer kiosk](help:kiosk): whether kiosks are open, which locations customers can browse, the idle timeout, whether prices are shown, and the welcome message. Below the settings, **Kiosk devices** lists every device set up as a kiosk, with **Revoke** to lock one out.
 
 ## Intake
 
-Only administrators see this tab. It sets how [intake](help:intake) prices the cards you buy from sellers: the cash and trade percentages, the condition adjustment, bulk handling, rounding, the intake location bought cards go into, and what the seller sees on the customer view.
+Only administrators see this section. It sets how [intake](help:intake) prices the cards you buy from sellers: the cash and trade percentages, the condition adjustment, bulk handling, rounding, the intake location bought cards go into, and what the seller sees on the customer view.
 
 ## Counter
 
-Only administrators see this tab. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, whether singles and sealed products are taxed, and whether the site's counter sells only while its register is open (**Open register to sell**). It also sets the percentage of the market price an unlisted single sells for at the counter, per condition, how soon an idle register locks, the **Discount limit**, and lists the browsers set up as registers. See [Set up the counter](help:counter#set-up-the-counter).
+Only administrators see this section. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, whether singles and sealed products are taxed, and whether the site's counter sells only while its register is open (**Open register to sell**). It also sets the percentage of the market price an unlisted single sells for at the counter, per condition, how soon an idle register locks, the **Discount limit**, and lists the browsers set up as registers. See [Set up the counter](help:counter#set-up-the-counter).
 
 ## Audit Log
 
-People with the **Read the audit log** permission see this tab. It records what staff did that you may want to check later:
+People with the **Read the audit log** permission see this section. It records what staff did that you may want to check later:
 
 - **Price changed** and **Discount**: a price changed at the counter, and discounts given with a manager's approval or over the **Discount limit**.
 - **Void** and **Refund**: voided sales, returns that gave money back and refunds on cancelled pre-orders.
@@ -213,9 +213,9 @@ Pick **From** and **To** days, **What**, **Who** (the person who did it or appro
 
 ## Catalog Data
 
-OmniCard recognizes and prices cards using a catalog for each game, stored on the server. This tab refreshes those catalogs. You need the Catalog Data view permission to see it, and the Refresh permission to run anything.
+OmniCard recognizes and prices cards using a catalog for each game, stored on the server. This section refreshes those catalogs. You need the Catalog Data view permission to see it, and the Refresh permission to run anything.
 
-![The Catalog Data tab with the job buttons, Languages to download, and the Automatic updates schedule](administration-catalog-data.png)
+![The Catalog Data section with the job buttons, Languages to download, and the Automatic updates schedule](administration-catalog-data.png)
 
 ### Refresh a catalog
 
@@ -237,7 +237,7 @@ Magic: The Gathering cards come from Scryfall. Every other game comes from TCGCS
 
 ### Automatic updates
 
-Below the jobs, **Automatic updates** keeps the catalogs current without anyone clicking a button. Everyone who can see this tab can see the schedule and how the last run went, but only administrators can change it.
+Below the jobs, **Automatic updates** keeps the catalogs current without anyone clicking a button. Everyone who can see this section can see the schedule and how the last run went, but only administrators can change it.
 
 1. Turn on **Update catalogs automatically**.
 2. Under **Run at**, pick a time and click **Add time**. Add more than one time if you like. Times are in the server's time zone, which is shown under the times.
@@ -269,7 +269,7 @@ Under the buttons, **Languages to download** controls which non-English printing
 
 ### Set codes
 
-TCGplayer sometimes gives a set the wrong code, so two different sets share one code. For example, it gave Final Fantasy's Journey of Discovery (Opus 27) the code 28, which is Dreamlike Oceans' code. Then binders, set lists and `set:` searches treat the two sets as one. **Set codes** at the bottom of this tab shows each set's **TCGplayer code** and the **OmniCard code** in use, and lets administrators fix a wrong code. It covers every game whose catalog comes from TCGCSV, which is every game except Magic: The Gathering.
+TCGplayer sometimes gives a set the wrong code, so two different sets share one code. For example, it gave Final Fantasy's Journey of Discovery (Opus 27) the code 28, which is Dreamlike Oceans' code. Then binders, set lists and `set:` searches treat the two sets as one. **Set codes** at the bottom of this section shows each set's **TCGplayer code** and the **OmniCard code** in use, and lets administrators fix a wrong code. It covers every game whose catalog comes from TCGCSV, which is every game except Magic: The Gathering.
 
 1. Choose a **Game**. With **Only sets that need attention** turned on, you only see sets that have been fixed or that share a code with another set. Turn it off, or type in **Find a set**, to see the rest.
 2. Click the pencil next to a set.
@@ -294,7 +294,7 @@ Fixes are applied when the server starts, after each **Download catalog**, and w
 
 ## Scan Badges
 
-This tab has three parts: value badges on the Scan page, scanner profiles, and watched scan folders.
+This section has three parts: value badges on the Scan page, scanner profiles, and watched scan folders.
 
 ### Scan badges
 
@@ -376,7 +376,7 @@ Set up the receipts you print for sales orders. They're sized for thermal or rol
 
 ## Sales
 
-This tab controls what happens when you mark a listing as picked on the Sales page. See [Sales](help:sales).
+This section controls what happens when you mark a listing as picked on the Sales page. See [Sales](help:sales).
 
 - **For-sale location** is where picked cards are moved, for example a "For sale" box. Click **Change** to pick a location, or **Clear** to remove it.
 - **Move picked cards to the for-sale location** turns the automatic move on or off. When it's off, marking a listing as picked only changes its status and the card stays where it is.
@@ -385,7 +385,7 @@ Changing these settings needs the Settings edit permission.
 
 ## Tag Rules
 
-Only administrators see this tab. Each rule is a search for one game plus the tags to add. Matching cards get the tags when anyone scans or imports them, and **Run now** tags the matching cards you already own. Rules only ever add tags. See [Tag rules](help:tag-rules).
+Only administrators see this section. Each rule is a search for one game plus the tags to add. Matching cards get the tags when anyone scans or imports them, and **Run now** tags the matching cards you already own. Rules only ever add tags. See [Tag rules](help:tag-rules).
 
 ## Labels
 
@@ -395,7 +395,7 @@ Label templates describe a label sheet (page size, margins, columns, rows and sp
 
 Departments group what the store sells: **TCG Singles**, **TCG Sealed**, **Accessories & Supplies**, **Graded / Slabs**, **Events & Tournaments**, **Board Games & Tabletop**, **Snacks & Drinks**, **Bulk & Lots** and **Other / Miscellaneous** to start with. Each sealed product can be put in a department on the [Inventory](help:inventory#add-a-new-product) page; a product without one counts under **TCG Sealed**, and every single card under **TCG Singles**. Every sale records the department it sold under, and [Reports ▸ Departments](help:reports#departments) totals sales by department.
 
-![The Departments tab: the standard departments, Events & Tournaments tax-exempt and Snacks & Drinks at its own 5% rate](administration-departments.png)
+![The Departments section: the standard departments, Events & Tournaments tax-exempt and Snacks & Drinks at its own 5% rate](administration-departments.png)
 
 - Click **Add department** to make your own, or the pencil to rename one and change its description and tax. The standard departments are marked **Standard**: you can rename them (to "Single Cards", say) and OmniCard still knows which one is which.
 - The arrows set the order the departments appear in pickers and reports.
@@ -405,7 +405,7 @@ Departments group what the store sells: **TCG Singles**, **TCG Sealed**, **Acces
 
 ### Department tax rates
 
-Each department either uses **the site's tax rate** (set on the [Counter](#counter) tab) or charges **its own rate at every site**. Set its own rate to 0 to make it tax-exempt, for example tournament entries; set a lower rate for snacks and drinks. The **Tax** column shows which: **Site rate** or **Own rate**.
+Each department either uses **the site's tax rate** (set in the [Counter](#counter) section) or charges **its own rate at every site**. Set its own rate to 0 to make it tax-exempt, for example tournament entries; set a lower rate for snacks and drinks. The **Tax** column shows which: **Site rate** or **Own rate**.
 
 ![Editing a department: Charge its own rate at every site, with a Tax rate of 5%](administration-department-edit.png)
 
@@ -449,7 +449,7 @@ This setting is saved in your current browser only. It doesn't affect other peop
 
 ## eBay
 
-Connect OmniCard to your eBay seller account so you can list cards on eBay. See [eBay](help:ebay) for the full guide. You need the eBay view permission to see this tab, and the Manage / connect permission to change anything.
+Connect OmniCard to your eBay seller account so you can list cards on eBay. See [eBay](help:ebay) for the full guide. You need the eBay view permission to see this section, and the Manage / connect permission to change anything.
 
 ### Connect your account
 
@@ -461,7 +461,7 @@ The **Status** shows one of:
 
 When you're connected, **Run seller setup** creates your eBay inventory location and business policies from the seller settings below. **Disconnect** unlinks your account.
 
-![The eBay tab showing a Connected status, the Run seller setup and Disconnect buttons, and the seller settings](administration-ebay-connected.png)
+![The eBay section showing a Connected status, the Run seller setup and Disconnect buttons, and the seller settings](administration-ebay-connected.png)
 
 ### Seller settings
 
@@ -476,12 +476,12 @@ Fill these in before you run seller setup.
 
 ## Reset Collection
 
-Only administrators see this tab. It removes your whole collection so you can start over. **All sales data is kept.**
+Only administrators see this section. It removes your whole collection so you can start over. **All sales data is kept.**
 
 > [!WARNING]
 > You can't undo a reset in OmniCard. Back up the OmniCard database before you reset (in SQL Server Management Studio, right-click the database and choose **Tasks ▸ Back Up**). Restoring that backup is the only way to get your collection back.
 
-The tab shows two lists before you change anything:
+The section shows two lists before you change anything:
 
 - **Will be removed**: every card and sealed lot, every storage location, binder and deck box, every site except Default, every card list, all trades, and all tags and tag rules. It also removes product records and inventory history that nothing uses any more.
 - **Will be kept**: lots that are still listed for sale, plus the locations and tags they use. The Bulk location is kept, and so is any location chosen in settings (the for-sale location and scan-folder default locations). Orders and customers are kept too.
@@ -496,7 +496,7 @@ To reset:
 
 ## Components
 
-This tab lists the software and third-party components that OmniCard ships with or runs on, grouped by category. Each row shows the **Version** and **License**, with links to the project's **Website** and **License**. Everyone can see it.
+This section lists the software and third-party components that OmniCard ships with or runs on, grouped by category. Each row shows the **Version** and **License**, with links to the project's **Website** and **License**. Everyone can see it.
 
 ## Related topics
 

@@ -8,7 +8,7 @@ Put a tablet or computer in your store where customers browse the cards you choo
 2. An administrator sets up each kiosk device once by opening `/kiosk` on it.
 3. A customer types their name on the kiosk and browses or searches the cards.
 4. Each card the customer adds is **held** for them. No other kiosk, and no order, can take those copies while the hold lasts.
-5. The customer taps **Send to counter**. The list appears on the **Kiosk** tab of [Sales](/sales).
+5. The customer taps **Send to counter**. The list appears in [Sales ▸ Kiosk queue](/sales/kiosk).
 6. Staff pull the cards and click **Create order**. The sale then continues like any other order. See [Sales](help:sales).
 
 > [!NOTE]
@@ -16,7 +16,7 @@ Put a tablet or computer in your store where customers browse the cards you choo
 
 ## Choose what customers can browse
 
-Open [Administration](/settings) and choose the **Kiosk** tab. Only administrators can see it.
+Open [Administration ▸ Kiosk](/settings/kiosk). Only administrators can see it.
 
 ![The Kiosk settings](kiosk-settings.png)
 
@@ -51,7 +51,7 @@ The device now only runs the kiosk. It isn't signed in to OmniCard: opening the 
 
 ### Kiosks at more than one site
 
-If you have more than one site, each kiosk stands in one site. A new kiosk starts in the **Default** site. To change it, open [Administration](/settings), choose the **Kiosk** tab, and pick the kiosk's **Site** under **Kiosk devices**.
+If you have more than one site, each kiosk stands in one site. A new kiosk starts in the **Default** site. To change it, open [Administration ▸ Kiosk](/settings/kiosk) and pick the kiosk's **Site** under **Kiosk devices**.
 
 - Customers browse only the browsable locations in the kiosk's own site.
 - Their pick lists become orders at the kiosk's site.
@@ -62,7 +62,7 @@ Turn on **Customers can search other sites** to let a kiosk's customers include 
 ### Take a device out of kiosk mode
 
 - **On the device:** tap the **Card Kiosk** logo in the top-left corner five times quickly, then enter an administrator's username and password and click **Exit kiosk mode**.
-- **From Administration:** on the **Kiosk** tab, under **Kiosk devices**, click **Revoke** next to the device. It stops working right away, and any unsent list on it is cleared. A revoked device can then be removed with **Delete**.
+- **From Administration:** in **Administration ▸ Kiosk**, under **Kiosk devices**, click **Revoke** next to the device. It stops working right away, and any unsent list on it is cleared. A revoked device can then be removed with **Delete**.
 
 ## What customers see
 
@@ -90,13 +90,13 @@ Each card shows how many copies are still available. Copies of the same printing
 
 ## Fulfill a pick list
 
-Open [Sales](/sales) and choose the **Kiosk** tab. The **Sales** menu item and the **Kiosk** tab show how many lists are waiting.
+Open [Sales ▸ Kiosk queue](/sales/kiosk). The **Kiosk queue** item in the sidebar shows how many lists are waiting, and so does the **Sales** group's icon while the group is closed.
 
 ![Kiosk pick lists on the Sales page](kiosk-queue.png)
 
 Lists sent to the counter come first, oldest first. Each card shows **Where** it is stored: the location, plus the page and slot for binders. Customers who are still browsing are shown below, greyed out.
 
-With more than one site, each list shows its kiosk's site. A card kept at another site starts with **At** and that site's name in bold, so you know to fetch it from there. The tab follows the site selector: a list shows up when its kiosk is in the chosen site or it holds a card kept there. You can only work on lists from kiosks in sites you can change.
+With more than one site, each list shows its kiosk's site. A card kept at another site starts with **At** and that site's name in bold, so you know to fetch it from there. The queue follows the site selector: a list shows up when its kiosk is in the chosen site or it holds a card kept there. You can only work on lists from kiosks in sites you can change.
 
 1. Click **Start picking** so other staff know you have it. **Put back in queue** undoes this.
 2. Pull the cards. If a card can't be found, or the customer changes their mind, click the bin icon to remove it, or the minus icon to remove one copy.
@@ -112,7 +112,7 @@ To abandon a list, click **Cancel list**. Its cards become available again.
 
 Two permissions under **Sales · Kiosk** control the queue. See [Administration](help:administration).
 
-- **View pick-list queue** shows the **Kiosk** tab.
+- **View pick-list queue** shows **Sales ▸ Kiosk queue**.
 - **Fulfill pick lists** allows claiming, editing and cancelling lists and creating orders from them.
 
 Kiosk settings and devices are for administrators only.

@@ -11,7 +11,7 @@ Inventory is organized in two levels:
 - A **product** is the thing itself, such as "Bloomburrow Play Booster Box". It has a game, a type, set details, a UPC, a market price and, if you like, your own shelf price. Link it to the sealed catalog and its market price keeps itself up to date.
 - A **lot** is a batch of that product you own: how many units, what each one cost, where they're stored and where they came from. One product can have many lots, for example a box bought at release and two more bought later at a different price.
 
-Open it from the **Inventory** item in the navigation menu, or go to [Inventory](/inventory).
+Open it from **Sealed & Lots** under **Collection & Inventory** in the sidebar, or go to [Inventory](/inventory).
 
 ![The Sealed Inventory page with value totals and the product list](inventory-page.png)
 
@@ -58,7 +58,7 @@ To change or delete a lot you need write access to its site. Deleting a product 
 
 The sealed catalog is TCGplayer's list of sealed products for every game: booster boxes, packs, bundles, decks and cases, with their market prices. Linking one of your products to it fills in the product's details and picture, and keeps its market price current.
 
-The catalog is downloaded per game on the **Administration** page, **Catalog Data** tab, with **Sealed products**. Ask an administrator to run it, and to tick **Sealed products and their prices** under **Automatic updates** so prices stay current. See [Administration](help:administration#catalog-data).
+The catalog is downloaded per game in **Administration ▸ Catalog Data**, with **Sealed products**. Ask an administrator to run it, and to tick **Sealed products and their prices** under **Automatic updates** so prices stay current. See [Administration](help:administration#catalog-data).
 
 ## Add a new product
 

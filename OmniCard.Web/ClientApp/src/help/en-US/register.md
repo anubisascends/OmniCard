@@ -14,7 +14,7 @@ The Register is the till built for a touchscreen: scan items with a barcode scan
 6. Tap **Print receipt** on the banner that appears.
 
 > [!NOTE]
-> The Register is part of OmniCard Server, like the Counter. If you don't see **Register** in the menu, ask an administrator for the **Ring up sales** permission. With more than one site, pick the site you're selling at in the top bar first.
+> The Register is part of OmniCard Server, like the Counter. If you don't see **POS Register** under **Sales** in the sidebar, ask an administrator for the **Ring up sales** permission. With more than one site, pick the site you're selling at in the top bar first.
 
 ## Scan items
 

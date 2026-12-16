@@ -118,7 +118,7 @@ export function PurchaseOrderPage() {
       qc.invalidateQueries({ queryKey: ['purchase-orders'] });
       qc.invalidateQueries({ queryKey: ['purchasing-low-stock'] });
       if (order) qc.setQueryData(['purchase-order', id], order);
-      else navigate('/purchasing');
+      else navigate('/purchasing/orders');
     },
   });
 
@@ -217,7 +217,7 @@ export function PurchaseOrderPage() {
 function BackLink() {
   const { t } = useTranslation();
   return (
-    <Button component={RouterLink} to="/purchasing" startIcon={<ArrowBackIcon />} size="small" sx={{ mb: 1 }}>
+    <Button component={RouterLink} to="/purchasing/orders" startIcon={<ArrowBackIcon />} size="small" sx={{ mb: 1 }}>
       {t('purchasing.detail.back')}
     </Button>
   );

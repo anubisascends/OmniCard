@@ -1222,6 +1222,23 @@ behavior is Shipped. The order drawer's **Scan label** button fills **Tracking**
   Over plain HTTP the page says so and falls back to typed / handheld-scanner entry. Barcodes are decoded
   in the browser with ZXing (`@zxing/browser`); nothing is uploaded.
 
+## Navigation and page addresses
+
+The sidebar groups pages (Collection & Inventory, Scan & Import, Sales, Buying, Reports, Administration)
+into collapsible groups; the tree and its visibility rules (permission, admin-only, Server-only,
+Personal-only) are one file, `ClientApp/src/components/nav/navConfig.tsx`, and groups with nothing visible
+are dropped. Which groups are open and whether the desktop sidebar is collapsed to an icon rail are kept in
+the browser's `localStorage` (`omnicard.nav.expandedGroups`, `omnicard.nav.miniMode`). Tablets (600–900 px)
+always show the rail, with the full sidebar sliding over the page.
+
+Pages that used to have a row of tabs now have one address per section, shown as sidebar items:
+`/app/sales/{orders|listings|customers|kiosk}`, `/app/reports/{sales|departments|payments|shifts|aging|sealed|write-offs}`,
+`/app/purchasing/{orders|low-stock|suppliers}`, `/app/preorders/{list|products}`,
+`/app/open-product/{open|history}` and `/app/settings/<section>` (e.g. `/app/settings/catalog`). The bare
+page and old `?tab=` links (bookmarks, links in emails or notes) redirect to the matching section, keeping
+any other query parameters; a section the user can't see redirects to the first one they can. The eBay
+connect callback returns to `/app/settings/ebay`.
+
 ## Phones and home-screen install
 
 The SPA is responsive: below MUI's `sm` breakpoint (600 px) the shell swaps the sidebar for a bottom tab

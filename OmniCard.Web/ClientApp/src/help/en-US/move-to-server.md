@@ -18,12 +18,12 @@ What doesn't move:
 
 - **Card data, prices and card art.** The server downloads them again.
 - **Watched scan folders.** They're folders on your PC; set them up again on the server if you use them.
-- **The eBay connection.** Connect eBay again in [Administration](/settings?tab=ebay) ▸ **eBay** on the server.
+- **The eBay connection.** Connect eBay again in [Administration](/settings/ebay) ▸ **eBay** on the server.
 - **The update schedule for card data.** The server keeps its own.
 
 ## Make the transfer file (OmniCard Personal)
 
-1. Open [Administration](/settings?tab=transfer) ▸ **Move to OmniCard Server**.
+1. Open [Administration](/settings/transfer) ▸ **Move to OmniCard Server**.
 2. Choose **Create transfer file**. It takes a moment; a bar shows how far it has got. You can carry on using OmniCard meanwhile.
 3. When it's ready, choose **Download** to save the file (it ends in `.omnicard`), or copy it from the `transfer` folder of your data folder.
 
@@ -39,7 +39,7 @@ You need to be an administrator on the server.
 1. Set up OmniCard Server and sign in. On a brand-new server the Dashboard asks whether you're moving from OmniCard Personal: choose **Import from OmniCard Personal**. Otherwise open **Administration** ▸ **Import from OmniCard Personal**.
 2. Choose **Choose transfer file** and pick the `.omnicard` file.
 3. Choose **Import**. The file uploads first, then the server imports it. If the upload stops part-way (the network drops), choose the same file again and **Resume** to carry on from where it got to.
-4. When it's done, the server says what it imported. Download the card data for your games in [Administration](/settings?tab=catalog) ▸ **Catalog Data** so your cards show their details and prices.
+4. When it's done, the server says what it imported. Download the card data for your games in [Administration](/settings/catalog) ▸ **Catalog Data** so your cards show their details and prices.
 
 The server's users and roles stay as they are. Everything that belonged to you in OmniCard Personal (saved views, searches, dashboard, preferences) becomes the importing administrator's.
 
@@ -53,4 +53,4 @@ Didn't have anything to move? Choose **Start fresh** on the Dashboard to put the
 ## Related topics
 
 - [OmniCard Personal](help:omnicard-personal): the single-PC edition
-- [Administration](help:administration): every Administration tab
+- [Administration](help:administration): every Administration section

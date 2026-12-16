@@ -5,7 +5,7 @@ The Sets page shows every card printed in a set and which ones you own, so you c
 ## Open a set checklist
 
 1. Choose a game in the top bar. The Sets page needs a single game, not **All Games**.
-2. Open [Sets](/sets) from the navigation menu.
+2. Click **Sets & Want Lists** under **Collection & Inventory** in the sidebar, or go to [Sets](/sets).
 3. Click the **Set** box and pick a set. Type part of the set name or code to narrow the list.
 
 The checklist for that set loads below.

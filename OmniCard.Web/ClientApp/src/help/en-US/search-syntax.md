@@ -74,7 +74,7 @@ The buttons along the top of the builder load a search into it, replacing what's
 
 ![The Templates menu listing starter searches such as Worth $10 or more, Foils and Not Near Mint](search-query-templates.png)
 
-- **Templates** offers ready-made starting points, such as **Worth $10 or more**, **Foils**, **Not Near Mint** or **Added this month**. A box only offers the templates it can use, so the Listings tab offers **Listed on eBay** and Magic offers **Rare and up**.
+- **Templates** offers ready-made starting points, such as **Worth $10 or more**, **Foils**, **Not Near Mint** or **Added this month**. A box only offers the templates it can use, so **Sales ▸ Listings** offers **Listed on eBay** and Magic offers **Rare and up**.
 - **Saved** lists the searches you've saved, then those shared with everyone. Saved searches are kept per kind of box and per game, so a Listings search doesn't show up on the Collection page.
 - **Recent** lists the last 10 searches you applied in this kind of box for this game. **Clear recent searches** empties the list.
 - **Save search** keeps the current search under a name. Saving under a name you already use replaces that search. Administrators can tick **Share with everyone** to give every user the search; only administrators can change or delete shared searches.

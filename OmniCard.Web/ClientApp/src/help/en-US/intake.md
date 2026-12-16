@@ -95,13 +95,13 @@ You need the **Intake ▸ View history** permission.
 
 ## Store credit
 
-Every customer's store credit balance shows in the **Store credit** column on the **Customers** tab of [Sales](/sales). Click the amount to see every change, with links to the intakes that issued credit.
+Every customer's store credit balance shows in the **Store credit** column of [Sales ▸ Customers](/sales/customers). Click the amount to see every change, with links to the intakes that issued credit.
 
 With the **Sales · Customers ▸ Adjust store credit** permission you can add credit, or take it off with a negative amount (for example when a customer spends it at the counter). Every adjustment needs a reason. A customer who still has store credit can't be deleted.
 
 ## Settings
 
-Administrators set up intake in [Administration](/settings) on the **Intake** tab.
+Administrators set up intake in [Administration ▸ Intake](/settings/intake).
 
 ![The Intake settings](intake-settings.png)
 
@@ -119,5 +119,5 @@ Click **Save** when you're done.
 ## Troubleshooting
 
 - **Buy is greyed out**: a card still needs a price (type one or leave the card out), the quote is still updating, or no intake location is set.
-- **"No intake location is set"**: an administrator needs to choose one on the **Intake** tab in Administration.
+- **"No intake location is set"**: an administrator needs to choose one in **Administration ▸ Intake**.
 - **A card shows "No price"**: the catalog has no price for that printing. Type the price, or refresh the game's prices in **Administration ▸ Catalog Data**.

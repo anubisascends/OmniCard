@@ -751,7 +751,7 @@ function ProductDrawer({
                         <IconButton
                           size="small"
                           aria-label={t('inventory.drawer.openLot')}
-                          onClick={() => navigate(`/open-product?product=${product.id}&lot=${lot.id}`)}
+                          onClick={() => navigate(`/open-product/open?product=${product.id}&lot=${lot.id}`)}
                         >
                           <UnarchiveIcon fontSize="small" />
                         </IconButton>
@@ -853,7 +853,7 @@ export function InventoryPage() {
           {t('inventory.title')}
         </Typography>
         {can('inventory.open') && (
-          <Button variant="outlined" startIcon={<UnarchiveIcon />} onClick={() => navigatePage('/open-product')}>
+          <Button variant="outlined" startIcon={<UnarchiveIcon />} onClick={() => navigatePage('/open-product/open')}>
             {t('inventory.openProduct')}
           </Button>
         )}

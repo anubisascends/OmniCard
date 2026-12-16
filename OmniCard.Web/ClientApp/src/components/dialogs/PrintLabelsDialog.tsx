@@ -143,7 +143,7 @@ export function PrintLabelsDialog({
         ) : !templates.data?.length ? (
           <Alert severity="info">
             {t('labels.printDialog.noTemplates')}{' '}
-            <Link component={RouterLink} to="/settings?tab=labels" onClick={onClose}>
+            <Link component={RouterLink} to="/settings/labels" onClick={onClose}>
               {t('labels.printDialog.createTemplate')}
             </Link>
           </Alert>

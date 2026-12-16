@@ -10,7 +10,7 @@ The **Import / Export** page has three parts:
 - **Import from Moxfield / Archidekt**: add every card in a public deck to a location, as cards you own.
 - **Export collection (CSV)**: download your collection in a format another app can read.
 
-Open it from **Import** in the navigation menu, or go to [Import](/import).
+Open it from **Import / Export** under **Scan & Import** in the sidebar, or go to [Import](/import).
 
 ![The Import / Export page with the CSV import, deck URL import, and export sections](importing-page.png)
 

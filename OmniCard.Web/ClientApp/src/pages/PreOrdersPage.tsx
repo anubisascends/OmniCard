@@ -8,13 +8,11 @@ import {
   CircularProgress,
   MenuItem,
   Stack,
-  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
-  Tabs,
   TextField,
   Tooltip,
   Typography,
@@ -32,16 +30,18 @@ import { BookPreOrderDialog } from '../components/preorders/BookPreOrderDialog';
 import { PreOrderDrawer } from '../components/preorders/PreOrderDrawer';
 import { PreOrderStatusChip, useAllocationText, useGameName } from '../components/preorders/PreOrderParts';
 import { dayOnly } from '../components/purchasing/SupplierDialog';
+import { PREORDER_SECTIONS } from '../components/nav/navConfig';
+import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
-type PreOrderTab = 'list' | 'products';
 const FILTERS = ['open', 'ready', 'waiting', 'closed', 'all'] as const;
 type Filter = (typeof FILTERS)[number];
 
-/** Sales ▸ Pre-orders: customers' reservations of sealed product, booked here and picked up at the counter. */
+/** Sales ▸ Pre-orders: customers' reservations of sealed product, booked here and picked up at the counter. The
+ *  list and the by-product view are sidebar items (`/preorders/list`, `/preorders/products`). */
 export function PreOrdersPage() {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
-  const tab: PreOrderTab = params.get('tab') === 'products' ? 'products' : 'list';
+  const { section, redirect } = useSectionRoute('/preorders', PREORDER_SECTIONS);
   const opened = Number(params.get('id')) || null;
   const setOpened = (id: number | null) =>
     setParams(
@@ -54,25 +54,18 @@ export function PreOrdersPage() {
       { replace: true },
     );
 
+  if (redirect) return redirect;
+  if (!section) return null;
+
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>
-        {t('preorders.title')}
-      </Typography>
+      <Box sx={{ mb: 1 }}>
+        <SectionHeading pageKey="nav.groups.sales" section={section} />
+      </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
         {t('preorders.intro')}
       </Typography>
-      <Tabs
-        value={tab}
-        onChange={(_, v: PreOrderTab) => setParams(v === 'list' ? {} : { tab: v }, { replace: true })}
-        sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
-        variant="scrollable"
-        allowScrollButtonsMobile
-      >
-        <Tab value="list" label={t('preorders.tabs.list')} />
-        <Tab value="products" label={t('preorders.tabs.products')} />
-      </Tabs>
-      {tab === 'list' ? <ListTab onOpen={setOpened} /> : <ProductsTab />}
+      {section.key === 'list' ? <ListTab onOpen={setOpened} /> : <ProductsTab />}
       <PreOrderDrawer preOrderId={opened} onClose={() => setOpened(null)} />
     </Box>
   );

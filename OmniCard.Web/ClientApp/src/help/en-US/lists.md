@@ -8,7 +8,7 @@ A list is a set of cards for one game, each with a quantity. A list never change
 
 When the deck comes together, use **Put cards away**. OmniCard moves the copies you own into the deck's location, and it adds the copies you bought as new cards. You don't have to do any of this card by card.
 
-Open lists from **Lists** in the navigation menu, or go to [Lists](/lists).
+Open lists from **Lists** under **Collection & Inventory** in the sidebar, or go to [Lists](/lists).
 
 ![The Lists page with a list selected, showing owned counts and the Put cards away panel](lists-overview.png)
 

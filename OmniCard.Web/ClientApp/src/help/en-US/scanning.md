@@ -4,7 +4,7 @@ Use the Scan page to identify cards from photos or scanner images, check each ma
 
 ## What the Scan page does
 
-Open [Scan](/scan) from the navigation menu. You add pictures of your cards (from a scanner, a phone camera, or a webcam), and OmniCard identifies each one against the selected game's card catalog. Every picture becomes a row in the review list. You look over the matches, correct any mistakes, set details like condition and foil, and then add the cards to a location.
+Click **Card Scanner** under **Scan & Import** in the sidebar, or go to [Scan](/scan). You add pictures of your cards (from a scanner, a phone camera, or a webcam), and OmniCard identifies each one against the selected game's card catalog. Every picture becomes a row in the review list. You look over the matches, correct any mistakes, set details like condition and foil, and then add the cards to a location.
 
 Nothing is added to your collection until you click the add button. Until then the scans live only in your browser, so you can take your time.
 
@@ -48,7 +48,7 @@ OmniCard reads each card's printed code from fixed spots on the scan, measured o
 - **Default** uses the scanner set for the site of the location you're adding the cards to, or the default scanner when that site has none or no location is chosen yet. The name in brackets shows which scanner that is.
 - **Detect from the image** works the scanner out for each image from its size: a Ricoh scan is a little bigger than the card, a Canon RS40 scan a little smaller. Use it when images from different scanners get mixed. An image that doesn't look like any known scanner's is used as it is.
 
-Choose the location (and scanner) before adding images: each image is read with the scanner chosen when it was added. Administrators set the default scanner and each site's scanner in [Administration ▸ Scan Badges](/settings?tab=scan) under **Scanner profiles**. The same section lists the settings to use in each scanner's own software, and offers a settings file to import where there is one.
+Choose the location (and scanner) before adding images: each image is read with the scanner chosen when it was added. Administrators set the default scanner and each site's scanner in [Administration ▸ Scan Badges](/settings/scan) under **Scanner profiles**. The same section lists the settings to use in each scanner's own software, and offers a settings file to import where there is one.
 
 Pictures from **Take photo** and **Use webcam** are never reshaped: they're already framed that way.
 

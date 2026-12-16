@@ -1,6 +1,5 @@
 import { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { Box, Button, MenuItem, Stack, Tab, Tabs, TextField, Tooltip, Typography } from '@mui/material';
+import { Box, Button, MenuItem, Stack, TextField, Tooltip, Typography } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
@@ -16,25 +15,25 @@ import { SealedStockTab } from '../components/reports/SealedStockTab';
 import { ShiftsReportTab } from '../components/reports/ShiftsReportTab';
 import { WriteOffsReportTab } from '../components/reports/WriteOffsReportTab';
 import { DepartmentsReportTab } from '../components/reports/DepartmentsReportTab';
+import { REPORT_LEGACY, REPORT_SECTIONS } from '../components/nav/navConfig';
+import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
-type ReportTab = 'sales' | 'departments' | 'payments' | 'shifts' | 'aging' | 'sealed' | 'writeOffs';
-const ALL_TABS: ReportTab[] = ['sales', 'departments', 'payments', 'shifts', 'aging', 'sealed', 'writeOffs'];
+/** Reports whose numbers are for the picked date range. */
+const DATED = ['sales', 'departments', 'payments', 'shifts', 'write-offs'];
 
 /** Reports: sales, payments, stock aging and sealed stock for the site picked in the top bar, and the daily
- * journal CSV for the accountant. */
+ * journal CSV for the accountant. Each report is a sidebar item (`/reports/<report>`); one route serves them
+ * all, so the date range stays put while moving between reports. */
 export function ReportsPage() {
   const { t } = useTranslation();
   const { siteId, multiSite } = useSite();
   const { game } = useGame();
   const { isPersonal } = useEdition();
-  // Register shifts are part of the counter, which OmniCard Personal doesn't have.
-  const TABS = ALL_TABS.filter((k) => k !== 'shifts' || !isPersonal);
-  const [params, setParams] = useSearchParams();
-  const requested = params.get('tab') as ReportTab | null;
-  const tab: ReportTab = requested && TABS.includes(requested) ? requested : 'sales';
+  const { section, redirect } = useSectionRoute('/reports', REPORT_SECTIONS, REPORT_LEGACY);
+  const tab = section?.key;
   const [preset, setPreset] = useState<RangePreset>('thisMonth');
   const [range, setRange] = useState(() => presetRange('thisMonth'));
-  const datesApply = tab === 'sales' || tab === 'departments' || tab === 'payments' || tab === 'shifts' || tab === 'writeOffs';
+  const datesApply = !!tab && DATED.includes(tab);
   const validRange = !!range.from && !!range.to && range.from <= range.to;
 
   const pickPreset = (p: RangePreset) => {
@@ -46,9 +45,14 @@ export function ReportsPage() {
     setRange((r) => ({ ...r, [which]: value }));
   };
 
+  if (redirect) return redirect;
+  if (!section) return null;
+
   return (
     <Box>
-      <Typography variant="h4" gutterBottom>{t('reports.title')}</Typography>
+      <Box sx={{ mb: 1 }}>
+        <SectionHeading pageKey="reports.title" section={section} />
+      </Box>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('reports.intro')}</Typography>
 
       <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center" sx={{ mb: 2 }}>
@@ -91,17 +95,6 @@ export function ReportsPage() {
         </Tooltip>
       </Stack>
 
-      <Tabs
-        value={tab}
-        onChange={(_, v: ReportTab) => setParams((p) => { p.set('tab', v); return p; }, { replace: true })}
-        variant="scrollable"
-        sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}
-      >
-        {TABS.map((k) => (
-          <Tab key={k} value={k} label={t(`reports.tabs.${k}`)} />
-        ))}
-      </Tabs>
-
       {datesApply && !validRange ? null : tab === 'sales' ? (
         <SalesReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} isPersonal={isPersonal} />
       ) : tab === 'departments' ? (
@@ -110,7 +103,7 @@ export function ReportsPage() {
         <PaymentsReportTab from={range.from} to={range.to} siteId={siteId} />
       ) : tab === 'shifts' ? (
         <ShiftsReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
-      ) : tab === 'writeOffs' ? (
+      ) : tab === 'write-offs' ? (
         <WriteOffsReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
       ) : tab === 'aging' ? (
         <AgingReportTab siteId={siteId} game={game} />

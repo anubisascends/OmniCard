@@ -106,7 +106,7 @@ export function LowStockTab() {
                 size="small"
                 onClick={() =>
                   navigate(
-                    result.orderIds.length === 1 ? `/purchasing/orders/${result.orderIds[0]}` : '/purchasing?tab=orders',
+                    result.orderIds.length === 1 ? `/purchasing/orders/${result.orderIds[0]}` : '/purchasing/orders',
                   )
                 }
               >

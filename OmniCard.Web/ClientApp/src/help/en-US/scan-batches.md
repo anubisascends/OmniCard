@@ -61,7 +61,7 @@ If the upload stops anyway, or you click **Stop**, what has arrived is kept on t
 
 ## Set up watched folders (administrators)
 
-An administrator sets this up once in [Administration ▸ Scan Badges](/settings?tab=scan), in the **Watched scan folders** section:
+An administrator sets this up once in [Administration ▸ Scan Badges](/settings/scan), in the **Watched scan folders** section:
 
 - **Watch folders** turns the feature on or off.
 - **Process batches automatically** decides whether a batch starts on its own once its files have gone the quiet period without changing. Turn it off to start each batch yourself with **Run**.
@@ -83,7 +83,7 @@ Batches are read as scans from the folder's **Scanner** (or, with **Detect from 
 
 ## Find waiting batches
 
-When batches are waiting, a number appears on the **Scan** item in the navigation menu. It counts open batches that nobody is reviewing yet.
+When batches are waiting, a number appears on the **Card Scanner** item in the sidebar. It counts open batches that nobody is reviewing yet.
 
 On the [Scan](/scan) page, the **Scan batches** panel lists every open batch, plus batches closed in the last day. Click the panel's header to show or hide it; chips in the header such as *2 ready* and *1 in progress* stay visible even when it is collapsed. The panel is hidden when there are no batches.
 

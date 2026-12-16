@@ -35,6 +35,17 @@ jobs:
       - name: Test imaging baselines (no coverage)
         run: dotnet test OmniCard.Tests/OmniCard.Tests.csproj --no-build -c Release --filter "Category=Slow"
 
+      # The SPA's pure-logic tests (Node's own runner, which strips the TypeScript types: Node 23.6+). They
+      # import nothing from node_modules, so no npm install.
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      - name: Test SPA logic
+        working-directory: OmniCard.Web/ClientApp
+        run: npm test
+
       - name: Upload coverage report
         uses: actions/upload-artifact@v6
         with:

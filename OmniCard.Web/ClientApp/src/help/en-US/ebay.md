@@ -7,7 +7,7 @@ Connect OmniCard to your eBay seller account and publish cards from your collect
 With eBay connected, you can:
 
 - Publish a card from your collection to eBay from the **List for sale** dialog, with a suggested title, description, condition and category.
-- See which listings are live on eBay, open them, and update their price and details from the **Listings** tab on the [Sales](help:sales) page.
+- See which listings are live on eBay, open them, and update their price and details from **Sales ▸ Listings** (see [Sales](help:sales)).
 - End eBay listings automatically when you unlist a card or ship an order that includes it.
 
 OmniCard connects to **one eBay seller account** for your whole OmniCard site. Everyone who lists on eBay publishes under that account.
@@ -19,7 +19,7 @@ Before you can list on eBay, an administrator sets things up once:
 3. [Run seller setup](help:ebay#run-seller-setup).
 
 > [!NOTE]
-> The eBay options are on the **Administration** page, **eBay** tab. Some messages call this **Settings ▸ eBay**. If you can't see the tab, or its buttons and fields are greyed out, ask an administrator for access.
+> The eBay options are in **Administration ▸ eBay** in the sidebar. Some messages call this **Settings ▸ eBay**. If you can't see it, or its buttons and fields are greyed out, ask an administrator for access.
 
 ## Connect your eBay account
 
@@ -32,7 +32,7 @@ Before you can list on eBay, an administrator sets things up once:
 4. Sign in to your eBay seller account and agree to give OmniCard access.
 5. eBay brings you back to OmniCard, which shows **Connected to eBay.**
 
-![The eBay tab with the connection status and seller settings](administration-ebay-connected.png)
+![Administration ▸ eBay with the connection status and seller settings](administration-ebay-connected.png)
 
 If you see **eBay connection failed. Please try again.**, click **Connect to eBay** again and finish signing in on eBay.
 
@@ -61,7 +61,7 @@ To stop using eBay, click **Disconnect**. Your existing listings in OmniCard sta
 
 ## Enter your seller settings
 
-eBay needs an address for where your items ship from, plus shipping and return policies. Enter them under **Seller settings** on the same tab.
+eBay needs an address for where your items ship from, plus shipping and return policies. Enter them under **Seller settings** in the same section.
 
 ### Inventory location address
 
@@ -120,7 +120,7 @@ The **Setup status** section shows the result:
 
 ![The List for sale dialog with the eBay listing section filled in from the card, shown before eBay is connected so List on eBay is greyed out](collection-list-for-sale.png)
 
-When it works, the dialog closes. The card shows on the **Listings** tab with the **eBay** channel, plus a **View on eBay** button that opens the live listing. OmniCard uses the card's picture from the card catalog as the listing photo.
+When it works, the dialog closes. The card shows in **Sales ▸ Listings** with the **eBay** channel, plus a **View on eBay** button that opens the live listing. OmniCard uses the card's picture from the card catalog as the listing photo.
 
 > [!NOTE]
 > If eBay isn't connected, the dialog shows "Not connected to eBay. Connect and run seller setup in Settings ▸ eBay before listing." and **List on eBay** stays disabled.
@@ -133,15 +133,15 @@ eBay doesn't allow two identical listings from the same seller. If you list a co
 
 OmniCard always lists the card in OmniCard first. If eBay then rejects the listing, the dialog stays open with **Listed locally, but the eBay push failed:** followed by eBay's reason. Click **Close**.
 
-The card now shows on the **Listings** tab with the **eBay** channel, but it isn't live on eBay. There's no **View on eBay** button for it. To try again:
+The card now shows in **Sales ▸ Listings** with the **eBay** channel, but it isn't live on eBay. There's no **View on eBay** button for it. To try again:
 
 1. Fix the cause. Common causes are an incomplete seller setup, a disconnected account, or a title eBay doesn't accept.
-2. On the **Sales ▸ Listings** tab, click **Unlist** on the card.
+2. In **Sales ▸ Listings**, click **Unlist** on the card.
 3. List the card again with the **eBay** channel.
 
 ## Update a live eBay listing
 
-1. On the **Sales ▸ Listings** tab, find the card and click **Update on eBay**.
+1. In **Sales ▸ Listings**, find the card and click **Update on eBay**.
 2. In **Update eBay listing**, change the **Price**, **Listing title**, **Description**, **Condition**, **Listing type** or **eBay category**.
 3. Click **Update on eBay**.
 
@@ -149,7 +149,7 @@ The change is published to eBay, and the price in OmniCard updates to match. If 
 
 ## End an eBay listing
 
-- **Unlist a card**: on the **Listings** tab, click **Unlist**. If it was the last copy on that eBay listing, the listing is ended on eBay. If other copies of the same card are still listed, the eBay listing's quantity goes down instead.
+- **Unlist a card**: in **Sales ▸ Listings**, click **Unlist**. If it was the last copy on that eBay listing, the listing is ended on eBay. If other copies of the same card are still listed, the eBay listing's quantity goes down instead.
 - **Sell a card through an order**: when an order containing the card moves to a shipped lane, OmniCard ends the card's eBay listing so it can't sell twice. See [Sales](help:sales#move-an-order-through-the-board).
 
 > [!WARNING]

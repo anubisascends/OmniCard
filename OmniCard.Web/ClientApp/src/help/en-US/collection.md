@@ -4,7 +4,7 @@ The Collection page lists every single card you own across all your storage loca
 
 ## What the Collection page shows
 
-Open [Collection](/collection) from the navigation menu. The page has three parts:
+Click **Cards** under **Collection & Inventory** in the sidebar, or go to [Collection](/collection). The page has three parts:
 
 - A **search box** at the top. Type a search and press **Enter** to filter the list.
 - The **view button** beside the search box, for switching between saved layouts of the page. See [Saved views](help:saved-views).

@@ -29,7 +29,7 @@ export function TransferOffer() {
       severity="info"
       action={
         <Stack direction="row" spacing={1}>
-          <Button color="inherit" size="small" component={RouterLink} to="/settings?tab=import-personal">
+          <Button color="inherit" size="small" component={RouterLink} to="/settings/import-personal">
             {t('settings.transfer.offer.import')}
           </Button>
           <Button color="inherit" size="small" onClick={() => setPref({ dismissed: true })}>

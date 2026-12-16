@@ -8,7 +8,7 @@ Answers to the problems people run into most often, from missing sections and wr
 
 *You don't have permission to do that.*
 
-What you can see and do in OmniCard depends on your role and permissions. If a sidebar section, a tab on the Administration page, or a button such as **Delete** is missing or refuses to work, your account doesn't include that permission.
+What you can see and do in OmniCard depends on your role and permissions. If a sidebar item, a section of Administration, or a button such as **Delete** is missing or refuses to work, your account doesn't include that permission.
 
 - Ask an administrator to change your role or give you the permission. See [Administration](help:administration).
 - Once they've saved the change, move to another page. Your sidebar and buttons update without signing out.
@@ -203,7 +203,7 @@ See [Deck boxes](help:deck-boxes#link-a-deck-box-to-an-online-deck).
 
 ## Catalog jobs won't start
 
-*A catalog refresh is already running.* Only one catalog job runs at a time. Wait for it to finish. Its progress shows on the **Catalog Data** tab.
+*A catalog refresh is already running.* Only one catalog job runs at a time. Wait for it to finish. Its progress shows in **Administration ▸ Catalog Data**.
 
 **A job finished almost instantly.** That's usually fine. If little has changed since the last run, there's little to do. Look for the ✓ under **Recent**. A ✗ means it failed, and the message next to it says why.
 
@@ -211,7 +211,7 @@ See [Deck boxes](help:deck-boxes#link-a-deck-box-to-an-online-deck).
 
 ## Automatic updates didn't run
 
-Check **Automatic updates** on the **Catalog Data** tab:
+Check **Automatic updates** in **Administration ▸ Catalog Data**:
 
 - **Automatic updates are off.** An administrator needs to turn on **Update catalogs automatically** and click **Save schedule**.
 - **The next run is later than you expected.** Times are in the server's time zone, shown under **Run at**, and only on the ticked days.
@@ -236,7 +236,7 @@ See [Administration](help:administration).
 
 *Your session ended. Please enter your name to start again.* Nobody touched the kiosk for longer than the **Idle timeout (minutes)**, so the unsent list was cleared. An administrator can raise the timeout in **Administration ▸ Kiosk**.
 
-*No longer in stock: …. Remove those cards from the list first.* A card on the pick list was sold or removed some other way after the customer added it. On **Sales ▸ Kiosk**, remove that card from the list, then click **Create order** again.
+*No longer in stock: …. Remove those cards from the list first.* A card on the pick list was sold or removed some other way after the customer added it. On **Sales ▸ Kiosk queue**, remove that card from the list, then click **Create order** again.
 
 See [Customer kiosk](help:kiosk).
 
@@ -252,4 +252,4 @@ See [Customer kiosk](help:kiosk).
 
 - Reload the page. Many temporary problems clear up after a refresh.
 - Check you're on the right game and site.
-- Ask your OmniCard administrator. If you are the administrator, check the **Recent** results on the **Catalog Data** tab, and the folder status under **Scan Badges**.
+- Ask your OmniCard administrator. If you are the administrator, check the **Recent** results in **Administration ▸ Catalog Data**, and the folder status under **Scan Badges**.

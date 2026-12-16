@@ -22,13 +22,11 @@ import {
   Slider,
   Stack,
   Switch,
-  Tab,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableRow,
-  Tabs,
   TextField,
   Tooltip,
   Typography,
@@ -59,7 +57,6 @@ import { SetCodesCard } from '../components/settings/SetCodesCard';
 import { EbayConnectDialog } from '../components/settings/EbayConnectDialog';
 import { PermissionChecklist } from '../components/settings/PermissionChecklist';
 import { usePermissions } from '../context/usePermissions';
-import { useEdition } from '../context/useEdition';
 import { BackupCard } from '../components/settings/BackupCard';
 import { TransferCard } from '../components/settings/TransferCard';
 import { currencySymbol } from '../lib/scanBadges';
@@ -79,7 +76,8 @@ import { IntakeSettingsCard } from '../components/intake/IntakeSettingsCard';
 import { CounterSettingsCard } from '../components/counter/CounterSettingsCard';
 import { AuditLogCard } from '../components/settings/AuditLogCard';
 import { DepartmentsCard } from '../components/settings/DepartmentsCard';
-import { useIsPhone } from '../lib/responsive';
+import { SETTINGS_SECTIONS } from '../components/nav/navConfig';
+import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
 import { SelectField } from '../components/SelectField';
 const OPERATIONS: { key: 'prices' | 'bulk' | 'hashes' | 'images' | 'sealed' }[] = [
@@ -1839,128 +1837,66 @@ function ReceiptSettingsCard() {
   );
 }
 
-// `show` decides tab visibility from the signed-in user's access. The Administration hub itself is
-// always reachable so everyone can read Components; your own email/password live on the Account page.
-// OmniCard Personal has one user and one site, and no kiosk or intake: those tabs are Server-only.
-type TabGate = { isAdmin: boolean; isPersonal: boolean; can: (perm: string) => boolean };
-const TABS: {
-  key: string;
-  labelKey: string;
-  render: () => JSX.Element;
-  show: (g: TabGate) => boolean;
-}[] = [
-  { key: 'sales', labelKey: 'settings.tabs.sales', render: () => <SalesCard />, show: (g) => g.can('settings.view') },
-  { key: 'receipt', labelKey: 'settings.tabs.receipt', render: () => <ReceiptSettingsCard />, show: (g) => g.can('settings.view') },
-  {
-    key: 'scan',
-    labelKey: 'settings.tabs.scan',
-    render: () => (
-      <Stack spacing={2}>
-        <ScanBadgesCard />
-        <ScannerProfilesCard />
-        <ScanFoldersCard />
-      </Stack>
-    ),
-    show: (g) => g.can('settings.view'),
-  },
-  { key: 'tag-rules', labelKey: 'settings.tabs.tagRules', render: () => <TagRulesCard />, show: (g) => g.isAdmin },
-  { key: 'pricing', labelKey: 'settings.tabs.pricing', render: () => (
-      <Stack spacing={2}>
-        <PricingRulesCard />
-        <BulkPricingCard />
-      </Stack>
-    ), show: (g) => g.can('sales.pricing.manage') },
-  {
-    key: 'labels',
-    labelKey: 'settings.tabs.labels',
-    render: () => <LabelTemplatesCard />,
-    show: (g) => g.can('labels.edit') || g.can('labels.print'),
-  },
-  { key: 'departments', labelKey: 'settings.tabs.departments', render: () => <DepartmentsCard />, show: (g) => g.isAdmin },
-  { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', render: () => <DeckTypesCard />, show: (g) => g.can('decktypes.view') },
-  { key: 'appearance', labelKey: 'settings.tabs.appearance', render: () => <AppearanceCard />, show: () => true },
-  {
-    key: 'catalog',
-    labelKey: 'settings.tabs.catalog',
-    render: () => (
-      <Stack spacing={2}>
-        <CatalogCard />
-        <CatalogScheduleCard />
-        <SetCodesCard />
-      </Stack>
-    ),
-    show: (g) => g.can('catalog.view'),
-  },
-  {
-    key: 'ebay',
-    labelKey: 'settings.tabs.ebay',
-    render: () => (
-      <Stack spacing={2}>
-        <EbayCard />
-        <EbaySellingCard />
-      </Stack>
-    ),
-    show: (g) => g.can('ebay.view'),
-  },
-  { key: 'roles', labelKey: 'settings.tabs.roles', render: () => <RolesCard />, show: (g) => g.isAdmin && !g.isPersonal },
-  { key: 'sites', labelKey: 'settings.tabs.sites', render: () => <SitesCard />, show: (g) => g.isAdmin && !g.isPersonal },
-  { key: 'kiosk', labelKey: 'settings.tabs.kiosk', render: () => <KioskSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
-  { key: 'intake', labelKey: 'settings.tabs.intake', render: () => <IntakeSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
-  { key: 'counter', labelKey: 'settings.tabs.counter', render: () => <CounterSettingsCard />, show: (g) => g.isAdmin && !g.isPersonal },
-  { key: 'users', labelKey: 'settings.tabs.users', render: () => <ManageUsersCard />, show: (g) => g.isAdmin && !g.isPersonal },
-  { key: 'audit', labelKey: 'settings.tabs.audit', render: () => <AuditLogCard />, show: (g) => g.can('audit.read') && !g.isPersonal },
-  { key: 'backup', labelKey: 'settings.tabs.backup', render: () => <BackupCard />, show: (g) => g.isPersonal },
-  { key: 'transfer', labelKey: 'settings.tabs.moveToServer', render: () => <TransferCard />, show: (g) => g.isPersonal },
-  {
-    key: 'import-personal',
-    labelKey: 'settings.tabs.importPersonal',
-    render: () => <TransferCard />,
-    show: (g) => g.isAdmin && !g.isPersonal,
-  },
-  { key: 'reset', labelKey: 'settings.tabs.reset', render: () => <ResetCollectionCard />, show: (g) => g.isAdmin },
-  { key: 'components', labelKey: 'settings.tabs.components', render: () => <ComponentsCard />, show: () => true },
-];
+// What each Administration section shows. Who sees which (and the sidebar item for each) is in
+// `SETTINGS_SECTIONS` (components/nav/navConfig.tsx); the page is always reachable so everyone can read
+// Appearance and Components, and your own email/password live on the Account page.
+const SECTION_CONTENT: Record<string, () => JSX.Element> = {
+  sales: () => <SalesCard />,
+  receipt: () => <ReceiptSettingsCard />,
+  scan: () => (
+    <Stack spacing={2}>
+      <ScanBadgesCard />
+      <ScannerProfilesCard />
+      <ScanFoldersCard />
+    </Stack>
+  ),
+  'tag-rules': () => <TagRulesCard />,
+  pricing: () => (
+    <Stack spacing={2}>
+      <PricingRulesCard />
+      <BulkPricingCard />
+    </Stack>
+  ),
+  labels: () => <LabelTemplatesCard />,
+  departments: () => <DepartmentsCard />,
+  'deck-types': () => <DeckTypesCard />,
+  appearance: () => <AppearanceCard />,
+  catalog: () => (
+    <Stack spacing={2}>
+      <CatalogCard />
+      <CatalogScheduleCard />
+      <SetCodesCard />
+    </Stack>
+  ),
+  ebay: () => (
+    <Stack spacing={2}>
+      <EbayCard />
+      <EbaySellingCard />
+    </Stack>
+  ),
+  roles: () => <RolesCard />,
+  sites: () => <SitesCard />,
+  kiosk: () => <KioskSettingsCard />,
+  intake: () => <IntakeSettingsCard />,
+  counter: () => <CounterSettingsCard />,
+  users: () => <ManageUsersCard />,
+  audit: () => <AuditLogCard />,
+  backup: () => <BackupCard />,
+  transfer: () => <TransferCard />,
+  'import-personal': () => <TransferCard />,
+  reset: () => <ResetCollectionCard />,
+  components: () => <ComponentsCard />,
+};
 
+/** Administration: one sidebar item per section (`/settings/<section>`); old `?tab=` links redirect. */
 export function SettingsPage() {
-  const { t } = useTranslation();
-  const { isAdmin, can } = usePermissions();
-  const { isPersonal } = useEdition();
-  const [params, setParams] = useSearchParams();
-  const requested = params.get('tab');
-  const tabs = TABS.filter((tab) => tab.show({ isAdmin, isPersonal, can }));
-  const active = Math.max(
-    0,
-    tabs.findIndex((tab) => tab.key === requested),
-  );
-  const isPhone = useIsPhone();
-  const select = (index: number) => {
-    const nextParams = new URLSearchParams(params);
-    nextParams.set('tab', tabs[index].key);
-    setParams(nextParams, { replace: true });
-  };
-
+  const { section, redirect } = useSectionRoute('/settings', SETTINGS_SECTIONS);
+  if (redirect) return redirect;
+  if (!section) return null;
   return (
     <Stack spacing={{ xs: 2, sm: 3 }}>
-      <Typography variant="h4">{t('settings.title')}</Typography>
-      {/* A dozen tabs don't fit a phone: pick the section from a list there instead. */}
-      {isPhone ? (
-        <SelectField fullWidth label={t('settings.section')} value={active} onChange={(e) => select(Number(e.target.value))}>
-          {tabs.map((tab, i) => (
-            <MenuItem key={tab.key} value={i}>
-              {t(tab.labelKey)}
-            </MenuItem>
-          ))}
-        </SelectField>
-      ) : (
-        <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-          <Tabs value={active} onChange={(_, v) => select(v)} variant="scrollable" scrollButtons="auto">
-            {tabs.map((tab) => (
-              <Tab key={tab.key} label={t(tab.labelKey)} />
-            ))}
-          </Tabs>
-        </Box>
-      )}
-      <Box>{tabs[active]?.render()}</Box>
+      <SectionHeading pageKey="settings.title" section={section} />
+      <Box>{SECTION_CONTENT[section.key]?.()}</Box>
     </Stack>
   );
 }
