@@ -13,6 +13,7 @@ import { BinderPage } from './pages/BinderPage';
 import { SetsPage } from './pages/SetsPage';
 import { SalesPage } from './pages/SalesPage';
 import { CounterPage } from './pages/CounterPage';
+import { RegisterPage } from './pages/RegisterPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { ImportPage } from './pages/ImportPage';
 import { ScanPage } from './pages/ScanPage';
@@ -70,6 +71,7 @@ export function App() {
         <Route path="/ship" element={<RequirePermission anyOf={['sales.orders.ship', 'sales.orders.edit']}><Suspense fallback={<LinearProgress />}><ShipPage /></Suspense></RequirePermission>} />
         <Route path="/reports" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
         <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']}><CounterPage /></RequirePermission>} />
+        <Route path="/register" element={<RequirePermission anyOf={['sales.counter.sell']}><RegisterPage /></RequirePermission>} />
         <Route path="/preorders" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']}><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
         <Route path="/sales" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
         {/* Administration is always reachable: it hosts self-service password change + the

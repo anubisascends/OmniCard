@@ -1018,6 +1018,18 @@ stock aging (30/90/180/365 days); sealed stock; and a **Daily journal** CSV for 
 at midnight in the server's time zone. A line counts when its stock went out, returns on the day they
 came back, and gift cards sold aren't sales. API: `/api/reports/sales`, `aging`, `sealed`, `journal.csv`.
 
+**Register** (OmniCard Server; `/register`, permission `sales.counter.sell`): a touch point-of-sale over the
+same server carts as Sales ▸ Counter (a sale started on one carries on on the other in the same browser).
+A USB/Bluetooth keyboard-wedge barcode scanner works with nothing focused: a fast burst ending in Enter/Tab
+is looked up exactly (`GET /api/counter/barcode?code=&siteId=`: a card label link or a UPC, leading zeros
+ignored, never a name search; the oldest lot with a free copy is rung up), while keys typed into a box or a
+dialog are left alone. **Ring up by department** sells anything without a stock record: an active
+department (`GET /api/counter/departments`), a typed price and quantity, an optional note
+(`POST /api/counter/carts/{id}/ad-hoc`). Such a line (`OrderLine.IsAdHoc`, migration `AddAdHocOrderLines`)
+has no lot or product, is taxed at its department's rate, takes nothing out of stock, counts under its
+department in reports (no cost), and can be refunded but never restocked. OmniCard Personal has no Register:
+`sales.counter.*` are Server-only permissions and the API is `[ServerEditionOnly]`.
+
 **Register shifts** (OmniCard Server; permission `sales.counter.shift`): Sales ▸ Counter opens a site's
 register with a cash float, records payouts, drops and cash paid in, and closes it with a blind count of
 the drawer. Every payment taken at the site while it's open (counter sales, manual-order payments,
@@ -1487,7 +1499,7 @@ different currency.
   `common` (shared actions/labels/conditions/channels/statuses), `nav`, `auth`, `account`, `dashboard`,
   `collection`, `locations`, `binder`, `sets`, `scan`, `sales`, `inventory`, `importing`, `lists`,
   `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`, `intake`, `buylist`,
-  `counter`, `reports`, `purchasing`, `preorders`. Each file is keyed by its namespace object
+  `counter`, `register`, `reports`, `purchasing`, `preorders`, `staff`. Each file is keyed by its namespace object
   and spread into the bundle in `index.ts`.
 - **In-app help:** the **Help** item pinned to the bottom of the sidebar opens `/help`. Topics are
   Markdown files, one per topic per culture, in `ClientApp/src/help/<culture>/<topic-id>.md`; each topic

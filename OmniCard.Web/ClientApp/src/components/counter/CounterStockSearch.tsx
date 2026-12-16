@@ -31,6 +31,7 @@ import { api } from '../../api/client';
 import type { CounterStockDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { languageName } from '../../lib/languageName';
+import { useBarcodeWedge } from '../../lib/barcodeWedge';
 
 const BarcodeScanner = lazy(() => import('../BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })));
 
@@ -46,8 +47,8 @@ export function whereKept(
 
 /**
  * The counter's one search box: type a name, set or number, scan a UPC or a card label with a USB scanner
- * (it types the code and presses Enter), or use the camera. Enter on a code that finds exactly one copy
- * puts it straight in the cart.
+ * (it types the code and presses Enter — also when the box isn't focused), or use the camera. Enter on a code that
+ * finds exactly one copy puts it straight in the cart.
  */
 export function CounterStockSearch({
   siteId,
@@ -105,6 +106,9 @@ export function CounterStockSearch({
       setNotice((e as Error).message);
     }
   };
+
+  // A scan while the box isn't focused (after tapping the cart, say) is looked up all the same.
+  useBarcodeWedge((code) => void lookup(code), !busy);
 
   const rows = query.length >= 2 ? (results.data ?? []) : [];
 

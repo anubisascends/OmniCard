@@ -31,7 +31,10 @@ import type {
   OrderReturnDto,
   ReturnPreviewDto,
   ReturnRequest,
+  CounterAdHocRequest,
+  CounterBarcodeResultDto,
   CounterCartDto,
+  CounterDepartmentDto,
   CounterCartUpdateRequest,
   CounterCompleteResultDto,
   CounterDraftDto,
@@ -1175,6 +1178,11 @@ export const api = {
   // Counter checkout (Sales ▸ Counter)
   counterStock: (q: string, siteId?: number) =>
     request<CounterStockDto[]>(`/api/counter/stock${qs({ q, siteId })}`),
+  counterBarcode: (code: string, siteId?: number) =>
+    request<CounterBarcodeResultDto>(`/api/counter/barcode${qs({ code, siteId })}`),
+  counterDepartments: () => request<CounterDepartmentDto[]>('/api/counter/departments'),
+  counterAdHoc: (id: number, body: CounterAdHocRequest) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/ad-hoc`, { method: 'POST', body: JSON.stringify(body) }),
   counterCarts: (siteId?: number) => request<CounterDraftDto[]>(`/api/counter/carts${qs({ siteId })}`),
   counterCartCreate: (siteId?: number) =>
     request<CounterCartDto>('/api/counter/carts', { method: 'POST', body: JSON.stringify({ siteId }) }),

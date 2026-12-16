@@ -172,7 +172,7 @@ function ReturnForm({
   const qc = useQueryClient();
   const [picks, setPicks] = useState<Record<number, LinePick>>(() =>
     Object.fromEntries(
-      preview.lines.map((l) => [l.orderLineId, { quantity: 0, restock: true, locationId: l.locationId ?? null }]),
+      preview.lines.map((l) => [l.orderLineId, { quantity: 0, restock: !l.refundOnly, locationId: l.locationId ?? null }]),
     ),
   );
   const firstTender = useMemo<PaymentTender>(() => {
@@ -454,7 +454,12 @@ function ReturnLineRow({
           </>
         )}
       </Stack>
-      {pick.quantity > 0 && (
+      {pick.quantity > 0 && line.refundOnly && (
+        <Typography variant="caption" color="text.secondary" component="div" sx={{ mt: 1 }}>
+          {t('sales.orderDetail.returns.refundOnlyHint')}
+        </Typography>
+      )}
+      {pick.quantity > 0 && !line.refundOnly && (
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap sx={{ mt: 1 }}>
           <FormControlLabel
             control={<Checkbox size="small" checked={pick.restock} onChange={(e) => onChange({ restock: e.target.checked })} />}

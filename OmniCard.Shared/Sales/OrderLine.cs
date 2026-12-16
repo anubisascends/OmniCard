@@ -46,6 +46,10 @@ public class OrderLine
     /// <summary>A line that sells (loads) a gift card rather than stock: the card it loads. It has no lot, is never
     /// taxed or discounted, and loads the card when the sale completes.</summary>
     public int? GiftCardId { get; set; }
+    /// <summary>An ad-hoc line rung up at the register: a <see cref="DepartmentId"/> (set when it goes in the cart)
+    /// and a typed price, with no lot, no product and so no stock to take out. Its name is the department's (plus
+    /// the cashier's note); it is taxed at the department's rate and can be refunded but never restocked.</summary>
+    public bool IsAdHoc { get; set; }
 
     /// <summary>The shelf price when the copy went into a counter cart (null for other orders); a different
     /// <see cref="UnitSalePrice"/> means the cashier changed it.</summary>

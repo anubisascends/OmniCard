@@ -2281,6 +2281,8 @@ export interface ReturnLinePreviewDto {
   locationId?: number | null;
   locationName?: string | null;
   notReturnable?: string | null;
+  /** An ad-hoc item: refunded, never put back into stock. */
+  refundOnly?: boolean;
 }
 
 export interface ReturnPreviewDto {
@@ -2369,6 +2371,29 @@ export interface CounterStockDto {
   slot?: number | null;
 }
 
+/** A department the register can ring an ad-hoc item under. */
+export interface CounterDepartmentDto {
+  id: number;
+  systemKey?: string | null;
+  name: string;
+  /** Its own tax rate (null = the site's, 0 = exempt). */
+  taxRatePercent?: number | null;
+}
+
+export interface CounterAdHocRequest {
+  departmentId: number;
+  unitPrice: number;
+  quantity?: number;
+  note?: string | null;
+}
+
+/** A scanned barcode matched exactly (card label or UPC): every copy it names, and the one to ring up. */
+export interface CounterBarcodeResultDto {
+  code: string;
+  lotId?: number | null;
+  matches: CounterStockDto[];
+}
+
 export interface CounterLineDto {
   id: number;
   lotId?: number | null;
@@ -2400,6 +2425,8 @@ export interface CounterLineDto {
   /** Its tax rate in percent: the department's, else the site's; 0 when untaxed. */
   taxRatePercent?: number;
   tax?: number;
+  /** An ad-hoc item (category "AdHoc"): a department and a typed price, no stock; anyone who sells may reprice it. */
+  adHoc?: boolean;
 }
 
 /** The tax at one rate on a sale. */

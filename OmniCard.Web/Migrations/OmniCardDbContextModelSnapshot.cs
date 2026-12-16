@@ -2249,6 +2249,11 @@ namespace OmniCard.Web.Migrations
                     b.Property<int?>("GiftCardId")
                         .HasColumnType("int");
 
+                    b.Property<bool>("IsAdHoc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<bool>("IsFoilSnapshot")
                         .HasColumnType("bit");
 

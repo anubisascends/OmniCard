@@ -65,12 +65,12 @@ public sealed class ReturnService(
                 : [];
             int? locationId = null;
             string? locationName = null;
-            if (why is null && products.TryGetValue(line.ProductId!.Value, out var product)
+            if (why is null && !line.IsAdHoc && products.TryGetValue(line.ProductId!.Value, out var product)
                 && DefaultLocation(ctx, order, line, product, access) is { } target)
                 (locationId, locationName) = (target.Id, target.Name);
             result.Add(new ReturnLinePreviewDto(line.Id, line.NameSnapshot, line.SetSnapshot, line.ConditionSnapshot,
                 line.IsFoilSnapshot, line.LanguageSnapshot, line.Quantity, back, why is null ? left : 0, steps,
-                locationId, locationName, why));
+                locationId, locationName, why) { RefundOnly = line.IsAdHoc });
         }
 
         var walkIn = counterSettings.WalkInCustomerId(ctx);
@@ -185,9 +185,11 @@ public sealed class ReturnService(
                 if (r.Quantity < 1 || r.Quantity > left)
                     throw new CheckoutException(400, $"{line.NameSnapshot}: return 1 to {left} copies.");
                 int? location = null;
+                if (r.Restock && line.IsAdHoc)
+                    throw new CheckoutException(409, $"{line.NameSnapshot} was rung up under a department: there's no stock to put back.");
                 if (r.Restock)
                     location = r.LocationId ?? throw new CheckoutException(400, $"Pick where {line.NameSnapshot} goes back.");
-                picks.Add(new Pick(line, products[line.ProductId!.Value], r.Quantity, location,
+                picks.Add(new Pick(line, line.IsAdHoc ? null : products[line.ProductId!.Value], r.Quantity, location,
                     RefundFor(paid[line.Id], line.Quantity, back, r.Quantity), paid[line.Id]));
             }
 
@@ -244,6 +246,12 @@ public sealed class ReturnService(
                 }
                 if (NotReturnable(line, products, line.Quantity) is not null)
                     continue;
+                if (line.IsAdHoc)
+                {
+                    // Nothing to put back: the money only.
+                    picks.Add(new Pick(line, null, line.Quantity, null, paid[line.Id], paid[line.Id]) { Refund = paid[line.Id] });
+                    continue;
+                }
                 var product = products[line.ProductId!.Value];
                 var target = DefaultLocation(ctx, order, line, product, access)
                              ?? throw new CheckoutException(409, $"There's no location to put {line.NameSnapshot} back into: return it instead.");
@@ -377,7 +385,7 @@ public sealed class ReturnService(
                 Restocked = placements.ContainsKey(pick),
             };
             ret.Lines.Add(returnLine);
-            if (pick.Product is null) continue; // a gift card line (void): unloaded above
+            if (pick.Product is null) continue; // a gift card line (void: unloaded above) or an ad-hoc item (no stock)
 
             // The money off the sale's proceeds: the refund before tax (the Sell movement was before tax too).
             var preTax = pick.LinePaid == 0m ? 0m : pick.Refund * Math.Max(0m, line.NetTotal) / pick.LinePaid;
@@ -538,6 +546,7 @@ public sealed class ReturnService(
     {
         if (line.GiftCardId is not null) return "Gift cards can't be returned.";
         if (line.StockRecordedAt is null) return "Its copies never left stock.";
+        if (line.IsAdHoc) return left <= 0 ? "Every copy has come back." : null;
         if (line.ProductId is not int productId || !products.ContainsKey(productId)) return "Its product no longer exists.";
         if (left <= 0) return "Every copy has come back.";
         return null;

@@ -417,6 +417,8 @@ At the counter, the tax on each line is worked out in this order:
 
 A sale taxed at more than one rate shows one tax line per rate, on the counter and on the receipt. Completed sales keep the department and rate they were charged: renaming a department or changing a rate later only affects new sales.
 
+The [Register](help:register#ring-up-by-department) shows the active departments as tiles, in this order, for ringing up items that aren't in stock.
+
 ## Deck Types
 
 Deck types are the formats a deck box can be assigned, such as Commander or Standard. They're set up per game. Their rules only produce warnings in a deck box. They never stop you adding cards. See [Deck boxes](help:deck-boxes).

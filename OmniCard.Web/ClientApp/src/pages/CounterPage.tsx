@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Badge,
@@ -27,19 +27,10 @@ import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import SearchIcon from '@mui/icons-material/Search';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import { useTranslation } from 'react-i18next';
-import { api, ApiError } from '../api/client';
-import type {
-  CounterCartDto,
-  CounterCartUpdateRequest,
-  CounterCompleteResultDto,
-  CounterDraftDto,
-  CounterLineUpdateRequest,
-  CounterStockDto,
-  PreOrderPickUpResultDto,
-} from '../api/types';
+import { api } from '../api/client';
+import type { CounterCompleteResultDto, CounterStockDto, PreOrderPickUpResultDto } from '../api/types';
 import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
-import { useSite } from '../context/SiteContext';
 import { CounterStockSearch } from '../components/counter/CounterStockSearch';
 import { CounterCart } from '../components/counter/CounterCart';
 import { PayDialog } from '../components/counter/PayDialog';
@@ -48,58 +39,50 @@ import { ReturnDialog } from '../components/dialogs/OrderReturns';
 import { RegisterBar } from '../components/counter/RegisterBar';
 import { PickUpDialog } from '../components/preorders/PickUpDialog';
 import { PreOrderStatusChip } from '../components/preorders/PreOrderParts';
-import { useCanOrAsk, useManagerApproval } from '../components/staff/ManagerApproval';
+import { useCanOrAsk } from '../components/staff/ManagerApproval';
+import { useCounterSale } from '../components/counter/useCounterSale';
 import { RegisterSetupButton } from '../components/staff/RegisterSetup';
-
-/** The cart this browser is working on, per site (a per-browser convenience: carts themselves are on the server). */
-const cartKey = (siteId: number) => `omnicard.counter.cart.${siteId}`;
-const WALK_IN_KEY = 'omnicard.counter.walkIn';
-
-function readNumber(key: string): number | null {
-  try {
-    const v = Number(localStorage.getItem(key));
-    return Number.isInteger(v) && v > 0 ? v : null;
-  } catch {
-    return null;
-  }
-}
-function writeNumber(key: string, value: number | null) {
-  try {
-    if (value == null) localStorage.removeItem(key);
-    else localStorage.setItem(key, String(value));
-  } catch {
-    // Per-browser convenience only.
-  }
-}
 
 /**
  * Sales ▸ Counter — ring up a sale in the store: find or scan what the customer brings to the till, adjust
  * the cart, take payment (split across cash, card, store credit, gift cards…) and print the receipt.
  * A cart is a draft order that holds its copies, so they can't be sold twice while the customer pays.
+ * The touch Register (/register) works on the same carts (see useCounterSale).
  */
 export function CounterPage() {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
   const { can } = usePermissions();
-  const { siteId, sites, multiSite } = useSite();
-  const site = siteId ?? (multiSite ? undefined : sites.find((s) => s.isDefault)?.id);
-  const siteName = multiSite ? sites.find((s) => s.id === site)?.name : undefined;
-  const canWriteSite = site !== undefined && (!multiSite || sites.find((s) => s.id === site)?.access === 'Write');
+  const sale = useCounterSale();
+  const {
+    site,
+    siteName,
+    multiSite,
+    canWriteSite,
+    cartId,
+    setCartId,
+    cart,
+    walkInId,
+    parked,
+    error,
+    setError,
+    done,
+    setDone,
+    change,
+    withApproval,
+    ensureCart,
+    leaveCart,
+  } = sale;
   const { canOrAsk, atRegister } = useCanOrAsk();
-  const withApproval = useManagerApproval();
   // On a register a manager can approve what the cashier may not do alone, so those stay open there.
   const rights = { canDiscount: canOrAsk('sales.counter.discount'), canPrice: canOrAsk('sales.counter.price') };
 
-  const [cartId, setCartIdState] = useState<number | null>(null);
-  const [walkInId, setWalkInId] = useState<number | null>(() => readNumber(WALK_IN_KEY));
   const [focusKey, setFocusKey] = useState(0);
-  const [error, setError] = useState<string | null>(null);
   const [payOpen, setPayOpen] = useState(false);
   const [sellGiftOpen, setSellGiftOpen] = useState(false);
   const [lookupGiftOpen, setLookupGiftOpen] = useState(false);
   const [parkedOpen, setParkedOpen] = useState(false);
-  const [done, setDone] = useState<CounterCompleteResultDto | null>(null);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returned, setReturned] = useState<{ orderId: number; isVoid: boolean } | null>(null);
   const [preOrdersOpen, setPreOrdersOpen] = useState(false);
@@ -112,121 +95,19 @@ export function CounterPage() {
   });
   const readyPreOrders = preOrdersReady.data ?? [];
 
-  const setCartId = (id: number | null) => {
-    setCartIdState(id);
-    if (site !== undefined) writeNumber(cartKey(site), id);
-  };
-  // Pick up this browser's cart for the site (after a reload, or switching sites).
-  useEffect(() => {
-    setCartIdState(site !== undefined ? readNumber(cartKey(site)) : null);
-  }, [site]);
-
-  const cart = useQuery({
-    queryKey: ['counter-cart', cartId],
-    queryFn: () => api.counterCart(cartId!),
-    enabled: cartId != null,
-    retry: false,
-  });
-  // A cart that was sold, thrown away or purged elsewhere: start afresh.
-  useEffect(() => {
-    if (cart.error instanceof ApiError && (cart.error.status === 404 || cart.error.status === 409)) setCartId(null);
-    else if (cart.data?.completedAt) setCartId(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cart.error, cart.data?.completedAt]);
-  useEffect(() => {
-    if (cart.data?.walkIn && cart.data.customerId !== walkInId) {
-      setWalkInId(cart.data.customerId);
-      writeNumber(WALK_IN_KEY, cart.data.customerId);
-    }
-  }, [cart.data, walkInId]);
-
-  const drafts = useQuery({
-    queryKey: ['counter-carts', site ?? null],
-    queryFn: () => api.counterCarts(site),
-    enabled: site !== undefined,
-    refetchInterval: 30_000,
-  });
-  const parked = (drafts.data ?? []).filter((d) => d.id !== cartId);
-
-  const show = (c: CounterCartDto) => {
-    qc.setQueryData(['counter-cart', c.id], c);
-    void qc.invalidateQueries({ queryKey: ['counter-carts'] });
-  };
-
-  /** Runs a cart change; the server answers with the whole recalculated cart. */
-  const change = useMutation({
-    mutationFn: (fn: () => Promise<CounterCartDto | void>) => withApproval(fn),
-    onMutate: () => setError(null),
-    onSuccess: (c) => {
-      if (c) show(c);
-      // Every change can move the parked list (a discarded or emptied cart leaves it).
-      void qc.invalidateQueries({ queryKey: ['counter-carts'] });
-    },
-    onError: (e) => {
-      setError((e as Error).message);
-      if (cartId != null) void qc.invalidateQueries({ queryKey: ['counter-cart', cartId] });
-    },
-  });
-
-  /** The cart to add to, made when the first thing goes in (so empty carts don't pile up). */
-  const ensureCart = async (): Promise<number> => {
-    if (cartId != null) return cartId;
-    const created = await api.counterCartCreate(site);
-    show(created);
-    setCartId(created.id);
-    return created.id;
-  };
-
   const add = async (stock: CounterStockDto) => {
-    await change.mutateAsync(async () => {
-      const id = await ensureCart();
-      return api.counterAdd(id, stock.lotId, 1);
-    });
-    void qc.invalidateQueries({ queryKey: ['counter-stock'] });
+    await sale.addLot(stock.lotId, 1);
     setFocusKey((k) => k + 1);
   };
-  const onLine = (lineId: number, body: CounterLineUpdateRequest) =>
-    change.mutate(() => api.counterLineUpdate(cartId!, lineId, body));
-  const onRemove = (lineId: number) => change.mutate(() => api.counterLineRemove(cartId!, lineId));
-  const onCart = (body: CounterCartUpdateRequest) => change.mutate(() => api.counterCartUpdate(cartId!, body));
-  const onCustomer = (customerId: number | null) =>
-    change.mutate(async () => api.counterCustomer(await ensureCart(), customerId));
-
-  /** Takes a cart off the parked list at once (the server has already thrown it away). */
-  const forgetCart = (id: number) => {
-    qc.removeQueries({ queryKey: ['counter-cart', id] });
-    qc.setQueryData<CounterDraftDto[]>(['counter-carts', site ?? null], (old) => old?.filter((d) => d.id !== id));
-  };
-
-  /** Leaving a sale with nothing in it throws it away instead of parking an empty cart. */
-  const leaveCart = () => {
-    const leaving = cartId != null ? qc.getQueryData<CounterCartDto>(['counter-cart', cartId]) : undefined;
-    if (leaving && leaving.lines.length === 0 && !leaving.completedAt) {
-      forgetCart(leaving.id);
-      void api
-        .counterCartDiscard(leaving.id)
-        .catch(() => undefined)
-        .finally(() => void qc.invalidateQueries({ queryKey: ['counter-carts'] }));
-    }
-  };
+  const { onLine, onRemove, onCart, onCustomer } = sale;
 
   const newSale = () => {
-    leaveCart();
-    setCartId(null);
-    setDone(null);
-    setError(null);
+    sale.newSale();
     setFocusKey((k) => k + 1);
   };
   const discard = () => {
     if (cartId == null || !confirm(t('counter.discardConfirm'))) return;
-    const id = cartId;
-    change.mutate(async () => {
-      await api.counterCartDiscard(id);
-      forgetCart(id);
-      setCartId(null);
-      setDone(null);
-      setFocusKey((k) => k + 1);
-    });
+    sale.discard(() => setFocusKey((k) => k + 1));
   };
 
   // `/counter?customer=12` (Intake ▸ Start a sale): a new sale for that customer, parking any sale in progress.
@@ -252,15 +133,7 @@ export function CounterPage() {
 
   const onPaid = (result: CounterCompleteResultDto) => {
     setPayOpen(false);
-    setDone(result);
-    if (cartId != null) qc.removeQueries({ queryKey: ['counter-cart', cartId] });
-    setCartId(null);
-    void qc.invalidateQueries({ queryKey: ['counter-carts'] });
-    void qc.invalidateQueries({ queryKey: ['counter-stock'] });
-    void qc.invalidateQueries({ queryKey: ['customers'] });
-    void qc.invalidateQueries({ queryKey: ['orders'] });
-    void qc.invalidateQueries({ queryKey: ['dashboard'] });
-    void qc.invalidateQueries({ queryKey: ['register-shift'] });
+    sale.onPaid(result);
   };
 
   if (multiSite && site === undefined) {
@@ -273,8 +146,8 @@ export function CounterPage() {
   }
   if (site === undefined) return <CircularProgress />;
 
-  const current = cartId != null ? cart.data : undefined;
-  const busy = change.isPending;
+  const current = sale.current;
+  const busy = sale.busy;
 
   return (
     <Stack spacing={2}>
@@ -545,11 +418,7 @@ export function CounterPage() {
             customerCredit: result.customerCredit,
           });
           setPickedUp(result);
-          void qc.invalidateQueries({ queryKey: ['counter-stock'] });
-          void qc.invalidateQueries({ queryKey: ['customers'] });
-          void qc.invalidateQueries({ queryKey: ['orders'] });
-          void qc.invalidateQueries({ queryKey: ['dashboard'] });
-          void qc.invalidateQueries({ queryKey: ['register-shift'] });
+          sale.afterSale();
         }}
       />
       <Dialog open={parkedOpen} onClose={() => setParkedOpen(false)} fullWidth maxWidth="xs">
@@ -561,10 +430,7 @@ export function CounterPage() {
                 key={d.id}
                 onClick={() => {
                   setParkedOpen(false);
-                  setDone(null);
-                  setError(null);
-                  leaveCart();
-                  setCartId(d.id);
+                  sale.resume(d.id);
                 }}
               >
                 <ListItemText

@@ -211,6 +211,7 @@
         "lineReturned": "{{n}} returned",
         "restock": "Back into stock",
         "backInto": "Put back into",
+        "refundOnlyHint": "Rung up by department: only the money comes back, there's nothing to put back into stock.",
         "notRestockedHint": "Not restocked (damaged, kept or never sent back): only the money comes back, and its cost still counts as sold.",
         "reason": "Reason (optional)",
         "refund": "Refund",

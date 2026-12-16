@@ -59,19 +59,79 @@ export function CounterCart({
   onCustomer: (customerId: number | null) => void;
 }) {
   const { t } = useTranslation();
+  return (
+    <Stack spacing={1.5}>
+      <CounterCustomerField cart={cart} walkInId={walkInId} onCustomer={onCustomer} />
+      <Divider />
+      {cart.lines.length === 0 ? (
+        <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
+          {t('counter.cart.empty')}
+        </Typography>
+      ) : (
+        <Stack spacing={1} divider={<Divider flexItem />}>
+          {cart.lines.map((line) => (
+            <CartLine key={line.id} line={line} rights={rights} busy={busy} onLine={onLine} onRemove={onRemove} />
+          ))}
+        </Stack>
+      )}
+
+      <Divider />
+      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+        <Typography variant="body2" sx={{ flexGrow: 1 }}>
+          {t('counter.cart.cartDiscount')}
+        </Typography>
+        <CommitField
+          percent
+          label="%"
+          value={cart.cartDiscountPercent ?? null}
+          disabled={busy || !rights.canDiscount}
+          onCommit={(v) => onCart({ discountPercent: v, discountAmount: 0 })}
+        />
+        <CommitField
+          money
+          label={t('counter.cart.amountOff')}
+          width={110}
+          value={cart.cartDiscountPercent == null && cart.cartDiscountAmount ? cart.cartDiscountAmount : null}
+          disabled={busy || !rights.canDiscount}
+          onCommit={(v) => onCart({ discountPercent: null, discountAmount: v ?? 0 })}
+        />
+      </Stack>
+      <FormControlLabel
+        control={
+          <Checkbox
+            size="small"
+            checked={cart.taxExempt}
+            disabled={busy || (!cart.taxExempt && !rights.canDiscount)}
+            onChange={(e) => onCart({ taxExempt: e.target.checked })}
+          />
+        }
+        label={<Typography variant="body2">{t('counter.cart.noTax')}</Typography>}
+      />
+
+      <CounterTotals cart={cart} />
+    </Stack>
+  );
+}
+
+/** Who's buying: pick a customer (by name, phone or email), make one, or leave it as the walk-in. Shows their store
+ * credit and whether they're tax-exempt. */
+export function CounterCustomerField({
+  cart,
+  walkInId,
+  onCustomer,
+}: {
+  cart: CounterCartDto;
+  walkInId: number | null;
+  onCustomer: (customerId: number | null) => void;
+}) {
+  const { t } = useTranslation();
   const fmt = useFormatters();
   const customers = useQuery({ queryKey: ['customers'], queryFn: api.customers });
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
-
   const options = (customers.data ?? []).filter((c) => c.id !== walkInId);
   const selected = cart.walkIn ? null : (options.find((c) => c.id === cart.customerId) ?? null);
-  const discountTotal = cart.lineDiscounts + cart.cartDiscount;
-  // Departments with their own tax rate: one tax row per rate.
-  const taxGroups = cart.taxGroups ?? [];
-  const byRate = !cart.taxExempt && taxGroups.length > 1;
-
   return (
-    <Stack spacing={1.5}>
+    <>
       <Stack direction="row" spacing={1} alignItems="flex-start">
         <Autocomplete
           sx={{ flexGrow: 1 }}
@@ -124,86 +184,6 @@ export function CounterCart({
         </Stack>
       ) : null}
 
-      <Divider />
-      {cart.lines.length === 0 ? (
-        <Typography variant="body2" color="text.secondary" sx={{ py: 3, textAlign: 'center' }}>
-          {t('counter.cart.empty')}
-        </Typography>
-      ) : (
-        <Stack spacing={1} divider={<Divider flexItem />}>
-          {cart.lines.map((line) => (
-            <CartLine key={line.id} line={line} rights={rights} busy={busy} onLine={onLine} onRemove={onRemove} />
-          ))}
-        </Stack>
-      )}
-
-      <Divider />
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-        <Typography variant="body2" sx={{ flexGrow: 1 }}>
-          {t('counter.cart.cartDiscount')}
-        </Typography>
-        <CommitField
-          percent
-          label="%"
-          value={cart.cartDiscountPercent ?? null}
-          disabled={busy || !rights.canDiscount}
-          onCommit={(v) => onCart({ discountPercent: v, discountAmount: 0 })}
-        />
-        <CommitField
-          money
-          label={t('counter.cart.amountOff')}
-          width={110}
-          value={cart.cartDiscountPercent == null && cart.cartDiscountAmount ? cart.cartDiscountAmount : null}
-          disabled={busy || !rights.canDiscount}
-          onCommit={(v) => onCart({ discountPercent: null, discountAmount: v ?? 0 })}
-        />
-      </Stack>
-      <FormControlLabel
-        control={
-          <Checkbox
-            size="small"
-            checked={cart.taxExempt}
-            disabled={busy || (!cart.taxExempt && !rights.canDiscount)}
-            onChange={(e) => onCart({ taxExempt: e.target.checked })}
-          />
-        }
-        label={<Typography variant="body2">{t('counter.cart.noTax')}</Typography>}
-      />
-
-      <Paper variant="outlined" sx={{ p: 1.5 }}>
-        <TotalRow label={t('counter.cart.subtotal')} value={fmt.money(cart.subtotal)} />
-        {discountTotal > 0 && <TotalRow label={t('counter.cart.discounts')} value={fmt.money(-discountTotal)} />}
-        {!cart.pricesIncludeTax &&
-          (byRate ? (
-            taxGroups.map((g) => (
-              <TotalRow
-                key={g.ratePercent}
-                label={t('counter.cart.taxLine', { label: cart.taxLabel, rate: fmt.number(g.ratePercent) })}
-                value={fmt.money(g.tax)}
-              />
-            ))
-          ) : (
-            <TotalRow
-              label={
-                cart.taxExempt
-                  ? t('counter.cart.taxExempt', { label: cart.taxLabel })
-                  : t('counter.cart.taxLine', { label: cart.taxLabel, rate: fmt.number(taxGroups[0]?.ratePercent ?? cart.taxRate) })
-              }
-              value={fmt.money(cart.tax)}
-            />
-          ))}
-        <TotalRow label={t('counter.cart.total')} value={fmt.money(cart.total)} big />
-        {cart.pricesIncludeTax &&
-          cart.tax > 0 &&
-          (byRate ? taxGroups : [{ ratePercent: taxGroups[0]?.ratePercent ?? cart.taxRate, tax: cart.tax }]).map((g) => (
-            <TotalRow
-              key={g.ratePercent}
-              label={t('counter.cart.includedTax', { label: cart.taxLabel, rate: fmt.number(g.ratePercent) })}
-              value={fmt.money(g.tax)}
-            />
-          ))}
-      </Paper>
-
       <NewCustomerDialog
         open={newCustomerOpen}
         onClose={() => setNewCustomerOpen(false)}
@@ -212,15 +192,61 @@ export function CounterCart({
           onCustomer(c.id);
         }}
       />
-    </Stack>
+    </>
   );
 }
 
-function TotalRow({ label, value, big }: { label: string; value: string; big?: boolean }) {
+/** The totals the receipt will show: subtotal, discounts, tax (one row per rate) and the total. */
+export function CounterTotals({ cart, big }: { cart: CounterCartDto; big?: boolean }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  const discountTotal = cart.lineDiscounts + cart.cartDiscount;
+  // Departments with their own tax rate: one tax row per rate.
+  const taxGroups = cart.taxGroups ?? [];
+  const byRate = !cart.taxExempt && taxGroups.length > 1;
   return (
-    <Stack direction="row" justifyContent="space-between" sx={big ? { mt: 0.5 } : undefined}>
-      <Typography variant={big ? 'h6' : 'body2'}>{label}</Typography>
-      <Typography variant={big ? 'h6' : 'body2'}>{value}</Typography>
+    <Paper variant="outlined" sx={{ p: 1.5 }}>
+      <TotalRow label={t('counter.cart.subtotal')} value={fmt.money(cart.subtotal)} />
+      {discountTotal > 0 && <TotalRow label={t('counter.cart.discounts')} value={fmt.money(-discountTotal)} />}
+      {!cart.pricesIncludeTax &&
+        (byRate ? (
+          taxGroups.map((g) => (
+            <TotalRow
+              key={g.ratePercent}
+              label={t('counter.cart.taxLine', { label: cart.taxLabel, rate: fmt.number(g.ratePercent) })}
+              value={fmt.money(g.tax)}
+            />
+          ))
+        ) : (
+          <TotalRow
+            label={
+              cart.taxExempt
+                ? t('counter.cart.taxExempt', { label: cart.taxLabel })
+                : t('counter.cart.taxLine', { label: cart.taxLabel, rate: fmt.number(taxGroups[0]?.ratePercent ?? cart.taxRate) })
+            }
+            value={fmt.money(cart.tax)}
+          />
+        ))}
+      <TotalRow label={t('counter.cart.total')} value={fmt.money(cart.total)} big huge={big} />
+      {cart.pricesIncludeTax &&
+        cart.tax > 0 &&
+        (byRate ? taxGroups : [{ ratePercent: taxGroups[0]?.ratePercent ?? cart.taxRate, tax: cart.tax }]).map((g) => (
+          <TotalRow
+            key={g.ratePercent}
+            label={t('counter.cart.includedTax', { label: cart.taxLabel, rate: fmt.number(g.ratePercent) })}
+            value={fmt.money(g.tax)}
+          />
+        ))}
+    </Paper>
+  );
+}
+
+function TotalRow({ label, value, big, huge }: { label: string; value: string; big?: boolean; huge?: boolean }) {
+  const variant = huge ? 'h4' : big ? 'h6' : 'body2';
+  return (
+    <Stack direction="row" justifyContent="space-between" alignItems="baseline" sx={big ? { mt: 0.5 } : undefined}>
+      <Typography variant={variant}>{label}</Typography>
+      <Typography variant={variant} fontWeight={huge ? 600 : undefined}>{value}</Typography>
     </Stack>
   );
 }
@@ -242,7 +268,7 @@ function CartLine({
   const fmt = useFormatters();
   const giftCard = line.category === 'GiftCard';
   // Anyone may price something that has no price yet; changing a set price needs the permission.
-  const canPrice = giftCard || rights.canPrice || !!line.unpriced;
+  const canPrice = giftCard || rights.canPrice || !!line.unpriced || !!line.adHoc;
   const details = giftCard
     ? [line.giftCardCode]
     : [
@@ -250,8 +276,12 @@ function CartLine({
         line.condition,
         line.language && line.language !== 'en' ? languageName(t, line.language) : null,
         line.foilType ?? (line.isFoil ? t('counter.cart.foil') : null),
-        line.category !== 'Single' ? t(`inventory.categories.${line.category}`, { defaultValue: line.category }) : null,
-        line.department,
+        line.adHoc
+          ? t('register.ticket.adHoc')
+          : line.category !== 'Single'
+            ? t(`inventory.categories.${line.category}`, { defaultValue: line.category })
+            : null,
+        line.adHoc ? null : line.department,
       ];
   const where = giftCard ? '' : whereKept(t, line);
   return (
