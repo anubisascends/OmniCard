@@ -45,6 +45,7 @@ public class ReceiptService(
         var payments = allPayments.Where(p => p.ReturnId is null).ToList();
         var refunded = -allPayments.Where(p => p.ReturnId is not null).Sum(p => p.Amount);
         var discount = lines.Sum(l => l.DiscountAmount + l.CartDiscountShare);
+        var taxGroups = OrderTax.Groups(order, lines.ToList());
         var change = payments.Where(p => p.Tendered is not null).Sum(p => p.Tendered!.Value - p.Amount);
 
         string? logoAbs = null;
@@ -89,9 +90,10 @@ public class ReceiptService(
             IsCounterSale = counter,
             DiscountTotal = discount,
             TaxTotal = order.TaxTotal,
-            TaxLine = order.TaxTotal == 0m && order.TaxRate == 0m
-                ? null
-                : $"{(string.IsNullOrWhiteSpace(order.TaxLabel) ? "Tax" : order.TaxLabel)} {order.TaxRate.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}%",
+            TaxLine = taxGroups.Count == 1
+                ? TaxLabel(order, taxGroups[0].RatePercent)
+                : order.TaxTotal == 0m && order.TaxRate == 0m ? null : TaxLabel(order, order.TaxRate),
+            TaxLines = taxGroups.Select(g => (TaxLabel(order, g.RatePercent), g.Tax)).ToList(),
             PricesIncludeTax = order.PricesIncludeTax,
             Payments = payments.Select(p => new ReceiptPayment
             {
@@ -138,6 +140,10 @@ public class ReceiptService(
     }
 
     /// <summary>Human-friendly marketplace name for the receipt (the enum names aren't presentation-ready).</summary>
+    /// <summary>E.g. "Sales tax 8.25%".</summary>
+    private static string TaxLabel(Order order, decimal ratePercent) =>
+        $"{(string.IsNullOrWhiteSpace(order.TaxLabel) ? "Tax" : order.TaxLabel)} {ratePercent.ToString("0.####", System.Globalization.CultureInfo.InvariantCulture)}%";
+
     private static string ChannelDisplay(SalesChannel channel) => channel switch
     {
         SalesChannel.TcgPlayer => "TCGplayer",

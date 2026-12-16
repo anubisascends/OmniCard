@@ -67,6 +67,7 @@ export function SalesReportTab({ from, to, siteId, multiSite, isPersonal }: {
     ...(multiSite ? (['site'] as const) : []),
     'game',
     'category',
+    'department',
     ...(isPersonal ? [] : (['cashier'] as const)),
   ];
 

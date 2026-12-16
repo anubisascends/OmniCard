@@ -1277,7 +1277,29 @@ public sealed record ProductDto
     public string? ImageUri { get; init; }
     /// <summary>When the market price was last updated (ISO-8601 UTC).</summary>
     public string? PriceUpdatedAt { get; init; }
+    /// <summary>The product's own department; null = its category's (singles: TCG Singles, sealed: TCG Sealed).</summary>
+    public int? DepartmentId { get; init; }
 }
+
+// --- Departments ---
+
+/// <summary>A store department. <see cref="TaxRatePercent"/> null = the site's tax rate, 0 = tax-exempt.
+/// <see cref="Products"/> counts products in it (those without a department count in their category's);
+/// <see cref="HasSales"/> = past sales were recorded under it.</summary>
+public sealed record DepartmentDto(
+    int Id, string? SystemKey, string Name, string? Description, decimal? TaxRatePercent, bool IsActive, int SortOrder,
+    int Products, bool HasSales, bool CanArchive, bool CanDelete);
+
+/// <summary>Create or edit a department (every field is replaced).</summary>
+public sealed record DepartmentSaveRequest
+{
+    public string Name { get; init; } = "";
+    public string? Description { get; init; }
+    /// <summary>Its own tax rate in percent; null = follow the site's rate; 0 = tax-exempt.</summary>
+    public decimal? TaxRatePercent { get; init; }
+}
+
+public sealed record DepartmentReorderRequest(IReadOnlyList<int> Ids);
 
 /// <summary>A sealed product in the TCGplayer sealed catalog. <see cref="Category"/> is a guess from the name.</summary>
 public sealed record SealedCatalogProductDto
@@ -1376,6 +1398,8 @@ public sealed record ProductUpsertRequest
     public decimal? SellPrice { get; init; }
     /// <summary>Lock or unlock the shelf price against reprices; null = lock it when the shelf price changes.</summary>
     public bool? SellPriceLocked { get; init; }
+    /// <summary>The product's department; null = its category's.</summary>
+    public int? DepartmentId { get; init; }
 }
 
 /// <summary>Add or edit an inventory lot (owned quantity of a product at a location).</summary>
@@ -3444,7 +3468,16 @@ public sealed record CounterLineDto(
     public string? GiftCardCode { get; init; }
     /// <summary>The copy had no shelf price when it went in the cart: anyone who sells may price it.</summary>
     public bool Unpriced { get; init; }
+    /// <summary>The department the line sells under (as recorded once the sale is complete).</summary>
+    public string? Department { get; init; }
+    /// <summary>The tax rate (percent) on this line: its department's, else the site's; 0 when untaxed.</summary>
+    public decimal TaxRatePercent { get; init; }
+    /// <summary>This line's share of the tax.</summary>
+    public decimal Tax { get; init; }
 }
+
+/// <summary>The tax at one rate on a sale (a sale whose departments have different rates has several).</summary>
+public sealed record CounterTaxGroupDto(decimal RatePercent, decimal Taxable, decimal Tax);
 
 /// <summary>A cart (a draft counter sale) or a completed one, with its totals as the receipt will show them.</summary>
 public sealed record CounterCartDto(
@@ -3452,7 +3485,11 @@ public sealed record CounterCartDto(
     bool CustomerTaxExempt, bool TaxExempt, decimal? CartDiscountPercent, decimal CartDiscountAmount,
     IReadOnlyList<CounterLineDto> Lines, decimal Subtotal, decimal LineDiscounts, decimal CartDiscount,
     decimal TaxableAmount, decimal Tax, decimal TaxRate, string TaxLabel, bool PricesIncludeTax, decimal Total,
-    string? Note, string? CashierName, DateTime CreatedAt, DateTime? CompletedAt);
+    string? Note, string? CashierName, DateTime CreatedAt, DateTime? CompletedAt)
+{
+    /// <summary>The tax per rate, lowest first (rates that came to nothing left out).</summary>
+    public IReadOnlyList<CounterTaxGroupDto> TaxGroups { get; init; } = [];
+}
 
 /// <summary>A cart waiting at the counter (parked or in progress).</summary>
 public sealed record CounterDraftDto(
@@ -3697,7 +3734,7 @@ public sealed record RepriceRunDto(
 
 /// <summary>The sales report: from/to are days in the server's time zone (both included); <see cref="Period"/> is
 /// <c>day</c>, <c>week</c> (from Monday), <c>month</c> or <c>total</c>; <see cref="Breakdown"/> is <c>channel</c>,
-/// <c>site</c>, <c>game</c>, <c>category</c>, <c>cashier</c> or null.</summary>
+/// <c>site</c>, <c>game</c>, <c>category</c>, <c>cashier</c>, <c>department</c> or null.</summary>
 public sealed record SalesReportRequest(DateOnly From, DateOnly To, string? Period, string? Breakdown, int? SiteId);
 
 /// <summary>One row of the sales report. <see cref="Period"/> is the first day of the period (null for the whole
@@ -3715,6 +3752,21 @@ public sealed record TenderReportRowDto(string Tender, int Payments, decimal Tak
 
 public sealed record SalesReportDto(
     IReadOnlyList<SalesReportRowDto> Rows, SalesReportRowDto Totals, IReadOnlyList<TenderReportRowDto> Tenders);
+
+/// <summary>Sales by department between two days (both included, server time zone). <see cref="Status"/> is
+/// <c>all</c> (default), <c>active</c> or <c>archived</c>; <see cref="Tender"/> keeps orders paid at least partly
+/// that way (a <c>PaymentTender</c> name; null = every order).</summary>
+public sealed record DepartmentReportRequest(DateOnly From, DateOnly To, int? SiteId, string? Status, string? Tender);
+
+/// <summary>One department's sales. <see cref="DepartmentId"/>/<see cref="Name"/> null = sales with no department
+/// (imported orders without lines) or, on the totals row, every department. Money is before tax:
+/// <see cref="NetSales"/> = gross − discounts − returns. <see cref="Units"/> is net of copies returned to stock;
+/// <see cref="Share"/> is a fraction of all net sales in the report.</summary>
+public sealed record DepartmentReportRowDto(
+    int? DepartmentId, string? Name, bool IsActive, int Transactions, int Units, decimal Gross, decimal Discounts,
+    decimal Returns, decimal NetSales, decimal Tax, decimal? Share);
+
+public sealed record DepartmentReportDto(IReadOnlyList<DepartmentReportRowDto> Rows, DepartmentReportRowDto Totals);
 
 /// <summary>Unlisted copies in stock by how long ago they came in. <see cref="Bucket"/> 0..4 = 0–30, 31–90,
 /// 91–180, 181–365, over 365 days.</summary>

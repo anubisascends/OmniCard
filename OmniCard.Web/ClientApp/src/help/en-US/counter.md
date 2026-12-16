@@ -44,6 +44,10 @@ Each line in the sale has:
 - **Discount**: money off the whole line. This needs the **Give discounts** permission.
 - **Tax**: whether the line is taxed. Taking the tax off a line needs the **Give discounts** permission.
 
+Each line also shows its department. When a department has its own tax rate (tournament entries tax-free, snacks at a lower rate), that line is taxed at that rate, and the totals show one tax line per rate. See [Department tax rates](help:administration#department-tax-rates).
+
+![A sale with a single at the site's rate, a tax-free tournament entry and a soda at 5%: the totals show Sales tax (5%) and Sales tax (8.25%)](counter-department-tax.png)
+
 Below the lines, **Discount on the whole sale** takes a percentage or an amount off everything (gift cards excepted), and **Charge no tax on this sale** takes the tax off. Both need the **Give discounts** permission. The totals at the bottom show what the receipt will show.
 
 If an administrator set a **Discount limit**, a sale whose discounts add up to more than that share of its price also needs the **Give discounts over the limit** permission.
@@ -176,7 +180,7 @@ A completed counter sale appears on the **Orders** board of the [Sales](help:sal
 
 Administrators set the counter up on the **Administration** page, **Counter** tab:
 
-- **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed (**Tax singles**, **Tax sealed**).
+- **Sales tax**: each site's **Rate**, the **Name on the receipt**, whether **Prices include tax** (the shelf price already contains the tax, as with VAT), and whether singles and sealed products are taxed (**Tax singles**, **Tax sealed**). A department can charge its own rate instead of the site's: see [Departments](help:administration#departments).
 - **Open register to sell**: in the same table, the sites whose counter sells only while the [register](#the-register) is open.
 - **Singles' shelf price by condition**: the percentage of the market price an unlisted single sells for, per condition.
 - **Registers and staff**: **Lock a register after** (minutes with nobody using it; 0 never locks) and the **Discount limit** (a percentage; bigger discounts need **Give discounts over the limit**; leave it empty for no limit).

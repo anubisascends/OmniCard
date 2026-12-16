@@ -145,10 +145,12 @@ export function ProductDialog({
   const fmt = useFormatters();
   const qc = useQueryClient();
   const games = useQuery({ queryKey: ['games'], queryFn: api.games });
+  const departments = useQuery({ queryKey: ['departments'], queryFn: () => api.departments(), enabled: open });
   const [fields, setFields] = useState<ProductFields>({
     game: defaultGame,
     category: 'Box',
     name: '',
+    departmentId: null,
   });
   const [picking, setPicking] = useState(false);
   // The catalog product picked in this dialog (for its picture and price); an already linked product
@@ -172,8 +174,9 @@ export function ProductDialog({
             tcgplayerProductId: initial.tcgplayerProductId ?? null,
             sellPrice: initial.sellPrice ?? null,
             sellPriceLocked: initial.sellPriceLocked ?? false,
+            departmentId: initial.departmentId ?? null,
           }
-        : { game: defaultGame, category: 'Box', name: '' },
+        : { game: defaultGame, category: 'Box', name: '', departmentId: null },
     );
     setPicked(null);
   }
@@ -197,6 +200,8 @@ export function ProductDialog({
     }));
   };
   const linked = fields.tcgplayerProductId != null;
+  // A product without a department sells under its category's (sealed product: TCG Sealed).
+  const defaultDepartment = departments.data?.find((d) => d.systemKey === (fields.category === 'Single' ? 'tcg_singles' : 'tcg_sealed'));
   const linkedPrice = picked ? picked.marketPrice : initial?.lastMarketPrice;
   const linkedUpdated = picked ? picked.priceUpdatedAt : initial?.priceUpdatedAt;
 
@@ -300,6 +305,26 @@ export function ProductDialog({
               ))}
             </SelectField>
           </Stack>
+          <SelectField
+            label={t('inventory.productDialog.department')}
+            value={fields.departmentId ?? ''}
+            onChange={(e) =>
+              setFields((f) => ({ ...f, departmentId: e.target.value === '' || e.target.value == null ? null : Number(e.target.value) }))
+            }
+            helperText={t('inventory.productDialog.departmentHelp')}
+            fullWidth
+          >
+            <MenuItem value="">
+              {t('inventory.productDialog.departmentDefault', { name: defaultDepartment?.name ?? '' })}
+            </MenuItem>
+            {(departments.data ?? [])
+              .filter((d) => d.isActive || d.id === fields.departmentId)
+              .map((d) => (
+                <MenuItem key={d.id} value={d.id}>
+                  {d.isActive ? d.name : t('inventory.productDialog.departmentArchived', { name: d.name })}
+                </MenuItem>
+              ))}
+          </SelectField>
           <Stack direction="row" spacing={2}>
             <TextField
               label={t('inventory.productDialog.setName')}

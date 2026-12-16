@@ -9,6 +9,10 @@ import type {
   RegisterLockDto,
   SalesReportRequest,
   SalesReportDto,
+  DepartmentDto,
+  DepartmentReportDto,
+  DepartmentReportStatus,
+  DepartmentSaveRequest,
   AgingReportDto,
   SealedStockRowDto,
   PricingRuleDto,
@@ -312,6 +316,8 @@ export interface ProductFields {
   sellPrice?: number | null;
   /** Lock/unlock the shelf price against reprices; left out = locked when the shelf price changes. */
   sellPriceLocked?: boolean | null;
+  /** The product's department; null = its category's. Always sent: the server replaces it. */
+  departmentId?: number | null;
 }
 export interface LotFields {
   quantity: number;
@@ -1049,6 +1055,22 @@ export const api = {
   reportSealed: (siteId?: number, game?: string) =>
     request<SealedStockRowDto[]>(`/api/reports/sealed${qs({ siteId, game })}`),
   reportJournalUrl: (from: string, to: string, siteId?: number) => `/api/reports/journal.csv${qs({ from, to, siteId })}`,
+  reportDepartments: (from: string, to: string, siteId?: number, status?: DepartmentReportStatus, tender?: string) =>
+    request<DepartmentReportDto>(`/api/reports/departments${qs({ from, to, siteId, status, tender })}`),
+  reportDepartmentsCsvUrl: (from: string, to: string, siteId?: number, status?: DepartmentReportStatus, tender?: string) =>
+    `/api/reports/departments.csv${qs({ from, to, siteId, status, tender })}`,
+
+  // Departments (Settings ▸ Departments): anyone signed in reads, admins change.
+  departments: (includeArchived = true) => request<DepartmentDto[]>(`/api/departments${qs({ includeArchived })}`),
+  departmentCreate: (body: DepartmentSaveRequest) =>
+    request<DepartmentDto>('/api/departments', { method: 'POST', body: JSON.stringify(body) }),
+  departmentUpdate: (id: number, body: DepartmentSaveRequest) =>
+    request<DepartmentDto>(`/api/departments/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  departmentArchive: (id: number) => request<DepartmentDto>(`/api/departments/${id}/archive`, { method: 'POST' }),
+  departmentRestore: (id: number) => request<DepartmentDto>(`/api/departments/${id}/restore`, { method: 'POST' }),
+  departmentDelete: (id: number) => request<void>(`/api/departments/${id}`, { method: 'DELETE' }),
+  departmentReorder: (ids: number[]) =>
+    request<DepartmentDto[]>('/api/departments/order', { method: 'PUT', body: JSON.stringify({ ids }) }),
   orderRemoveLine: (lineId: number) =>
     request<void>(`/api/orders/lines/${lineId}`, { method: 'DELETE' }),
 

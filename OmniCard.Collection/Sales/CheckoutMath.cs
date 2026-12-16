@@ -3,7 +3,9 @@ namespace OmniCard.Collection.Sales;
 /// <summary>One line of a sale for <see cref="CheckoutMath"/>.</summary>
 /// <param name="Discount">The line's own discount, in money for the whole line.</param>
 /// <param name="Discountable">Whether the cart discount reaches this line (a gift card being loaded isn't).</param>
-public sealed record CheckoutLineInput(int Quantity, decimal UnitPrice, decimal Discount, bool Taxable, bool Discountable = true);
+/// <param name="RatePercent">The line's own tax rate (its department's); null = the sale's <see cref="TaxRule.RatePercent"/>.</param>
+public sealed record CheckoutLineInput(int Quantity, decimal UnitPrice, decimal Discount, bool Taxable, bool Discountable = true,
+    decimal? RatePercent = null);
 
 /// <summary>A cart discount: <see cref="Percent"/> of the lines (after their own discounts) when set, else the
 /// fixed <see cref="Amount"/>.</summary>
@@ -12,16 +14,20 @@ public sealed record CartDiscount(decimal? Percent, decimal Amount)
     public static readonly CartDiscount None = new(null, 0m);
 }
 
-/// <summary>How a sale is taxed: <see cref="RatePercent"/> on the taxable lines, added on top or already
-/// included in the prices; nothing when <see cref="Exempt"/>.</summary>
+/// <summary>How a sale is taxed: <see cref="RatePercent"/> (the site's rate) on the taxable lines that have no rate
+/// of their own, added on top or already included in the prices; nothing when <see cref="Exempt"/>.</summary>
 public sealed record TaxRule(decimal RatePercent, bool PricesIncludeTax, bool Exempt)
 {
     public static readonly TaxRule None = new(0m, false, false);
 }
 
-/// <summary>A line's money after <see cref="CheckoutMath.Compute"/>: its own discount (clamped to the line) and
-/// its share of the cart discount.</summary>
-public sealed record CheckoutLineTotal(decimal Gross, decimal Discount, decimal CartShare, decimal Net);
+/// <summary>A line's money after <see cref="CheckoutMath.Compute"/>: its own discount (clamped to the line), its
+/// share of the cart discount, the tax rate applied to it (0 when untaxed) and its share of that rate's tax.</summary>
+public sealed record CheckoutLineTotal(decimal Gross, decimal Discount, decimal CartShare, decimal Net, decimal RatePercent = 0m,
+    decimal Tax = 0m);
+
+/// <summary>The tax at one rate: <see cref="Taxable"/> is the lines taxed at it (after discounts).</summary>
+public sealed record CheckoutTaxGroup(decimal RatePercent, decimal Taxable, decimal Tax);
 
 /// <summary>A sale's totals. <see cref="Total"/> is what the customer pays: the lines after every discount, plus
 /// the tax unless the prices already include it.</summary>
@@ -35,13 +41,17 @@ public sealed record CheckoutTotals(
     decimal Total)
 {
     public decimal DiscountTotal => LineDiscounts + CartDiscount;
+
+    /// <summary>The tax per rate (rates with no tax left out), lowest rate first.</summary>
+    public IReadOnlyList<CheckoutTaxGroup> TaxGroups { get; init; } = [];
 }
 
 /// <summary>
 /// The one place a sale's discounts and tax are worked out, so the cart the cashier sees, the total checked at
 /// payment and the receipt always agree. Money rounds to the cent, half away from zero; the tax is computed once
-/// on the taxable total (never line by line), and the cart discount is shared across the lines in proportion to
-/// their value so each line's net is known (returns and profit use it).
+/// per rate on the taxable total at that rate (never line by line: a sale with one rate is taxed once), then shared
+/// across that rate's lines by net value; the cart discount is shared across the lines in proportion to their
+/// value so each line's net is known (returns and profit use it).
 /// </summary>
 public static class CheckoutMath
 {
@@ -60,21 +70,34 @@ public static class CheckoutMath
             : Math.Clamp(Round(cart.Amount), 0m, discountableTotal);
         var shares = Share(cartDiscount, discountable);
 
-        var totals = lines.Select((_, i) => new CheckoutLineTotal(gross[i], own[i], shares[i], afterOwn[i] - shares[i])).ToList();
-        var net = totals.Sum(t => t.Net);
-        var taxable = totals.Where((_, i) => lines[i].Taxable).Sum(t => t.Net);
+        var nets = afterOwn.Select((a, i) => a - shares[i]).ToList();
+        var net = nets.Sum();
+        var taxable = nets.Where((_, i) => lines[i].Taxable).Sum();
 
-        var rate = tax.Exempt ? 0m : Math.Max(0m, tax.RatePercent);
-        decimal taxAmount;
-        if (rate == 0m || taxable == 0m)
-            taxAmount = 0m;
-        else if (tax.PricesIncludeTax)
-            taxAmount = Round(taxable - taxable / (1m + rate / 100m));
-        else
-            taxAmount = Round(taxable * rate / 100m);
+        // Each taxable line's rate: its own (its department's) else the sale's; nothing when the sale is exempt.
+        var rates = lines.Select(l => tax.Exempt || !l.Taxable ? 0m : Math.Max(0m, l.RatePercent ?? tax.RatePercent)).ToList();
+        var lineTax = new decimal[lines.Count];
+        var groups = new List<CheckoutTaxGroup>();
+        foreach (var group in Enumerable.Range(0, lines.Count).Where(i => rates[i] > 0m).GroupBy(i => rates[i]).OrderBy(g => g.Key))
+        {
+            var members = group.ToList();
+            var groupTaxable = members.Sum(i => nets[i]);
+            if (groupTaxable <= 0m) continue;
+            var rate = group.Key;
+            var groupTax = tax.PricesIncludeTax
+                ? Round(groupTaxable - groupTaxable / (1m + rate / 100m))
+                : Round(groupTaxable * rate / 100m);
+            var split = Share(groupTax, members.Select(i => Math.Max(0m, nets[i])).ToList());
+            for (var k = 0; k < members.Count; k++)
+                lineTax[members[k]] = split[k];
+            if (groupTax != 0m)
+                groups.Add(new CheckoutTaxGroup(rate, groupTaxable, groupTax));
+        }
+        var taxAmount = groups.Sum(g => g.Tax);
 
+        var totals = lines.Select((_, i) => new CheckoutLineTotal(gross[i], own[i], shares[i], nets[i], rates[i], lineTax[i])).ToList();
         var total = tax.PricesIncludeTax ? net : net + taxAmount;
-        return new CheckoutTotals(totals, gross.Sum(), own.Sum(), cartDiscount, taxable, taxAmount, total);
+        return new CheckoutTotals(totals, gross.Sum(), own.Sum(), cartDiscount, taxable, taxAmount, total) { TaxGroups = groups };
     }
 
     /// <summary>Splits <paramref name="amount"/> across <paramref name="weights"/> in proportion, in whole cents

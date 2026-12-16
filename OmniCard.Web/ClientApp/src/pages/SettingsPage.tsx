@@ -78,6 +78,7 @@ import { KioskSettingsCard } from '../components/kiosk/KioskSettingsCard';
 import { IntakeSettingsCard } from '../components/intake/IntakeSettingsCard';
 import { CounterSettingsCard } from '../components/counter/CounterSettingsCard';
 import { AuditLogCard } from '../components/settings/AuditLogCard';
+import { DepartmentsCard } from '../components/settings/DepartmentsCard';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
@@ -1875,6 +1876,7 @@ const TABS: {
     render: () => <LabelTemplatesCard />,
     show: (g) => g.can('labels.edit') || g.can('labels.print'),
   },
+  { key: 'departments', labelKey: 'settings.tabs.departments', render: () => <DepartmentsCard />, show: (g) => g.isAdmin },
   { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', render: () => <DeckTypesCard />, show: (g) => g.can('decktypes.view') },
   { key: 'appearance', labelKey: 'settings.tabs.appearance', render: () => <AppearanceCard />, show: () => true },
   {

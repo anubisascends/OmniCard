@@ -16,6 +16,7 @@ Click **Administration** in the sidebar. Everyone can open this page, but you on
 | **Tag Rules** | Searches that tag matching cards when they're scanned or imported | Administrators only |
 | **Pricing Rules** | Rules that price listings, sealed shelf prices and the counter's unlisted singles; the automatic reprice ([Pricing rules](help:pricing-rules)) | Pricing rules and reprice |
 | **Labels** | Label templates for printing card-holder labels | People with the Print labels or Manage label templates permission (only Manage label templates can change them) |
+| **Departments** | The store's departments (TCG Singles, TCG Sealed, Accessories…) and their tax rates | Administrators only |
 | **Deck Types** | Deck formats and their rules | People with the Deck Types view permission |
 | **Appearance** | Card preview size | Everyone |
 | **Catalog Data** | Download card catalogs, prices and artwork | People with the Catalog Data view permission |
@@ -389,6 +390,32 @@ Only administrators see this tab. Each rule is a search for one game plus the ta
 ## Labels
 
 Label templates describe a label sheet (page size, margins, columns, rows and spacing) and the design of one label: card details, QR codes and barcodes. People with the Manage label templates permission click **New template** to open the label designer, and can edit, copy or delete templates. Everyone with the Print labels permission sees the list. See [Labels](help:labels).
+
+## Departments
+
+Departments group what the store sells: **TCG Singles**, **TCG Sealed**, **Accessories & Supplies**, **Graded / Slabs**, **Events & Tournaments**, **Board Games & Tabletop**, **Snacks & Drinks**, **Bulk & Lots** and **Other / Miscellaneous** to start with. Each sealed product can be put in a department on the [Inventory](help:inventory#add-a-new-product) page; a product without one counts under **TCG Sealed**, and every single card under **TCG Singles**. Every sale records the department it sold under, and [Reports ▸ Departments](help:reports#departments) totals sales by department.
+
+![The Departments tab: the standard departments, Events & Tournaments tax-exempt and Snacks & Drinks at its own 5% rate](administration-departments.png)
+
+- Click **Add department** to make your own, or the pencil to rename one and change its description and tax. The standard departments are marked **Standard**: you can rename them (to "Single Cards", say) and OmniCard still knows which one is which.
+- The arrows set the order the departments appear in pickers and reports.
+- The archive button hides a department from the pickers. Its products keep it and its past sales stay in the reports. Turn on **Show archived** to see archived departments and restore one. **TCG Singles** and **TCG Sealed** can't be archived, because products without a department belong to them.
+- Only a department you made that has no products and no past sales can be deleted; archive the others.
+- Two active departments can't have the same name.
+
+### Department tax rates
+
+Each department either uses **the site's tax rate** (set on the [Counter](#counter) tab) or charges **its own rate at every site**. Set its own rate to 0 to make it tax-exempt, for example tournament entries; set a lower rate for snacks and drinks. The **Tax** column shows which: **Site rate** or **Own rate**.
+
+![Editing a department: Charge its own rate at every site, with a Tax rate of 5%](administration-department-edit.png)
+
+At the counter, the tax on each line is worked out in this order:
+
+1. A line marked untaxed, or a sale with **Charge no tax on this sale** or a tax-exempt customer, pays no tax.
+2. Otherwise the department's own rate applies, if it has one.
+3. Otherwise the site's rate applies.
+
+A sale taxed at more than one rate shows one tax line per rate, on the counter and on the receipt. Completed sales keep the department and rate they were charged: renaming a department or changing a rate later only affects new sales.
 
 ## Deck Types
 

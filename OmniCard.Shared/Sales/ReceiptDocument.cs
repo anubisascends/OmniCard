@@ -38,6 +38,9 @@ public class ReceiptDocument
     public decimal TaxTotal { get; set; }
     /// <summary>E.g. "Sales tax 8.25%"; null when the sale carried no tax.</summary>
     public string? TaxLine { get; set; }
+    /// <summary>A sale taxed at several rates (departments with their own rate): one row per rate, e.g.
+    /// "Sales tax 8.25%" and "Sales tax 5%", printed instead of <see cref="TaxLine"/>. Empty = one rate.</summary>
+    public IReadOnlyList<(string Label, decimal Amount)> TaxLines { get; set; } = [];
     /// <summary>The tax is already in the prices (printed as "incl."), not added on top.</summary>
     public bool PricesIncludeTax { get; set; }
     public IReadOnlyList<ReceiptPayment> Payments { get; set; } = [];

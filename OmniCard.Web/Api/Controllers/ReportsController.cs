@@ -9,7 +9,7 @@ using OmniCard.Web.Services.Reports;
 namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
-/// Reports (<c>/api/reports</c>): sales by period and breakdown with payments by tender, stock aging, sealed stock
+/// Reports (<c>/api/reports</c>): sales by period and breakdown with payments by tender, sales by department, stock aging, sealed stock
 /// levels, write-offs &amp; gifts and the daily journal CSV. Every report follows the top-bar site (<c>siteId</c>; the readable sites when
 /// none) and needs <see cref="Permissions.ReportsRead"/>.
 /// </summary>
@@ -38,6 +38,28 @@ public sealed class ReportsController(SalesReportService reports, RequestSiteAcc
     [HttpGet("sealed")]
     public ActionResult<IReadOnlyList<SealedStockRowDto>> Sealed([FromQuery] int? siteId = null, [FromQuery] string? game = null) =>
         Run(() => reports.Sealed(siteAccess.Current.ScopeTo(siteId), game));
+
+    /// <summary>Sales by department (Reports ▸ Departments).</summary>
+    [HttpGet("departments")]
+    public ActionResult<DepartmentReportDto> Departments([FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromQuery] int? siteId = null, [FromQuery] string? status = null, [FromQuery] string? tender = null) =>
+        Run(() => reports.Departments(new DepartmentReportRequest(from, to, siteId, status, tender), siteAccess.Current.ScopeTo(siteId)));
+
+    [HttpGet("departments.csv")]
+    public ActionResult DepartmentsCsv([FromQuery] DateOnly from, [FromQuery] DateOnly to,
+        [FromQuery] int? siteId = null, [FromQuery] string? status = null, [FromQuery] string? tender = null)
+    {
+        try
+        {
+            var csv = reports.DepartmentsCsv(new DepartmentReportRequest(from, to, siteId, status, tender), siteAccess.Current.ScopeTo(siteId));
+            var bytes = Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv)).ToArray();
+            return File(bytes, "text/csv", $"sales-by-department-{from:yyyy-MM-dd}-to-{to:yyyy-MM-dd}.csv");
+        }
+        catch (ReportRequestException ex)
+        {
+            return BadRequest(new { error = ex.Message });
+        }
+    }
 
     /// <summary>The daily journal: one row per sale, return, payment and refund between two days (both included).</summary>
     [HttpGet("journal.csv")]

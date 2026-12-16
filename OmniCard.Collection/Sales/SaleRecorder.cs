@@ -1,3 +1,4 @@
+using OmniCard.Collection.Inventory;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using OmniCard.Data;
@@ -35,6 +36,8 @@ public sealed class SaleRecorder(IListingService listingService, IEbayListingSer
             .Where(e => lotIds.Contains(e.LotId) && e.Status == EbayListingStatus.Active)
             .ToList();
         var lots = ctx.Lots.Where(l => lotIds.Contains(l.Id)).ToDictionary(l => l.Id);
+        // The department each line sells under, kept as it is now (renames and moves later don't change it).
+        DepartmentLookup.Snapshot(ctx, pending);
 
         var recorded = new List<OrderLine>();
         foreach (var line in pending)

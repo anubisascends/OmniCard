@@ -544,14 +544,10 @@ public sealed class ReturnService(
     }
 
     /// <summary>What each line paid in all: its net (after discounts) plus its share of the tax when the tax was
-    /// added on top (shared by net value, in cents, like the cart discount).</summary>
+    /// added on top (its recorded tax, else shared by net value in cents, see <see cref="OrderTax.LineShares"/>).</summary>
     private static Dictionary<int, decimal> LinePaid(Order order, IReadOnlyList<OrderLine> lines)
     {
-        var taxed = lines.Where(l => l.Taxable && l.GiftCardId is null).ToList();
-        var shares = order.TaxTotal > 0m && !order.PricesIncludeTax
-            ? CheckoutMath.Share(order.TaxTotal, taxed.Select(l => Math.Max(0m, l.NetTotal)).ToList())
-            : taxed.Select(_ => 0m).ToList();
-        var tax = taxed.Select((l, i) => (l.Id, shares[i])).ToDictionary(x => x.Id, x => x.Item2);
+        var tax = order.PricesIncludeTax ? new Dictionary<int, decimal>() : OrderTax.LineShares(order, lines);
         return lines.ToDictionary(l => l.Id, l => Math.Max(0m, l.NetTotal) + tax.GetValueOrDefault(l.Id));
     }
 

@@ -51,4 +51,8 @@ public class Product
     /// <summary><see cref="SellPrice"/> was set by hand: a reprice leaves it alone unless asked to include locked
     /// prices (and applying one then unlocks it).</summary>
     public bool SellPriceLocked { get; set; }
+
+    /// <summary>The store department this product sells under; null = by category (singles → TCG Singles, the rest →
+    /// TCG Sealed, see <see cref="Departments.IdOf"/>).</summary>
+    public int? DepartmentId { get; set; }
 }

@@ -34,7 +34,8 @@ public sealed class SalesReportService(
     public const int MaxDays = 3660;
     public const int MaxOldest = 500;
     public static readonly string[] Periods = ["day", "week", "month", "total"];
-    public static readonly string[] Breakdowns = ["channel", "site", "game", "category", "cashier"];
+    public static readonly string[] Breakdowns = ["channel", "site", "game", "category", "cashier", "department"];
+    public static readonly string[] DepartmentStatuses = ["all", "active", "archived"];
     /// <summary>Upper bounds of the aging buckets in days (the last bucket is everything older).</summary>
     public static readonly int[] AgingBuckets = [30, 90, 180, 365];
 
@@ -46,7 +47,7 @@ public sealed class SalesReportService(
     internal sealed record Fact(
         DateTime At, bool Sale, int? OrderId, int? ReturnId, int SiteId, string? Channel, string? Game, string? Category,
         string? Cashier, int Items, decimal Gross, decimal Discounts, decimal Returns, decimal Tax, decimal Shipping,
-        decimal Fees, decimal ShippingCost, decimal Cost, decimal GiftCards, decimal Refund = 0m);
+        decimal Fees, decimal ShippingCost, decimal Cost, decimal GiftCards, decimal Refund = 0m, int? DepartmentId = null);
 
     // ── Sales ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -61,6 +62,7 @@ public sealed class SalesReportService(
 
         using var ctx = dbFactory.CreateDbContext();
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+        var departmentNames = ctx.Departments.AsNoTracking().ToDictionary(d => d.Id, d => d.Name);
         var facts = Facts(ctx, fromUtc, toUtc, siteIds);
 
         string? KeyOf(Fact f) => breakdown switch
@@ -70,6 +72,7 @@ public sealed class SalesReportService(
             "game" => f.Game,
             "category" => f.Category,
             "cashier" => f.Cashier,
+            "department" => f.DepartmentId is int d ? departmentNames.GetValueOrDefault(d) ?? $"#{d}" : null,
             _ => null,
         };
 
@@ -120,6 +123,101 @@ public sealed class SalesReportService(
                 return new TenderReportRowDto(g.Key.ToString(), g.Count(p => p.Amount > 0m), taken, refunded, taken - refunded);
             })
             .ToList();
+    }
+
+    // ── Sales by department ──────────────────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Sales per department between two days: gross, discounts, returns (refunds before tax), net, tax collected,
+    /// units (net of copies returned to stock), transactions (orders, plus each sale with no order) and each
+    /// department's share of net sales. A line counts under the department recorded when it sold, else its
+    /// product's. <see cref="DepartmentReportRequest.Status"/> keeps active or archived departments (an archived
+    /// one shows while it has sales in the range); <see cref="DepartmentReportRequest.Tender"/> keeps orders paid
+    /// at least partly that way. Gift cards sold are not sales, so they have no department.
+    /// </summary>
+    public DepartmentReportDto Departments(DepartmentReportRequest request, IReadOnlyCollection<int>? siteIds)
+    {
+        var status = string.IsNullOrWhiteSpace(request.Status) ? "all" : request.Status.ToLowerInvariant();
+        if (!DepartmentStatuses.Contains(status)) throw new ReportRequestException($"Unknown status '{request.Status}'.");
+        PaymentTender? tender = null;
+        if (!string.IsNullOrWhiteSpace(request.Tender))
+            tender = Enum.TryParse<PaymentTender>(request.Tender, ignoreCase: true, out var t) && Enum.IsDefined(t) ? t
+                : throw new ReportRequestException($"Unknown payment method '{request.Tender}'.");
+        var (fromUtc, toUtc) = Range(request.From, request.To);
+
+        using var ctx = dbFactory.CreateDbContext();
+        var departments = ctx.Departments.AsNoTracking().ToDictionary(d => d.Id);
+        var facts = Facts(ctx, fromUtc, toUtc, siteIds)
+            .Where(f => f.Items != 0 || f.Gross != 0m || f.Discounts != 0m || f.Returns != 0m || f.Tax != 0m)
+            .ToList();
+        if (tender is PaymentTender paidWith)
+        {
+            var orderIds = facts.Where(f => f.OrderId is not null).Select(f => f.OrderId!.Value).Distinct().ToList();
+            var paid = ctx.OrderPayments.AsNoTracking()
+                .Where(p => orderIds.Contains(p.OrderId) && p.Tender == paidWith && p.Amount > 0m)
+                .Select(p => p.OrderId).Distinct().ToHashSet();
+            facts = facts.Where(f => f.OrderId is int id && paid.Contains(id)).ToList();
+        }
+
+        bool Keep(int? id) =>
+            status == "all"
+            || (id is int d && departments.TryGetValue(d, out var dep) ? dep.IsActive : true) == (status == "active");
+
+        facts = facts.Where(f => Keep(f.DepartmentId)).ToList();
+        var groups = facts.GroupBy(f => f.DepartmentId).ToDictionary(g => g.Key, g => g.ToList());
+        // Active departments show even with no sales (unless only archived ones were asked for).
+        if (status != "archived" && tender is null)
+            foreach (var d in departments.Values.Where(d => d.IsActive))
+                groups.TryAdd(d.Id, []);
+
+        var totalNet = CheckoutMath.Round(facts.Sum(f => f.Gross - f.Discounts - f.Returns));
+        var rows = groups
+            .Select(g =>
+            {
+                var department = g.Key is int id ? departments.GetValueOrDefault(id) : null;
+                return DepartmentRow(g.Key, department?.Name ?? (g.Key is int missing ? $"#{missing}" : null),
+                    department?.IsActive ?? true, department?.SortOrder ?? int.MaxValue, g.Value, totalNet);
+            })
+            .OrderBy(r => r.SortOrder)
+            .ThenBy(r => r.Row.Name, StringComparer.OrdinalIgnoreCase)
+            .Select(r => r.Row)
+            .ToList();
+        return new DepartmentReportDto(rows, DepartmentRow(null, null, true, 0, facts, totalNet).Row);
+    }
+
+    private static (DepartmentReportRowDto Row, int SortOrder) DepartmentRow(
+        int? id, string? name, bool active, int sortOrder, IReadOnlyList<Fact> facts, decimal totalNet)
+    {
+        static decimal R(decimal v) => CheckoutMath.Round(v);
+        var gross = R(facts.Sum(f => f.Gross));
+        var discounts = R(facts.Sum(f => f.Discounts));
+        var returns = R(facts.Sum(f => f.Returns));
+        var net = gross - discounts - returns;
+        var transactions = facts.Where(f => f.Sale && f.OrderId is not null).Select(f => f.OrderId).Distinct().Count()
+                           + facts.Count(f => f.Sale && f.OrderId is null);
+        return (new DepartmentReportRowDto(id, name, active, transactions, facts.Sum(f => f.Items), gross, discounts, returns,
+            net, R(facts.Sum(f => f.Tax)), totalNet == 0m ? null : Math.Round(net / totalNet, 4)), sortOrder);
+    }
+
+    public static readonly string[] DepartmentColumns =
+        ["Department", "Status", "Transactions", "Units", "Gross sales", "Discounts", "Returns", "Net sales", "Tax", "Share of net sales"];
+
+    /// <summary>The Sales by Department report as CSV (the rows, then a Total row).</summary>
+    public string DepartmentsCsv(DepartmentReportRequest request, IReadOnlyCollection<int>? siteIds)
+    {
+        var report = Departments(request, siteIds);
+        var csv = new StringBuilder();
+        csv.AppendLine(string.Join(',', DepartmentColumns.Select(Escape)));
+        string[] Cells(DepartmentReportRowDto r, string name, string state) =>
+        [
+            name, state, r.Transactions.ToString(CultureInfo.InvariantCulture), r.Units.ToString(CultureInfo.InvariantCulture),
+            Money(r.Gross), Money(r.Discounts), Money(r.Returns), Money(r.NetSales), Money(r.Tax),
+            r.Share is decimal share ? (share * 100m).ToString("0.##", CultureInfo.InvariantCulture) + "%" : "",
+        ];
+        foreach (var row in report.Rows)
+            csv.AppendLine(string.Join(',', Cells(row, row.Name ?? "No department", row.IsActive ? "Active" : "Archived").Select(Escape)));
+        csv.AppendLine(string.Join(',', Cells(report.Totals, "Total", "").Select(Escape)));
+        return csv.ToString();
     }
 
     /// <summary>Every sale, return and order-level amount between <paramref name="fromUtc"/> (included) and
@@ -179,13 +277,16 @@ public sealed class SalesReportService(
             .Concat(orphans.Select(m => (int?)m.ProductId))
             .Where(id => id is > 0).Select(id => id!.Value).Distinct().ToList();
         var products = ctx.Products.AsNoTracking().Where(p => productIds.Contains(p.Id))
-            .Select(p => new { p.Id, p.Game, p.Category }).ToList().ToDictionary(p => p.Id);
+            .Select(p => new { p.Id, p.Game, p.Category, p.DepartmentId }).ToList().ToDictionary(p => p.Id);
 
-        (string? Game, string? Category) WhatOf(OrderLine line)
+        // A line's department: the one recorded when it sold, else its product's today.
+        (string? Game, string? Category, int? Department) WhatOf(OrderLine line)
         {
             var id = line.ProductId ?? (productOfLine.TryGetValue(line.Id, out var mp) ? mp
                 : line.LotId is int lotId && lots.TryGetValue(lotId, out var lot) ? lot.ProductId : (int?)null);
-            return id is int pid && products.TryGetValue(pid, out var p) ? (p.Game.ToString(), p.Category.ToString()) : (null, null);
+            return id is int pid && products.TryGetValue(pid, out var p)
+                ? (p.Game.ToString(), p.Category.ToString(), line.DepartmentId ?? p.DepartmentId ?? OmniCard.Shared.Inventory.Departments.DefaultIdFor(p.Category))
+                : (null, null, line.DepartmentId);
         }
         decimal UnitCost(OrderLine line) =>
             line.UnitCostSnapshot ?? (line.LotId is int lotId ? lotCosts.GetValueOrDefault(lotId) : 0m);
@@ -206,10 +307,10 @@ public sealed class SalesReportService(
                         0, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, line.NetTotal));
                     continue;
                 }
-                var (game, category) = WhatOf(line);
+                var (game, category, department) = WhatOf(line);
                 var (gross, discount, _, tax) = Split(order, line, taxShares.GetValueOrDefault(line.Id));
                 facts.Add(new Fact(when, true, order.Id, null, order.SiteId, channel, game, category, order.CashierName,
-                    line.Quantity, gross, discount, 0m, tax, 0m, 0m, 0m, line.Quantity * UnitCost(line), 0m));
+                    line.Quantity, gross, discount, 0m, tax, 0m, 0m, 0m, line.Quantity * UnitCost(line), 0m, DepartmentId: department));
             }
             // The order's own amounts, on the day it was completed or shipped.
             if (saleDate is DateTime sold && sold >= fromUtc && sold < toUtc)
@@ -236,7 +337,7 @@ public sealed class SalesReportService(
                         ret.CreatedByName, 0, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, -rl.Refund, rl.Refund));
                     continue;
                 }
-                var (game, category) = WhatOf(line);
+                var (game, category, department) = WhatOf(line);
                 var (_, _, netEx, tax) = Split(order, line, taxShares.GetValueOrDefault(line.Id));
                 // What the line paid: its net (tax included when prices include it) plus its tax otherwise.
                 var paid = Math.Max(0m, line.NetTotal) + (order.PricesIncludeTax ? 0m : tax);
@@ -244,7 +345,7 @@ public sealed class SalesReportService(
                 var copiesBack = rl.Restocked ? rl.Quantity : 0;
                 facts.Add(new Fact(ret.CreatedAt, false, order.Id, ret.Id, order.SiteId, order.Channel.ToString(), game, category,
                     ret.CreatedByName, -copiesBack, 0m, 0m, preTax, -(rl.Refund - preTax), 0m, 0m, 0m,
-                    -copiesBack * UnitCost(line), 0m, rl.Refund));
+                    -copiesBack * UnitCost(line), 0m, rl.Refund, department));
             }
         }
 
@@ -258,7 +359,8 @@ public sealed class SalesReportService(
             var p = products.GetValueOrDefault(m.ProductId);
             facts.Add(new Fact(m.Timestamp, true, null, null, site, null, p?.Game.ToString(), p?.Category.ToString(), null,
                 m.Quantity, m.Quantity * (m.UnitValue ?? 0m), 0m, 0m, 0m, 0m, 0m, 0m,
-                m.Quantity * (m.LotId is int id ? lotCosts.GetValueOrDefault(id) : 0m), 0m));
+                m.Quantity * (m.LotId is int id ? lotCosts.GetValueOrDefault(id) : 0m), 0m,
+                DepartmentId: p is null ? null : p.DepartmentId ?? OmniCard.Shared.Inventory.Departments.DefaultIdFor(p.Category)));
         }
         return facts;
     }
@@ -267,14 +369,9 @@ public sealed class SalesReportService(
     internal static DateTime? SaleDate(Order order) =>
         order.Status is OrderStatus.Shipped or OrderStatus.Completed ? order.CompletedAt ?? order.ShippedAt ?? order.OrderDate : null;
 
-    /// <summary>Each taxable line's share of the order's tax (shared over the lines' nets, like the receipt).</summary>
-    public static Dictionary<int, decimal> LineTaxShares(Order order, IReadOnlyList<OrderLine> lines)
-    {
-        var taxed = lines.Where(l => l.Taxable && l.GiftCardId is null).ToList();
-        if (order.TaxTotal == 0m || taxed.Count == 0) return [];
-        var shares = CheckoutMath.Share(order.TaxTotal, taxed.Select(l => Math.Max(0m, l.NetTotal)).ToList());
-        return taxed.Select((l, i) => (l.Id, shares[i])).ToDictionary(x => x.Id, x => x.Item2);
-    }
+    /// <summary>Each taxable line's share of the order's tax (see <see cref="OrderTax.LineShares"/>).</summary>
+    public static Dictionary<int, decimal> LineTaxShares(Order order, IReadOnlyList<OrderLine> lines) =>
+        OrderTax.LineShares(order, lines);
 
     /// <summary>A line's gross, discounts and net before tax, and its tax: with prices that include tax the line's
     /// amounts are scaled down so gross − discounts = net, all before tax.</summary>

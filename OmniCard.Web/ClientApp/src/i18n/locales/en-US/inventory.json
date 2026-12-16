@@ -38,7 +38,11 @@
       "fromCatalog": "From TCGplayer",
       "fromCatalogOn": "From TCGplayer, {{date}}",
       "shelfPrice": "Shelf price (optional)",
-      "shelfPriceHelp": "What you sell one for. Leave blank to sell at the market price."
+      "shelfPriceHelp": "What you sell one for. Leave blank to sell at the market price.",
+      "department": "Department",
+      "departmentHelp": "Groups the product in reports and can set its tax rate at the counter.",
+      "departmentDefault": "By type ({{name}})",
+      "departmentArchived": "{{name}} (archived)"
     },
     "lotDialog": {
       "editTitle": "Edit lot",
