@@ -131,9 +131,10 @@ public class CustomSqlReportServiceTests : IDisposable
         Assert.EndsWith(".pdf", pdfName);
         Assert.Equal("text/csv", csvType);
         Assert.StartsWith("mine-", csvName);
-        var lines = Encoding.UTF8.GetString(csv).TrimStart('﻿').Split("\r\n", StringSplitOptions.RemoveEmptyEntries)
-            .Select(l => l.TrimEnd('\n')).ToArray();
-        Assert.Equal(["Id,Name,Empty,Formula", "1,tag01,,'=1+1", "2,tag02,,'=1+1"], lines.Select(l => l.Trim()));
+        // Lines end in Environment.NewLine (like the other report CSVs): split on \n so the test passes on Linux too.
+        var lines = Encoding.UTF8.GetString(csv).TrimStart('﻿').Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            .Select(l => l.TrimEnd('\r')).ToArray();
+        Assert.Equal(["Id,Name,Empty,Formula", "1,tag01,,'=1+1", "2,tag02,,'=1+1"], lines);
     }
 
     [Theory]
