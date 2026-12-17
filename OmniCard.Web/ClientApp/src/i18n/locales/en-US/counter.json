@@ -15,6 +15,7 @@
       "Card": "Card",
       "StoreCredit": "Store credit",
       "GiftCard": "Gift card",
+      "RewardPoints": "Reward points",
       "Other": "Other"
     },
     "search": {

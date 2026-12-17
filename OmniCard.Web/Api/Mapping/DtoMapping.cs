@@ -246,6 +246,7 @@ public static class DtoMapping
         PostalCode = c.PostalCode,
         Country = c.Country,
         TaxExempt = c.TaxExempt,
+        Points = c.PointsBalance,
     };
 
     public static ProductDto ToDto(Product p, int totalQuantity) => new()

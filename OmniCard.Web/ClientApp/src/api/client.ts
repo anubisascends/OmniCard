@@ -243,6 +243,13 @@ import type {
   PreOrderAllocationDto,
   PreOrderPickUpResultDto,
   PaymentTender,
+  CustomerRewardsDto,
+  RewardLevelDto,
+  RewardLevelSaveRequest,
+  RewardPreviewDto,
+  RewardProgramDto,
+  RewardProgramSaveRequest,
+  RewardStatusDto,
   SupplierDto,
   SupplierRequest,
   KioskQueueCountDto,
@@ -1195,6 +1202,26 @@ export const api = {
   customerCreditAdjust: (id: number, amount: number, reason: string) =>
     request<StoreCreditDto>(`/api/customers/${id}/credit`, { method: 'POST', body: JSON.stringify({ amount, reason }) }),
 
+  // Reward program
+  rewardStatus: () => request<RewardStatusDto>('/api/rewards/status'),
+  rewardProgram: () => request<RewardProgramDto>('/api/rewards'),
+  rewardProgramSave: (body: RewardProgramSaveRequest) =>
+    request<RewardProgramDto>('/api/rewards', { method: 'PUT', body: JSON.stringify(body) }),
+  rewardLevelCreate: (body: RewardLevelSaveRequest) =>
+    request<RewardLevelDto>('/api/rewards/levels', { method: 'POST', body: JSON.stringify(body) }),
+  rewardLevelUpdate: (id: number, body: RewardLevelSaveRequest) =>
+    request<RewardLevelDto>(`/api/rewards/levels/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  rewardLevelDelete: (id: number) => request<void>(`/api/rewards/levels/${id}`, { method: 'DELETE' }),
+  rewardLevelReorder: (ids: number[]) =>
+    request<RewardLevelDto[]>('/api/rewards/levels/order', { method: 'PUT', body: JSON.stringify({ ids }) }),
+  customerRewards: (id: number) => request<CustomerRewardsDto>(`/api/customers/${id}/rewards`),
+  customerPointsAdjust: (id: number, points: number, reason: string) =>
+    request<CustomerRewardsDto>(`/api/customers/${id}/rewards/adjust`, { method: 'POST', body: JSON.stringify({ points, reason }) }),
+  customerRewardLevel: (id: number, levelId: number | null, locked: boolean) =>
+    request<CustomerRewardsDto>(`/api/customers/${id}/rewards/level`, { method: 'PUT', body: JSON.stringify({ levelId, locked }) }),
+  /** The customer's points on an order that isn't paid for yet; null when they can't be used. */
+  orderRewards: async (id: number) => (await request<RewardPreviewDto | undefined>(`/api/orders/${id}/rewards`)) ?? null,
+
   // Counter checkout (Sales ▸ Counter)
   counterStock: (q: string, siteId?: number) =>
     request<CounterStockDto[]>(`/api/counter/stock${qs({ q, siteId })}`),
@@ -1219,10 +1246,14 @@ export const api = {
   counterCartUpdate: (id: number, body: CounterCartUpdateRequest) =>
     request<CounterCartDto>(`/api/counter/carts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
   counterCartDiscard: (id: number) => request<void>(`/api/counter/carts/${id}`, { method: 'DELETE' }),
-  counterComplete: (id: number, expectedTotal: number, payments: CounterPaymentRequest[]) =>
+  /** Use reward points on the cart: a number of points, or the points an amount of credit costs (0 = none). */
+  counterPoints: (id: number, body: { points: number } | { credit: number }) =>
+    request<CounterCartDto>(`/api/counter/carts/${id}/points`, { method: 'PUT', body: JSON.stringify(body) }),
+  /** `pointsCredit`: what the cart's reward points pay; `payments` cover the rest of the total. */
+  counterComplete: (id: number, expectedTotal: number, payments: CounterPaymentRequest[], pointsCredit = 0) =>
     request<CounterCompleteResultDto>(`/api/counter/carts/${id}/complete`, {
       method: 'POST',
-      body: JSON.stringify({ expectedTotal, payments }),
+      body: JSON.stringify({ expectedTotal, pointsCredit, payments }),
     }),
   /** Sell (load) a gift card in the cart; a null code makes a new number. */
   counterGiftCardAdd: (id: number, code: string | null, amount: number) =>

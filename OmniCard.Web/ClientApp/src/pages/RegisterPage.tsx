@@ -33,6 +33,7 @@ import { useBarcodeWedge } from '../lib/barcodeWedge';
 import { useCounterSale } from '../components/counter/useCounterSale';
 import { CounterStockSearch } from '../components/counter/CounterStockSearch';
 import { PayDialog } from '../components/counter/PayDialog';
+import { EarnedPoints, cartDue } from '../components/rewards/CartRewards';
 import { RegisterBar } from '../components/counter/RegisterBar';
 import { SellGiftCardDialog } from '../components/counter/GiftCardDialogs';
 import { ReturnDialog } from '../components/dialogs/OrderReturns';
@@ -183,6 +184,7 @@ export function RegisterPage() {
         walkInId={sale.walkInId}
         onCart={sale.onCart}
         onCustomer={sale.onCustomer}
+        onPoints={sale.onPoints}
         onPay={() => setPayOpen(true)}
         onPark={() => sale.newSale()}
         onVoid={voidTicket}
@@ -275,6 +277,7 @@ export function RegisterPage() {
             {t('counter.done.sale', { id: done.orderId })}
             {done.customerCredit != null && ` · ${t('counter.done.creditLeft', { amount: fmt.money(done.customerCredit) })}`}
           </Typography>
+          <EarnedPoints result={done} />
         </Alert>
       )}
       {returned && (
@@ -371,13 +374,15 @@ export function RegisterPage() {
 
       {current && (
         <PayDialog
-          amount={current.total}
+          amount={cartDue(current)}
           walkIn={current.walkIn}
           customerCredit={current.customerCredit}
           open={payOpen}
           onClose={() => setPayOpen(false)}
           onSubmit={async (payments) => {
-            const result = await sale.withApproval(() => api.counterComplete(current.id, current.total, payments));
+            const result = await sale.withApproval(() => 
+              api.counterComplete(current.id, current.total, payments, current.rewards?.redeemCredit),
+            );
             setPayOpen(false);
             setReturned(null);
             setNotice(null);

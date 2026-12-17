@@ -234,14 +234,14 @@ To correct a mistake, drag the order back to **Created** or **Packed**, make you
 
 On OmniCard Server, a **Manual** order's details have a **Payments** section. It lists each payment and shows what's **Still to pay**, or **Paid in full**.
 
-1. Pick how the customer paid in **Paid with**: **Cash**, **Card**, **Store credit**, **Gift card** or **Other**.
+1. Pick how the customer paid in **Paid with**: **Cash**, **Card**, **Store credit**, **Gift card**, **Reward points** (when the customer has some, see [Reward program](help:rewards)) or **Other**.
 2. Type the **Amount**. Leave it empty to record everything that's still to pay.
 3. For a card or other payment you can add a note, such as the last four digits. For a gift card, type or scan its number.
 4. Click **Add payment**.
 
 A payment can't be more than what's still to pay. **Store credit** comes off the customer's balance and needs enough of it. **Gift card** comes off the card's balance. Split a payment by adding several.
 
-While the order is in **Created** or **Packed**, click the trash button on a payment to take it off. Store credit or gift card money goes back where it came from. Payments for a shipped or completed order stay. Marketplace orders (TCGplayer, eBay) are paid on the marketplace, and [counter sales](help:counter) take their payments when they're rung up, so neither has this section.
+While the order is in **Created** or **Packed**, click the trash button on a payment to take it off. Store credit, gift card money or reward points go back where they came from. Payments for a shipped or completed order stay. Marketplace orders (TCGplayer, eBay) are paid on the marketplace, and [counter sales](help:counter) take their payments when they're rung up, so neither has this section.
 
 Payments print on the receipt, with a **Balance due** line while the order isn't fully paid.
 
@@ -318,9 +318,10 @@ Next time, pick your template from the **Template** list. To remove a template y
 
 - **Add a customer**: click **New customer**, fill in at least the **Name**, and click **Save**. You can also add email, phone and a full mailing address.
 - **Edit a customer**: click the pencil button on their row.
-- **Delete a customer**: click the trash button and confirm. A customer who still has store credit can't be deleted.
+- **Delete a customer**: click the trash button and confirm. A customer who still has store credit or reward points can't be deleted.
 - **Tax exempt**: tick **Tax exempt** when editing a customer who pays no tax (a reseller, for example). Their [counter sales](help:counter) charge no tax.
-- **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Click a sale in the **Reason** column to open its order. Credit is added when you buy their cards for trade at [intake](help:intake), and spent at the [counter](help:counter) or on an order's payments; with the **Adjust store credit** permission you can also add or take off credit, with a reason.
+- **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Click a sale in the **Reason** column to open its order. Credit is added when you buy their cards for trade at [intake](help:intake), and spent at the [counter](help:counter) or on an order's payments; with the **Adjust store credit and reward points** permission you can also add or take off credit, with a reason.
+- **Level** and **Points**: with a [reward program](help:rewards), click the points or the badge button to see the customer's rewards, adjust their points or set their level.
 - **Gifts**: click the gift button on their row to see what was given to them from inventory (gifts, giveaways and prizes), with what it cost and was worth. See [Remove from inventory](help:open-product#remove-from-inventory).
 
 Customers are also created automatically when you import orders from a CSV file.

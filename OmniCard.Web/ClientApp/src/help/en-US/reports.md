@@ -42,11 +42,11 @@ When is something sold? When its stock leaves: when you complete a counter sale 
 
 ![Reports ▸ Departments with each department's sales, tax and share, and the Total row](reports-departments.png)
 
-A sale counts under the department it was sold under, so renaming or archiving a department doesn't change past sales. Use **Departments** to show **All**, **Active only** or **Archived only** departments (an archived department shows while it has sales in the dates), and **Paid with** to keep only sales paid at least partly by cash, card, store credit, gift card or another way. **Export CSV** downloads the table.
+A sale counts under the department it was sold under, so renaming or archiving a department doesn't change past sales. Use **Departments** to show **All**, **Active only** or **Archived only** departments (an archived department shows while it has sales in the dates), and **Paid with** to keep only sales paid at least partly by cash, card, store credit, gift card, reward points or another way. **Export CSV** downloads the table.
 
 ## Payments
 
-**Payments** shows how you were paid in those dates: the money **Taken** and **Refunded** by cash, card, store credit, gift card and other payments. Cash is what stayed in the drawer, with change already taken off. Payments count on the day they were taken, which is how your bank and card statements count them too.
+**Payments** shows how you were paid in those dates: the money **Taken** and **Refunded** by cash, card, store credit, gift card, reward points and other payments. Cash is what stayed in the drawer, with change already taken off. Payments count on the day they were taken, which is how your bank and card statements count them too.
 
 ## Register shifts
 

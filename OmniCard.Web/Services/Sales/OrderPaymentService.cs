@@ -1,22 +1,26 @@
 using Microsoft.EntityFrameworkCore;
+using OmniCard.Collection.Rewards;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Sales;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Rewards;
 
 namespace OmniCard.Web.Services.Sales;
 
 /// <summary>
-/// Payments on a manual order (the order panel): cash, card, store credit, gift card or other, recorded as they
-/// come in. Store credit and gift card payments spend from their ledgers (under their locks, in the same order
-/// as counter checkout: credit, then gift cards), and removing such a payment gives the money back. Counter
+/// Payments on a manual order (the order panel): cash, card, store credit, gift card, reward points or other,
+/// recorded as they come in. Store credit, gift card and points payments spend from their ledgers (under their locks,
+/// in the same order as counter checkout: credit, gift cards, points), and removing such a payment gives it back.
+/// Points pay only until the order ships, since what it earns depends on them. Counter
 /// sales take their payments at checkout; marketplace orders are paid on the marketplace.
 /// </summary>
 public sealed class OrderPaymentService(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     StoreCreditService storeCredit,
     GiftCardService giftCards,
-    CounterSettingsService counterSettings)
+    CounterSettingsService counterSettings,
+    RewardService? rewards = null)
 {
     public const int MaxReferenceLength = 100;
 
@@ -48,7 +52,7 @@ public sealed class OrderPaymentService(
         if (reference is { Length: > MaxReferenceLength })
             reference = reference[..MaxReferenceLength];
 
-        return storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
+        return storeCredit.Locked(() => giftCards.Locked(() => RewardService.Locked(() => RegisterShiftService.Locked(() =>
         {
             using var ctx = dbFactory.CreateDbContext();
             using var tx = ctx.Database.BeginTransaction();
@@ -108,6 +112,18 @@ public sealed class OrderPaymentService(
                     payment.Reference = GiftCards.Masked(card.Code);
                     break;
                 }
+                case PaymentTender.RewardPoints:
+                {
+                    if (rewards is null)
+                        throw new CheckoutException(409, "Reward points can't be used right now.");
+                    if (order.IsPreOrder)
+                        throw new CheckoutException(409, "Points can't be a deposit: they're used when the pre-order is picked up.");
+                    if (order.Status is not (OrderStatus.Created or OrderStatus.Packed))
+                        throw new CheckoutException(409, "Points can only be used before the order ships.");
+                    payment.Reference = RewardService.Reference(
+                        rewards.Redeem(ctx, order, amount, RewardMath.Payable(total, order.TaxTotal, paid, order.StoreCreditApplied), new RewardActor(userId, userName), $"Order {order.OrderNumber ?? $"#{order.Id}"}", payment.CreatedAt));
+                    break;
+                }
             }
 
             // Taken while the site's register is open: it's in that shift's drawer (cash) and on its report.
@@ -116,14 +132,28 @@ public sealed class OrderPaymentService(
             ctx.SaveChanges();
             tx.Commit();
             return payment;
-        })));
+        }))));
+    }
+
+    /// <summary>The customer's reward points on an order that still takes them, for its payment section; null when the
+    /// program is off, the order has shipped or isn't the store's own, or nobody is named.</summary>
+    public OmniCard.Api.Contracts.RewardPreviewDto? Rewards(int orderId)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var order = ctx.Orders.AsNoTracking().FirstOrDefault(o => o.Id == orderId)
+                    ?? throw new CheckoutException(404, "Order not found.");
+        if (rewards is null || order.Channel != SalesChannel.Manual || order.Status is not (OrderStatus.Created or OrderStatus.Packed))
+            return null;
+        var (total, paid) = Totals(ctx, order);
+        return rewards.Preview(ctx, order, ctx.OrderLines.AsNoTracking().Where(l => l.OrderId == orderId).ToList(),
+            RewardMath.Payable(total, order.TaxTotal, paid, order.StoreCreditApplied), wanted: 0);
     }
 
     /// <summary>Takes a payment off an order that hasn't shipped, giving back store credit or gift card money.
     /// Money for a shipped or completed order goes back through a refund.</summary>
     public void Remove(int orderId, int paymentId, int? userId, string userName)
     {
-        storeCredit.Locked(() => giftCards.Locked(() =>
+        storeCredit.Locked(() => giftCards.Locked(() => RewardService.Locked(() =>
         {
             using var ctx = dbFactory.CreateDbContext();
             using var tx = ctx.Database.BeginTransaction();
@@ -148,11 +178,18 @@ public sealed class OrderPaymentService(
                 case PaymentTender.GiftCard when payment.GiftCardId is int cardId:
                     ctx.GiftCardEntries.Add(GiftCardService.NewEntry(cardId, payment.Amount, $"Payment taken off order #{order.Id}", userId, userName, order.Id));
                     break;
+                case PaymentTender.RewardPoints:
+                    // Moved back from Cancelled, say: its points went back already when nothing is left on the order.
+                    if (payment.Amount <= 0m || order.StoreCreditApplied < payment.Amount)
+                        throw new CheckoutException(409, "Those points were already given back.");
+                    (rewards ?? throw new CheckoutException(409, "Reward points can't be given back right now."))
+                        .GiveBack(ctx, order, payment.Amount, new RewardActor(userId, userName), $"Payment taken off order {order.OrderNumber ?? $"#{order.Id}"}", DateTime.UtcNow);
+                    break;
             }
             ctx.OrderPayments.Remove(payment);
             ctx.SaveChanges();
             tx.Commit();
             return 0;
-        }));
+        })));
     }
 }

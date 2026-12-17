@@ -26,6 +26,7 @@ Open the **Administration** group in the sidebar and click a section. Everyone h
 | **Kiosk** | The customer kiosk: what customers can browse, and the kiosk devices | Administrators only |
 | **Intake** | Buying singles: cash and trade percentages, condition, bulk, rounding, intake location, customer view | Administrators only |
 | **Counter** | Selling at the till: each site's sales tax, unlisted singles' price by condition, register locking, the discount limit and the registers | Administrators only |
+| **Reward Program** | Points for what customers buy: what departments earn, what points are worth, and the levels ([Reward program](help:rewards)) | Administrators only |
 | **Users** | Every account: add, edit, require password resets, clear PINs, delete | Administrators only |
 | **Audit log** | Price changes, discounts, voids, refunds, balance changes, register counts and reprices | **Read the audit log** permission |
 | **Backup** | Back up and restore your collection | OmniCard Personal only |
@@ -134,7 +135,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Import | Run import |
 | Export | Run export |
 | Sales · Orders | View, Create, Edit, Delete, Import orders, Ship (scan labels) |
-| Sales · Customers | View, Create, Edit, Delete, Adjust store credit |
+| Sales · Customers | View, Create, Edit, Delete, Adjust store credit and reward points |
 | Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
 | Sales · Pricing | Pricing rules and reprice ([Pricing rules](help:pricing-rules)) |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
@@ -148,7 +149,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Catalog Data | View, Refresh |
 | eBay | View, Manage / connect |
 
-Managing users, roles, sites, gift card balances and the customer kiosk's, intake's and counter's settings isn't a permission. Only administrators can do it.
+Managing users, roles, sites, gift card balances and the customer kiosk's, intake's, counter's and reward program's settings isn't a permission. Only administrators can do it.
 
 ## Sites
 
@@ -196,13 +197,18 @@ Only administrators see this section. It sets how [intake](help:intake) prices t
 
 Only administrators see this section. It sets each site's sales tax for [counter sales](help:counter): the rate, the name printed on the receipt, whether shelf prices include the tax, whether singles and sealed products are taxed, and whether the site's counter sells only while its register is open (**Open register to sell**). It also sets the percentage of the market price an unlisted single sells for at the counter, per condition, how soon an idle register locks, the **Discount limit**, and lists the browsers set up as registers. See [Set up the counter](help:counter#set-up-the-counter).
 
+## Reward Program
+
+Only administrators see this section. It turns the [reward program](help:rewards) on and sets what each department earns, what points are worth when customers pay with them, and the levels. See [Set up the program](help:rewards#set-up-the-program).
+
 ## Audit Log
 
 People with the **Read the audit log** permission see this section. It records what staff did that you may want to check later:
 
 - **Price changed** and **Discount**: a price changed at the counter, and discounts given with a manager's approval or over the **Discount limit**.
 - **Void** and **Refund**: voided sales, returns that gave money back and refunds on cancelled pre-orders.
-- **Store credit adjusted** and **Gift card adjusted**: balances changed by hand.
+- **Store credit adjusted**, **Gift card adjusted** and **Reward points adjusted**: balances changed by hand.
+- **Reward level changed**: a customer's [reward level](help:rewards#a-customers-points) set by hand.
 - **Register closed** (with what the drawer was over or short) and **Cash in/out**.
 - **Reprice**: each applied [reprice](help:pricing-rules), by hand or automatic.
 - **PIN locked out**, **PIN cleared**, **Register set up** and **Register removed**.

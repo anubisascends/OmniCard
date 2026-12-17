@@ -5,10 +5,11 @@ import { useTranslation } from 'react-i18next';
 import type { CounterCartDto, CounterCartUpdateRequest } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { CounterCustomerField, CounterTotals, type CounterRights } from '../counter/CounterCart';
+import { CartRewards, cartDue } from '../rewards/CartRewards';
 import { KeypadDialog, touchSx } from './TouchKeypad';
 
 /**
- * The register's right-hand pane: who's buying, the totals, the sale discount and tax switch, and the big Pay
+ * The register's right-hand pane: who's buying and their reward points, the totals, the sale discount and tax switch, and the big Pay
  * button. Park and Void ticket sit at the bottom, well away from Pay.
  */
 export function RegisterSummary({
@@ -18,6 +19,7 @@ export function RegisterSummary({
   walkInId,
   onCart,
   onCustomer,
+  onPoints,
   onPay,
   onPark,
   onVoid,
@@ -28,6 +30,7 @@ export function RegisterSummary({
   walkInId: number | null;
   onCart: (change: CounterCartUpdateRequest) => void;
   onCustomer: (customerId: number | null) => void;
+  onPoints: (change: { points: number } | { credit: number }) => void;
   onPay: () => void;
   onPark: () => void;
   onVoid: () => void;
@@ -42,6 +45,7 @@ export function RegisterSummary({
   return (
     <Stack spacing={1.5}>
       <CounterCustomerField cart={cart} walkInId={walkInId} onCustomer={onCustomer} />
+      <CartRewards cart={cart} busy={busy} onPoints={onPoints} />
       <CounterTotals cart={cart} big />
 
       <Stack direction="row" spacing={1}>
@@ -85,7 +89,7 @@ export function RegisterSummary({
         onClick={onPay}
         sx={{ minHeight: 80, fontSize: '1.5rem', fontWeight: 700, ...touchSx }}
       >
-        {t('counter.pay.button', { amount: fmt.money(cart.total) })}
+        {t('counter.pay.button', { amount: fmt.money(cartDue(cart)) })}
       </Button>
 
       {/* Destructive actions: apart from Pay, at the bottom. */}

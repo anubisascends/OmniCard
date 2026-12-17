@@ -276,7 +276,7 @@ public static class Permissions
             new(SalesCustomersCreate, "create", "Create"),
             new(SalesCustomersEdit, "edit", "Edit"),
             new(SalesCustomersDelete, "delete", "Delete"),
-            new(SalesCustomersCredit, "credit", "Adjust store credit"),
+            new(SalesCustomersCredit, "credit", "Adjust store credit and reward points"),
         ]),
         new("sales.listings", "Sales · Listings",
         [

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.CardMatching.Sealed;
 using OmniCard.Collection.Inventory;
+using OmniCard.Collection.Rewards;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -11,6 +12,7 @@ using OmniCard.Shared.Purchasing;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Rewards;
 
 using OmniCard.Web.Services.Staff;
 using OmniCard.Shared.Security;
@@ -39,7 +41,8 @@ public sealed class PreOrderService(
     IListingService listingService,
     IEbayListingService ebayListingService,
     ILogger<PreOrderService> logger,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    RewardService? rewards = null)
 {
     public const int MaxQuantity = 10_000;
     public const int MaxNotesLength = 1000;
@@ -536,8 +539,8 @@ public sealed class PreOrderService(
         PreOrderPickUpResultDto result;
         lock (_lock)
         {
-            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
-                PickUpLocked(id, request.ExpectedTotal, payments, giveBackTender, access, clerk))));
+            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => RewardService.Locked(() => RegisterShiftService.Locked(() =>
+                PickUpLocked(id, request.ExpectedTotal, payments, giveBackTender, access, clerk)))));
         }
         await _recorder.FinishAsync(sale);
         return result;
@@ -623,7 +626,7 @@ public sealed class PreOrderService(
         decimal? balance = null;
         if (due > 0)
             (change, balance) = CounterTenders.Record(ctx, order, due, payments, walkIn, clerk.UserId, clerk.Name, shiftId,
-                $"Pre-order #{order.Id} picked up", now);
+                $"Pre-order #{order.Id} picked up", now, rewards, RewardMath.Payable(totals.Total, totals.Tax, paid));
         else if (payments.Count > 0)
             throw new CheckoutException(400, "Nothing more is due: it's paid for already.");
         else if (order.CustomerId != walkIn)
@@ -644,9 +647,13 @@ public sealed class PreOrderService(
         var sale = _recorder.TakeOut(ctx, order, ready, now);
         if (sale.Lines.Count != ready.Count)
             throw new CheckoutException(409, "Some set-aside copies are no longer in stock: allocate again and retry.");
+        var earned = rewards?.Earn(ctx, order, ready, new RewardActor(clerk.UserId, clerk.Name), now);
         ctx.SaveChanges();
         tx.Commit();
-        return (sale, new PreOrderPickUpResultDto(order.Id, totals.Total, payments.Sum(p => p.Amount), change, givenBack, balance, restId));
+        return (sale, new PreOrderPickUpResultDto(order.Id, totals.Total, payments.Sum(p => p.Amount), change, givenBack, balance, restId)
+        {
+            PointsEarned = earned?.Earned, PointsBalance = earned?.Balance, NewLevel = earned?.NewLevel,
+        });
     }
 
     // ── Cancelling ───────────────────────────────────────────────────────────────────────────────────
@@ -848,6 +855,7 @@ public sealed class PreOrderService(
                 Math.Max(0m, readyTotals.Total - paid), partial ? beyond : 0m, partial ? 0m : beyond, partial);
         }
 
+        var points = pickUp is null ? null : rewards?.Preview(ctx, order, ready, RewardMath.Payable(pickUp.Total, pickUp.Tax, paid), wanted: 0);
         decimal? credit = customer is null ? null : StoreCreditService.Balance(ctx, customer.Id);
         var quantityAll = lines.Sum(l => l.Quantity);
         return new PreOrderDto(order.Id, order.SiteId, site, order.CustomerId, customer?.Name ?? "", customer?.Phone, customer?.Email,
@@ -855,7 +863,10 @@ public sealed class PreOrderService(
             tax.Label, taxRule.PricesIncludeTax, order.TaxExempt, paid, open ? Math.Max(0m, subtotal - paid) : 0m,
             payments.Select(p => new OrderPaymentDto(p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName)
                 { ReturnId = p.ReturnId }).ToList(),
-            pickUp, order.CustomerToldAt, order.CreatedAt, order.CompletedAt, order.Notes, access.CanWrite(order.SiteId));
+            pickUp, order.CustomerToldAt, order.CreatedAt, order.CompletedAt, order.Notes, access.CanWrite(order.SiteId))
+        {
+            Rewards = points,
+        };
     }
 
     private static string? Text(string? value, int max)

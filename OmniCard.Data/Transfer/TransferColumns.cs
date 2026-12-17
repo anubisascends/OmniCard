@@ -6,6 +6,7 @@ using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Purchasing;
 using OmniCard.Shared.Reports;
+using OmniCard.Shared.Rewards;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Security;
@@ -41,6 +42,7 @@ public static class TransferColumns
         new(typeof(KioskSession), nameof(KioskSession.ClaimedByUserId)),
         new(typeof(IntakeRecord), nameof(IntakeRecord.CreatedByUserId)),
         new(typeof(StoreCreditEntry), nameof(StoreCreditEntry.CreatedByUserId)),
+        new(typeof(RewardPointTransaction), nameof(RewardPointTransaction.CreatedByUserId)),
         new(typeof(Order), nameof(Order.CashierUserId)),
         new(typeof(OrderLine), nameof(OrderLine.PriceOverriddenByUserId)),
         new(typeof(OrderPayment), nameof(OrderPayment.CreatedByUserId)),

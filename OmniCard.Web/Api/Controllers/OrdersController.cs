@@ -34,7 +34,7 @@ public sealed class OrdersController(
 {
     private OrderPaymentService Payments => payments ?? throw new InvalidOperationException("Order payments aren't registered.");
 
-    /// <summary>Records a payment on a manual order (cash, card, store credit, gift card or other).</summary>
+    /// <summary>Records a payment on a manual order (cash, card, store credit, gift card, reward points or other).</summary>
     [HttpPost("{id:int}/payments")]
     [ServerEditionOnly]
     [RequirePermission(Permissions.SalesOrdersEdit)]
@@ -54,7 +54,24 @@ public sealed class OrdersController(
         }
     }
 
-    /// <summary>Takes a payment off a manual order that hasn't shipped (store credit / gift card money goes back).</summary>
+    /// <summary>The customer's reward points on a manual order that hasn't shipped; null when it takes none.</summary>
+    [HttpGet("{id:int}/rewards")]
+    [ServerEditionOnly]
+    [RequirePermission(Permissions.SalesOrdersEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
+    public ActionResult<RewardPreviewDto?> Rewards(int id)
+    {
+        try
+        {
+            return new JsonResult(Payments.Rewards(id));
+        }
+        catch (CheckoutException ex)
+        {
+            return StatusCode(ex.StatusCode, ex.Body);
+        }
+    }
+
+    /// <summary>Takes a payment off a manual order that hasn't shipped (store credit, gift card money and points go back).</summary>
     [HttpDelete("{id:int}/payments/{paymentId:int}")]
     [ServerEditionOnly]
     [RequirePermission(Permissions.SalesOrdersEdit)]

@@ -11,6 +11,9 @@ public enum PaymentTender
     Other,
     /// <summary>Taken from a store gift card (a matching <see cref="GiftCardEntry"/> points at the order).</summary>
     GiftCard,
+    /// <summary>The customer's reward points, used as store credit (a matching
+    /// <see cref="Rewards.RewardPointTransaction"/> points at the order).</summary>
+    RewardPoints,
 }
 
 /// <summary>One tender on an order (a counter sale can be split across several). Append-only: a refund is a

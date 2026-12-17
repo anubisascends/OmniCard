@@ -12,6 +12,7 @@ using OmniCard.Shared.Matching;
 using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Purchasing;
 using OmniCard.Shared.Reports;
+using OmniCard.Shared.Rewards;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Scanning;
@@ -71,6 +72,9 @@ public class OmniCardDbContext : DbContext
     public DbSet<IntakeLine> IntakeLines => Set<IntakeLine>();
     public DbSet<StoreCreditEntry> StoreCreditEntries => Set<StoreCreditEntry>();
     public DbSet<OrderPayment> OrderPayments => Set<OrderPayment>();
+    public DbSet<RewardLevel> RewardLevels => Set<RewardLevel>();
+    public DbSet<RewardDepartmentRule> RewardDepartmentRules => Set<RewardDepartmentRule>();
+    public DbSet<RewardPointTransaction> RewardPointTransactions => Set<RewardPointTransaction>();
     public DbSet<GiftCard> GiftCards => Set<GiftCard>();
     public DbSet<GiftCardEntry> GiftCardEntries => Set<GiftCardEntry>();
     public DbSet<OrderReturn> OrderReturns => Set<OrderReturn>();
@@ -434,6 +438,44 @@ public class OmniCardDbContext : DbContext
             e.Property(c => c.Id).ValueGeneratedOnAdd();
             e.HasIndex(c => c.Name);
             e.Property(c => c.TaxExempt).HasDefaultValue(false);
+            e.Property(c => c.RewardLevelLocked).HasDefaultValue(false);
+            e.Property(c => c.PointsBalance).HasDefaultValue(0);
+            e.Property(c => c.LifetimePointsEarned).HasDefaultValue(0);
+            e.HasOne<RewardLevel>().WithMany().HasForeignKey(c => c.RewardLevelId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        // Reward program (Settings ▸ Reward program): levels, what each department earns, and the points ledger.
+        modelBuilder.Entity<RewardLevel>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.Name).IsRequired().HasMaxLength(RewardLevel.MaxNameLength);
+            e.Property(l => l.BadgeColor).HasMaxLength(7);
+            e.Property(l => l.QualificationType).HasConversion<string>().HasMaxLength(16);
+            e.Property(l => l.QualificationThreshold).HasPrecision(18, 2);
+            e.Property(l => l.PointMultiplier).HasPrecision(9, 4);
+            e.Ignore(l => l.IsRolling);
+            e.Ignore(l => l.IsSpend);
+        });
+        modelBuilder.Entity<RewardDepartmentRule>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.DollarsPerPoint).HasPrecision(18, 4);
+            e.HasIndex(r => r.DepartmentId).IsUnique();
+            e.HasOne<Department>().WithMany().HasForeignKey(r => r.DepartmentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<RewardPointTransaction>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).ValueGeneratedOnAdd();
+            e.Property(t => t.Type).HasConversion<string>().HasMaxLength(24);
+            e.Property(t => t.QualifyingSpend).HasPrecision(18, 2);
+            e.Property(t => t.Description).IsRequired().HasMaxLength(RewardPointTransaction.MaxDescriptionLength);
+            e.Property(t => t.CreatedByName).HasMaxLength(256);
+            e.HasIndex(t => t.CustomerId);
+            e.HasIndex(t => t.OrderId);
+            e.HasOne<Customer>().WithMany().HasForeignKey(t => t.CustomerId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Order>(e =>
@@ -457,6 +499,8 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.PricesIncludeTax).HasDefaultValue(false);
             e.Property(o => o.TaxExempt).HasDefaultValue(false);
             e.Property(o => o.TaxLabel).HasMaxLength(64);
+            e.Property(o => o.PointsRedeemed).HasDefaultValue(0);
+            e.Property(o => o.StoreCreditApplied).HasPrecision(18, 2).HasDefaultValue(0m);
             e.Property(o => o.CashierName).HasMaxLength(256);
             e.Property(o => o.IsPreOrder).HasDefaultValue(false);
             e.HasIndex(o => new { o.IsPreOrder, o.Status });

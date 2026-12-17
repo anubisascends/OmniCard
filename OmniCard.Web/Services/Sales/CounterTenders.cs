@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
+using OmniCard.Collection.Rewards;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Sales;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Rewards;
 
 namespace OmniCard.Web.Services.Sales;
 
@@ -13,8 +15,9 @@ public sealed record CounterTender(PaymentTender Tender, decimal Amount, string?
 /// <summary>
 /// Paying at the counter, shared by checkout and pre-order pickup: the tenders must cover what's due (only cash may
 /// be more: the rest is change, taken out of the cash tenders, the last first), store credit needs a named customer
-/// with the balance and each gift card must hold what's taken from it. Call inside <see cref="StoreCreditService"/>'s,
-/// <see cref="GiftCardService"/>'s and <see cref="RegisterShiftService"/>'s locks.
+/// with the balance, reward points a named customer with the points, and each gift card must hold what's taken from
+/// it. Call inside <see cref="StoreCreditService"/>'s, <see cref="GiftCardService"/>'s, <see cref="RewardService"/>'s
+/// and <see cref="RegisterShiftService"/>'s locks.
 /// </summary>
 public static class CounterTenders
 {
@@ -38,13 +41,15 @@ public static class CounterTenders
 
     /// <summary>
     /// Checks <paramref name="payments"/> against <paramref name="due"/> and adds the payment rows, the store credit
-    /// entry and the gift card entries to <paramref name="ctx"/> (nothing is saved). Returns the change given and the
+    /// entry, the gift card entries and the points entry to <paramref name="ctx"/> (nothing is saved). Returns the change given and the
     /// customer's store credit after the sale (null for the walk-in customer when no credit was used).
     /// </summary>
+    /// <param name="pointsPayable">The most reward points can pay (<see cref="RewardMath.Payable"/>: never the tax).</param>
     /// <exception cref="CheckoutException">400 short, only-cash-over, no gift card number, credit without a customer;
     /// 404 unknown gift card; 409 not enough credit or on a gift card, a disabled card.</exception>
     public static (decimal Change, decimal? CreditBalance) Record(OmniCardDbContext ctx, Order order, decimal due,
-        IReadOnlyList<CounterTender> payments, int? walkInId, int? userId, string userName, int? shiftId, string note, DateTime now)
+        IReadOnlyList<CounterTender> payments, int? walkInId, int? userId, string userName, int? shiftId, string note, DateTime now,
+        RewardService? rewards = null, decimal pointsPayable = 0m)
     {
         var paid = payments.Sum(p => p.Amount);
         if (paid < due)
@@ -85,6 +90,15 @@ public static class CounterTenders
                 throw new CheckoutException(409, $"Gift card {GiftCards.Masked(card.Code)} only has {onCard:0.00} on it.");
         }
 
+        // Reward points: each payment takes its points off the customer (refused when they aren't there).
+        var points = new Dictionary<CounterTender, int>(ReferenceEqualityComparer.Instance);
+        foreach (var p in payments.Where(p => p.Tender == PaymentTender.RewardPoints))
+        {
+            points[p] = (rewards ?? throw new CheckoutException(409, "Reward points can't be used here."))
+                .Redeem(ctx, order, p.Amount, pointsPayable, new RewardActor(userId, userName), note, now);
+            pointsPayable -= p.Amount;
+        }
+
         // Change comes out of the cash tenders (the last one first).
         var changeLeft = change;
         var rows = new List<OrderPayment>();
@@ -106,7 +120,9 @@ public static class CounterTenders
             rows.Add(new OrderPayment
             {
                 OrderId = order.Id, Tender = p.Tender, Amount = applied, Tendered = tendered,
-                Reference = giftCard is null ? p.Reference : GiftCards.Masked(giftCard.Code), GiftCardId = giftCard?.Id,
+                Reference = giftCard is not null ? GiftCards.Masked(giftCard.Code)
+                    : points.TryGetValue(p, out var used) ? RewardService.Reference(used) : p.Reference,
+                GiftCardId = giftCard?.Id,
                 CreatedAt = now, CreatedByUserId = userId, CreatedByName = userName, ShiftId = shiftId,
             });
         }
@@ -133,7 +149,7 @@ public static class CounterTenders
         int? walkInId, int? userId, string userName, int? shiftId, string note, DateTime now)
     {
         if (amount <= 0) return;
-        if (tender == PaymentTender.GiftCard)
+        if (tender is PaymentTender.GiftCard or PaymentTender.RewardPoints)
             throw new CheckoutException(400, "Money goes back as cash, card, store credit or other.");
         if (tender == PaymentTender.StoreCredit)
         {

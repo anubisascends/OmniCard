@@ -75,6 +75,7 @@ import { KioskSettingsCard } from '../components/kiosk/KioskSettingsCard';
 import { IntakeSettingsCard } from '../components/intake/IntakeSettingsCard';
 import { CounterSettingsCard } from '../components/counter/CounterSettingsCard';
 import { AuditLogCard } from '../components/settings/AuditLogCard';
+import { RewardProgramCard } from '../components/settings/RewardProgramCard';
 import { DepartmentsCard } from '../components/settings/DepartmentsCard';
 import { SETTINGS_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
@@ -1879,6 +1880,7 @@ const SECTION_CONTENT: Record<string, () => JSX.Element> = {
   kiosk: () => <KioskSettingsCard />,
   intake: () => <IntakeSettingsCard />,
   counter: () => <CounterSettingsCard />,
+  rewards: () => <RewardProgramCard />,
   users: () => <ManageUsersCard />,
   audit: () => <AuditLogCard />,
   backup: () => <BackupCard />,

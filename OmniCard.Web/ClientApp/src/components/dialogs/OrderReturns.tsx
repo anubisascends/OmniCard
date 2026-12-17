@@ -33,7 +33,7 @@ import { languageName } from '../../lib/languageName';
 import { LocationPickerField } from '../LocationPickerField';
 import { SelectField } from '../SelectField';
 
-const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'Other'];
+const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
 const cents = (n: number) => Math.round(n * 100) / 100;
 
 interface LinePick {
@@ -176,23 +176,36 @@ function ReturnForm({
     ),
   );
   const firstTender = useMemo<PaymentTender>(() => {
-    const paidWith = preview.payments.find((p) => p.amount > 0)?.tender ?? 'Cash';
+    // What points paid has its own row (below), so the first row is how the money was paid.
+    const paid = preview.payments.filter((p) => p.amount > 0);
+    const paidWith = (paid.find((p) => p.tender !== 'RewardPoints') ?? paid[0])?.tender ?? 'Cash';
     // The walk-in customer has no credit to refund to; a gift card's number has to be typed again.
     return paidWith === 'StoreCredit' && preview.customerCredit == null ? 'Cash' : paidWith;
   }, [preview]);
-  const [refunds, setRefunds] = useState<RefundRow[]>(() =>
-    preview.canRefund ? [{ tender: firstTender, amount: '', reference: '' }] : [],
-  );
+  // What points paid only goes back as points: the server refuses handing it out as money.
+  const pointsCredit = preview.pointsCredit ?? 0;
+  const [refunds, setRefunds] = useState<RefundRow[]>(() => {
+    if (!preview.canRefund) return [];
+    const rows: RefundRow[] = [{ tender: firstTender, amount: '', reference: '' }];
+    if (pointsCredit > 0 && firstTender !== 'RewardPoints') rows.push({ tender: 'RewardPoints', amount: '', reference: '' });
+    return rows;
+  });
   const [reason, setReason] = useState('');
 
   const chosen = preview.lines.filter((l) => (picks[l.orderLineId]?.quantity ?? 0) > 0);
   const linesPaid = cents(chosen.reduce((sum, l) => sum + l.refundSteps[picks[l.orderLineId].quantity - 1], 0));
   const suggested = preview.maxRefund == null ? linesPaid : Math.min(linesPaid, preview.maxRefund);
-  const amountOf = (row: RefundRow, i: number) => {
+  // Money that has to stay: the tax on what the customer keeps, which points can't pay.
+  const taxKept = (preview.taxKept ?? 0) - chosen.reduce((sum, l) => sum + (l.taxSteps?.[picks[l.orderLineId].quantity - 1] ?? 0), 0);
+  const moneyLeft = preview.maxRefund == null ? suggested : cents(Math.max(0, preview.maxRefund - pointsCredit - taxKept));
+  const amountOf = (row: RefundRow, i: number): number => {
     if (row.amount.trim() !== '') return Number(row.amount);
+    // Points take what the money that can go back doesn't cover.
+    if (row.tender === 'RewardPoints')
+      return i === 0 ? Math.min(suggested, pointsCredit) : cents(Math.min(pointsCredit, Math.max(0, suggested - moneyLeft)));
     if (i !== 0) return 0;
     // The first row follows the suggestion, less what the other rows already give back.
-    const others = refunds.slice(1).reduce((sum, r) => sum + (Number(r.amount) || 0), 0);
+    const others = refunds.slice(1).reduce((sum, r, j) => sum + (amountOf(r, j + 1) || 0), 0);
     return cents(Math.max(0, suggested - others));
   };
   const refundTotal = cents(refunds.reduce((sum, r, i) => sum + (amountOf(r, i) || 0), 0));
@@ -207,6 +220,10 @@ function ReturnForm({
   if (chosen.some((l) => picks[l.orderLineId].restock && picks[l.orderLineId].locationId == null))
     problems.push(t('sales.orderDetail.returns.pickLocation'));
   if (refundTotal > suggested + 0.001) problems.push(t('sales.orderDetail.returns.tooMuch', { amount: fmt.money(suggested) }));
+  const pointsTotal = cents(refunds.reduce((sum, r, i) => sum + (r.tender === 'RewardPoints' ? amountOf(r, i) || 0 : 0), 0));
+  if (pointsTotal > pointsCredit) problems.push(t('rewards.refund.tooMuch', { amount: fmt.money(pointsCredit) }));
+  else if (pointsCredit > 0 && cents(refundTotal - pointsTotal) > moneyLeft)
+    problems.push(t('rewards.refund.tooMuchMoney', { amount: fmt.money(moneyLeft) }));
   if (refunds.some((r, i) => r.tender === 'GiftCard' && amountOf(r, i) > 0 && r.reference.trim().length < 6))
     problems.push(t('sales.orderDetail.returns.giftCardNumber'));
 
@@ -214,6 +231,7 @@ function ReturnForm({
     void qc.invalidateQueries({ queryKey: ['order', orderId] });
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['customers'] });
+    void qc.invalidateQueries({ queryKey: ['customer-rewards'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
     onDone(ret);
   };
@@ -309,9 +327,13 @@ function ReturnForm({
                     label={t('sales.orderDetail.returns.refundTo')}
                     value={r.tender}
                     onChange={(e) => setRow(i, { tender: e.target.value as PaymentTender, reference: '' })}
-                    sx={{ minWidth: 150 }}
+                    sx={{ minWidth: 175 }}
                   >
-                    {TENDERS.filter((x) => x !== 'StoreCredit' || preview.customerCredit != null).map((x) => (
+                    {TENDERS.filter(
+                      (x) =>
+                        (x !== 'StoreCredit' || preview.customerCredit != null) &&
+                        (x !== 'RewardPoints' || (preview.pointsCredit ?? 0) > 0),
+                    ).map((x) => (
                       <MenuItem key={x} value={x}>
                         {t(`counter.tenders.${x}`)}
                       </MenuItem>
@@ -368,6 +390,11 @@ function ReturnForm({
                   {t('sales.orderDetail.returns.splitRefund')}
                 </Button>
               </Box>
+              {refunds.some((r) => r.tender === 'RewardPoints') && pointsCredit > 0 && (
+                <Typography variant="caption" color="text.secondary">
+                  {t('rewards.refund.hint', { amount: fmt.money(pointsCredit) })}
+                </Typography>
+              )}
               {refunds.some((r) => r.tender === 'StoreCredit') && preview.customerCredit != null && (
                 <Typography variant="caption" color="text.secondary">
                   {t('sales.orderDetail.returns.creditHint', { amount: fmt.money(preview.customerCredit) })}

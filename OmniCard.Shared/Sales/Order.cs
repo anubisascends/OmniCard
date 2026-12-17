@@ -64,6 +64,13 @@ public class Order
     /// <summary>When a counter sale was paid for and its stock left (null while it is still a cart).</summary>
     public DateTime? CompletedAt { get; set; }
 
+    /// <summary>Reward points used on the order, less any given back. On an open counter cart: the points the customer
+    /// wants to use, taken when the sale completes.</summary>
+    public int PointsRedeemed { get; set; }
+    /// <summary>The store credit <see cref="PointsRedeemed"/> made (the order's <see cref="PaymentTender.RewardPoints"/>
+    /// payments). 0 on an open cart.</summary>
+    public decimal StoreCreditApplied { get; set; }
+
     // ── Pre-orders (Sales ▸ Pre-orders). False / null on every other order. ──
 
     /// <summary>A customer's pre-order of sealed product: booked at <see cref="OrderDate"/> (its place in the queue),

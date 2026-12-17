@@ -69,7 +69,7 @@ When the customer comes in, either:
 - on the [Counter](help:counter) page, click **Pre-orders** (the number on it is how many are ready at the site) and pick theirs, or
 - open the pre-order on the Pre-orders page and click **Pick up**.
 
-The dialog shows what's set aside and where to find it, the total with tax, what was paid already and what's still to pay. Take payment just like a counter sale (see [Take payment](help:counter#take-payment)).
+The dialog shows what's set aside and where to find it, the total with tax, what was paid already and what's still to pay. Take payment just like a counter sale (see [Take payment](help:counter#take-payment)). With a [reward program](help:rewards), **Reward points** is one of the ways to pay (for everything but the tax), and the pickup earns points.
 
 ![Picking up a pre-order at the counter](preorders-pickup.png)
 

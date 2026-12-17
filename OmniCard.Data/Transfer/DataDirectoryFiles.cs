@@ -32,6 +32,7 @@ public static class DataDirectoryFiles
             ["kiosk-settings.json"] = TransferRule.Carry,
             ["order-import-templates.json"] = TransferRule.Carry,
             ["pricing-settings.json"] = TransferRule.Carry,
+            ["reward-settings.json"] = TransferRule.Carry,
             ["sales-settings.json"] = TransferRule.Carry,
             ["scan-badge-settings.json"] = TransferRule.Carry,
             ["scanner-calibration.json"] = TransferRule.Carry,

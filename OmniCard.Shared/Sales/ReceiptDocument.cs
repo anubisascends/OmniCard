@@ -48,6 +48,10 @@ public class ReceiptDocument
     /// <summary>What's still owed on an order that has been part paid (0 = nothing, or no payments yet).</summary>
     public decimal BalanceDue { get; set; }
     public string? CashierName { get; set; }
+    /// <summary>Reward points the order earned (what returns took back taken off) and the customer's points after it;
+    /// null on an order no points moved on.</summary>
+    public int? PointsEarned { get; set; }
+    public int? PointsBalance { get; set; }
 
     // Returns. On a sale's receipt: money given back since (refunds aren't listed as payments).
     public decimal RefundedTotal { get; set; }

@@ -38,6 +38,10 @@ public static class ReceiptTotals
             yield return ("Refunded", "-" + Money(doc.RefundedTotal), false);
         if (doc.BalanceDue > 0m)
             yield return ("Balance due", Money(doc.BalanceDue), true);
+        if (doc.PointsEarned is int earned && earned != 0)
+            yield return ("Points earned", earned.ToString("N0", CultureInfo.InvariantCulture), false);
+        if (doc.PointsBalance is int points)
+            yield return ("Points balance", points.ToString("N0", CultureInfo.InvariantCulture), false);
     }
 
     /// <summary>The tax rows: one per rate when the sale had several, else the one tax line (if any).</summary>
