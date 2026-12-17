@@ -42,6 +42,7 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         SeedRole(ViewerRole, Permissions.ViewOnly);
         SeedRole(StaffRole, StaffPermissions);
         db.SaveChanges();
+        GrantLaterPermissions(db);
 
         if (!db.Users.Any())
         {
@@ -54,6 +55,37 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
             });
             db.SaveChanges();
         }
+    }
+
+    /// <summary>
+    /// Permissions added after the built-in roles may already have been seeded, with the built-in role
+    /// that should have them. A role is seeded only once and admins can edit its permissions, so each
+    /// is granted to an existing role once (a <see cref="MigrationState"/> marker per entry): an admin
+    /// who takes it away afterwards keeps it away.
+    /// </summary>
+    internal static readonly IReadOnlyList<(string Role, string Permission)> LaterPermissions =
+    [
+        (AdministratorRole, Permissions.ReportsSql),
+    ];
+
+    internal static string LaterPermissionKey(string role, string permission) => $"RolePermission:{role}:{permission}";
+
+    private static void GrantLaterPermissions(OmniCardDbContext db)
+    {
+        var done = db.MigrationState.Select(m => m.Key).Where(k => k.StartsWith("RolePermission:")).ToHashSet();
+        var pending = LaterPermissions.Where(p => !done.Contains(LaterPermissionKey(p.Role, p.Permission))).ToList();
+        if (pending.Count == 0) return;
+
+        var names = pending.Select(p => p.Role).Distinct().ToList();
+        var roles = db.Roles.Where(r => r.IsSystem && names.Contains(r.Name)).ToList();
+        foreach (var (roleName, permission) in pending)
+        {
+            var role = roles.FirstOrDefault(r => r.Name == roleName);
+            if (role is not null && !role.Permissions.Contains(permission))
+                role.Permissions = [.. role.Permissions.Append(permission).OrderBy(p => p)];
+            db.MigrationState.Add(new MigrationState { Key = LaterPermissionKey(roleName, permission), CompletedAt = DateTime.UtcNow });
+        }
+        db.SaveChanges();
     }
 
     /// <summary>The "Staff" preset: all views plus everyday edit actions (no delete, no admin/config areas).</summary>

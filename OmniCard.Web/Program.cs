@@ -529,6 +529,49 @@ builder.Services.AddSingleton(_ =>
 });
 builder.Services.AddSingleton<DashboardDataService>();
 
+// Custom SQL reports (Reports ▸ Custom SQL reports): the same read-only runner as SQL widgets, in both editions.
+// SQL Server: ConnectionStrings:OmniCardReports (else OmniCardDashboard) may name a read-only login. SQLite (Personal):
+// the files are opened read-only and SQLite's authorizer refuses anything but reading (SqliteReadGuard).
+builder.Services.AddSingleton<ICustomReportPdfExporter, CustomReportPdfExporter>();
+builder.Services.AddSingleton(sp =>
+{
+    var readOnlyConn = builder.Configuration.GetConnectionString("OmniCardReports") is { Length: > 0 } reportsConn
+        ? reportsConn
+        : builder.Configuration.GetConnectionString("OmniCardDashboard");
+    DashboardSqlTarget Target(string key, string label, string conn)
+    {
+        if (storeDb.IsSqlite)
+        {
+            var readOnly = new Microsoft.Data.Sqlite.SqliteConnectionStringBuilder(conn)
+            {
+                Mode = Microsoft.Data.Sqlite.SqliteOpenMode.ReadOnly,
+            }.ConnectionString;
+            return new DashboardSqlTarget(key, label, () => new Microsoft.Data.Sqlite.SqliteConnection(readOnly), SqlDialect.Sqlite);
+        }
+        var readable = string.IsNullOrWhiteSpace(readOnlyConn)
+            ? conn
+            : new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(readOnlyConn)
+            {
+                InitialCatalog = new Microsoft.Data.SqlClient.SqlConnectionStringBuilder(conn).InitialCatalog,
+            }.ConnectionString;
+        return new DashboardSqlTarget(key, label, () => new Microsoft.Data.SqlClient.SqlConnection(readable));
+    }
+    var runner = new DashboardSqlRunner(
+    [
+        Target(DashboardSqlRunner.MainDatabase, "OmniCard", storeDb.StoreConnectionString),
+        .. CatalogDatabases.All.Select(c => Target(c.Game.ToString(),
+            OmniCard.Web.Api.Mapping.DtoMapping.GameDisplayName(c.Game),
+            storeDb.CatalogConnectionString(c.Suffix))),
+        Target(SealedCatalogDbContext.Suffix, "Sealed products", storeDb.CatalogConnectionString(SealedCatalogDbContext.Suffix)),
+    ]);
+    return new OmniCard.Web.Services.Reports.CustomSqlReportService(
+        writableFactory,
+        sp.GetRequiredService<TimeProvider>(),
+        runner,
+        OmniCard.Web.Services.Reports.CustomReportLimits.From(builder.Configuration),
+        sp.GetRequiredService<ICustomReportPdfExporter>());
+});
+
 // MCP OAuth resource-server mode (Phase 2). When configured (Mcp:OAuth:Enabled + Authority/Audience/
 // PublicBaseUrl), /mcp is exposed to remote MCP clients and gated by JWTs from an external IdP;
 // otherwise /mcp stays loopback-only (Phase 1). Bound once here and reused when mapping the endpoint.

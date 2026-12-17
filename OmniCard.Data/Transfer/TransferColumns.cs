@@ -5,6 +5,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Purchasing;
+using OmniCard.Shared.Reports;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Security;
@@ -56,6 +57,7 @@ public static class TransferColumns
         new(typeof(AuditEvent), nameof(AuditEvent.ApprovedByUserId)),
         new(typeof(ProductOpening), nameof(ProductOpening.OpenedByUserId)),
         new(typeof(InventoryWriteOff), nameof(InventoryWriteOff.CreatedByUserId)),
+        new(typeof(CustomSqlReport), nameof(CustomSqlReport.CreatedByUserId)),
     ];
 
     /// <summary>Columns that may hold a full path into the data folder (older rows; trade photos). A path

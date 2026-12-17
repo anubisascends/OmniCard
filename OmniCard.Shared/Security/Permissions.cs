@@ -156,6 +156,9 @@ public static class Permissions
     // Reports. Deliberately no "view" action: the Viewer baseline (every *.view) must not see costs and margins.
     /// <summary>Sales, payments, stock aging and sealed stock reports, and the daily journal.</summary>
     public const string ReportsRead = "reports.read";
+    /// <summary>Write and run your own read-only SQL in Reports ▸ Custom SQL reports, and save, change or delete
+    /// the saved ones (running a saved report needs only <see cref="ReportsRead"/>).</summary>
+    public const string ReportsSql = "reports.sql";
 
     // Audit log. Deliberately no "view" action: the Viewer baseline (every *.view) must not read who overrode what.
     /// <summary>Read the audit log (price overrides, discounts, voids, refunds, adjustments, register counts).</summary>
@@ -315,6 +318,7 @@ public static class Permissions
         new("reports", "Reports",
         [
             new(ReportsRead, "read", "Sales and stock reports"),
+            new(ReportsSql, "sql", "Write custom SQL reports"),
         ]),
         new("audit", "Audit log",
         [

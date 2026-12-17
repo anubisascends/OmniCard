@@ -73,3 +73,23 @@ Copies are removed with **Remove from inventory**. See [Open product and remove 
 ## Daily journal
 
 **Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved. Copies removed from inventory show as **Write-off** rows: the reason, product and note under **Reference**, who got them under **Customer**, and what they cost and were worth at market under **Cost** and **Market value**.
+
+## Custom SQL reports
+
+**Custom SQL reports** is for the report nobody built yet: write your own `SELECT` query against the OmniCard database, run it, keep it and print it. The dates at the top of the page don't apply here; put dates in the query.
+
+1. Click **New**, enter a **Title** (and a **Description** if you like) and pick the **Database**: **OmniCard** (your collection, stock, sales and customers) or one game's card catalog.
+2. Write the query in **SQL query**. Click **Tables** to see the tables you can read and their columns; click a name to put it in the query.
+3. Click **Run query** (or press Ctrl+Enter). The result shows below as a table: click a column header to sort, and use the pages at the bottom for long results. Above the table you see how many rows came back and how long it took.
+4. Click **Save report** (or press Ctrl+S) to keep it. Saved reports are listed on the left for everyone who can see reports.
+
+To change a saved report, pick it on the left, edit it and click **Save**. **Delete report** removes it for everyone.
+
+![Reports ▸ Custom SQL reports with a saved report's query and its result](reports-custom-sql.png)
+
+**Download PDF** runs the query again and prints the result: the title, description, date and time, number of rows, and the table with its column headings on every page and page numbers at the bottom. With **PDF pages** on **Automatic**, a result with more than 6 columns prints sideways; pick **Portrait** or **Landscape** to choose yourself. **Export CSV** saves the same result as a CSV file.
+
+Queries only read. A query must be one `SELECT` (it may start with `WITH`); anything that would change the database, more than one statement, or the table holding passwords is refused before it runs. Each run returns at most 5,000 rows and stops after 15 seconds, unless the server is set up otherwise (the line at the top of the page gives the limits); when there were more rows you see **Only the first 5,000 rows**. If the database doesn't accept the query, its error message is shown, so you can fix it. OmniCard Server takes SQL Server's T-SQL (`SELECT TOP 50 …`); OmniCard Personal takes SQLite's SQL (`… LIMIT 50`).
+
+> [!NOTE]
+> Writing, saving, changing and deleting reports needs the **Write custom SQL reports** permission. Anyone with **Sales and stock reports** can run, print and export the saved reports, but can't change their SQL.

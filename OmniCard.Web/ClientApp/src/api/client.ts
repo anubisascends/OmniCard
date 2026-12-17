@@ -102,6 +102,12 @@ import type {
   DashboardDataDto,
   DashboardLayoutDto,
   DashboardSqlSchemaDto,
+  CustomReportDto,
+  CustomReportExportRequest,
+  CustomReportResultDto,
+  CustomReportRunRequest,
+  CustomReportSaveRequest,
+  CustomReportsStateDto,
   DashboardStateDto,
   DashboardWidgetDto,
   DeckBoxNeedsGameDto,
@@ -604,6 +610,20 @@ export const api = {
     }),
   dashboardSqlSchema: (database: string) =>
     request<DashboardSqlSchemaDto>(`/api/dashboard/sql/schema?database=${encodeURIComponent(database)}`),
+
+  // Custom SQL reports (Reports ▸ Custom SQL reports)
+  customReports: () => request<CustomReportsStateDto>('/api/reports/custom'),
+  customReportCreate: (body: CustomReportSaveRequest) =>
+    request<CustomReportDto>('/api/reports/custom', { method: 'POST', body: JSON.stringify(body) }),
+  customReportUpdate: (id: number, body: CustomReportSaveRequest) =>
+    request<CustomReportDto>(`/api/reports/custom/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  customReportDelete: (id: number) => request<void>(`/api/reports/custom/${id}`, { method: 'DELETE' }),
+  customReportRun: (body: CustomReportRunRequest, signal?: AbortSignal) =>
+    request<CustomReportResultDto>('/api/reports/custom/run', { method: 'POST', body: JSON.stringify(body), signal }),
+  customReportExport: (body: CustomReportExportRequest) =>
+    postDownload('/api/reports/custom/export', body, `custom-report.${body.format}`),
+  customReportSchema: (database: string) =>
+    request<DashboardSqlSchemaDto>(`/api/reports/custom/schema?database=${encodeURIComponent(database)}`),
 
   // Locations
   /** Locations in the sites the user can read; `siteId` narrows to one site. */

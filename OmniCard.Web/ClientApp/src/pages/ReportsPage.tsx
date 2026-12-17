@@ -15,14 +15,15 @@ import { SealedStockTab } from '../components/reports/SealedStockTab';
 import { ShiftsReportTab } from '../components/reports/ShiftsReportTab';
 import { WriteOffsReportTab } from '../components/reports/WriteOffsReportTab';
 import { DepartmentsReportTab } from '../components/reports/DepartmentsReportTab';
+import { CustomReportsTab } from '../components/reports/CustomReportsTab';
 import { REPORT_LEGACY, REPORT_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
 /** Reports whose numbers are for the picked date range. */
 const DATED = ['sales', 'departments', 'payments', 'shifts', 'write-offs'];
 
-/** Reports: sales, payments, stock aging and sealed stock for the site picked in the top bar, and the daily
- * journal CSV for the accountant. Each report is a sidebar item (`/reports/<report>`); one route serves them
+/** Reports: sales, payments, stock aging and sealed stock for the site picked in the top bar, the daily
+ * journal CSV for the accountant, and custom SQL reports. Each report is a sidebar item (`/reports/<report>`); one route serves them
  * all, so the date range stays put while moving between reports. */
 export function ReportsPage() {
   const { t } = useTranslation();
@@ -47,6 +48,17 @@ export function ReportsPage() {
 
   if (redirect) return redirect;
   if (!section) return null;
+
+  // Custom SQL reports bring their own dates (in the query): no range, no journal.
+  if (tab === 'custom')
+    return (
+      <Box>
+        <Box sx={{ mb: 1 }}>
+          <SectionHeading pageKey="reports.title" section={section} />
+        </Box>
+        <CustomReportsTab />
+      </Box>
+    );
 
   return (
     <Box>

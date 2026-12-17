@@ -63,6 +63,7 @@ import {
 } from './widgetModel';
 
 import { SelectField } from '../SelectField';
+import { SqlSchemaBrowser } from '../sql/SqlSchemaBrowser';
 interface WidgetEditorDialogProps {
   open: boolean;
   widget: DashboardWidgetDto | null;
@@ -563,42 +564,13 @@ function SqlFields({
         )}
       </Stack>
       {showSchema && !locked && (
-        <Paper variant="outlined" sx={{ maxHeight: 260, overflow: 'auto', p: 1 }}>
-          <Typography variant="caption" color="text.secondary">
-            {t('dashboard.editor.schemaHint')}
-          </Typography>
-          {schema.isLoading && <CircularProgress size={20} sx={{ display: 'block', m: 1 }} />}
-          {schema.error && <Alert severity="error">{(schema.error as Error).message}</Alert>}
-          {schema.data?.tables.map((table) => (
-            <Accordion key={table.name} disableGutters elevation={0} sx={{ '&:before': { display: 'none' } }}>
-              <AccordionSummary expandIcon={<ExpandMoreIcon />} sx={{ minHeight: 32, '& .MuiAccordionSummary-content': { my: 0.5 } }}>
-                <Typography
-                  variant="body2"
-                  component="span"
-                  sx={{ fontFamily: 'monospace', cursor: 'copy', '&:hover': { textDecoration: 'underline' } }}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    insert(table.name);
-                  }}
-                >
-                  {table.name}
-                </Typography>
-              </AccordionSummary>
-              <AccordionDetails sx={{ pt: 0, display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
-                {table.columns.map((c) => (
-                  <Chip
-                    key={c.name}
-                    size="small"
-                    variant="outlined"
-                    label={`${c.name} · ${c.type}`}
-                    onClick={() => insert(c.name)}
-                    sx={{ fontFamily: 'monospace' }}
-                  />
-                ))}
-              </AccordionDetails>
-            </Accordion>
-          ))}
-        </Paper>
+        <SqlSchemaBrowser
+          tables={schema.data?.tables}
+          isLoading={schema.isLoading}
+          error={schema.error}
+          onInsert={insert}
+          hint={t('dashboard.editor.schemaHint')}
+        />
       )}
     </>
   );

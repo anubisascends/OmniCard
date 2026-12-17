@@ -3383,6 +3383,75 @@ public sealed record DashboardSqlTableDto(string Name, List<DashboardSqlColumnDt
 
 public sealed record DashboardSqlColumnDto(string Name, string Type);
 
+// ── Custom SQL reports (Reports ▸ Custom SQL reports) ─────────────────────────────────────────────────
+
+/// <summary>A saved custom SQL report. <see cref="Database"/>: a key from <see cref="CustomReportsStateDto.Databases"/>;
+/// <see cref="Orientation"/>: <c>Auto</c>, <c>Portrait</c> or <c>Landscape</c> (its PDF).</summary>
+public sealed record CustomReportDto(
+    int Id,
+    string Name,
+    string? Description,
+    string Database,
+    string Sql,
+    string Orientation,
+    DateTime CreatedAt,
+    DateTime UpdatedAt,
+    string CreatedByName,
+    string UpdatedByName);
+
+/// <summary>Create or change a custom SQL report (<c>reports.sql</c>).</summary>
+public sealed record CustomReportSaveRequest
+{
+    public string Name { get; init; } = "";
+    public string? Description { get; init; }
+    public string? Database { get; init; }
+    public string Sql { get; init; } = "";
+    public string? Orientation { get; init; }
+}
+
+/// <summary>The page's state: the saved reports (A→Z), whether the user may write SQL, the databases a query can
+/// read and the limits every run has. <see cref="Dialect"/>: <c>SqlServer</c> (T-SQL) or <c>Sqlite</c>.</summary>
+public sealed record CustomReportsStateDto(
+    List<CustomReportDto> Reports,
+    bool CanWriteSql,
+    List<DashboardSqlDatabaseDto> Databases,
+    int MaxRows,
+    int TimeoutSeconds,
+    string Dialect);
+
+/// <summary>Run a query: a saved report's (<see cref="ReportId"/> with no <see cref="Sql"/>, <c>reports.read</c>) or the
+/// given <see cref="Sql"/> against <see cref="Database"/> (<c>reports.sql</c>).</summary>
+public sealed record CustomReportRunRequest
+{
+    public int? ReportId { get; init; }
+    public string? Database { get; init; }
+    public string? Sql { get; init; }
+}
+
+/// <summary>A query's result. <see cref="Truncated"/>: more rows matched than the <see cref="MaxRows"/> returned.</summary>
+public sealed record CustomReportResultDto
+{
+    public List<DashboardColumnDto> Columns { get; init; } = [];
+    public List<List<object?>> Rows { get; init; } = [];
+    public bool Truncated { get; init; }
+    public int MaxRows { get; init; }
+    public long ElapsedMs { get; init; }
+}
+
+/// <summary>Print a query's result as a PDF or save it as CSV (<see cref="Format"/> <c>pdf</c> | <c>csv</c>). A saved
+/// report's own SQL runs when <see cref="Sql"/> is empty; otherwise the given SQL runs (<c>reports.sql</c>) under
+/// <see cref="Name"/>. <see cref="Orientation"/> overrides the report's.</summary>
+public sealed record CustomReportExportRequest
+{
+    public int? ReportId { get; init; }
+    public string? Name { get; init; }
+    public string? Description { get; init; }
+    public string? Database { get; init; }
+    public string? Sql { get; init; }
+    public string? Orientation { get; init; }
+    public string Format { get; init; } = "pdf";
+}
+
 /// <summary>One OmniCard Personal backup (Settings ▸ Backup). <see cref="Kind"/>: <c>Manual</c>, <c>Daily</c>
 /// or <c>Safety</c> (taken before a database update or a restore).</summary>
 public sealed record BackupDto(string Name, DateTime CreatedUtc, long SizeBytes, string Kind);
