@@ -116,15 +116,16 @@ public sealed class RewardService(
 
     /// <summary>Gives back the points behind <paramref name="credit"/> of what was redeemed on the order (all of them
     /// once all of it is). Works with the program off.</summary>
+    /// <param name="took">The points that credit took, when a whole payment goes back (else its share of them all).</param>
     /// <returns>The points given back.</returns>
-    public int GiveBack(OmniCardDbContext ctx, Order order, decimal credit, RewardActor who, string note, DateTime now)
+    public int GiveBack(OmniCardDbContext ctx, Order order, decimal credit, RewardActor who, string note, DateTime now, int? took = null)
     {
         order = Tracked(ctx, order);
         if (credit <= 0m || order.StoreCreditApplied <= 0m) return 0;
         credit = Math.Min(credit, order.StoreCreditApplied);
         var points = credit == order.StoreCreditApplied
             ? order.PointsRedeemed
-            : RewardMath.Whole(order.PointsRedeemed * credit / order.StoreCreditApplied);
+            : Math.Min(order.PointsRedeemed, took ?? RewardMath.Whole(order.PointsRedeemed * credit / order.StoreCreditApplied));
         Write(ctx, CustomerOf(ctx, order.CustomerId), RewardTransactionType.RedemptionReversal, points, order.Id, note, who, now);
         order.PointsRedeemed -= points;
         order.StoreCreditApplied -= credit;
@@ -253,7 +254,7 @@ public sealed class RewardService(
             var points = GiveBack(ctx, order, credit, RewardActor.None, $"Order {label} cancelled", now);
             ctx.OrderPayments.Add(new OrderPayment
             {
-                OrderId = order.Id, Tender = PaymentTender.RewardPoints, Amount = -credit, Reference = Reference(points),
+                OrderId = order.Id, Tender = PaymentTender.RewardPoints, Amount = -credit, Reference = Reference(points), PointsRedeemed = -points,
                 CreatedAt = now, ShiftId = RegisterShiftService.Stamp(ctx, order.SiteId),
             });
         }

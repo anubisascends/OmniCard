@@ -54,17 +54,67 @@ On a register, a cashier without a permission can ask for a [manager's approval]
 
 ## Customer, discounts and paying
 
-The right-hand side shows the customer, the totals and the **Pay** button:
+The right-hand side shows the customer, the ticket's name, the totals and the **Pay** button:
 
 - **Customer**: pick a customer, or tap the add-person button to add one. Leave it empty for a walk-in sale.
+- **Name this sale**: a name that finds the ticket again when it's parked, such as "Alex's tab".
 - **Redeem points**: with a [reward program](help:rewards#pay-with-points), the customer's level and points show here, and this pays with their points on a keypad.
 - **% off** and **Amount off**: a discount on the whole sale, typed on a keypad. Tap **No discount** in that keypad to take it off.
 - **No tax**: no tax on the whole sale.
 - **Pay**: opens the payment dialog, the same as the [Counter's](help:counter#take-payment).
 
-**Park sale** keeps the sale for later. Pick it up again from **Parked**, on the Register or the Counter. **Void ticket** throws the sale away and frees its copies. Both are at the bottom, away from **Pay**.
+- **Partial payment**: takes part of what's due and leaves the ticket open (see [Customer tabs](#customer-tabs)).
+- **Park sale**: puts the ticket aside and starts a new one. Once a ticket was parked before or has a payment on it, the button says **Repark ticket**.
+
+**Void ticket** throws the sale away and frees its copies. It sits alone at the bottom, away from **Pay**.
 
 **Sell a gift card** adds a [gift card](help:counter#gift-cards) to the ticket.
+
+## Customer tabs
+
+A customer can pay for a ticket bit by bit, over as many visits as they like. The items stay off the shelf, and nothing counts as sold until the sale is completed.
+
+![A ticket with two payments on it: the balance due, the payment history and the Repark ticket button](register-tab.png)
+
+### Take a partial payment
+
+1. Tap **Parked** and pick the customer's ticket, or ring up a new one. Pick the customer and give the ticket a name, so it's easy to find again.
+2. Add or remove items if you need to. Payments already made stay on the ticket.
+3. Tap **Partial payment**.
+4. Tap how they pay: **Cash**, **Card**, **Check**, **Store credit**, **Gift card**, **Reward points** or **Other**. Store credit and reward points show when the customer has some.
+5. Type the amount, or tap **25%**, **50%**, **75%** or **All** of the balance. When the customer hands over more cash than they're paying, tap **Handed over** and type what you got: the change to give back shows.
+6. For a check or a card you can type its number or the last four digits. A gift card needs its number.
+7. Tap **Take** with the amount on it.
+
+![The partial payment keypad with half the balance picked](register-partial-payment.png)
+
+The payment is recorded at once, in the register that's open now. Store credit, gift card money and reward points are used at once too. Then tap **Print tab receipt** for the customer's slip, and **Repark ticket** to put the ticket back. When nothing is left to pay, the button is **Complete sale** instead.
+
+You can't take more than what's due. Only cash can be more: the rest is change.
+
+### Find a tab
+
+**Parked** lists every ticket put aside at the site. Type a customer's name, the ticket's name or its number to find one. A ticket with payments on it is marked **Partially paid** or **Paid in full**, and shows what was paid and what's left.
+
+![Parked sales with a partly paid tab, a paid one and an unpaid one](register-parked.png)
+
+A parked ticket with nothing paid on it is thrown away after a day. A tab waits for its customer, however long that takes.
+
+### Payment history and the tab receipt
+
+An open ticket with payments shows its **Payment history**: how each was paid, when, by whom and with what reference. **Print tab receipt** prints a slip headed **OPEN TAB / PARTIALLY PAID**, with the items, the total, every payment with its date, the total paid to date and the remaining balance due.
+
+### Take back a payment
+
+Tap **Void** next to a payment to take it back, then **Void payment**. Cash, card and check money goes back to the customer. Store credit, gift card money and reward points go back where they came from. The payment stays in the history, marked as voided. This needs the **Void sales and refund counter returns** permission, or a [manager's approval](help:counter#manager-approval) on a register.
+
+If you take items off and the ticket comes to less than was paid, it can't be parked or completed until that's settled: add items, or tap **Give back** and pick how the customer gets the difference.
+
+**Void ticket** on a tab first shows every payment that goes back, and asks you to confirm. The voided ticket stays on the [Orders](help:sales) board under **Cancelled**, with its payments.
+
+### When two registers open the same ticket
+
+Only one can change it at a time. If the ticket changed at another register since you opened it, your change is refused and the ticket is loaded again. Check it and try again.
 
 ## Receipts, returns and the drawer
 

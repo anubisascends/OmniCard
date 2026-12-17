@@ -8,9 +8,6 @@ import { RedeemPointsDialog } from './RedeemPointsDialog';
 import { RewardLevelBadge } from './RewardLevelBadge';
 import { usePointsText } from './useRewards';
 
-/** What's left to pay once the cart's reward points have paid their part. */
-export const cartDue = (cart: CounterCartDto) => Math.round((cart.total - (cart.rewards?.redeemCredit ?? 0)) * 100) / 100;
-
 /**
  * The customer's rewards on a counter sale (Counter and Register): level, points and their value, the Redeem points
  * button and what the sale will earn. Shows nothing for the walk-in customer or without a reward program.

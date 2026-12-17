@@ -87,7 +87,7 @@ public sealed class ReturnService(
             CanVoid: (who.CanRefundCounter || who.AtRegister) && Voidable(ctx, order) is null,
             CanRefund: order.Channel != SalesChannel.Counter || who.CanRefundCounter || who.AtRegister,
             CustomerCredit: order.CustomerId == walkIn ? null : StoreCreditService.Balance(ctx, order.CustomerId),
-            payments.Where(p => p.ReturnId is null).Select(ToDto).ToList())
+            PaymentDtos.From(Standing(payments.Where(p => p.ReturnId is null).ToList())))
         {
             RefundNeedsApproval = order.Channel == SalesChannel.Counter && !who.CanRefundCounter,
             PointsCredit = order.StoreCreditApplied,
@@ -106,10 +106,10 @@ public sealed class ReturnService(
             .ToDictionary(l => l.Id, l => l.NameSnapshot);
         var refunds = ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == orderId && p.ReturnId != null)
             .OrderBy(p => p.Id).ToList();
-        return returns.Select(r => new OrderReturnDto(r.Id, r.CreatedAt, r.CreatedByName, r.Reason, r.RefundTotal, r.IsVoid,
+        return returns.Select(r => new OrderReturnDto(r.Id, r.CreatedAt.AsUtc(), r.CreatedByName, r.Reason, r.RefundTotal, r.IsVoid,
                 r.Lines.OrderBy(l => l.Id).Select(l => new OrderReturnLineDto(l.OrderLineId, names.GetValueOrDefault(l.OrderLineId) ?? "",
                     l.Quantity, l.Refund, l.Restocked, l.LocationName)).ToList(),
-                refunds.Where(p => p.ReturnId == r.Id).Select(ToDto).ToList()))
+                PaymentDtos.From(refunds.Where(p => p.ReturnId == r.Id))))
             .ToList();
     }
 
@@ -284,8 +284,7 @@ public sealed class ReturnService(
 
             // Every payment goes back the way it came.
             var walkIn = counterSettings.WalkInCustomerId(ctx);
-            var refunds = ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == orderId && p.ReturnId == null && p.Amount > 0)
-                .OrderBy(p => p.Id).AsEnumerable()
+            var refunds = Standing(ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == orderId).ToList())
                 .Select(p => new Refund(p.Tender, p.Amount, p.Reference, p.GiftCardId))
                 .ToList();
             if (refunds.Any(r => r.Tender == PaymentTender.StoreCredit) && order.CustomerId == walkIn)
@@ -503,6 +502,7 @@ public sealed class ReturnService(
                 Reference = card is not null ? GiftCards.Masked(card.Code)
                     : refund.Tender == PaymentTender.RewardPoints ? RewardService.Reference(pointsBack) : refund.Reference,
                 GiftCardId = card?.Id,
+                PointsRedeemed = refund.Tender == PaymentTender.RewardPoints ? -pointsBack : null,
                 CreatedAt = now,
                 CreatedByUserId = who.UserId,
                 CreatedByName = who.Name,
@@ -617,6 +617,20 @@ public sealed class ReturnService(
     private static decimal? MaxRefund(IReadOnlyList<OrderPayment> payments) =>
         payments.Count == 0 ? null : Math.Max(0m, payments.Sum(p => p.Amount));
 
+    /// <summary>The payments that still stand, each with what's left of it: one voided before the sale was finished (a
+    /// tab's), or given back since, isn't there to refund again.</summary>
+    private static List<OrderPayment> Standing(IReadOnlyCollection<OrderPayment> payments)
+    {
+        var left = PaymentLedger.Left(payments);
+        return payments.Where(p => left.GetValueOrDefault(p.Id) > 0m).OrderBy(p => p.Id)
+            .Select(p => new OrderPayment
+            {
+                Id = p.Id, OrderId = p.OrderId, Tender = p.Tender, Amount = left[p.Id], Reference = p.Reference, GiftCardId = p.GiftCardId,
+                Tendered = left[p.Id] == p.Amount ? p.Tendered : null, PointsRedeemed = left[p.Id] == p.Amount ? p.PointsRedeemed : null,
+                CreatedAt = p.CreatedAt, CreatedByUserId = p.CreatedByUserId, CreatedByName = p.CreatedByName, ShiftId = p.ShiftId,
+            }).ToList();
+    }
+
     /// <summary>Where a line's copies go back by default: the lot they came from, else where they were when sold,
     /// else the site's intake location; the first that exists, that this user may change and that takes the card.</summary>
     private Target? DefaultLocation(OmniCardDbContext ctx, Order order, OrderLine line, Product product, SiteAccess access)
@@ -677,7 +691,4 @@ public sealed class ReturnService(
         var trimmed = string.IsNullOrWhiteSpace(text) ? null : text.Trim();
         return trimmed is { Length: > OrderReturn.MaxReasonLength } ? trimmed[..OrderReturn.MaxReasonLength] : trimmed;
     }
-
-    private static OrderPaymentDto ToDto(OrderPayment p) =>
-        new(p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName) { ReturnId = p.ReturnId };
 }

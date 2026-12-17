@@ -27,7 +27,10 @@ public sealed class CounterController(
     RegisterDeviceService registers,
     StaffApprovalService approvals,
     Microsoft.EntityFrameworkCore.IDbContextFactory<OmniCard.Data.OmniCardDbContext> dbFactory,
-    RequestSiteAccess siteAccess) : ApiControllerBase
+    RequestSiteAccess siteAccess,
+    IReceiptService receipts,
+    IOrderService orders,
+    OmniCard.Shared.Audit.IReceiptPdfExporter receiptPdf) : ApiControllerBase
 {
     [HttpGet("stock")]
     [RequirePermission(Permissions.SalesCounterSell)]
@@ -81,7 +84,7 @@ public sealed class CounterController(
     public async Task<ActionResult<CounterCartDto>> Add(int id, [FromBody] CounterAddRequest request)
     {
         var cashier = await CashierAsync();
-        return RunForCart(id, write: true, () => checkout.Add(id, request.LotId, request.Quantity, cashier));
+        return RunForCart(id, write: true, () => checkout.Add(id, request.LotId, request.Quantity, cashier, Revision));
     }
 
     /// <summary>Ring up an ad-hoc item (a department and a price, no stock).</summary>
@@ -90,7 +93,7 @@ public sealed class CounterController(
     public async Task<ActionResult<CounterCartDto>> AddAdHoc(int id, [FromBody] CounterAdHocRequest request)
     {
         var cashier = await CashierAsync();
-        return RunForCart(id, write: true, () => checkout.AddAdHoc(id, request, cashier));
+        return RunForCart(id, write: true, () => checkout.AddAdHoc(id, request, cashier, Revision));
     }
 
     [HttpPatch("carts/{id:int}/lines/{lineId:int}")]
@@ -98,41 +101,44 @@ public sealed class CounterController(
     public async Task<ActionResult<CounterCartDto>> UpdateLine(int id, int lineId, [FromBody] CounterLineUpdateRequest request)
     {
         var cashier = await CashierAsync();
-        return RunForCart(id, write: true, () => checkout.UpdateLine(id, lineId, request, cashier));
+        return RunForCart(id, write: true, () => checkout.UpdateLine(id, lineId, request, cashier, Revision));
     }
 
     [HttpDelete("carts/{id:int}/lines/{lineId:int}")]
     [RequirePermission(Permissions.SalesCounterSell)]
     public ActionResult<CounterCartDto> RemoveLine(int id, int lineId) =>
-        RunForCart(id, write: true, () => checkout.RemoveLine(id, lineId));
+        RunForCart(id, write: true, () => checkout.RemoveLine(id, lineId, Revision));
 
     [HttpPut("carts/{id:int}/customer")]
     [RequirePermission(Permissions.SalesCounterSell)]
     public ActionResult<CounterCartDto> SetCustomer(int id, [FromBody] CounterCustomerRequest request) =>
-        RunForCart(id, write: true, () => checkout.SetCustomer(id, request.CustomerId));
+        RunForCart(id, write: true, () => checkout.SetCustomer(id, request.CustomerId, Revision));
 
     /// <summary>Put the customer's reward points on the cart (0 takes them off).</summary>
     [HttpPut("carts/{id:int}/points")]
     [RequirePermission(Permissions.SalesCounterSell)]
     public ActionResult<CounterCartDto> SetPoints(int id, [FromBody] CounterPointsRequest request) =>
-        RunForCart(id, write: true, () => checkout.SetPoints(id, request));
+        RunForCart(id, write: true, () => checkout.SetPoints(id, request, Revision));
 
     [HttpPatch("carts/{id:int}")]
     [RequirePermission(Permissions.SalesCounterSell)]
     public async Task<ActionResult<CounterCartDto>> UpdateCart(int id, [FromBody] CounterCartUpdateRequest request)
     {
         var cashier = await CashierAsync();
-        return RunForCart(id, write: true, () => checkout.UpdateCart(id, request, cashier));
+        return RunForCart(id, write: true, () => checkout.UpdateCart(id, request, cashier, Revision));
     }
 
+    /// <summary>Throw a cart away. One with payments on it needs <paramref name="voidPayments"/> (the cashier confirmed
+    /// it) and the refund right: every payment goes back the way it was made.</summary>
     [HttpDelete("carts/{id:int}")]
     [RequirePermission(Permissions.SalesCounterSell)]
-    public ActionResult Discard(int id)
+    public async Task<ActionResult> Discard(int id, [FromQuery] bool voidPayments = false, [FromQuery] string? reason = null)
     {
         if (CartDenied(id, write: true) is { } denied) return denied;
+        var cashier = await CashierAsync();
         try
         {
-            checkout.Discard(id);
+            checkout.Discard(id, cashier, voidPayments, reason, Revision);
             return NoContent();
         }
         catch (CheckoutException ex)
@@ -141,13 +147,67 @@ public sealed class CounterController(
         }
     }
 
+    // ── Tabs: a cart paid over several visits ────────────────────────────────────────────────────────
+
+    /// <summary>Put a cart aside (a parked ticket), its payments kept on it.</summary>
+    [HttpPost("carts/{id:int}/park")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public ActionResult<CounterCartDto> Park(int id, [FromBody] CounterParkRequest request) =>
+        RunForCart(id, write: true, () => checkout.Park(id, request.Note, Revision));
+
+    /// <summary>Pay part of what's due; the cart stays open.</summary>
+    [HttpPost("carts/{id:int}/payments")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public async Task<ActionResult<CounterPaymentResultDto>> AddPayment(int id, [FromBody] CounterPartialPaymentRequest request)
+    {
+        var cashier = await CashierAsync();
+        return RunForCart(id, write: true, () => checkout.AddPayment(id, request, cashier, Revision));
+    }
+
+    /// <summary>Void a payment on an open cart (<c>sales.counter.refund</c>, or a manager's approval).</summary>
+    [HttpPost("carts/{id:int}/payments/{paymentId:int}/void")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public async Task<ActionResult<CounterCartDto>> VoidPayment(int id, int paymentId, [FromBody] CounterVoidPaymentRequest request)
+    {
+        var cashier = await CashierAsync();
+        return RunForCart(id, write: true, () => checkout.VoidPayment(id, paymentId, request.Reason, cashier, Revision));
+    }
+
+    /// <summary>Give back what was paid beyond the cart's total (<c>sales.counter.refund</c>, or a manager's approval).</summary>
+    [HttpPost("carts/{id:int}/refund-excess")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public async Task<ActionResult<CounterCartDto>> RefundExcess(int id, [FromBody] CounterRefundExcessRequest request)
+    {
+        var cashier = await CashierAsync();
+        return RunForCart(id, write: true, () => checkout.RefundExcess(id, request, cashier, Revision));
+    }
+
+    /// <summary>The tab's slip, ready to print: items, every payment with its date, what's paid and what's left.</summary>
+    [HttpGet("carts/{id:int}/tab.html")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public ActionResult TabHtml(int id) =>
+        Tab(id, doc => Content(ReceiptHtmlRenderer.Render(doc), "text/html"));
+
+    [HttpGet("carts/{id:int}/tab.pdf")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public ActionResult TabPdf(int id) =>
+        Tab(id, doc => File(TempFile.Produce(".pdf", p => receiptPdf.Export(doc, p)), "application/pdf", $"tab-{id}.pdf"));
+
+    private ActionResult Tab(int id, Func<ReceiptDocument, ActionResult> print)
+    {
+        if (CartDenied(id, write: false) is { } denied) return denied;
+        var cart = checkout.Get(id);
+        if (cart.Status != "Cart") return Conflict(new { error = "That sale is already complete: print its receipt." });
+        return print(TabReceipt.Build(receipts.BuildReceipt(id), cart, orders.GetPayments(id), DateTime.Now));
+    }
+
     [HttpPost("carts/{id:int}/complete")]
     [RequirePermission(Permissions.SalesCounterSell)]
     public async Task<ActionResult<CounterCompleteResultDto>> Complete(int id, [FromBody] CounterCompleteRequest request)
     {
         if (CartDenied(id, write: true) is { } denied) return denied;
         var cashier = await CashierAsync();
-        return await Run(() => checkout.Complete(id, request, cashier));
+        return await Run(() => checkout.Complete(id, request, cashier, Revision));
     }
 
     // ── Gift cards ───────────────────────────────────────────────────────────────────────────────────
@@ -158,7 +218,7 @@ public sealed class CounterController(
     public async Task<ActionResult<CounterCartDto>> AddGiftCard(int id, [FromBody] CounterGiftCardRequest request)
     {
         var cashier = await CashierAsync();
-        return RunForCart(id, write: true, () => checkout.AddGiftCard(id, request.Code, request.Amount, cashier));
+        return RunForCart(id, write: true, () => checkout.AddGiftCard(id, request.Code, request.Amount, cashier, Revision));
     }
 
     /// <summary>A gift card's balance and history, by its number.</summary>
@@ -366,8 +426,13 @@ public sealed class CounterController(
         var discount = await Can(Permissions.SalesCounterDiscount);
         var price = await Can(Permissions.SalesCounterPrice);
         var large = await Can(Permissions.SalesCounterLargeDiscount);
-        return new Cashier(rights.UserId, rights.Name, discount, price, large, approval);
+        var refund = await Can(Permissions.SalesCounterRefund);
+        return new Cashier(rights.UserId, rights.Name, discount, price, large, approval, refund);
     }
+
+    /// <summary>The cart's revision the register had on screen (<c>?revision=</c>): a change made from an older copy of the
+    /// cart than the server's is refused, so two registers can't work on one ticket without seeing each other.</summary>
+    private int? Revision => int.TryParse(Request.Query["revision"], out var revision) ? revision : null;
 
     private ActionResult? Denied(int siteId, bool write = true) =>
         RequireSiteAccessAttribute.Check(siteAccess.Current, [siteId], write ? SiteAccessLevel.Write : SiteAccessLevel.Read) as ActionResult;

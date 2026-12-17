@@ -39,6 +39,7 @@ import type { OrderDetailDto, SellableListingDto } from '../../api/types';
 import { useSite } from '../../context/SiteContext';
 import { useEdition } from '../../context/useEdition';
 import { usePermissions } from '../../context/usePermissions';
+import { PaymentHistory } from '../counter/PaymentHistory';
 import { OrderPaymentsSection } from './OrderPaymentsSection';
 import { OrderReturnsSection, ReturnButton } from './OrderReturns';
 import { useGame } from '../../context/GameContext';
@@ -252,6 +253,10 @@ function CounterSaleSummary({ detail }: { detail: OrderDetailDto }) {
   const discount = o.discountTotal ?? 0;
   const tax = o.taxTotal ?? 0;
   const total = items - discount + (o.pricesIncludeTax ? 0 : tax) + o.shippingChargedToBuyer;
+  // What went back on a return shows there.
+  const payments = (detail.payments ?? []).filter((p) => p.returnId == null);
+  // A ticket thrown away with payments on it: it was never a sale.
+  const voidedTicket = o.status === 'Cancelled' && !(detail.returns?.length);
   const row = (label: string, value: string, bold = false) => (
     <Stack direction="row" justifyContent="space-between">
       <Typography variant="body2" fontWeight={bold ? 600 : undefined}>{label}</Typography>
@@ -261,7 +266,7 @@ function CounterSaleSummary({ detail }: { detail: OrderDetailDto }) {
   return (
     <Stack spacing={0.5}>
       <Typography variant="body2" color="text.secondary">
-        {t('sales.orderDetail.counterSale', {
+        {t(voidedTicket ? 'sales.orderDetail.counterVoided' : 'sales.orderDetail.counterSale', {
           when: o.completedAt ? fmt.dateTime(o.completedAt) : fmt.date(o.orderDate),
           cashier: o.cashierName || t('sales.orderDetail.unknownCashier'),
         })}
@@ -272,20 +277,14 @@ function CounterSaleSummary({ detail }: { detail: OrderDetailDto }) {
       {row(t('sales.orderDetail.total'), fmt.money(total), true)}
       {tax > 0 && o.pricesIncludeTax &&
         row(t('sales.orderDetail.includedTax', { label: o.taxLabel || t('sales.orderDetail.tax') }), fmt.money(tax))}
-      {(detail.payments ?? []).filter((p) => p.returnId == null).map((p) => (
-        <Stack key={p.id} direction="row" justifyContent="space-between">
-          <Typography variant="body2" color="text.secondary">
-            {t(`counter.tenders.${p.tender}`)}
-            {p.reference ? ` · ${p.reference}` : ''}
+      {payments.length > 0 && (
+        <Box sx={{ pt: 1 }}>
+          <Typography variant="subtitle1" gutterBottom>
+            {t('sales.orderDetail.payments.title')}
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            {fmt.money(p.amount)}
-            {p.tendered != null && p.tendered > p.amount
-              ? ` ${t('sales.orderDetail.tenderedChange', { tendered: fmt.money(p.tendered), change: fmt.money(p.tendered - p.amount) })}`
-              : ''}
-          </Typography>
-        </Stack>
-      ))}
+          <PaymentHistory payments={payments} />
+        </Box>
+      )}
     </Stack>
   );
 }

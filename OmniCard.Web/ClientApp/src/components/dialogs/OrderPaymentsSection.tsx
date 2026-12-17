@@ -20,7 +20,7 @@ import { SelectField } from '../SelectField';
 import { pointsFor } from '../../lib/rewardMath';
 import { usePointsText, useRewardStatus } from '../rewards/useRewards';
 
-const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
+const TENDERS: PaymentTender[] = ['Cash', 'Card', 'Check', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
 const cents = (n: number) => Math.round(n * 100) / 100;
 
 /** What a manual order comes to: its lines (after any discount), tax and the shipping charged. */
@@ -118,9 +118,11 @@ export function OrderPaymentsSection({
       ? t('counter.pay.giftCardNumber')
       : tender === 'Card'
         ? t('counter.pay.cardReference')
-        : tender === 'Other'
-          ? t('counter.pay.otherReference')
-          : null;
+        : tender === 'Check'
+          ? t('counter.pay.checkReference')
+          : tender === 'Other'
+            ? t('counter.pay.otherReference')
+            : null;
 
   return (
     <Stack spacing={1}>

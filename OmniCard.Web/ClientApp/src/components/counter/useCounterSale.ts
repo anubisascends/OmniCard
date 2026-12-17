@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, ApiError } from '../../api/client';
 import type {
@@ -7,6 +7,9 @@ import type {
   CounterCompleteResultDto,
   CounterDraftDto,
   CounterLineUpdateRequest,
+  CounterPartialPaymentRequest,
+  CounterPaymentRequest,
+  PaymentTender,
 } from '../../api/types';
 import { useSite } from '../../context/SiteContext';
 import { useManagerApproval } from '../staff/ManagerApproval';
@@ -37,6 +40,12 @@ function writeNumber(key: string, value: number | null) {
  * The sale in progress at the counter's site, shared by Sales ▸ Counter and the touch Register: which cart this
  * browser is on, the parked carts, and every change (each answered by the server with the recalculated cart).
  * A cart is made when the first thing goes in, so empty carts don't pile up.
+ *
+ * A parked ticket can be a customer's tab: payments (`addPayment`) stay on it while it's put aside (`park`) and picked up
+ * again, and `complete` takes only the rest.
+ *
+ * Changes run one after another: each is made to the ticket as the one before left it, and the server refuses one made
+ * from an older copy (another register changed the ticket), which loads it afresh.
  */
 export function useCounterSale() {
   const qc = useQueryClient();
@@ -50,19 +59,32 @@ export function useCounterSale() {
   const [walkInId, setWalkInId] = useState<number | null>(() => readNumber(WALK_IN_KEY));
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<CounterCompleteResultDto | null>(null);
+  /** The ticket that was just put aside, to say so. */
+  const [putBy, setPutBy] = useState<CounterCartDto | null>(null);
 
+  // The cart as queued changes see it: a render may be behind them.
+  const cartIdRef = useRef<number | null>(null);
   const setCartId = (id: number | null) => {
+    cartIdRef.current = id;
     setCartIdState(id);
     if (site !== undefined) writeNumber(cartKey(site), id);
   };
   // Pick up this browser's cart for the site (after a reload, or switching sites).
   useEffect(() => {
-    setCartIdState(site !== undefined ? readNumber(cartKey(site)) : null);
+    const id = site !== undefined ? readNumber(cartKey(site)) : null;
+    cartIdRef.current = id;
+    setCartIdState(id);
+    setPutBy(null);
   }, [site]);
 
   const cart = useQuery({
     queryKey: ['counter-cart', cartId],
-    queryFn: () => api.counterCart(cartId!),
+    queryFn: async () => {
+      const fresh = await api.counterCart(cartId!);
+      // A change made meanwhile has already answered with a newer copy.
+      const shown = qc.getQueryData<CounterCartDto>(['counter-cart', cartId]);
+      return shown && shown.revision > fresh.revision ? shown : fresh;
+    },
     enabled: cartId != null,
     retry: false,
   });
@@ -94,6 +116,7 @@ export function useCounterSale() {
 
   /** Runs a cart change; the server answers with the whole recalculated cart. */
   const change = useMutation({
+    scope: { id: 'counter-cart' },
     mutationFn: (fn: () => Promise<CounterCartDto | void>) => withApproval(fn),
     onMutate: () => setError(null),
     onSuccess: (c) => {
@@ -107,9 +130,20 @@ export function useCounterSale() {
     },
   });
 
+  /** The same, for a dialog that shows its own error and works on while it's open (`run` gives the result back). */
+  const quiet = useMutation<unknown, Error, () => Promise<unknown>>({
+    scope: { id: 'counter-cart' },
+    mutationFn: (fn) => withApproval(fn),
+    onError: () => {
+      if (cartId != null) void qc.invalidateQueries({ queryKey: ['counter-cart', cartId] });
+    },
+  });
+  const run = <T,>(fn: () => Promise<T>) => quiet.mutateAsync(fn) as Promise<T>;
+
   /** The cart to add to, made when the first thing goes in. */
   const ensureCart = async (): Promise<number> => {
-    if (cartId != null) return cartId;
+    if (cartIdRef.current != null) return cartIdRef.current;
+    setPutBy(null);
     const created = await api.counterCartCreate(site);
     show(created);
     setCartId(created.id);
@@ -137,46 +171,95 @@ export function useCounterSale() {
     qc.setQueryData<CounterDraftDto[]>(['counter-carts', site ?? null], (old) => old?.filter((d) => d.id !== id));
   };
 
-  /** Leaving a sale with nothing in it throws it away instead of parking an empty cart. */
-  const leaveCart = () => {
-    const leaving = cartId != null ? qc.getQueryData<CounterCartDto>(['counter-cart', cartId]) : undefined;
-    if (leaving && leaving.lines.length === 0 && !leaving.completedAt) {
-      forgetCart(leaving.id);
-      void api
-        .counterCartDiscard(leaving.id)
-        .catch(() => undefined)
-        .finally(() => void qc.invalidateQueries({ queryKey: ['counter-carts'] }));
+  /**
+   * Puts the ticket in progress aside, inside a queued change: an empty one is thrown away, anything else is parked with
+   * its payments. The server refuses to park a ticket that was paid too much; it then stays on screen with the reason.
+   * Resolves with the parked ticket.
+   */
+  const putAside = async (): Promise<CounterCartDto | null> => {
+    const id = cartIdRef.current;
+    if (id == null) return null;
+    const leaving = qc.getQueryData<CounterCartDto>(['counter-cart', id]);
+    let parkedCart: CounterCartDto | null = null;
+    try {
+      if (leaving && leaving.lines.length === 0 && leaving.paid === 0) await api.counterCartDiscard(id);
+      else parkedCart = await api.counterPark(id);
+    } catch (e) {
+      // Already gone (sold or thrown away elsewhere): nothing to put aside.
+      if (!(e instanceof ApiError && e.status === 404)) throw e;
     }
+    // Off the screen before its query goes, or the still-mounted query fetches it again.
+    setCartId(null);
+    if (parkedCart) qc.removeQueries({ queryKey: ['counter-cart', id] });
+    else forgetCart(id);
+    return parkedCart;
   };
 
   /** Parks the sale in progress (or drops it when empty) and starts afresh. */
-  const newSale = () => {
-    leaveCart();
-    setCartId(null);
-    setDone(null);
-    setError(null);
-  };
-
-  /** Throws the sale away (after the caller confirmed); its copies go back on sale. */
-  const discard = (after?: () => void) => {
-    if (cartId == null) return;
-    const id = cartId;
+  const newSale = (after?: () => void) =>
     change.mutate(async () => {
-      await api.counterCartDiscard(id);
-      // Off the screen before its query goes, or the still-mounted query fetches the deleted cart again.
-      setCartId(null);
-      forgetCart(id);
+      const parkedCart = await putAside();
+      setPutBy(parkedCart);
       setDone(null);
       after?.();
     });
-  };
 
-  /** Picks a parked sale up again. */
-  const resume = (id: number) => {
+  /** Throws the sale away (after the caller confirmed); its copies go back on sale. With payments on it every one goes
+   * back the way it was made, which needs `voidPayments`. Rejects when the server refused. */
+  const discard = async (options?: { voidPayments: boolean; reason?: string | null }) => {
+    if (cartId == null) return;
+    const id = cartId;
+    await run(() => api.counterCartDiscard(id, options));
+    setCartId(null);
+    forgetCart(id);
     setDone(null);
     setError(null);
-    leaveCart();
-    setCartId(id);
+    if (options?.voidPayments) afterMoney();
+    void qc.invalidateQueries({ queryKey: ['counter-carts'] });
+    void qc.invalidateQueries({ queryKey: ['counter-stock'] });
+  };
+
+  /** Picks a parked sale up again (what's on screen is put aside first). */
+  const resume = (id: number) =>
+    change.mutate(async () => {
+      await putAside();
+      setPutBy(null);
+      setDone(null);
+      setCartId(id);
+    });
+
+  /** Names the ticket (its box saves on leaving it, which mustn't swallow the tap that left it: never `busy`). */
+  const setNote = (note: string) => {
+    const id = cartId!;
+    void run(() => api.counterCartUpdate(id, { note }))
+      .then(show)
+      .catch((e: Error) => setError(e.message));
+  };
+
+  /** What taking or giving back money changes besides the ticket. */
+  const afterMoney = () => {
+    void qc.invalidateQueries({ queryKey: ['customers'] });
+    void qc.invalidateQueries({ queryKey: ['customer-rewards'] });
+    void qc.invalidateQueries({ queryKey: ['register-shift'] });
+  };
+  /** Pays part of what's due: the ticket stays open. Rejects when the server refused. */
+  const addPayment = async (body: CounterPartialPaymentRequest) => {
+    const id = cartId!;
+    const result = await run(() => api.counterPayment(id, body));
+    show(result.cart);
+    afterMoney();
+    return result;
+  };
+  const voidPayment = async (paymentId: number, reason: string | null) => {
+    const id = cartId!;
+    show(await run(() => api.counterPaymentVoid(id, paymentId, reason)));
+    afterMoney();
+  };
+  /** Gives back what was paid beyond the total. */
+  const refundExcess = async (tender: PaymentTender, reference: string | null) => {
+    const id = cartId!;
+    show(await run(() => api.counterRefundExcess(id, tender, reference)));
+    afterMoney();
   };
 
   /** Everything a completed sale changes. */
@@ -190,11 +273,20 @@ export function useCounterSale() {
     void qc.invalidateQueries({ queryKey: ['register-shift'] });
   };
 
-  const onPaid = (result: CounterCompleteResultDto) => {
+  const current = cartId != null ? cart.data : undefined;
+
+  /** Finishes the sale: `payments` cover what's still due after earlier payments and reward points. Rejects when the
+   * server refused. */
+  const complete = async (payments: CounterPaymentRequest[]) => {
+    if (!current) return;
+    const { id, total, paid, rewards } = current;
+    const result = await run(() =>
+      api.counterComplete(id, { expectedTotal: total, paidBefore: paid, pointsCredit: rewards?.redeemCredit ?? 0, payments }),
+    );
     setDone(result);
-    const paid = cartId;
+    setError(null);
     setCartId(null);
-    if (paid != null) qc.removeQueries({ queryKey: ['counter-cart', paid] });
+    qc.removeQueries({ queryKey: ['counter-cart', id] });
     afterSale();
   };
 
@@ -206,16 +298,17 @@ export function useCounterSale() {
     cartId,
     setCartId,
     cart,
-    current: cartId != null ? cart.data : undefined,
+    current,
     walkInId,
     parked,
     error,
     setError,
     done,
     setDone,
+    putBy,
+    setPutBy,
     change,
     busy: change.isPending,
-    withApproval,
     ensureCart,
     addLot,
     onLine,
@@ -223,11 +316,15 @@ export function useCounterSale() {
     onCart,
     onCustomer,
     onPoints,
-    leaveCart,
+    putAside,
     newSale,
     discard,
     resume,
-    onPaid,
+    setNote,
+    addPayment,
+    voidPayment,
+    refundExcess,
+    complete,
     afterSale,
   };
 }

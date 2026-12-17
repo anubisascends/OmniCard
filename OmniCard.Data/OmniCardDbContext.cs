@@ -500,6 +500,8 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.TaxExempt).HasDefaultValue(false);
             e.Property(o => o.TaxLabel).HasMaxLength(64);
             e.Property(o => o.PointsRedeemed).HasDefaultValue(0);
+            e.Property(o => o.PointsWanted).HasDefaultValue(0);
+            e.Property(o => o.CartRevision).HasDefaultValue(0);
             e.Property(o => o.StoreCreditApplied).HasPrecision(18, 2).HasDefaultValue(0m);
             e.Property(o => o.CashierName).HasMaxLength(256);
             e.Property(o => o.IsPreOrder).HasDefaultValue(false);

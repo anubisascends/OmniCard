@@ -3588,12 +3588,72 @@ public sealed record CounterCartDto(
     public IReadOnlyList<CounterTaxGroupDto> TaxGroups { get; init; } = [];
     /// <summary>The customer's reward points on an open cart; null without a reward program or a named customer.</summary>
     public RewardPreviewDto? Rewards { get; init; }
+
+    /// <summary>Goes up with every change to an open cart. Send it back as <c>?revision=</c> with the next change: it is
+    /// refused (409) when another register changed the cart in between.</summary>
+    public int Revision { get; init; }
+    public DateTime? ParkedAt { get; init; }
+    /// <summary>Every payment so far (a tab can be paid over several visits), oldest first.</summary>
+    public IReadOnlyList<OrderPaymentDto> Payments { get; init; } = [];
+    /// <summary>What the payments come to, less voids and money given back.</summary>
+    public decimal Paid { get; init; }
+    /// <summary>What's still to pay, reward points on the cart not counted.</summary>
+    public decimal BalanceDue { get; init; }
+    /// <summary>Unpaid, PartiallyPaid or Paid.</summary>
+    public string PaymentStatus { get; init; } = "Unpaid";
+    /// <summary>Paid beyond the total (items were taken off since): it goes back, or more items go on, before the cart
+    /// can be parked, paid or completed. <see cref="OverpaidPoints"/> of it goes back as reward points.</summary>
+    public decimal Overpaid { get; init; }
+    public decimal OverpaidPoints { get; init; }
 }
 
 /// <summary>A cart waiting at the counter (parked or in progress).</summary>
 public sealed record CounterDraftDto(
     int Id, DateTime CreatedAt, string CustomerName, bool WalkIn, int Items, decimal Total, string? Note,
-    string? CashierName);
+    string? CashierName)
+{
+    public DateTime? ParkedAt { get; init; }
+    public decimal Paid { get; init; }
+    public decimal BalanceDue { get; init; }
+    /// <summary>Unpaid, PartiallyPaid or Paid.</summary>
+    public string PaymentStatus { get; init; } = "Unpaid";
+}
+
+/// <summary>Pay part (or all) of what's due on an open cart without completing it.</summary>
+public sealed record CounterPartialPaymentRequest
+{
+    /// <summary>Cash, Card, Check, StoreCredit, GiftCard, RewardPoints (the amount is the credit they make) or Other.</summary>
+    public string Tender { get; init; } = "Cash";
+    /// <summary>What to put toward the balance. More than is due is refused, except in cash: the rest is change.</summary>
+    public decimal Amount { get; init; }
+    /// <summary>Cash handed over, when it's more than <see cref="Amount"/> (the rest is change).</summary>
+    public decimal? Tendered { get; init; }
+    /// <summary>A gift card's number (needed to pay with one), a check's number, a card slip, a note.</summary>
+    public string? Reference { get; init; }
+}
+
+/// <summary>The cart after a partial payment, and the change to give.</summary>
+public sealed record CounterPaymentResultDto(CounterCartDto Cart, int PaymentId, decimal Change);
+
+/// <summary>Why a payment is voided (optional).</summary>
+public sealed record CounterVoidPaymentRequest
+{
+    public string? Reason { get; init; }
+}
+
+/// <summary>Give back what was paid beyond the cart's total: the part points paid goes back as points, the rest in
+/// <see cref="Tender"/> (Cash, Card, Check, StoreCredit or Other).</summary>
+public sealed record CounterRefundExcessRequest
+{
+    public string Tender { get; init; } = "Cash";
+    public string? Reference { get; init; }
+}
+
+/// <summary>Put a cart aside. <see cref="Note"/> names it (null leaves the name, "" clears it).</summary>
+public sealed record CounterParkRequest
+{
+    public string? Note { get; init; }
+}
 
 public sealed record CounterCreateRequest
 {
@@ -3635,7 +3695,7 @@ public sealed record CounterCartUpdateRequest
 
 public sealed record CounterPaymentRequest
 {
-    /// <summary>Cash, Card, StoreCredit, GiftCard, RewardPoints (the amount is the credit they make) or Other.</summary>
+    /// <summary>Cash, Card, Check, StoreCredit, GiftCard, RewardPoints (the amount is the credit they make) or Other.</summary>
     public string Tender { get; init; } = "Cash";
     /// <summary>What was handed over for this tender (cash may be more than the total: the rest is change).</summary>
     public decimal Amount { get; init; }
@@ -3649,6 +3709,9 @@ public sealed record CounterCompleteRequest
     /// <summary>What the cart's reward points were shown to pay (they pay first); 409 when that moved since. The
     /// <see cref="Payments"/> cover the rest.</summary>
     public decimal PointsCredit { get; init; }
+    /// <summary>What the cashier was shown as already paid; 409 when that moved since.</summary>
+    public decimal PaidBefore { get; init; }
+    /// <summary>Covers what's left after <see cref="PaidBefore"/> and <see cref="PointsCredit"/> (none when that's 0).</summary>
     public IReadOnlyList<CounterPaymentRequest> Payments { get; init; } = [];
 }
 
@@ -3699,10 +3762,17 @@ public sealed record CounterSettingsDto(IReadOnlyList<CounterSiteTaxDto> Sites, 
     public decimal? DiscountLimitPercent { get; init; }
 }
 
-/// <summary>A payment on an order (for its panel and receipt). A refund is negative and names its return.</summary>
+/// <summary>A payment on an order (for its panel and receipt). A refund is negative and names its return; a void is
+/// negative and names the payment it took back.</summary>
 public sealed record OrderPaymentDto(int Id, string Tender, decimal Amount, decimal? Tendered, string? Reference, DateTime CreatedAt, string CreatedByName)
 {
     public int? ReturnId { get; init; }
+    public int? ReversesPaymentId { get; init; }
+    /// <summary>Reward points used (negative: given back).</summary>
+    public int? PointsRedeemed { get; init; }
+    /// <summary>When this payment was voided, and by whom (null: it stands).</summary>
+    public DateTime? VoidedAt { get; init; }
+    public string? VoidedByName { get; init; }
 }
 
 // ── Returns, refunds and voids ──────────────────────────────────────────────────────────────────

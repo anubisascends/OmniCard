@@ -2527,7 +2527,7 @@ export interface OrderReturnDto {
 
 // --- Counter checkout (Sales ▸ Counter) ---
 
-export type PaymentTender = 'Cash' | 'Card' | 'StoreCredit' | 'GiftCard' | 'RewardPoints' | 'Other';
+export type PaymentTender = 'Cash' | 'Card' | 'Check' | 'StoreCredit' | 'GiftCard' | 'RewardPoints' | 'Other';
 
 export interface OrderPaymentDto {
   id: number;
@@ -2539,7 +2539,16 @@ export interface OrderPaymentDto {
   createdByName: string;
   /** A refund (negative) names its return. */
   returnId?: number | null;
+  /** A void (negative) names the payment it took back. */
+  reversesPaymentId?: number | null;
+  /** Reward points used (negative: given back). */
+  pointsRedeemed?: number | null;
+  /** When this payment was voided, and by whom. */
+  voidedAt?: string | null;
+  voidedByName?: string | null;
 }
+
+export type OrderPaymentStatus = 'Unpaid' | 'PartiallyPaid' | 'Paid';
 
 /** A copy the counter can ring up: its free copies, shelf price and where it is kept. */
 export interface CounterStockDto {
@@ -2659,6 +2668,41 @@ export interface CounterCartDto {
   taxGroups?: CounterTaxGroupDto[];
   /** The customer's reward points on this sale; null for the walk-in or without a reward program. */
   rewards?: RewardPreviewDto | null;
+  /** Goes up with every change; sent back with the next one, which is refused when another register came first. */
+  revision: number;
+  parkedAt?: string | null;
+  /** Every payment so far, oldest first (a tab is paid over several visits). */
+  payments: OrderPaymentDto[];
+  paid: number;
+  /** What's still to pay, reward points on the ticket not counted. */
+  balanceDue: number;
+  paymentStatus: OrderPaymentStatus;
+  /** Paid beyond the total (items were taken off since); `overpaidPoints` of it goes back as points. */
+  overpaid: number;
+  overpaidPoints: number;
+}
+
+export interface CounterPartialPaymentRequest {
+  tender: PaymentTender;
+  amount: number;
+  /** Cash handed over, when it's more than the amount (the rest is change). */
+  tendered?: number | null;
+  reference?: string | null;
+}
+
+export interface CounterPaymentResultDto {
+  cart: CounterCartDto;
+  paymentId: number;
+  change: number;
+}
+
+export interface CounterCompleteRequest {
+  expectedTotal: number;
+  /** What the ticket was shown as already paid. */
+  paidBefore: number;
+  /** What its reward points were shown to pay. */
+  pointsCredit: number;
+  payments: CounterPaymentRequest[];
 }
 
 export interface CounterDraftDto {
@@ -2670,6 +2714,10 @@ export interface CounterDraftDto {
   total: number;
   note?: string | null;
   cashierName?: string | null;
+  parkedAt?: string | null;
+  paid: number;
+  balanceDue: number;
+  paymentStatus: OrderPaymentStatus;
 }
 
 export interface CounterLineUpdateRequest {

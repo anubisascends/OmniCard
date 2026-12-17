@@ -179,6 +179,7 @@
       "deleteConfirm": "Delete order #{{id}}?",
       "lineDiscount": "{{amount}} off",
       "counterSale": "Sold at the counter {{when}} by {{cashier}}",
+      "counterVoided": "Ticket voided at the counter {{when}} · {{cashier}}",
       "unknownCashier": "an unknown cashier",
       "itemsTotal": "Items",
       "discount": "Discount",

@@ -573,7 +573,7 @@ function CancelDialog({
                   onChange={(e) => setTender(e.target.value as PaymentTender)}
                   sx={{ minWidth: 140 }}
                 >
-                  {(['Cash', 'Card', 'StoreCredit', 'Other'] as PaymentTender[]).map((x) => (
+                  {(['Cash', 'Card', 'Check', 'StoreCredit', 'Other'] as PaymentTender[]).map((x) => (
                     <MenuItem key={x} value={x}>
                       {t(`counter.tenders.${x}`)}
                     </MenuItem>

@@ -120,8 +120,9 @@ public sealed class OrderPaymentService(
                         throw new CheckoutException(409, "Points can't be a deposit: they're used when the pre-order is picked up.");
                     if (order.Status is not (OrderStatus.Created or OrderStatus.Packed))
                         throw new CheckoutException(409, "Points can only be used before the order ships.");
-                    payment.Reference = RewardService.Reference(
-                        rewards.Redeem(ctx, order, amount, RewardMath.Payable(total, order.TaxTotal, paid, order.StoreCreditApplied), new RewardActor(userId, userName), $"Order {order.OrderNumber ?? $"#{order.Id}"}", payment.CreatedAt));
+                    payment.PointsRedeemed =
+                        rewards.Redeem(ctx, order, amount, RewardMath.Payable(total, order.TaxTotal, paid, order.StoreCreditApplied), new RewardActor(userId, userName), $"Order {order.OrderNumber ?? $"#{order.Id}"}", payment.CreatedAt);
+                    payment.Reference = RewardService.Reference(payment.PointsRedeemed.Value);
                     break;
                 }
             }

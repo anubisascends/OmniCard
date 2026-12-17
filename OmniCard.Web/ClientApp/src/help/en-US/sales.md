@@ -234,14 +234,14 @@ To correct a mistake, drag the order back to **Created** or **Packed**, make you
 
 On OmniCard Server, a **Manual** order's details have a **Payments** section. It lists each payment and shows what's **Still to pay**, or **Paid in full**.
 
-1. Pick how the customer paid in **Paid with**: **Cash**, **Card**, **Store credit**, **Gift card**, **Reward points** (when the customer has some, see [Reward program](help:rewards)) or **Other**.
+1. Pick how the customer paid in **Paid with**: **Cash**, **Card**, **Check**, **Store credit**, **Gift card**, **Reward points** (when the customer has some, see [Reward program](help:rewards)) or **Other**.
 2. Type the **Amount**. Leave it empty to record everything that's still to pay.
-3. For a card or other payment you can add a note, such as the last four digits. For a gift card, type or scan its number.
+3. For a card, check or other payment you can add a note, such as the last four digits or the check's number. For a gift card, type or scan its number.
 4. Click **Add payment**.
 
 A payment can't be more than what's still to pay. **Store credit** comes off the customer's balance and needs enough of it. **Gift card** comes off the card's balance. Split a payment by adding several.
 
-While the order is in **Created** or **Packed**, click the trash button on a payment to take it off. Store credit, gift card money or reward points go back where they came from. Payments for a shipped or completed order stay. Marketplace orders (TCGplayer, eBay) are paid on the marketplace, and [counter sales](help:counter) take their payments when they're rung up, so neither has this section.
+While the order is in **Created** or **Packed**, click the trash button on a payment to take it off. Store credit, gift card money or reward points go back where they came from. Payments for a shipped or completed order stay. Marketplace orders (TCGplayer, eBay) are paid on the marketplace, and [counter sales](help:counter) take theirs at the till, so you can't add payments to either here. A counter sale's details still list how it was paid.
 
 Payments print on the receipt, with a **Balance due** line while the order isn't fully paid.
 

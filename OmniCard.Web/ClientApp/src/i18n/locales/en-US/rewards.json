@@ -19,8 +19,7 @@
       "notEnough_one": "Points can be used from {{points}} point.",
       "notEnough_other": "Points can be used from {{points}} points.",
       "row_one": "Reward points ({{points}} point)",
-      "row_other": "Reward points ({{points}} points)",
-      "due": "Due"
+      "row_other": "Reward points ({{points}} points)"
     },
     "redeem": {
       "title": "Redeem points",

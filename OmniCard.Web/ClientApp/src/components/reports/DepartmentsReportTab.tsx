@@ -25,7 +25,7 @@ import { useFormatters } from '../../i18n/format';
 import { SelectField } from '../SelectField';
 import { useReportLabels } from './useReportLabels';
 
-const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
+const TENDERS: PaymentTender[] = ['Cash', 'Card', 'Check', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
 const COLUMNS = ['transactions', 'units', 'gross', 'discounts', 'returns', 'netSales', 'tax', 'share'] as const;
 
 /**

@@ -63,16 +63,20 @@ Leave the customer on **Walk-in** for a quick sale, or pick one from the list. A
 
 ### Park a sale
 
-Click **Park sale** to put a sale aside, for example while the customer keeps shopping, and start the next one. Its items stay off the shelf. Click **Parked** to pick it up again. Give a parked sale a name in **Name this sale** to find it easily. A sale nobody has touched for a day is thrown away and its items go back on sale.
+Click **Park sale** to put a sale aside, for example while the customer keeps shopping, and start the next one. Its items stay off the shelf. Click **Parked** to pick it up again: type a customer's name, the sale's name or its number to find it. Give a parked sale a name in **Name this sale** to find it easily. A sale nobody has touched for a day is thrown away and its items go back on sale, unless something was paid on it.
 
-Click **Discard sale** to throw a sale away.
+Click **Discard sale** to throw a sale away. If something was paid on it, you see what goes back to the customer and confirm first.
+
+### Customer tabs
+
+Click **Partial payment** to take part of what's due and keep the sale open, then **Repark ticket** to put it back for the customer's next visit. Click **Parked** to open it again, add items, take another payment or pay the rest. It works the same as on the Register: see [Customer tabs](help:register#customer-tabs) for partial payments, the payment history, the tab receipt and giving money back.
 
 ## Take payment
 
-Click **Pay** and add each way the customer pays: **Cash**, **Card**, **Store credit**, **Gift card** or **Other**. Each button adds a payment for whatever is still to pay, and you can change the amount. Add several to split the payment.
+Click **Pay** and add each way the customer pays: **Cash**, **Card**, **Check**, **Store credit**, **Gift card** or **Other**. Each button adds a payment for whatever is still to pay, and you can change the amount. Add several to split the payment.
 
 - **Cash**: type what the customer handed over, or click one of the quick amounts. Anything over the total is shown as **Change due**. Only cash can be more than what's due.
-- **Card** and **Other**: optionally note the last four digits, an approval code, or what the payment was.
+- **Card**, **Check** and **Other**: optionally note the last four digits, an approval code, the check's number, or what the payment was.
 - **Store credit**: available when the sale has a customer with credit. It can't be more than their balance.
 - **Gift card**: type or scan the card's number. OmniCard shows the card's balance and uses no more than it holds.
 
@@ -115,7 +119,7 @@ A sale made today, with nothing returned yet, can be voided in one step: click *
 1. Under **What's coming back**, type how many copies of each item come back in **Return** (or click **Everything**).
 2. Leave **Back into stock** ticked and check **Put back into**: it starts at the location the copies were sold from, else the site's intake location. In a box with lanes they go back into the lane they came from, or the first lane that takes them. A card sold from a binder goes back into its own pocket while that pocket is still empty, else it goes into the binder unplaced. Untick **Back into stock** for a copy that is damaged, kept by the customer or never came back: then only the money comes back.
 3. Optionally type a **Reason**.
-4. Under **Refund**, pick where the money goes in **Refund to**: **Cash**, **Card**, **Store credit** (the customer's balance; not for walk-in sales), **Gift card** (type or scan its number) or **Other**. What was paid with [reward points](help:rewards#returns-and-voids) goes back as **Reward points**. The amount starts at what those copies paid, including their tax and their share of any discount. You can give back less (a restocking fee, for example), never more. Click **Split the refund** to give it back in more than one way.
+4. Under **Refund**, pick where the money goes in **Refund to**: **Cash**, **Card**, **Check**, **Store credit** (the customer's balance; not for walk-in sales), **Gift card** (type or scan its number) or **Other**. What was paid with [reward points](help:rewards#returns-and-voids) goes back as **Reward points**. The amount starts at what those copies paid, including their tax and their share of any discount. You can give back less (a restocking fee, for example), never more. Click **Split the refund** to give it back in more than one way.
 5. Click **Take return**. A return receipt opens for printing.
 
 Copies that come back are part of your stock again at what they cost you. Your realized profit loses the refunded money, and the cost of copies that went back into stock. A copy that wasn't restocked still counts as sold at its cost.
@@ -152,7 +156,7 @@ Only people with the permission and a PIN are listed. Every approval is recorded
 
 ## The register
 
-The register keeps track of the cash drawer. Open it when you start selling, with the cash you start the day with, and close it when you stop, by counting the drawer. Every payment taken at the site while the register is open belongs to it: counter sales, payments on manual orders, and refunds.
+The register keeps track of the cash drawer. Open it when you start selling, with the cash you start the day with, and close it when you stop, by counting the drawer. Every payment taken at the site while the register is open belongs to it: counter sales, partial payments on parked tickets, payments on manual orders, and refunds. A [tab](help:register#customer-tabs) paid over several days puts each payment in the shift that took it.
 
 A strip at the top of the Counter page shows whether the register is open. Opening and closing it needs the **Open and close the register** permission.
 
@@ -179,7 +183,7 @@ The register is optional. To make a site's counter sell only while its register 
 
 ## Counter sales on the Sales page
 
-A completed counter sale appears on the **Orders** board of the [Sales](help:sales) page as a **Completed** order. Click it to see who rang it up, its totals and how it was paid, and to print the receipt again. Sales still in progress or parked only show on the Counter page.
+A completed counter sale appears on the **Orders** board of the [Sales](help:sales) page as a **Completed** order. Click it to see who rang it up, its totals and how it was paid, and to print the receipt again. Its **Payments** list each payment with its date, who took it and its reference. Sales still in progress or parked only show on the Counter and the Register.
 
 ## Set up the counter
 

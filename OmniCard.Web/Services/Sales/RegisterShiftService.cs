@@ -111,7 +111,7 @@ public sealed class RegisterShiftService(
             facts.Sum(f => f.Items), gross, discounts, returns, gross - discounts - returns, R(facts.Sum(f => f.Tax)),
             R(facts.Sum(f => f.GiftCards)),
             tenders,
-            movements.Select(m => new CashMovementDto(m.Id, m.Type.ToString(), m.Amount, m.Reason, m.CreatedAt, m.CreatedByName)).ToList(),
+            movements.Select(m => new CashMovementDto(m.Id, m.Type.ToString(), m.Amount, m.Reason, m.CreatedAt.AsUtc(), m.CreatedByName)).ToList(),
             show ? cash.Where(p => p.Amount > 0m).Sum(p => p.Amount) : null,
             show ? -cash.Where(p => p.Amount < 0m).Sum(p => p.Amount) : null,
             movements.Where(m => m.Type == CashMovementType.PaidIn).Sum(m => m.Amount),
@@ -137,8 +137,8 @@ public sealed class RegisterShiftService(
             .Select(p => p.OrderId).Distinct().Count();
         decimal? expected = shift.ClosedAt is not null ? shift.ExpectedCash
             : showExpected ? ExpectedCash(ctx, shift) : null;
-        return new RegisterShiftDto(shift.Id, shift.SiteId, siteName, shift.OpenedAt, shift.OpenedByName, shift.OpeningFloat,
-            shift.ClosedAt, shift.ClosedByName, shift.CountedCash, expected,
+        return new RegisterShiftDto(shift.Id, shift.SiteId, siteName, shift.OpenedAt.AsUtc(), shift.OpenedByName, shift.OpeningFloat,
+            shift.ClosedAt.AsUtc(), shift.ClosedByName, shift.CountedCash, expected,
             shift.CountedCash is decimal counted && shift.ExpectedCash is decimal exp ? counted - exp : null,
             shift.Notes, sales);
     }
@@ -194,7 +194,7 @@ public sealed class RegisterShiftService(
                 siteId: shift.SiteId, amount: movement.SignedAmount, reason: reason,
                 details: new { shiftId = shift.Id, type = type.ToString(), amount }, at: movement.CreatedAt);
             ctx.SaveChanges();
-            return new CashMovementDto(movement.Id, movement.Type.ToString(), movement.Amount, movement.Reason, movement.CreatedAt, movement.CreatedByName);
+            return new CashMovementDto(movement.Id, movement.Type.ToString(), movement.Amount, movement.Reason, movement.CreatedAt.AsUtc(), movement.CreatedByName);
         });
     }
 

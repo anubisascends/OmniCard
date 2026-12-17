@@ -22,7 +22,7 @@ import { useFormatters } from '../../i18n/format';
 import { pointsFor } from '../../lib/rewardMath';
 import { usePointsText } from '../rewards/useRewards';
 
-const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
+const TENDERS: PaymentTender[] = ['Cash', 'Card', 'Check', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
 
 interface PaymentRow {
   key: number;
@@ -189,9 +189,11 @@ export function PayDialog({
       ? t('counter.pay.giftCardNumber')
       : tender === 'Card'
         ? t('counter.pay.cardReference')
-        : tender === 'Other'
-          ? t('counter.pay.otherReference')
-          : null;
+        : tender === 'Check'
+          ? t('counter.pay.checkReference')
+          : tender === 'Other'
+            ? t('counter.pay.otherReference')
+            : null;
 
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">

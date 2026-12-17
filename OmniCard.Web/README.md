@@ -1043,6 +1043,16 @@ has no lot or product, is taxed at its department's rate, takes nothing out of s
 department in reports (no cost), and can be refunded but never restocked. OmniCard Personal has no Register:
 `sales.counter.*` are Server-only permissions and the API is `[ServerEditionOnly]`.
 
+**Customer tabs** (OmniCard Server; `sales.counter.sell`): a parked ticket can be paid bit by bit, in any tender
+(checks included), over any number of visits and register shifts (migration `AddTabPayments`). Each payment
+belongs to the shift that's open when it's taken; stock, sales figures and earned reward points wait until
+the sale is completed. Tickets with money on them are never purged (others are after a day). Payments are
+append-only: voiding one, giving back what's over the total or voiding the ticket writes negative payments
+(`sales.counter.refund`, or a manager's approval at a register). API under `/api/counter/carts/{id}`: `park`,
+`payments`, `payments/{paymentId}/void`, `refund-excess`, `tab.html|pdf` (the OPEN TAB slip),
+`DELETE ?voidPayments=true&reason=`. Cart changes take `?revision=` (the cart's `revision`) and answer 409 when
+another register changed the ticket first.
+
 **Register shifts** (OmniCard Server; permission `sales.counter.shift`): Sales ▸ Counter opens a site's
 register with a cash float, records payouts, drops and cash paid in, and closes it with a blind count of
 the drawer. Every payment taken at the site while it's open (counter sales, manual-order payments,

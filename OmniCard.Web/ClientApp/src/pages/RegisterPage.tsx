@@ -11,9 +11,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  List,
-  ListItemButton,
-  ListItemText,
   Paper,
   Stack,
   Typography,
@@ -33,7 +30,11 @@ import { useBarcodeWedge } from '../lib/barcodeWedge';
 import { useCounterSale } from '../components/counter/useCounterSale';
 import { CounterStockSearch } from '../components/counter/CounterStockSearch';
 import { PayDialog } from '../components/counter/PayDialog';
-import { EarnedPoints, cartDue } from '../components/rewards/CartRewards';
+import { ParkedSalesDialog } from '../components/counter/ParkedSalesDialog';
+import { VoidTicketDialog } from '../components/counter/TabDialogs';
+import { PutAsideNotice } from '../components/counter/TicketPaying';
+import { EarnedPoints } from '../components/rewards/CartRewards';
+import { cartDue } from '../lib/tickets';
 import { RegisterBar } from '../components/counter/RegisterBar';
 import { SellGiftCardDialog } from '../components/counter/GiftCardDialogs';
 import { ReturnDialog } from '../components/dialogs/OrderReturns';
@@ -86,6 +87,7 @@ export function RegisterPage() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [parkedOpen, setParkedOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
   const [giftOpen, setGiftOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [returned, setReturned] = useState<{ orderId: number; isVoid: boolean } | null>(null);
@@ -159,8 +161,13 @@ export function RegisterPage() {
 
   const voidTicket = () => {
     if (sale.cartId == null) return;
+    // Money on the ticket goes back with it: shown and confirmed in its own dialog.
+    if (current && current.paid > 0) {
+      setVoidOpen(true);
+      return;
+    }
     if (current && current.lines.length > 0 && !confirm(t('counter.discardConfirm'))) return;
-    sale.discard();
+    void sale.discard().catch((e: Error) => sale.setError(e.message));
   };
 
   if (multiSite && site === undefined) {
@@ -177,18 +184,7 @@ export function RegisterPage() {
 
   const summary =
     current ? (
-      <RegisterSummary
-        cart={current}
-        rights={rights}
-        busy={busy}
-        walkInId={sale.walkInId}
-        onCart={sale.onCart}
-        onCustomer={sale.onCustomer}
-        onPoints={sale.onPoints}
-        onPay={() => setPayOpen(true)}
-        onPark={() => sale.newSale()}
-        onVoid={voidTicket}
-      />
+      <RegisterSummary sale={sale} cart={current} rights={rights} onPay={() => setPayOpen(true)} onVoid={voidTicket} />
     ) : (
       <Stack spacing={1.5}>
         <Typography color="text.secondary">{t('register.summary.startHint')}</Typography>
@@ -280,6 +276,7 @@ export function RegisterPage() {
           <EarnedPoints result={done} />
         </Alert>
       )}
+      <PutAsideNotice sale={sale} />
       {returned && (
         <Alert severity="info" onClose={() => setReturned(null)}>
           {returned.isVoid ? t('counter.done.voided', { id: returned.orderId }) : t('counter.done.returned', { id: returned.orderId })}
@@ -380,13 +377,10 @@ export function RegisterPage() {
           open={payOpen}
           onClose={() => setPayOpen(false)}
           onSubmit={async (payments) => {
-            const result = await sale.withApproval(() => 
-              api.counterComplete(current.id, current.total, payments, current.rewards?.redeemCredit),
-            );
+            await sale.complete(payments);
             setPayOpen(false);
             setReturned(null);
             setNotice(null);
-            sale.onPaid(result);
           }}
           onStale={() => void qc.invalidateQueries({ queryKey: ['counter-cart', current.id] })}
         />
@@ -429,38 +423,25 @@ export function RegisterPage() {
         </DialogActions>
       </Dialog>
 
-      <Dialog open={parkedOpen} onClose={() => setParkedOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('counter.parked.title')}</DialogTitle>
-        <DialogContent>
-          <List>
-            {sale.parked.map((d) => (
-              <ListItemButton
-                key={d.id}
-                sx={{ minHeight: 56 }}
-                onClick={() => {
-                  setParkedOpen(false);
-                  setReturned(null);
-                  sale.resume(d.id);
-                }}
-              >
-                <ListItemText
-                  primary={`${d.note || (d.walkIn ? t('counter.cart.walkIn') : d.customerName)} · ${fmt.money(d.total)}`}
-                  secondary={t('counter.parked.line', {
-                    items: d.items,
-                    when: fmt.dateTime(d.createdAt),
-                    cashier: d.cashierName || '—',
-                  })}
-                />
-              </ListItemButton>
-            ))}
-          </List>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setParkedOpen(false)} sx={big}>
-            {t('common.actions.close')}
-          </Button>
-        </DialogActions>
-      </Dialog>
+      <ParkedSalesDialog
+        open={parkedOpen}
+        parked={sale.parked}
+        onClose={() => setParkedOpen(false)}
+        onResume={(id) => {
+          setReturned(null);
+          sale.resume(id);
+        }}
+      />
+      {current && (
+        <VoidTicketDialog
+          open={voidOpen}
+          cart={current}
+          onClose={() => setVoidOpen(false)}
+          onVoid={async (reason) => {
+            await sale.discard({ voidPayments: true, reason });
+          }}
+        />
+      )}
     </Stack>
   );
 }

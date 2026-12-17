@@ -36,7 +36,10 @@ import type {
   CounterCartDto,
   CounterDepartmentDto,
   CounterCartUpdateRequest,
+  CounterCompleteRequest,
   CounterCompleteResultDto,
+  CounterPartialPaymentRequest,
+  CounterPaymentResultDto,
   CounterDraftDto,
   CounterLineUpdateRequest,
   CounterPaymentRequest,
@@ -452,6 +455,19 @@ async function download(path: string, fallbackName: string, init?: RequestInit):
 }
 
 /** GET `path` as plain text. Server errors surface as an ApiError. */
+/** The revision of each counter ticket this browser has on screen, sent back with the next change to it: the server
+ * refuses one made from an older copy (another register changed the ticket). */
+const cartRevisions = new Map<number, number>();
+
+function seen(cart: CounterCartDto): CounterCartDto {
+  cartRevisions.set(cart.id, Math.max(cart.revision, cartRevisions.get(cart.id) ?? 0));
+  return cart;
+}
+
+/** A change to a counter ticket; the server answers with the whole recalculated ticket. */
+const cartRequest = (id: number, path: string, init: RequestInit) =>
+  request<CounterCartDto>(`/api/counter/carts/${id}${path}${qs({ revision: cartRevisions.get(id) })}`, init).then(seen);
+
 async function requestText(path: string): Promise<string> {
   const res = await fetch(path, { credentials: 'same-origin' });
   if (!res.ok) {
@@ -1229,35 +1245,62 @@ export const api = {
     request<CounterBarcodeResultDto>(`/api/counter/barcode${qs({ code, siteId })}`),
   counterDepartments: () => request<CounterDepartmentDto[]>('/api/counter/departments'),
   counterAdHoc: (id: number, body: CounterAdHocRequest) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}/ad-hoc`, { method: 'POST', body: JSON.stringify(body) }),
+    cartRequest(id, '/ad-hoc', { method: 'POST', body: JSON.stringify(body) }),
   counterCarts: (siteId?: number) => request<CounterDraftDto[]>(`/api/counter/carts${qs({ siteId })}`),
   counterCartCreate: (siteId?: number) =>
-    request<CounterCartDto>('/api/counter/carts', { method: 'POST', body: JSON.stringify({ siteId }) }),
-  counterCart: (id: number) => request<CounterCartDto>(`/api/counter/carts/${id}`),
+    request<CounterCartDto>('/api/counter/carts', { method: 'POST', body: JSON.stringify({ siteId }) }).then(seen),
+  counterCart: (id: number) => request<CounterCartDto>(`/api/counter/carts/${id}`).then(seen),
   counterAdd: (id: number, lotId: number, quantity = 1) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}/lines`, { method: 'POST', body: JSON.stringify({ lotId, quantity }) }),
+    cartRequest(id, '/lines', { method: 'POST', body: JSON.stringify({ lotId, quantity }) }),
   counterLineUpdate: (id: number, lineId: number, body: CounterLineUpdateRequest) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}/lines/${lineId}`, { method: 'PATCH', body: JSON.stringify(body) }),
+    cartRequest(id, `/lines/${lineId}`, { method: 'PATCH', body: JSON.stringify(body) }),
   counterLineRemove: (id: number, lineId: number) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}/lines/${lineId}`, { method: 'DELETE' }),
+    cartRequest(id, `/lines/${lineId}`, { method: 'DELETE' }),
   /** `customerId` null = the walk-in customer. */
   counterCustomer: (id: number, customerId: number | null) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}/customer`, { method: 'PUT', body: JSON.stringify({ customerId }) }),
+    cartRequest(id, '/customer', { method: 'PUT', body: JSON.stringify({ customerId }) }),
   counterCartUpdate: (id: number, body: CounterCartUpdateRequest) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}`, { method: 'PATCH', body: JSON.stringify(body) }),
-  counterCartDiscard: (id: number) => request<void>(`/api/counter/carts/${id}`, { method: 'DELETE' }),
+    cartRequest(id, '', { method: 'PATCH', body: JSON.stringify(body) }),
+  /** A ticket with payments on it needs `voidPayments`: every one goes back the way it was made. */
+  counterCartDiscard: (id: number, options?: { voidPayments: boolean; reason?: string | null }) =>
+    request<void>(
+      `/api/counter/carts/${id}${qs({
+        revision: cartRevisions.get(id),
+        voidPayments: options?.voidPayments ? 'true' : undefined,
+        reason: options?.reason ?? undefined,
+      })}`,
+      { method: 'DELETE' },
+    ),
+  /** Puts the ticket aside, its payments kept on it. */
+  counterPark: (id: number) => cartRequest(id, '/park', { method: 'POST', body: JSON.stringify({}) }),
+  /** Pays part of what's due; the ticket stays open. */
+  counterPayment: async (id: number, body: CounterPartialPaymentRequest) => {
+    const result = await request<CounterPaymentResultDto>(`/api/counter/carts/${id}/payments${qs({ revision: cartRevisions.get(id) })}`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+    seen(result.cart);
+    return result;
+  },
+  counterPaymentVoid: (id: number, paymentId: number, reason?: string | null) =>
+    cartRequest(id, `/payments/${paymentId}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
+  /** Gives back what was paid beyond the ticket's total. */
+  counterRefundExcess: (id: number, tender: PaymentTender, reference?: string | null) =>
+    cartRequest(id, '/refund-excess', { method: 'POST', body: JSON.stringify({ tender, reference }) }),
+  counterTabUrl: (id: number) => `/api/counter/carts/${id}/tab.html`,
+  counterTabPdfUrl: (id: number) => `/api/counter/carts/${id}/tab.pdf`,
   /** Use reward points on the cart: a number of points, or the points an amount of credit costs (0 = none). */
   counterPoints: (id: number, body: { points: number } | { credit: number }) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}/points`, { method: 'PUT', body: JSON.stringify(body) }),
-  /** `pointsCredit`: what the cart's reward points pay; `payments` cover the rest of the total. */
-  counterComplete: (id: number, expectedTotal: number, payments: CounterPaymentRequest[], pointsCredit = 0) =>
-    request<CounterCompleteResultDto>(`/api/counter/carts/${id}/complete`, {
+    cartRequest(id, '/points', { method: 'PUT', body: JSON.stringify(body) }),
+  /** `payments` cover what earlier payments and the ticket's reward points leave of the total. */
+  counterComplete: (id: number, body: CounterCompleteRequest) =>
+    request<CounterCompleteResultDto>(`/api/counter/carts/${id}/complete${qs({ revision: cartRevisions.get(id) })}`, {
       method: 'POST',
-      body: JSON.stringify({ expectedTotal, pointsCredit, payments }),
+      body: JSON.stringify(body),
     }),
   /** Sell (load) a gift card in the cart; a null code makes a new number. */
   counterGiftCardAdd: (id: number, code: string | null, amount: number) =>
-    request<CounterCartDto>(`/api/counter/carts/${id}/gift-cards`, { method: 'POST', body: JSON.stringify({ code, amount }) }),
+    cartRequest(id, '/gift-cards', { method: 'POST', body: JSON.stringify({ code, amount }) }),
   giftCard: (code: string) => request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}`),
   giftCardAdjust: (code: string, amount: number, reason: string) =>
     request<GiftCardDto>(`/api/counter/gift-cards/${encodeURIComponent(code)}/adjust`, {

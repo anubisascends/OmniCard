@@ -42,11 +42,14 @@ public class ReceiptService(
         var counter = order.Channel == SalesChannel.Counter;
         // Refunds (negative payments of a return) print on the return's own receipt; here only their total.
         var allPayments = orderService.GetPayments(orderId);
-        var payments = allPayments.Where(p => p.ReturnId is null).ToList();
+        var payments = PaymentLedger.WithoutVoided(allPayments.Where(p => p.ReturnId is null).ToList());
+        // Paid on an earlier visit (a tab, a pre-order's deposit): printed with its date, for what it paid; its change
+        // went back then.
+        bool Earlier(OrderPayment p) => order.CompletedAt is DateTime completed && p.CreatedAt < completed;
         var refunded = -allPayments.Where(p => p.ReturnId is not null).Sum(p => p.Amount);
         var discount = lines.Sum(l => l.DiscountAmount + l.CartDiscountShare);
         var taxGroups = OrderTax.Groups(order, lines.ToList());
-        var change = payments.Where(p => p.Tendered is not null).Sum(p => p.Tendered!.Value - p.Amount);
+        var change = payments.Where(p => p.Tendered is not null && !Earlier(p)).Sum(p => p.Tendered!.Value - p.Amount);
 
         var points = orderService.GetRewardPoints(orderId);
 
@@ -100,8 +103,9 @@ public class ReceiptService(
             Payments = payments.Select(p => new ReceiptPayment
             {
                 Tender = TenderDisplay(p.Tender),
-                Amount = p.Tendered ?? p.Amount,
+                Amount = Earlier(p) ? p.Amount : p.Tendered ?? p.Amount,
                 Reference = p.Reference,
+                At = Earlier(p) ? DateTime.SpecifyKind(p.CreatedAt, DateTimeKind.Utc).ToLocalTime() : null,
             }).ToList(),
             Change = change,
             RefundedTotal = refunded,
