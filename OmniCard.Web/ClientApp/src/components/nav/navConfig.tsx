@@ -34,6 +34,7 @@ import PaymentsIcon from '@mui/icons-material/Payments';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
 import RedeemIcon from '@mui/icons-material/Redeem';
+import CodeIcon from '@mui/icons-material/Code';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import AutoFixHighIcon from '@mui/icons-material/AutoFixHigh';
@@ -117,6 +118,8 @@ export const REPORT_SECTIONS: Section[] = [
   { key: 'aging', labelKey: 'reports.tabs.aging', icon: <HourglassBottomIcon /> },
   { key: 'sealed', labelKey: 'reports.tabs.sealed', icon: <Inventory2Icon /> },
   { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon /> },
+  // Saved read-only SQL queries: everyone with reports.read runs them, reports.sql writes them.
+  { key: 'custom', labelKey: 'reports.tabs.custom', icon: <CodeIcon /> },
 ];
 export const REPORT_LEGACY: Record<string, string> = { writeOffs: 'write-offs' };
 

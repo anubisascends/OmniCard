@@ -709,8 +709,70 @@ export interface DashboardStateDto {
   sqlDatabases: DashboardSqlDatabaseDto[];
 }
 
+export interface DashboardSqlTableDto {
+  name: string;
+  columns: { name: string; type: string }[];
+}
+
 export interface DashboardSqlSchemaDto {
-  tables: { name: string; columns: { name: string; type: string }[] }[];
+  tables: DashboardSqlTableDto[];
+}
+
+// ── Custom SQL reports (Reports ▸ Custom SQL reports) ──────────────────────────────────────────────
+
+export type ReportOrientation = 'Auto' | 'Portrait' | 'Landscape';
+
+export interface CustomReportDto {
+  id: number;
+  name: string;
+  description?: string | null;
+  database: string;
+  sql: string;
+  orientation: ReportOrientation;
+  createdAt: string;
+  updatedAt: string;
+  createdByName: string;
+  updatedByName: string;
+}
+
+export interface CustomReportSaveRequest {
+  name: string;
+  description?: string | null;
+  database?: string | null;
+  sql: string;
+  orientation?: ReportOrientation | null;
+}
+
+export interface CustomReportsStateDto {
+  reports: CustomReportDto[];
+  canWriteSql: boolean;
+  databases: DashboardSqlDatabaseDto[];
+  maxRows: number;
+  timeoutSeconds: number;
+  /** `SqlServer` (T-SQL) or `Sqlite` (OmniCard Personal). */
+  dialect: 'SqlServer' | 'Sqlite';
+}
+
+/** A saved report's query (`reportId`, no `sql`) or your own `sql` against `database`. */
+export interface CustomReportRunRequest {
+  reportId?: number | null;
+  database?: string | null;
+  sql?: string | null;
+}
+
+export interface CustomReportResultDto {
+  columns: DashboardColumnDto[];
+  rows: (string | number | boolean | null)[][];
+  truncated: boolean;
+  maxRows: number;
+  elapsedMs: number;
+}
+
+export interface CustomReportExportRequest extends CustomReportRunRequest {
+  name?: string | null;
+  description?: string | null;
+  orientation?: ReportOrientation | null;
+  format: 'pdf' | 'csv';
 }
 
 export interface AuthStatusDto {

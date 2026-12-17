@@ -1,5 +1,6 @@
 using System.Data;
 using System.Data.Common;
+using Microsoft.Data.Sqlite;
 using OmniCard.Api.Contracts;
 
 namespace OmniCard.Web.Services.Dashboard;
@@ -12,15 +13,24 @@ public sealed class DashboardException(DashboardErrorKind kind, string message) 
     public DashboardErrorKind Kind { get; } = kind;
 }
 
-/// <summary>A database SQL widgets can query: <see cref="Key"/> <c>main</c> (the unified store) or a
-/// game id (that game's catalog). <see cref="Connect"/> returns a connection — opened or not; one that
-/// comes back closed is opened and disposed by the runner, one already open is left as it is.</summary>
-public sealed record DashboardSqlTarget(string Key, string Label, Func<DbConnection> Connect);
+/// <summary>Which SQL a target speaks: T-SQL (OmniCard Server) or SQLite (OmniCard Personal).</summary>
+public enum SqlDialect { SqlServer, Sqlite }
+
+/// <summary>A database SQL widgets and custom reports can query: <see cref="Key"/> <c>main</c> (the unified
+/// store) or a game id (that game's catalog). <see cref="Connect"/> returns a connection — opened or not; one
+/// that comes back closed is opened and disposed by the runner, one already open is left as it is.
+/// <see cref="Dialect"/> picks the validator (<see cref="DashboardSqlValidator"/> or
+/// <see cref="SqliteQueryValidator"/>) and, on SQLite, puts <see cref="SqliteReadGuard"/> on the statement.</summary>
+public sealed record DashboardSqlTarget(string Key, string Label, Func<DbConnection> Connect, SqlDialect Dialect = SqlDialect.SqlServer);
+
+/// <summary>How much one query may return and take: rows, seconds, and (when set) characters per text value.</summary>
+public sealed record SqlRunLimits(int MaxRows, int TimeoutSeconds, int? MaxTextLength = null);
 
 /// <summary>
-/// Runs SQL widgets' queries. Each query is first checked by <see cref="DashboardSqlValidator"/>, then
-/// runs inside a READ UNCOMMITTED transaction that is always rolled back (so it neither changes nor
-/// blocks anything), with a <see cref="TimeoutSeconds"/> timeout and at most <see cref="MaxRows"/> rows.
+/// Runs SQL widgets' and custom reports' queries. Each query is first checked by the target's validator, then
+/// runs inside a transaction that is always rolled back (READ UNCOMMITTED on SQL Server, so it neither changes
+/// nor blocks anything; on SQLite under <see cref="SqliteReadGuard"/>), with a timeout and a row cap
+/// (<see cref="TimeoutSeconds"/> / <see cref="MaxRows"/> unless the caller passes <see cref="SqlRunLimits"/>).
 /// </summary>
 public sealed class DashboardSqlRunner(IReadOnlyList<DashboardSqlTarget> targets)
 {
@@ -35,20 +45,37 @@ public sealed class DashboardSqlRunner(IReadOnlyList<DashboardSqlTarget> targets
         targets.FirstOrDefault(t => string.Equals(t.Key, string.IsNullOrWhiteSpace(key) ? MainDatabase : key, StringComparison.OrdinalIgnoreCase))
         ?? throw new DashboardException(DashboardErrorKind.BadRequest, $"Unknown database '{key}'.");
 
-    public async Task<DashboardDataDto> RunAsync(string? database, string? sql, CancellationToken ct)
-    {
-        if (DashboardSqlValidator.Validate(sql) is { } problem)
-            throw new DashboardException(DashboardErrorKind.BadRequest, problem);
+    /// <summary>Why <paramref name="sql"/> can't run on <paramref name="target"/>, or null when it can.</summary>
+    public static string? Validate(DashboardSqlTarget target, string? sql) =>
+        target.Dialect == SqlDialect.Sqlite ? SqliteQueryValidator.Validate(sql) : DashboardSqlValidator.Validate(sql);
 
-        return await WithConnectionAsync(Target(database), async conn =>
+    public async Task<DashboardDataDto> RunAsync(string? database, string? sql, CancellationToken ct, SqlRunLimits? limits = null)
+    {
+        var target = Target(database);
+        if (Validate(target, sql) is { } problem)
+            throw new DashboardException(DashboardErrorKind.BadRequest, problem);
+        var maxRows = limits?.MaxRows ?? MaxRows;
+        var maxText = limits?.MaxTextLength;
+        var sqlite = target.Dialect == SqlDialect.Sqlite;
+
+        return await WithConnectionAsync(target, async conn =>
         {
-            await using var tx = await conn.BeginTransactionAsync(IsolationLevel.ReadUncommitted, ct);
+            // SQLite has no READ UNCOMMITTED outside a shared cache (and the pragma would stay on a pooled
+            // connection): a deferred transaction (never BEGIN IMMEDIATE, which takes the write lock) reads a
+            // snapshot without blocking writers in WAL mode.
+            await using var tx = sqlite && conn is SqliteConnection deferrable
+                ? deferrable.BeginTransaction(deferred: true)
+                : await conn.BeginTransactionAsync(IsolationLevel.ReadUncommitted, ct);
+            SqliteReadGuard? guard = null;
             try
             {
                 await using var cmd = conn.CreateCommand();
                 cmd.Transaction = tx;
                 cmd.CommandText = sql!;
-                cmd.CommandTimeout = TimeoutSeconds;
+                var timeout = limits?.TimeoutSeconds ?? TimeoutSeconds;
+                cmd.CommandTimeout = timeout;
+                if (sqlite && conn is SqliteConnection sqliteConn)
+                    guard = SqliteReadGuard.Install(sqliteConn, TimeSpan.FromSeconds(timeout), ct);
                 await using var reader = await cmd.ExecuteReaderAsync(ct);
 
                 var columns = Columns(reader);
@@ -56,24 +83,33 @@ public sealed class DashboardSqlRunner(IReadOnlyList<DashboardSqlTarget> targets
                 var truncated = false;
                 while (await reader.ReadAsync(ct))
                 {
-                    if (rows.Count == MaxRows)
+                    if (rows.Count == maxRows)
                     {
                         truncated = true;
                         break;
                     }
                     var row = new List<object?>(reader.FieldCount);
                     for (var i = 0; i < reader.FieldCount; i++)
-                        row.Add(reader.IsDBNull(i) ? null : ToJsonValue(reader.GetValue(i)));
+                        row.Add(reader.IsDBNull(i) ? null : Shorten(ToJsonValue(reader.GetValue(i)), maxText));
                     rows.Add(row);
                 }
                 return new DashboardDataDto { Columns = columns, Rows = rows, Truncated = truncated };
             }
+            catch (DbException) when (guard?.Problem is { } refused)
+            {
+                // SQLite refused the statement (authorizer) or stopped it (time, cancel): say why in words.
+                throw new DashboardException(DashboardErrorKind.BadRequest, refused);
+            }
             finally
             {
+                guard?.Dispose();
                 await tx.RollbackAsync(CancellationToken.None);
             }
         }, ct);
     }
+
+    private static object? Shorten(object? value, int? maxLength) =>
+        value is string text && maxLength is { } max && text.Length > max ? text[..max] + "…" : value;
 
     /// <summary>The tables a query may read in <paramref name="database"/> (dbo only, minus the
     /// <see cref="DashboardSqlValidator.DeniedTables"/>), with their columns, A→Z.</summary>

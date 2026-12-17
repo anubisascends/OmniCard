@@ -26,7 +26,8 @@
       "shifts": "Register shifts",
       "aging": "Stock aging",
       "sealed": "Sealed stock",
-      "writeOffs": "Write-offs & gifts"
+      "writeOffs": "Write-offs & gifts",
+      "custom": "Custom SQL reports"
     },
     "sales": {
       "period": "Rows",
@@ -199,6 +200,52 @@
         "tax": "Tax collected",
         "share": "Share"
       }
+    },
+    "custom": {
+      "intro": "Write your own read-only SELECT query, run it, save it for later and print the result. Each run returns at most {{rows}} rows and stops after {{seconds}} seconds; nothing you run can change the database.",
+      "introReadOnly": "Run and print the reports saved here. Writing your own SQL needs the Write custom SQL reports permission.",
+      "savedReports": "Saved reports",
+      "new": "New",
+      "noneYet": "No saved reports yet. Write a query, give it a title and save it.",
+      "noneToRun": "No reports have been saved yet.",
+      "pickOne": "Pick a saved report to run it.",
+      "name": "Title",
+      "untitled": "Custom report",
+      "description": "Description (optional)",
+      "database": "Database",
+      "sql": "SQL query",
+      "placeholder": "SELECT TOP 50 Name, Quantity FROM Lots ORDER BY Quantity DESC",
+      "placeholderSqlite": "SELECT Name, Quantity FROM Lots ORDER BY Quantity DESC LIMIT 50",
+      "hint": "One SELECT (CTEs welcome) in T-SQL. Ctrl+Enter runs it, Ctrl+S saves it.",
+      "hintSqlite": "One SELECT (CTEs welcome) in SQLite. Ctrl+Enter runs it, Ctrl+S saves it.",
+      "run": "Run query",
+      "saveNew": "Save report",
+      "saved": "Saved “{{name}}”.",
+      "schema": "Tables",
+      "schemaHint": "The tables you can query and their columns. Click a name to insert it.",
+      "orientation": "PDF pages",
+      "orientations": {
+        "Auto": "Automatic",
+        "Portrait": "Portrait",
+        "Landscape": "Landscape"
+      },
+      "pdf": "Download PDF",
+      "pdfHint": "Runs the query again and prints the result: title, date and time, row count, and the table with its header on every page. Automatic turns the pages sideways for more than 6 columns.",
+      "byline": "Written by {{created}} · last changed by {{updated}}",
+      "delete": "Delete report",
+      "deleteTitle": "Delete this report?",
+      "deleteBody": "“{{name}}” is removed for everyone. This can’t be undone.",
+      "unsavedTitle": "Discard your changes?",
+      "unsavedBody": "This report has changes you haven’t saved.",
+      "discard": "Discard changes",
+      "rows_one": "{{formatted}} row",
+      "rows_other": "{{formatted}} rows",
+      "elapsed": "{{ms}} ms",
+      "truncated": "Only the first {{rows}} rows",
+      "noColumns": "The query ran but returned no columns.",
+      "noRows": "No rows matched.",
+      "rowsPerPage": "Rows per page",
+      "displayedRows": "{{from}}–{{to}} of {{total}}"
     }
   }
 }

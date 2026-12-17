@@ -11,6 +11,7 @@ using OmniCard.Shared.Lists;
 using OmniCard.Shared.Matching;
 using OmniCard.Shared.Pricing;
 using OmniCard.Shared.Purchasing;
+using OmniCard.Shared.Reports;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Scanning;
@@ -58,6 +59,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<SiteAccessGrant> SiteAccessGrants => Set<SiteAccessGrant>();
     public DbSet<SavedView> SavedViews => Set<SavedView>();
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
+    public DbSet<CustomSqlReport> CustomSqlReports => Set<CustomSqlReport>();
     public DbSet<SavedViewDefault> SavedViewDefaults => Set<SavedViewDefault>();
     public DbSet<TagRule> TagRules => Set<TagRule>();
     public DbSet<ScanValidationRule> ScanValidationRules => Set<ScanValidationRule>();
@@ -867,6 +869,22 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(q => q.GameKey);
             e.HasOne<User>().WithMany().HasForeignKey(q => q.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Custom SQL reports (Reports ▸ Custom SQL reports): shared, read-only queries. The author is kept by
+        // id + name without a foreign key, so a report outlives its author.
+        modelBuilder.Entity<CustomSqlReport>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.Name).IsRequired().HasMaxLength(CustomSqlReport.MaxNameLength);
+            e.Property(r => r.Description).HasMaxLength(CustomSqlReport.MaxDescriptionLength);
+            e.Property(r => r.Database).IsRequired().HasMaxLength(CustomSqlReport.MaxDatabaseLength);
+            e.Property(r => r.SqlQuery).IsRequired().HasMaxLength(CustomSqlReport.MaxSqlLength);
+            e.Property(r => r.Orientation).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.CreatedByName).IsRequired().HasMaxLength(200);
+            e.Property(r => r.UpdatedByName).IsRequired().HasMaxLength(200);
+            e.HasIndex(r => r.Name).IsUnique();
         });
 
         // Admin-defined auto-tagging rules (search query → tags), one game each.

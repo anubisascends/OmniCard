@@ -147,6 +147,8 @@ loaded automatically if present). Key settings:
 | `Binder:EditPassphrase` | Legacy binder-editor gate (separate from the per-user sign-in). |
 | `Logging:File:Enabled` | `true` adds daily rolling log files under `<DataDirectory>/logs` (`Logging:File:RetainedFileCount`, default 14). Off by default; on in the Docker image. |
 | `ConnectionStrings:OmniCardDashboard` | Optional. A login the Dashboard's SQL widgets run under instead of the app's own (the database name is swapped per catalog, as above). See [Dashboard widgets](#dashboard-widgets). |
+| `ConnectionStrings:OmniCardReports` | Optional. A login Reports ▸ Custom SQL reports run under; falls back to `OmniCardDashboard`, then the app's own. See [Custom SQL reports](#custom-sql-reports). |
+| `CustomReports:MaxRows` / `CustomReports:TimeoutSeconds` | Custom SQL reports' row cap (default 5000, at most 50000) and timeout (default 15 s, at most 300). |
 | `eBay` section | eBay app credentials — see [eBay](#ebay-setup). |
 
 DataProtection keys (used to encrypt stored eBay tokens) are persisted to
@@ -1148,6 +1150,33 @@ it.
   `PUT/DELETE /api/dashboard/layout` (own), `PUT/DELETE /api/dashboard/layout/default` (admins),
   `POST /api/dashboard/data` (one widget's data), `GET /api/dashboard/sql/schema?database=` (`dashboard.sql`).
   `GET /api/dashboard` still serves the classic totals (the MCP `collection_dashboard` tool).
+
+## Custom SQL reports
+
+*Reports ▸ Custom SQL reports* (`/reports/custom`, both editions) keeps shared, read-only SQL queries that
+anyone with `reports.read` can run, print as a PDF (QuestPDF, `CustomReportPdfExporter`: header repeated on
+every page, landscape past 6 columns unless the report says otherwise, page numbers) or save as CSV.
+Writing, running your own SQL, the schema browser and saving/changing/deleting reports need the
+**Reports ▸ Write custom SQL reports** permission (`reports.sql`; admins hold it).
+
+Queries run through the same runner as SQL widgets (`DashboardSqlRunner`), against the main store or one
+catalog, in a transaction that is always rolled back, with this feature's own limits
+(`CustomReports:MaxRows`, default 5,000; `CustomReports:TimeoutSeconds`, default 15):
+
+- **OmniCard Server (T-SQL):** `DashboardSqlValidator`, as for SQL widgets (one `SELECT`, `dbo` only, no
+  `Users`). Set `ConnectionStrings:OmniCardReports` (or `OmniCardDashboard`) to a `db_datareader` login to
+  harden further.
+- **OmniCard Personal (SQLite):** `SqliteQueryValidator` (one `SELECT` / `WITH` / `VALUES`, no writing or
+  administrative keyword), then the files are opened read-only and SQLite's own authorizer
+  (`SqliteReadGuard`) refuses anything but reading columns, built-in functions and a few schema pragma
+  functions — and any read of `Users`.
+
+- Storage: `CustomSqlReports` table (migration `AddCustomSqlReports`); the author is kept by id + name
+  without a foreign key.
+- API (`CustomReportsController`, needs `reports.read`): `GET /api/reports/custom` (reports, limits,
+  databases, dialect), `GET /api/reports/custom/{id}`, `POST /api/reports/custom/run`,
+  `POST /api/reports/custom/export` (`format`: `pdf` | `csv`); with `reports.sql`: `POST`, `PUT /{id}`,
+  `DELETE /{id}`, `GET /api/reports/custom/schema?database=`, and `run`/`export` with SQL of your own.
 
 ## Tag rules
 

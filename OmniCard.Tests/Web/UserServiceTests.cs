@@ -67,6 +67,51 @@ public class UserServiceTests : IDisposable
         Assert.NotNull(await _users.AuthenticateAsync(UserService.SystemUsername, UserService.SystemDefaultPassword));
     }
 
+    [Fact]
+    public void EnsureSeeded_GivesAnExistingAdministratorRole_LaterPermissions_Once()
+    {
+        // A database seeded before reports.sql existed: its Administrator role lacks it.
+        using (var db = _factory.CreateDbContext())
+        {
+            db.Roles.Add(new OmniCard.Shared.Settings.Role
+            {
+                Name = UserService.AdministratorRole, IsSystem = true,
+                Permissions = [OmniCard.Shared.Security.Permissions.ReportsRead],
+            });
+            db.SaveChanges();
+        }
+
+        _users.EnsureSeeded();
+        Assert.Contains(OmniCard.Shared.Security.Permissions.ReportsSql, AdministratorPermissions());
+
+        // An admin takes it away again: the next startup leaves it away.
+        using (var db = _factory.CreateDbContext())
+        {
+            var role = db.Roles.Single(r => r.Name == UserService.AdministratorRole);
+            role.Permissions = [.. role.Permissions.Where(p => p != OmniCard.Shared.Security.Permissions.ReportsSql)];
+            db.SaveChanges();
+        }
+        _users.EnsureSeeded();
+        Assert.DoesNotContain(OmniCard.Shared.Security.Permissions.ReportsSql, AdministratorPermissions());
+        Assert.Equal(1, AdministratorPermissions().Count(p => p == OmniCard.Shared.Security.Permissions.ReportsRead));
+    }
+
+    [Fact]
+    public void EnsureSeeded_NewDatabase_AdministratorHasEveryPermission_AndLaterGrantsAreMarkedDone()
+    {
+        _users.EnsureSeeded();
+        Assert.Equal(OmniCard.Shared.Security.Permissions.All.Order(), AdministratorPermissions().Order());
+        using var db = _factory.CreateDbContext();
+        foreach (var (role, permission) in UserService.LaterPermissions)
+            Assert.True(db.MigrationState.Any(m => m.Key == UserService.LaterPermissionKey(role, permission)));
+    }
+
+    private List<string> AdministratorPermissions()
+    {
+        using var db = _factory.CreateDbContext();
+        return db.Roles.AsNoTracking().Single(r => r.Name == UserService.AdministratorRole).Permissions;
+    }
+
     // --- Auth ---
 
     [Fact]
