@@ -1200,6 +1200,127 @@ export interface CustomerDto {
   storeCredit?: number;
   /** Counter sales to this customer charge no tax. */
   taxExempt?: boolean;
+  /** Their reward level and points (null/0 without a reward program). */
+  rewardLevel?: RewardLevelRefDto | null;
+  points?: number;
+}
+
+// --- Reward program (OmniCard Server) ---
+
+export interface RewardStatusDto {
+  enabled: boolean;
+  allowRedemption: boolean;
+}
+
+export interface RewardLevelRefDto {
+  id: number;
+  name: string;
+  badgeColor?: string | null;
+}
+
+export type RewardQualification = 'LifetimePoints' | 'RollingPoints' | 'LifetimeSpend' | 'RollingSpend';
+
+export interface RewardLevelSaveRequest {
+  name: string;
+  badgeColor?: string | null;
+  qualificationType: RewardQualification;
+  qualificationThreshold: number;
+  /** The rolling kinds' window. */
+  qualificationDays?: number | null;
+  pointMultiplier: number;
+  levelUpBonusPoints: number;
+  perOrderBonusPoints: number;
+}
+
+export interface RewardLevelDto extends RewardLevelSaveRequest {
+  id: number;
+  sortOrder: number;
+  /** Customers on the level now. */
+  customers: number;
+}
+
+export interface RewardDepartmentRuleDto {
+  departmentId: number;
+  name: string;
+  isActive: boolean;
+  /** Null = the program's default rate. */
+  dollarsPerPoint?: number | null;
+  isEligible: boolean;
+}
+
+export interface RewardProgramDto {
+  enabled: boolean;
+  defaultDollarsPerPoint: number;
+  allowRedemption: boolean;
+  pointsPerDollar: number;
+  minimumRedemptionPoints: number;
+  /** Whether a refund of points already spent takes the balance below zero (off: they are let go). */
+  allowNegativeBalance: boolean;
+  departments: RewardDepartmentRuleDto[];
+  levels: RewardLevelDto[];
+}
+
+export interface RewardProgramSaveRequest {
+  enabled: boolean;
+  defaultDollarsPerPoint: number;
+  allowRedemption: boolean;
+  pointsPerDollar: number;
+  minimumRedemptionPoints: number;
+  /** Whether a refund of points already spent takes the balance below zero (off: they are let go). */
+  allowNegativeBalance: boolean;
+  departments: { departmentId: number; dollarsPerPoint: number | null; isEligible: boolean }[];
+}
+
+/** A customer's rewards on a sale that isn't paid yet. */
+export interface RewardPreviewDto {
+  level?: RewardLevelRefDto | null;
+  multiplier: number;
+  balance: number;
+  creditValue: number;
+  pointsPerDollar: number;
+  allowRedemption: boolean;
+  minimumPoints: number;
+  /** The most this sale can use, never for its tax (0 = none). */
+  maxPoints: number;
+  maxCredit: number;
+  /** On the sale now. */
+  redeemPoints: number;
+  redeemCredit: number;
+  /** What the sale earns as it stands. */
+  estimatedPoints: number;
+}
+
+export interface RewardProgressDto {
+  level: RewardLevelRefDto;
+  qualificationType: RewardQualification;
+  qualificationDays?: number | null;
+  current: number;
+  threshold: number;
+}
+
+export interface RewardTransactionDto {
+  id: number;
+  type: string;
+  points: number;
+  balanceAfter: number;
+  description: string;
+  createdAt: string;
+  createdByName: string;
+  orderId?: number | null;
+}
+
+export interface CustomerRewardsDto {
+  customerId: number;
+  enabled: boolean;
+  walkIn: boolean;
+  level?: RewardLevelRefDto | null;
+  levelLocked: boolean;
+  balance: number;
+  creditValue: number;
+  lifetimePoints: number;
+  next?: RewardProgressDto | null;
+  levels: RewardLevelRefDto[];
+  entries: RewardTransactionDto[];
 }
 
 export interface ProductDto {
@@ -2348,6 +2469,8 @@ export interface ReturnLinePreviewDto {
   notReturnable?: string | null;
   /** An ad-hoc item: refunded, never put back into stock. */
   refundOnly?: boolean;
+  /** The tax in each of refundSteps. */
+  taxSteps?: number[];
 }
 
 export interface ReturnPreviewDto {
@@ -2361,6 +2484,11 @@ export interface ReturnPreviewDto {
   refundNeedsApproval?: boolean;
   /** The customer's store credit; null for the walk-in customer (no credit refunds). */
   customerCredit?: number | null;
+  /** The most that can go back as reward points, and the points the order was paid with (0 = none). */
+  pointsCredit?: number;
+  pointsRedeemed?: number;
+  /** The tax on everything not returned yet: money that stays on an order paid partly with points. */
+  taxKept?: number;
   payments: OrderPaymentDto[];
 }
 
@@ -2399,7 +2527,7 @@ export interface OrderReturnDto {
 
 // --- Counter checkout (Sales ▸ Counter) ---
 
-export type PaymentTender = 'Cash' | 'Card' | 'StoreCredit' | 'GiftCard' | 'Other';
+export type PaymentTender = 'Cash' | 'Card' | 'StoreCredit' | 'GiftCard' | 'RewardPoints' | 'Other';
 
 export interface OrderPaymentDto {
   id: number;
@@ -2529,6 +2657,8 @@ export interface CounterCartDto {
   completedAt?: string | null;
   /** The tax per rate, lowest first (several when departments have their own rates). */
   taxGroups?: CounterTaxGroupDto[];
+  /** The customer's reward points on this sale; null for the walk-in or without a reward program. */
+  rewards?: RewardPreviewDto | null;
 }
 
 export interface CounterDraftDto {
@@ -2568,6 +2698,10 @@ export interface CounterCompleteResultDto {
   paid: number;
   change: number;
   customerCredit?: number | null;
+  /** Reward points: what the sale earned, the customer's points now, and the level it took them to (if it did). */
+  pointsEarned?: number | null;
+  pointsBalance?: number | null;
+  newLevel?: string | null;
 }
 
 export interface GiftCardEntryDto {
@@ -3991,6 +4125,8 @@ export interface PreOrderDto {
   completedAt?: string | null;
   notes?: string | null;
   canWrite: boolean;
+  /** The customer's reward points on the pickup; null without a reward program. */
+  rewards?: RewardPreviewDto | null;
 }
 
 export interface PreOrderableProductDto {
@@ -4025,6 +4161,9 @@ export interface PreOrderPickUpResultDto {
   givenBack: number;
   customerCredit?: number | null;
   restOrderId?: number | null;
+  pointsEarned?: number | null;
+  pointsBalance?: number | null;
+  newLevel?: string | null;
 }
 
 export interface PreOrderAllocationDto {

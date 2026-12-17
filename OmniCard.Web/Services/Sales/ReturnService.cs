@@ -8,6 +8,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Storage;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Rewards;
 using OmniCard.Web.Services.TagRules;
 
 using OmniCard.Web.Services.Staff;
@@ -27,7 +28,8 @@ public sealed record Returner(int? UserId, string Name, bool CanRefundCounter, S
 /// (damaged, kept, never sent). Money goes back as negative <see cref="OrderPayment"/>s by tender, store credit and
 /// gift cards through their ledgers. On the lot the sale came from it writes a <see cref="MovementType.Return"/>
 /// (restocked) or <see cref="MovementType.Refund"/> (not), so realized profit loses the refunded proceeds and, for
-/// restocked copies, their cost. A void takes a whole same-day counter sale back the way it was paid.
+/// restocked copies, their cost. Reward points the returned items earned are taken back, and points that paid for them
+/// can go back as points. A void takes a whole same-day counter sale back the way it was paid.
 /// </summary>
 public sealed class ReturnService(
     IDbContextFactory<OmniCardDbContext> dbFactory,
@@ -36,7 +38,8 @@ public sealed class ReturnService(
     CounterSettingsService counterSettings,
     IIntakeSettingsService intakeSettings,
     TagRuleService? tagRules = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    RewardService? rewards = null)
 {
     private readonly object _lock = new();
     private TimeProvider Clock => clock ?? TimeProvider.System;
@@ -51,6 +54,7 @@ public sealed class ReturnService(
         var lines = ctx.OrderLines.AsNoTracking().Where(l => l.OrderId == orderId).OrderBy(l => l.Id).ToList();
         var returned = ReturnedCopies(ctx, orderId);
         var paid = LinePaid(order, lines);
+        var taxes = OrderTax.LineShares(order, lines);
         var products = ProductsOf(ctx, lines);
         var payments = ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == orderId).OrderBy(p => p.Id).ToList();
 
@@ -70,7 +74,11 @@ public sealed class ReturnService(
                 (locationId, locationName) = (target.Id, target.Name);
             result.Add(new ReturnLinePreviewDto(line.Id, line.NameSnapshot, line.SetSnapshot, line.ConditionSnapshot,
                 line.IsFoilSnapshot, line.LanguageSnapshot, line.Quantity, back, why is null ? left : 0, steps,
-                locationId, locationName, why) { RefundOnly = line.IsAdHoc });
+                locationId, locationName, why)
+            {
+                RefundOnly = line.IsAdHoc,
+                TaxSteps = steps.Select((_, i) => RefundFor(taxes.GetValueOrDefault(line.Id), line.Quantity, back, i + 1)).ToList(),
+            });
         }
 
         var walkIn = counterSettings.WalkInCustomerId(ctx);
@@ -82,6 +90,9 @@ public sealed class ReturnService(
             payments.Where(p => p.ReturnId is null).Select(ToDto).ToList())
         {
             RefundNeedsApproval = order.Channel == SalesChannel.Counter && !who.CanRefundCounter,
+            PointsCredit = order.StoreCreditApplied,
+            PointsRedeemed = order.PointsRedeemed,
+            TaxKept = TaxKept(order, lines, returned),
         };
     }
 
@@ -140,13 +151,15 @@ public sealed class ReturnService(
         sale.GrandTotal = ret.RefundTotal;
         sale.Payments = ret.Refunds.Select(p => new ReceiptPayment
         {
-            Tender = p.Tender switch { "StoreCredit" => "Store credit", "GiftCard" => "Gift card", _ => p.Tender },
+            Tender = Enum.TryParse<PaymentTender>(p.Tender, out var tender) ? ReceiptService.TenderDisplay(tender) : p.Tender,
             Amount = -p.Amount,
             Reference = p.Reference,
         }).ToList();
         sale.Change = 0m;
         sale.BalanceDue = 0m;
         sale.RefundedTotal = 0m;
+        sale.PointsEarned = null;
+        sale.PointsBalance = null;
         return sale;
     }
 
@@ -200,6 +213,17 @@ public sealed class ReturnService(
             var payments = ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == orderId).ToList();
             if (MaxRefund(payments) is decimal left2 && total > left2)
                 throw new CheckoutException(409, $"Only {left2:0.00} was paid on this order (less refunds).");
+            // Points go back as points: what they paid is never handed out as money.
+            var points = refunds.Where(r => r.Tender == PaymentTender.RewardPoints).Sum(r => r.Amount);
+            if (points > order.StoreCreditApplied)
+                throw new CheckoutException(409, $"Only {order.StoreCreditApplied:0.00} was paid with points on this order (less what went back).");
+            // Nor does money that has to stay for the tax on what the customer keeps: points don't pay tax.
+            foreach (var pick in picks)
+                returned[pick.Line.Id] = returned.GetValueOrDefault(pick.Line.Id) + pick.Quantity;
+            var money = Math.Max(0m, payments.Where(p => p.Tender != PaymentTender.RewardPoints).Sum(p => p.Amount)
+                                     - TaxKept(order, lines.Values.ToList(), returned));
+            if (order.StoreCreditApplied > 0 && total - points > money)
+                throw new CheckoutException(409, $"At most {money:0.00} of this can go back as money: give the rest back as reward points.");
             if (total > 0 && order.Channel == SalesChannel.Counter && !who.CanRefundCounter)
                 throw new CheckoutException(403, "You don't have the right to refund counter sales.", Permissions.SalesCounterRefund);
 
@@ -285,7 +309,7 @@ public sealed class ReturnService(
     {
         lock (_lock)
         {
-            return storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
+            return storeCredit.Locked(() => giftCards.Locked(() => RewardService.Locked(() => RegisterShiftService.Locked(() =>
             {
                 using var ctx = dbFactory.CreateDbContext();
                 using var tx = ctx.Database.BeginTransaction();
@@ -299,7 +323,7 @@ public sealed class ReturnService(
                 {
                     throw new CheckoutException(409, ex.Message);
                 }
-            })));
+            }))));
         }
     }
 
@@ -462,23 +486,28 @@ public sealed class ReturnService(
         var shiftId = RegisterShiftService.Stamp(ctx, order.SiteId);
         if (shiftId is null && refunds.Any(r => r.Tender == PaymentTender.Cash) && counterSettings.Get().RequiresShift(order.SiteId))
             throw new CheckoutException(409, "Open the register before giving cash back.");
+        var why = isVoid ? $"Sale #{order.Id} voided" : $"Refund on order #{order.Id}";
+        var actor = new RewardActor(who.UserId, who.Name);
         foreach (var refund in refunds)
         {
             var card = cards.GetValueOrDefault(refund);
+            var pointsBack = refund.Tender == PaymentTender.RewardPoints
+                ? (rewards ?? throw new CheckoutException(409, "Reward points can't be given back right now.")).GiveBack(ctx, order, refund.Amount, actor, why, now)
+                : 0;
             ctx.OrderPayments.Add(new OrderPayment
             {
                 OrderId = order.Id,
                 ReturnId = ret.Id,
                 Tender = refund.Tender,
                 Amount = -refund.Amount,
-                Reference = card is null ? refund.Reference : GiftCards.Masked(card.Code),
+                Reference = card is not null ? GiftCards.Masked(card.Code)
+                    : refund.Tender == PaymentTender.RewardPoints ? RewardService.Reference(pointsBack) : refund.Reference,
                 GiftCardId = card?.Id,
                 CreatedAt = now,
                 CreatedByUserId = who.UserId,
                 CreatedByName = who.Name,
                 ShiftId = shiftId,
             });
-            var why = isVoid ? $"Sale #{order.Id} voided" : $"Refund on order #{order.Id}";
             if (refund.Tender == PaymentTender.StoreCredit)
             {
                 var entry = StoreCreditService.NewEntry(order.CustomerId, refund.Amount, why, who.UserId, who.Name, intakeId: null);
@@ -490,6 +519,12 @@ public sealed class ReturnService(
                 ctx.GiftCardEntries.Add(GiftCardService.NewEntry(card.Id, refund.Amount, why, who.UserId, who.Name, order.Id));
             }
         }
+
+        // The customer loses the points these items earned.
+        if (isVoid)
+            rewards?.Reverse(ctx, order, actor, why, now);
+        else
+            rewards?.AfterReturn(ctx, order, ctx.OrderLines.Where(l => l.OrderId == order.Id).ToList(), actor, $"Return on order #{order.Id}", now);
 
         // Voids, and returns that give money back, go in the audit log.
         if (isVoid || ret.RefundTotal > 0)
@@ -554,7 +589,7 @@ public sealed class ReturnService(
 
     /// <summary>What each line paid in all: its net (after discounts) plus its share of the tax when the tax was
     /// added on top (its recorded tax, else shared by net value in cents, see <see cref="OrderTax.LineShares"/>).</summary>
-    private static Dictionary<int, decimal> LinePaid(Order order, IReadOnlyList<OrderLine> lines)
+    internal static Dictionary<int, decimal> LinePaid(Order order, IReadOnlyList<OrderLine> lines)
     {
         var tax = order.PricesIncludeTax ? new Dictionary<int, decimal>() : OrderTax.LineShares(order, lines);
         return lines.ToDictionary(l => l.Id, l => Math.Max(0m, l.NetTotal) + tax.GetValueOrDefault(l.Id));
@@ -567,6 +602,15 @@ public sealed class ReturnService(
     {
         decimal PaidFor(int n) => quantity <= 0 ? 0m : CheckoutMath.Round(linePaid * n / quantity);
         return PaidFor(already + copies) - PaidFor(already);
+    }
+
+    /// <summary>The tax on the copies that haven't come back (<paramref name="returned"/>: line id → copies that have).</summary>
+    private static decimal TaxKept(Order order, IReadOnlyList<OrderLine> lines, IReadOnlyDictionary<int, int> returned)
+    {
+        var taxes = OrderTax.LineShares(order, lines);
+        return lines.Sum(l => taxes.GetValueOrDefault(l.Id) is var tax && tax > 0m
+            ? tax - RefundFor(tax, l.Quantity, 0, returned.GetValueOrDefault(l.Id))
+            : 0m);
     }
 
     /// <summary>What was paid on the order less refunds, or null when it has no payments on record.</summary>

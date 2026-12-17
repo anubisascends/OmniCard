@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Button,
@@ -17,8 +17,10 @@ import { api } from '../../api/client';
 import type { OrderDetailDto, PaymentTender } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { SelectField } from '../SelectField';
+import { pointsFor } from '../../lib/rewardMath';
+import { usePointsText, useRewardStatus } from '../rewards/useRewards';
 
-const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'Other'];
+const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
 const cents = (n: number) => Math.round(n * 100) / 100;
 
 /** What a manual order comes to: its lines (after any discount), tax and the shipping charged. */
@@ -31,8 +33,8 @@ export function orderTotal(detail: OrderDetailDto): number {
 
 /**
  * The order panel's payments (manual orders, OmniCard Server): what's been paid and how, what's still due, and
- * a row to record the next payment. Store credit and gift card payments spend from the customer's credit or the
- * card; taking such a payment off (before the order ships) gives the money back.
+ * a row to record the next payment. Store credit, gift card and reward point payments spend from the customer's credit,
+ * the card or their points; taking such a payment off (before the order ships) gives the money back.
  */
 export function OrderPaymentsSection({
   orderId,
@@ -65,20 +67,36 @@ export function OrderPaymentsSection({
   const [amount, setAmount] = useState('');
   const [reference, setReference] = useState('');
 
+  // The customer's reward points can pay while the order hasn't shipped.
+  const pointsText = usePointsText();
+  const program = useRewardStatus();
+  const rewards = useQuery({
+    queryKey: ['order-rewards', orderId, due],
+    queryFn: () => api.orderRewards(orderId),
+    enabled: editable && canEdit && due > 0 && program.allowRedemption,
+  }).data;
+  const pointsMax = rewards?.allowRedemption ? rewards.maxCredit : 0;
+
   const done = () => {
     onChanged();
     void qc.invalidateQueries({ queryKey: ['customers'] });
+    void qc.invalidateQueries({ queryKey: ['customer-rewards'] });
+    void qc.invalidateQueries({ queryKey: ['order-rewards', orderId] });
   };
+  // Left empty, a payment takes all that's due (with points: all they can pay).
+  const suggested = tender === 'RewardPoints' ? Math.min(due, pointsMax) : due;
+  const amountValue = amount.trim() === '' ? suggested : Number(amount);
   const add = useMutation({
     mutationFn: () =>
       api.orderPaymentAdd(orderId, {
         tender,
-        amount: amount.trim() === '' ? due : Number(amount),
+        amount: amountValue,
         reference: reference.trim() || null,
       }),
     onSuccess: () => {
       setAmount('');
       setReference('');
+      setTender('Cash');
       done();
     },
   });
@@ -87,13 +105,13 @@ export function OrderPaymentsSection({
     onSuccess: done,
   });
 
-  const amountValue = amount.trim() === '' ? due : Number(amount);
   const canAdd =
     canEdit &&
     due > 0 &&
     Number.isFinite(amountValue) &&
     amountValue > 0 &&
     (tender !== 'GiftCard' || reference.trim().length >= 6) &&
+    (tender !== 'RewardPoints' || amountValue <= pointsMax) &&
     !add.isPending;
   const referenceLabel =
     tender === 'GiftCard'
@@ -163,9 +181,9 @@ export function OrderPaymentsSection({
               setTender(e.target.value as PaymentTender);
               setReference('');
             }}
-            sx={{ minWidth: 140 }}
+            sx={{ minWidth: 175 }}
           >
-            {TENDERS.map((x) => (
+            {TENDERS.filter((x) => x !== 'RewardPoints' || pointsMax > 0).map((x) => (
               <MenuItem key={x} value={x}>
                 {t(`counter.tenders.${x}`)}
               </MenuItem>
@@ -176,7 +194,7 @@ export function OrderPaymentsSection({
             type="number"
             label={t('counter.pay.amount')}
             value={amount}
-            placeholder={String(due)}
+            placeholder={String(suggested)}
             onChange={(e) => setAmount(e.target.value)}
             slotProps={{
               inputLabel: { shrink: true },
@@ -204,6 +222,13 @@ export function OrderPaymentsSection({
       {tender === 'StoreCredit' && canEdit && due > 0 && (
         <Typography variant="caption" color="text.secondary">
           {t('sales.orderDetail.payments.creditHint')}
+        </Typography>
+      )}
+      {tender === 'RewardPoints' && rewards && canEdit && due > 0 && (
+        <Typography variant="caption" color="text.secondary">
+          {amountValue > pointsMax
+            ? t('rewards.pay.tooMuch', { amount: fmt.money(pointsMax) })
+            : pointsText('pay.costs', pointsFor(amountValue, rewards.pointsPerDollar), { balance: fmt.number(rewards.balance) })}
         </Typography>
       )}
       {add.isError && <Alert severity="error">{(add.error as Error).message}</Alert>}

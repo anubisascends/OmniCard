@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection.Inventory;
+using OmniCard.Collection.Rewards;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Ebay;
@@ -8,6 +9,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Rewards;
 using OmniCard.Web.Services.Staff;
 using OmniCard.Shared.Security;
 
@@ -55,7 +57,8 @@ public sealed class CheckoutService(
     IListingService listingService,
     IEbayListingService ebayListingService,
     ILogger<CheckoutService> logger,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    RewardService? rewards = null)
 {
     /// <summary>Carts left this long are dropped (their copies go back on sale).</summary>
     public static readonly TimeSpan AbandonedAfter = TimeSpan.FromDays(1);
@@ -418,6 +421,7 @@ public sealed class CheckoutService(
                            ?? throw new CheckoutException(404, "Customer not found.");
             order.CustomerId = customer?.Id ?? WalkInCustomerId(ctx);
             order.TaxExempt = customer?.TaxExempt ?? false;
+            order.PointsRedeemed = 0; // points on the cart were the other customer's
             ctx.SaveChanges();
             return ToDto(ctx, order);
         }
@@ -472,6 +476,26 @@ public sealed class CheckoutService(
         }
     }
 
+    /// <summary>Puts the customer's reward points on the cart (0 takes them off). Nothing is spent yet: the sale uses as
+    /// many of them as its total before tax needs, checked again when it completes.</summary>
+    public CounterCartDto SetPoints(int orderId, CounterPointsRequest request)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var order = OpenCart(ctx, orderId);
+            if (rewards is null)
+                throw new CheckoutException(409, "Reward points can't be used right now.");
+            if (request.Credit is < 0)
+                throw new CheckoutException(400, "Credit can't be negative.");
+            var points = request.Credit is decimal credit ? rewards.PointsFor(credit) : request.Points ?? 0;
+            rewards.CheckWanted(ctx, order, points);
+            order.PointsRedeemed = points;
+            ctx.SaveChanges();
+            return ToDto(ctx, order);
+        }
+    }
+
     /// <summary>Throws the cart away; its copies go back on sale.</summary>
     public void Discard(int orderId)
     {
@@ -490,25 +514,29 @@ public sealed class CheckoutService(
     /// <summary>
     /// Pays for the cart and sells it, in one transaction: the copies must still be free, the total must still be
     /// <see cref="CounterCompleteRequest.ExpectedTotal"/> (409 otherwise, like intake), the payments must cover
-    /// it (only cash may be more: the rest is change) and store credit needs a named customer with the balance.
+    /// it (only cash may be more: the rest is change) and store credit needs a named customer with the balance. Points
+    /// on the cart pay first, worth <see cref="CounterCompleteRequest.PointsCredit"/> (409 when that moved), and the
+    /// customer earns points on the rest.
     /// The order becomes Completed; its stock goes out through <see cref="SaleRecorder"/>, which also marks
     /// listings sold and ends live eBay listings.
     /// </summary>
     public async Task<CounterCompleteResultDto> Complete(int orderId, CounterCompleteRequest request, Cashier cashier)
     {
         var payments = CounterTenders.Parse(request.Payments);
+        if (payments.Any(p => p.Tender == PaymentTender.RewardPoints))
+            throw new CheckoutException(400, "Put the reward points on the cart instead of paying with them.");
         RecordedSale sale;
         CounterCompleteResultDto result;
         lock (_lock)
         {
-            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => RegisterShiftService.Locked(() =>
-                CompleteLocked(orderId, request.ExpectedTotal, payments, cashier))));
+            (sale, result) = storeCredit.Locked(() => giftCards.Locked(() => RewardService.Locked(() => RegisterShiftService.Locked(() =>
+                CompleteLocked(orderId, request, payments, cashier)))));
         }
         await _recorder.FinishAsync(sale);
         return result;
     }
 
-    private (RecordedSale, CounterCompleteResultDto) CompleteLocked(int orderId, decimal expectedTotal,
+    private (RecordedSale, CounterCompleteResultDto) CompleteLocked(int orderId, CounterCompleteRequest request,
         IReadOnlyList<CounterTender> payments, Cashier cashier)
     {
         using var ctx = dbFactory.CreateDbContext();
@@ -538,7 +566,7 @@ public sealed class CheckoutService(
         var taxRule = TaxRuleFor(ctx, order, counter);
         var departments = DepartmentsOf(ctx, lines);
         var totals = Totals(order, lines, taxRule, departments);
-        if (totals.Total != CheckoutMath.Round(expectedTotal))
+        if (totals.Total != CheckoutMath.Round(request.ExpectedTotal))
             throw new CheckoutException(409, $"The total is now {totals.Total:0.00}. Check the cart and take payment again.");
 
         // Discounts over the limit need the right (or a manager), and are written down.
@@ -576,8 +604,21 @@ public sealed class CheckoutService(
         }
         RecordTax(lines, totals, departments);
 
+        // The points on the cart pay first: as many as the total before tax needs, at today's rate.
+        var payable = RewardMath.Payable(totals.Total, totals.Tax);
+        var wanted = order.PointsRedeemed;
+        order.PointsRedeemed = 0;
+        var points = wanted > 0 ? rewards?.Preview(ctx, order, lines, payable, wanted) : null;
+        var pointsCredit = points?.RedeemCredit ?? 0m;
+        if (pointsCredit != CheckoutMath.Round(request.PointsCredit))
+            throw new CheckoutException(409, points is not null && points.Balance < wanted
+                ? $"The customer only has {Math.Max(0, points.Balance)} points. Check the cart and take payment again."
+                : $"The points now pay {pointsCredit:0.00}. Check the cart and take payment again.");
+        if (pointsCredit > 0)
+            payments = [new CounterTender(PaymentTender.RewardPoints, pointsCredit, null), .. payments];
+
         var (change, balance) = CounterTenders.Record(ctx, order, totals.Total, payments, walkIn, cashier.UserId, cashier.Name,
-            shiftId, $"Counter sale #{order.Id}", now);
+            shiftId, $"Counter sale #{order.Id}", now, rewards, payable);
         var paid = payments.Sum(p => p.Amount);
 
         // Ad-hoc items have no stock to take out: they are sold the moment they're paid for.
@@ -592,10 +633,15 @@ public sealed class CheckoutService(
             line.StockRecordedAt = now;
         }
 
+        var earned = rewards?.Earn(ctx, order, lines, new RewardActor(cashier.UserId, cashier.Name), now);
+
         var sale = _recorder.TakeOut(ctx, order, lines, now);
         ctx.SaveChanges();
         tx.Commit();
-        return (sale, new CounterCompleteResultDto(order.Id, totals.Total, paid, change, balance));
+        return (sale, new CounterCompleteResultDto(order.Id, totals.Total, paid, change, balance)
+        {
+            PointsEarned = earned?.Earned, PointsBalance = earned?.Balance, NewLevel = earned?.NewLevel,
+        });
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -765,6 +811,14 @@ public sealed class CheckoutService(
         }).ToList();
 
         decimal? credit = walkIn ? null : StoreCreditService.Balance(ctx, order.CustomerId);
+        RewardPreviewDto? points = null;
+        if (open && !walkIn && rewards is not null)
+        {
+            // An open cart's lines don't carry their share of the cart discount yet.
+            for (var i = 0; i < lines.Count; i++)
+                (lines[i].DiscountAmount, lines[i].CartDiscountShare) = (totals.Lines[i].Discount, totals.Lines[i].CartShare);
+            points = rewards.Preview(ctx, order, lines, RewardMath.Payable(totals.Total, totals.Tax), order.PointsRedeemed);
+        }
         return new CounterCartDto(order.Id, order.SiteId, open ? "Cart" : order.Status.ToString(), order.CustomerId,
             customer?.Name ?? "", walkIn, credit, customer?.TaxExempt ?? false, order.TaxExempt,
             order.CartDiscountPercent, order.CartDiscountAmount, lineDtos, totals.Subtotal, totals.LineDiscounts,
@@ -773,6 +827,7 @@ public sealed class CheckoutService(
             order.Notes, order.CashierName, order.CreatedAt, order.CompletedAt)
         {
             TaxGroups = totals.TaxGroups.Select(g => new CounterTaxGroupDto(g.RatePercent, g.Taxable, g.Tax)).ToList(),
+            Rewards = points,
         };
     }
 

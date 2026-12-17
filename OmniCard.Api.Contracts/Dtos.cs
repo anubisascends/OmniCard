@@ -1254,6 +1254,9 @@ public sealed record CustomerDto
     public decimal StoreCredit { get; init; }
     /// <summary>Buys without sales tax (counter sales charge none).</summary>
     public bool TaxExempt { get; init; }
+    /// <summary>The customer's reward level, if any, and reward points.</summary>
+    public RewardLevelRefDto? RewardLevel { get; init; }
+    public int Points { get; init; }
 }
 
 public sealed record ProductDto
@@ -3583,6 +3586,8 @@ public sealed record CounterCartDto(
 {
     /// <summary>The tax per rate, lowest first (rates that came to nothing left out).</summary>
     public IReadOnlyList<CounterTaxGroupDto> TaxGroups { get; init; } = [];
+    /// <summary>The customer's reward points on an open cart; null without a reward program or a named customer.</summary>
+    public RewardPreviewDto? Rewards { get; init; }
 }
 
 /// <summary>A cart waiting at the counter (parked or in progress).</summary>
@@ -3630,7 +3635,7 @@ public sealed record CounterCartUpdateRequest
 
 public sealed record CounterPaymentRequest
 {
-    /// <summary>Cash, Card, StoreCredit or Other.</summary>
+    /// <summary>Cash, Card, StoreCredit, GiftCard, RewardPoints (the amount is the credit they make) or Other.</summary>
     public string Tender { get; init; } = "Cash";
     /// <summary>What was handed over for this tender (cash may be more than the total: the rest is change).</summary>
     public decimal Amount { get; init; }
@@ -3641,6 +3646,9 @@ public sealed record CounterCompleteRequest
 {
     /// <summary>The total the cashier was shown; the sale is refused (409) when it moved since.</summary>
     public decimal ExpectedTotal { get; init; }
+    /// <summary>What the cart's reward points were shown to pay (they pay first); 409 when that moved since. The
+    /// <see cref="Payments"/> cover the rest.</summary>
+    public decimal PointsCredit { get; init; }
     public IReadOnlyList<CounterPaymentRequest> Payments { get; init; } = [];
 }
 
@@ -3667,7 +3675,14 @@ public sealed record GiftCardUpdateRequest
     public bool Disabled { get; init; }
 }
 
-public sealed record CounterCompleteResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal? CustomerCredit);
+public sealed record CounterCompleteResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal? CustomerCredit)
+{
+    /// <summary>Reward points the sale earned and the customer's points now (null: no reward program or no customer),
+    /// and the level it took them to, if it did.</summary>
+    public int? PointsEarned { get; init; }
+    public int? PointsBalance { get; init; }
+    public string? NewLevel { get; init; }
+}
 
 /// <summary>One site's counter tax, and whether its counter sells only while the register is open.</summary>
 public sealed record CounterSiteTaxDto(
@@ -3706,6 +3721,8 @@ public sealed record ReturnLinePreviewDto(
 {
     /// <summary>An ad-hoc item (a department and a price, no stock): it can be refunded, never put back into stock.</summary>
     public bool RefundOnly { get; init; }
+    /// <summary>The tax in each of <see cref="RefundSteps"/>.</summary>
+    public IReadOnlyList<decimal> TaxSteps { get; init; } = [];
 }
 
 /// <param name="MaxRefund">The most that can still be refunded on the order (what was paid, less refunds), or null
@@ -3719,6 +3736,12 @@ public sealed record ReturnPreviewDto(
 {
     /// <summary>Money back (or a void) on this counter sale needs a manager's approval at this register.</summary>
     public bool RefundNeedsApproval { get; init; }
+    /// <summary>What reward points paid on the order, less what went back: the most that can be given back as points.</summary>
+    public decimal PointsCredit { get; init; }
+    public int PointsRedeemed { get; init; }
+    /// <summary>The tax on everything not returned yet. On an order paid partly with points, the money that stays has
+    /// to cover the tax on what the customer keeps: points don't pay tax.</summary>
+    public decimal TaxKept { get; init; }
 }
 
 public sealed record ReturnLineRequest
@@ -4012,7 +4035,11 @@ public sealed record PreOrderDto(
     decimal? CustomerCredit, DateTime BookedAt, string Status, IReadOnlyList<PreOrderItemDto> Items,
     decimal Subtotal, decimal Tax, decimal Total, string TaxLabel, bool PricesIncludeTax, bool TaxExempt,
     decimal Paid, decimal DepositLeft, IReadOnlyList<OrderPaymentDto> Payments, PreOrderPickUpDto? PickUp,
-    DateTime? CustomerToldAt, DateTime CreatedAt, DateTime? CompletedAt, string? Notes, bool CanWrite);
+    DateTime? CustomerToldAt, DateTime CreatedAt, DateTime? CompletedAt, string? Notes, bool CanWrite)
+{
+    /// <summary>The customer's reward points on picking up what's set aside.</summary>
+    public RewardPreviewDto? Rewards { get; init; }
+}
 
 public sealed record PreOrderItemRequest(int ProductId, int Quantity, decimal? UnitPrice);
 
@@ -4049,7 +4076,12 @@ public sealed record PreOrderPickUpRequest
 }
 
 public sealed record PreOrderPickUpResultDto(int OrderId, decimal Total, decimal Paid, decimal Change, decimal GivenBack,
-    decimal? CustomerCredit, int? RestOrderId);
+    decimal? CustomerCredit, int? RestOrderId)
+{
+    public int? PointsEarned { get; init; }
+    public int? PointsBalance { get; init; }
+    public string? NewLevel { get; init; }
+}
 
 /// <summary>Cancel a pre-order, giving back <see cref="Refund"/> of what was paid in <see cref="Tender"/> (the rest is kept).</summary>
 public sealed record PreOrderCancelRequest
@@ -4189,3 +4221,99 @@ public sealed record WriteOffRequest(int LotId, int Quantity, string Reason, int
 public sealed record WriteOffDto(int Id, DateTime CreatedAt, string Reason, int ProductId, string ProductName, string Category,
     string Game, int? LotId, int Quantity, decimal? UnitCost, decimal TotalCost, decimal? UnitMarket, decimal TotalMarket,
     int? CustomerId, string? RecipientName, string? Note, int SiteId, string? SiteName, string CreatedByName);
+
+// --- Reward program ---
+
+/// <summary>A reward level's badge.</summary>
+public sealed record RewardLevelRefDto(int Id, string Name, string? BadgeColor);
+
+/// <summary>A level of the reward program. <see cref="QualificationType"/>: LifetimePoints, RollingPoints, LifetimeSpend
+/// or RollingSpend (the rolling ones over <see cref="QualificationDays"/>).</summary>
+public sealed record RewardLevelDto(
+    int Id, string Name, int SortOrder, string? BadgeColor, string QualificationType, decimal QualificationThreshold,
+    int? QualificationDays, decimal PointMultiplier, int LevelUpBonusPoints, int PerOrderBonusPoints, int Customers);
+
+public sealed record RewardLevelSaveRequest
+{
+    public string? Name { get; init; }
+    public string? BadgeColor { get; init; }
+    public string QualificationType { get; init; } = "LifetimePoints";
+    public decimal QualificationThreshold { get; init; }
+    public int? QualificationDays { get; init; }
+    public decimal PointMultiplier { get; init; } = 1m;
+    public int LevelUpBonusPoints { get; init; }
+    public int PerOrderBonusPoints { get; init; }
+}
+
+public sealed record RewardLevelReorderRequest(IReadOnlyList<int> Ids);
+
+/// <summary>What a department's sales earn: a point per <see cref="DollarsPerPoint"/> (null = the default rate), or
+/// nothing when not <see cref="IsEligible"/>.</summary>
+public sealed record RewardDepartmentRuleDto(int DepartmentId, string Name, bool IsActive, decimal? DollarsPerPoint, bool IsEligible);
+
+public sealed record RewardDepartmentRuleRequest(int DepartmentId, decimal? DollarsPerPoint, bool IsEligible);
+
+/// <summary>Settings ▸ Reward program.</summary>
+public sealed record RewardProgramDto(
+    bool Enabled, decimal DefaultDollarsPerPoint, bool AllowRedemption, decimal PointsPerDollar, int MinimumRedemptionPoints,
+    bool AllowNegativeBalance, IReadOnlyList<RewardDepartmentRuleDto> Departments, IReadOnlyList<RewardLevelDto> Levels);
+
+public sealed record RewardProgramSaveRequest
+{
+    public bool Enabled { get; init; }
+    public decimal DefaultDollarsPerPoint { get; init; }
+    public bool AllowRedemption { get; init; }
+    public decimal PointsPerDollar { get; init; }
+    public int MinimumRedemptionPoints { get; init; }
+    /// <summary>Whether a refund of points already spent takes the balance below zero (off: they're let go).</summary>
+    public bool AllowNegativeBalance { get; init; } = true;
+    public IReadOnlyList<RewardDepartmentRuleRequest> Departments { get; init; } = [];
+}
+
+/// <summary>Whether the store runs a reward program, for pages that only show it when it does.</summary>
+public sealed record RewardStatusDto(bool Enabled, bool AllowRedemption);
+
+/// <summary>A customer's rewards on a sale that isn't paid yet.</summary>
+/// <param name="Balance">The customer's points (below 0 after a refund took back points already spent).</param>
+/// <param name="CreditValue">What the whole balance is worth.</param>
+/// <param name="MaxPoints">The most points this sale can use, never for its tax (0 = none: too few, or redeeming is off).</param>
+/// <param name="RedeemPoints">The points on the sale now, and <paramref name="RedeemCredit"/> what they pay.</param>
+/// <param name="EstimatedPoints">What the sale earns as it stands, its per-sale bonus included.</param>
+public sealed record RewardPreviewDto(
+    RewardLevelRefDto? Level, decimal Multiplier, int Balance, decimal CreditValue, decimal PointsPerDollar,
+    bool AllowRedemption, int MinimumPoints, int MaxPoints, decimal MaxCredit, int RedeemPoints, decimal RedeemCredit,
+    int EstimatedPoints);
+
+/// <summary>Use points on a cart: a number of <see cref="Points"/>, or the points a <see cref="Credit"/> costs. 0 takes
+/// them off.</summary>
+public sealed record CounterPointsRequest
+{
+    public int? Points { get; init; }
+    public decimal? Credit { get; init; }
+}
+
+/// <summary>How far a customer is toward a level, in its points or money.</summary>
+public sealed record RewardProgressDto(RewardLevelRefDto Level, string QualificationType, int? QualificationDays, decimal Current, decimal Threshold);
+
+/// <summary>An entry of the points ledger. <see cref="Type"/>: Earned, LevelUpBonus, OrderBonus, Redeemed,
+/// RedemptionReversal, EarnedReversal or ManualAdjustment.</summary>
+public sealed record RewardTransactionDto(
+    int Id, string Type, int Points, int BalanceAfter, string Description, DateTime CreatedAt, string CreatedByName, int? OrderId);
+
+public sealed record CustomerRewardsDto(
+    int CustomerId, bool Enabled, bool WalkIn, RewardLevelRefDto? Level, bool LevelLocked, int Balance, decimal CreditValue,
+    int LifetimePoints, RewardProgressDto? Next, IReadOnlyList<RewardLevelRefDto> Levels, IReadOnlyList<RewardTransactionDto> Entries);
+
+/// <summary>Add (positive) or take (negative) points by hand, with a reason.</summary>
+public sealed record RewardAdjustRequest
+{
+    public int Points { get; init; }
+    public string Reason { get; init; } = "";
+}
+
+/// <summary>Put a customer on a level by hand (null = none). <see cref="Locked"/>: sales never change it.</summary>
+public sealed record RewardLevelSetRequest
+{
+    public int? LevelId { get; init; }
+    public bool Locked { get; init; }
+}

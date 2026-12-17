@@ -1,9 +1,11 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using OmniCard.Collection.Rewards;
 using OmniCard.Data;
 using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Rewards;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 
@@ -13,7 +15,8 @@ public class OrderService(
     IDbContextFactory<OmniCardDbContext> dbContextFactory,
     IListingService listingService,
     IEbayListingService ebayListingService,
-    ILogger<OrderService> logger) : IOrderService
+    ILogger<OrderService> logger,
+    IOrderRewards? rewards = null) : IOrderService
 {
     private readonly SaleRecorder recorder = new(listingService, ebayListingService, logger);
 
@@ -59,6 +62,17 @@ public class OrderService(
     {
         using var ctx = dbContextFactory.CreateDbContext();
         return ctx.OrderPayments.AsNoTracking().Where(p => p.OrderId == orderId).OrderBy(p => p.Id).ToList();
+    }
+
+    public OrderRewardPoints? GetRewardPoints(int orderId)
+    {
+        using var ctx = dbContextFactory.CreateDbContext();
+        var entries = ctx.RewardPointTransactions.AsNoTracking().Where(t => t.OrderId == orderId)
+            .OrderBy(t => t.CreatedAt).ThenBy(t => t.Id).ToList();
+        if (entries.Count == 0) return null;
+        return new OrderRewardPoints(
+            entries.Where(t => t.Type is not (RewardTransactionType.Redeemed or RewardTransactionType.RedemptionReversal)).Sum(t => t.PointsDelta),
+            entries[^1].BalanceAfter);
     }
 
     public List<OrderLineSummary> GetOrderLineSummaries()
@@ -167,13 +181,23 @@ public class OrderService(
 
     public async Task SetStatusAsync(int orderId, OrderStatus status, string? stageKey = null)
     {
+        // The order's reward points change with it, under their ledger's lock (which can't be held across an await).
+        var sale = rewards is null ? SetStatus(orderId, status, stageKey) : rewards.Locked(() => SetStatus(orderId, status, stageKey));
+        if (sale is not null)
+            await recorder.FinishAsync(sale);
+    }
+
+    /// <summary>Saves the new status; returns the stock that went out, if any.</summary>
+    private RecordedSale? SetStatus(int orderId, OrderStatus status, string? stageKey)
+    {
         using var ctx = dbContextFactory.CreateDbContext();
         var order = ctx.Orders.FirstOrDefault(o => o.Id == orderId);
-        if (order is null) return;
+        if (order is null) return null;
 
         // Entering Shipped takes out the copies of every line that hasn't gone out yet. A line keeps its
         // StockRecordedAt, so moving a shipped order back and shipping it again records nothing twice.
         var shipping = status == OrderStatus.Shipped && order.Status != OrderStatus.Shipped;
+        var changed = order.Status != status;
 
         order.Status = status;
         order.StageKey = stageKey ?? status.ToString().ToLowerInvariant();
@@ -183,16 +207,13 @@ public class OrderService(
             : [];
         if (shipping)
             order.ShippedAt = DateTime.UtcNow;
-        if (lines.Count == 0)
-        {
-            await ctx.SaveChangesAsync();
-            return;
-        }
 
-        // Stock out through the one sale path (shared with counter checkout), then listings + eBay.
-        var sale = recorder.TakeOut(ctx, order, lines, DateTime.UtcNow);
-        await ctx.SaveChangesAsync();
-        await recorder.FinishAsync(sale);
+        // Stock out through the one sale path (shared with counter checkout); the caller does listings + eBay.
+        var sale = lines.Count == 0 ? null : recorder.TakeOut(ctx, order, lines, DateTime.UtcNow);
+        if (changed)
+            rewards?.StatusChanged(ctx, order);
+        ctx.SaveChanges();
+        return sale;
     }
 
     public void DeleteOrder(int orderId)

@@ -122,6 +122,7 @@ export function PickUpDialog({
       amount={pickUp.due}
       walkIn={false}
       customerCredit={order.customerCredit}
+      points={order.rewards}
       title={t('preorders.pickUp.title', { id: order.id })}
       summary={summary}
       onClose={onClose}
@@ -134,6 +135,8 @@ export function PickUpDialog({
         void qc.invalidateQueries({ queryKey: ['counter-stock'] });
         void qc.invalidateQueries({ queryKey: ['orders'] });
         void qc.invalidateQueries({ queryKey: ['register-shift'] });
+        void qc.invalidateQueries({ queryKey: ['customers'] });
+        void qc.invalidateQueries({ queryKey: ['customer-rewards'] });
         onDone(result);
       }}
     />

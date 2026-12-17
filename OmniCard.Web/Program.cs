@@ -479,6 +479,11 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.ProductOpeningServ
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.DepartmentService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.InventoryWriteOffService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
+// Reward program (Settings ▸ Reward program): department rates, levels and the customers' points ledger.
+builder.Services.AddSingleton<OmniCard.Web.Services.Rewards.RewardProgramService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Rewards.RewardService>();
+builder.Services.AddSingleton<OmniCard.Collection.Rewards.IOrderRewards>(sp =>
+    sp.GetRequiredService<OmniCard.Web.Services.Rewards.RewardService>());
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
 // Staff controls: registers (PIN pads), manager approval, the audit log.
 builder.Services.AddSingleton<OmniCard.Web.Services.Staff.RegisterDeviceService>();

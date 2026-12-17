@@ -1063,6 +1063,26 @@ deleted. A sealed product picks one in its editor; products without one count un
 TCG Singles). On OmniCard Server a department can charge its own tax rate at every site (0 = exempt) instead
 of the site's; completed sales keep each line's department, rate and tax. API: `/api/departments`.
 
+## Reward program
+
+**Administration ▸ Reward Program** (admins; OmniCard Server only; off until turned on) gives named customers
+points for what they buy. Each department has its own dollars per point (or the default, or nothing); points
+come from the department's total on the sale after discounts and redeemed points and before tax, rounded
+down, times the customer's level multiplier. Levels (lifetime or rolling points or spend) are reached
+automatically after a sale, with a one-time bonus and an optional bonus per sale. Points are a payment
+method (**Reward points**) at the Counter, the Register, pre-order pickups and manual orders: 100 points pay
+$1.00 by default, and they never pay tax. Refunds and voids give back points that paid and take back points
+that were earned, below zero if they were already spent (**Points can go below zero**, on by default; off, the
+rest is let go). A
+customer's points, level and history are on **Sales ▸ Customers**; adjusting points (with a reason) or
+setting a level needs `sales.customers.credit` and writes an audit event. Counter sales and pickups earn
+when paid, manual orders when first shipped or completed; TCGplayer, eBay and walk-in sales never do.
+
+Settings live in `reward-settings.json` in the data directory; department rates, levels and the points ledger
+are in the store database (migration `AddRewardProgram`). API: `/api/rewards` (+ `status`, `levels`,
+`levels/{id}`, `levels/order`), `/api/customers/{id}/rewards` (+ `adjust`, `level`),
+`/api/counter/carts/{id}/points`, `/api/orders/{id}/rewards`.
+
 ## Purchasing (suppliers, purchase orders, receiving)
 
 **Purchasing** (`/purchasing`, both editions; permissions `purchasing.view`, `purchasing.manage`,
@@ -1556,7 +1576,7 @@ different currency.
   `common` (shared actions/labels/conditions/channels/statuses), `nav`, `auth`, `account`, `dashboard`,
   `collection`, `locations`, `binder`, `sets`, `scan`, `sales`, `inventory`, `importing`, `lists`,
   `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`, `intake`, `buylist`,
-  `counter`, `register`, `reports`, `purchasing`, `preorders`, `staff`. Each file is keyed by its namespace object
+  `counter`, `register`, `reports`, `purchasing`, `preorders`, `staff`, `rewards`. Each file is keyed by its namespace object
   and spread into the bundle in `index.ts`.
 - **In-app help:** the **Help** item pinned to the bottom of the sidebar opens `/help`. Topics are
   Markdown files, one per topic per culture, in `ClientApp/src/help/<culture>/<topic-id>.md`; each topic

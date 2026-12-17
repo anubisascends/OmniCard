@@ -54,6 +54,7 @@ import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import MoveToInboxIcon from '@mui/icons-material/MoveToInbox';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
+import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import type { ReactNode } from 'react';
 import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
@@ -143,6 +144,7 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'kiosk', labelKey: 'settings.tabs.kiosk', icon: <TabletMacIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'intake', labelKey: 'settings.tabs.intake', icon: <RequestQuoteIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'counter', labelKey: 'settings.tabs.counter', icon: <PointOfSaleIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'rewards', labelKey: 'settings.tabs.rewards', icon: <WorkspacePremiumIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'users', labelKey: 'settings.tabs.users', icon: <PeopleIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'audit', labelKey: 'settings.tabs.audit', icon: <ManageSearchIcon />, perm: ['audit.read'], requiresStoreEdition: true },
   { key: 'backup', labelKey: 'settings.tabs.backup', icon: <BackupIcon />, personalOnly: true },

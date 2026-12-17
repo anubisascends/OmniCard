@@ -8,6 +8,7 @@ using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Rewards;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -18,16 +19,31 @@ namespace OmniCard.Web.Api.Controllers;
 public sealed class CustomersController(
     ICustomerService customers,
     IDbContextFactory<OmniCardDbContext> dbFactory,
-    StoreCreditService storeCredit) : ApiControllerBase
+    StoreCreditService storeCredit,
+    RewardService? rewards = null) : ApiControllerBase
 {
+    private RewardService Rewards => rewards ?? throw new InvalidOperationException("Rewards aren't registered.");
+    private RewardActor Actor => new(AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "");
+
+    private Dictionary<int, RewardLevelRefDto> RewardLevels()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.RewardLevels.AsNoTracking().Select(l => new RewardLevelRefDto(l.Id, l.Name, l.BadgeColor)).ToDictionary(l => l.Id);
+    }
+
     [HttpGet]
     [CounterSurface]
     [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<IReadOnlyList<CustomerDto>> Get()
     {
         var balances = storeCredit.Balances();
+        var levels = RewardLevels();
         return customers.GetAll()
-            .Select(c => DtoMapping.ToDto(c) with { StoreCredit = balances.GetValueOrDefault(c.Id) })
+            .Select(c => DtoMapping.ToDto(c) with
+            {
+                StoreCredit = balances.GetValueOrDefault(c.Id),
+                RewardLevel = c.RewardLevelId is int level ? levels.GetValueOrDefault(level) : null,
+            })
             .ToList();
     }
 
@@ -37,7 +53,44 @@ public sealed class CustomersController(
     public ActionResult<CustomerDto> GetOne(int id)
     {
         var c = customers.Get(id);
-        return c is null ? NotFound() : DtoMapping.ToDto(c) with { StoreCredit = storeCredit.Balance(id) };
+        return c is null ? NotFound() : DtoMapping.ToDto(c) with
+        {
+            StoreCredit = storeCredit.Balance(id),
+            RewardLevel = c.RewardLevelId is int level ? RewardLevels().GetValueOrDefault(level) : null,
+        };
+    }
+
+    /// <summary>A customer's reward level, points, progress to the next level and points history (newest first).</summary>
+    [HttpGet("{id:int}/rewards")]
+    [ServerEditionOnly]
+    [CounterSurface]
+    [RequirePermission(Permissions.SalesCustomersView, Permissions.SalesCounterSell)]
+    public ActionResult<CustomerRewardsDto> GetRewards(int id) => RunRewards(() => Rewards.Get(id));
+
+    /// <summary>Add or take reward points by hand, with a reason.</summary>
+    [HttpPost("{id:int}/rewards/adjust")]
+    [ServerEditionOnly]
+    [RequirePermission(Permissions.SalesCustomersCredit)]
+    public ActionResult<CustomerRewardsDto> AdjustRewards(int id, [FromBody] RewardAdjustRequest request) =>
+        RunRewards(() => Rewards.Adjust(id, request.Points, request.Reason, Actor));
+
+    /// <summary>Put the customer on a level by hand, and lock it there or not.</summary>
+    [HttpPut("{id:int}/rewards/level")]
+    [ServerEditionOnly]
+    [RequirePermission(Permissions.SalesCustomersCredit)]
+    public ActionResult<CustomerRewardsDto> SetRewardLevel(int id, [FromBody] RewardLevelSetRequest request) =>
+        RunRewards(() => Rewards.SetLevel(id, request.LevelId, request.Locked, Actor));
+
+    private ActionResult<CustomerRewardsDto> RunRewards(Func<CustomerRewardsDto> action)
+    {
+        try
+        {
+            return action();
+        }
+        catch (RewardException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
     }
 
     /// <summary>A customer's store-credit balance and ledger (newest first).</summary>
@@ -129,6 +182,8 @@ public sealed class CustomersController(
         // Deleting the customer would take their credit ledger with it.
         if (storeCredit.Balance(id) != 0)
             return Conflict(new { error = "This customer still has store credit. Use it up or adjust it to zero first." });
+        if (customers.Get(id)?.PointsBalance > 0)
+            return Conflict(new { error = "This customer still has reward points. Adjust them to zero first." });
         customers.Delete(id);
         return NoContent();
     }

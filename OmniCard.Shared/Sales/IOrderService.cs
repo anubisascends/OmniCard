@@ -2,6 +2,9 @@ using OmniCard.Shared.Inventory;
 
 namespace OmniCard.Shared.Sales;
 
+/// <summary>Reward points an order earned, less what returns took back, and the customer's points after its last change.</summary>
+public sealed record OrderRewardPoints(int Earned, int Balance);
+
 public interface IOrderService
 {
     /// <summary>Orders newest first; <paramref name="siteIds"/> limits them to those sites (null = every site).</summary>
@@ -10,6 +13,8 @@ public interface IOrderService
     List<OrderLine> GetLines(int orderId);
     /// <summary>The order's payments (counter sales), oldest first.</summary>
     List<OrderPayment> GetPayments(int orderId);
+    /// <summary>The reward points that moved on the order (for its receipt); null when none did.</summary>
+    OrderRewardPoints? GetRewardPoints(int orderId) => null;
 
     /// <summary>Non-cancelled orders whose tracking number matches a scanned label barcode (see
     /// <see cref="TrackingNumbers.Matches"/>), newest first. Empty for a blank code.</summary>

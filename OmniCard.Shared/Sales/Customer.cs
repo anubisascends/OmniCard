@@ -16,5 +16,14 @@ public class Customer
     public string? Notes { get; set; }
     /// <summary>Buys without sales tax (a reseller, a charity): counter sales to this customer charge none.</summary>
     public bool TaxExempt { get; set; }
+    /// <summary>The customer's <see cref="Rewards.RewardLevel"/>, if any.</summary>
+    public int? RewardLevelId { get; set; }
+    /// <summary>The level was set by hand and stays: sales never change it.</summary>
+    public bool RewardLevelLocked { get; set; }
+    /// <summary>Reward points left to spend: the last ledger entry's balance, written only by <c>RewardService</c>.</summary>
+    public int PointsBalance { get; set; }
+    /// <summary>Points earned in all (sales, their bonuses and adjustments, less what refunds took back; level-up
+    /// bonuses and redemptions don't count): what the points-based levels go by.</summary>
+    public int LifetimePointsEarned { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 }

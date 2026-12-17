@@ -8,7 +8,7 @@ OmniCard Personal has the same collection, scanning, locations, binders, deck bo
 
 - **Users and roles.** You are the only user, and you can do everything. There is no sign-in and no account menu.
 - **Sites.** Everything is in one place.
-- **Intake, store credit and the customer kiosk.** Buying cards over the counter and letting customers browse are shop features.
+- **Intake, store credit, the reward program and the customer kiosk.** Buying cards over the counter, customer points and letting customers browse are shop features.
 - **SQL dashboard widgets.** The other [Dashboard](help:dashboard) widgets all work.
 
 OmniCard Personal only answers on this PC. Other computers and phones on your network can't open it.

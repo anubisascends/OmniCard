@@ -28,6 +28,8 @@ import { useFormatters } from '../../i18n/format';
 import { languageName } from '../../lib/languageName';
 import { CommitField } from './CommitField';
 import { whereKept } from './CounterStockSearch';
+import { CartRewards, cartDue } from '../rewards/CartRewards';
+import { usePointsText } from '../rewards/useRewards';
 
 /** Who may change what in the cart (the server checks the same rules). */
 export interface CounterRights {
@@ -48,6 +50,7 @@ export function CounterCart({
   onRemove,
   onCart,
   onCustomer,
+  onPoints,
 }: {
   cart: CounterCartDto;
   rights: CounterRights;
@@ -57,6 +60,7 @@ export function CounterCart({
   onRemove: (lineId: number) => void;
   onCart: (change: CounterCartUpdateRequest) => void;
   onCustomer: (customerId: number | null) => void;
+  onPoints: (change: { points: number } | { credit: number }) => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -108,6 +112,7 @@ export function CounterCart({
         label={<Typography variant="body2">{t('counter.cart.noTax')}</Typography>}
       />
 
+      <CartRewards cart={cart} busy={busy} onPoints={onPoints} />
       <CounterTotals cart={cart} />
     </Stack>
   );
@@ -126,6 +131,7 @@ export function CounterCustomerField({
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
+  const pointsText = usePointsText();
   const customers = useQuery({ queryKey: ['customers'], queryFn: api.customers });
   const [newCustomerOpen, setNewCustomerOpen] = useState(false);
   const options = (customers.data ?? []).filter((c) => c.id !== walkInId);
@@ -156,6 +162,8 @@ export function CounterCustomerField({
                 <Typography variant="caption" color="text.secondary">
                   {[c.phone, c.email].filter(Boolean).join(' · ')}
                   {c.storeCredit ? ` · ${t('counter.cart.credit', { amount: fmt.money(c.storeCredit) })}` : ''}
+                  {c.points ? ` · ${pointsText('points', c.points)}` : ''}
+                  {c.rewardLevel ? ` · ${c.rewardLevel.name}` : ''}
                 </Typography>
               </Box>
             </li>
@@ -196,10 +204,13 @@ export function CounterCustomerField({
   );
 }
 
-/** The totals the receipt will show: subtotal, discounts, tax (one row per rate) and the total. */
+/** The totals the receipt will show: subtotal, discounts, tax (one row per rate) and the total; with reward points on the
+ * sale, what they pay and what's left. */
 export function CounterTotals({ cart, big }: { cart: CounterCartDto; big?: boolean }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
+  const pointsText = usePointsText();
+  const redeemed = cart.rewards?.redeemCredit ?? 0;
   const discountTotal = cart.lineDiscounts + cart.cartDiscount;
   // Departments with their own tax rate: one tax row per rate.
   const taxGroups = cart.taxGroups ?? [];
@@ -227,7 +238,7 @@ export function CounterTotals({ cart, big }: { cart: CounterCartDto; big?: boole
             value={fmt.money(cart.tax)}
           />
         ))}
-      <TotalRow label={t('counter.cart.total')} value={fmt.money(cart.total)} big huge={big} />
+      <TotalRow label={t('counter.cart.total')} value={fmt.money(cart.total)} big huge={big && redeemed <= 0} />
       {cart.pricesIncludeTax &&
         cart.tax > 0 &&
         (byRate ? taxGroups : [{ ratePercent: taxGroups[0]?.ratePercent ?? cart.taxRate, tax: cart.tax }]).map((g) => (
@@ -237,6 +248,12 @@ export function CounterTotals({ cart, big }: { cart: CounterCartDto; big?: boole
             value={fmt.money(g.tax)}
           />
         ))}
+      {redeemed > 0 && (
+        <>
+          <TotalRow label={pointsText('checkout.row', cart.rewards!.redeemPoints)} value={fmt.money(-redeemed)} />
+          <TotalRow label={t('rewards.checkout.due')} value={fmt.money(cartDue(cart))} big huge={big} />
+        </>
+      )}
     </Paper>
   );
 }

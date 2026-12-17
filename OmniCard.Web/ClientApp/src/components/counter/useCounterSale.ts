@@ -126,6 +126,8 @@ export function useCounterSale() {
     change.mutate(() => api.counterLineUpdate(cartId!, lineId, body));
   const onRemove = (lineId: number) => change.mutate(() => api.counterLineRemove(cartId!, lineId));
   const onCart = (body: CounterCartUpdateRequest) => change.mutate(() => api.counterCartUpdate(cartId!, body));
+  /** Uses reward points on the sale (0 takes them off). */
+  const onPoints = (body: { points: number } | { credit: number }) => change.mutate(() => api.counterPoints(cartId!, body));
   const onCustomer = (customerId: number | null) =>
     change.mutate(async () => api.counterCustomer(await ensureCart(), customerId));
 
@@ -182,6 +184,7 @@ export function useCounterSale() {
     void qc.invalidateQueries({ queryKey: ['counter-carts'] });
     void qc.invalidateQueries({ queryKey: ['counter-stock'] });
     void qc.invalidateQueries({ queryKey: ['customers'] });
+    void qc.invalidateQueries({ queryKey: ['customer-rewards'] });
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });
     void qc.invalidateQueries({ queryKey: ['register-shift'] });
@@ -219,6 +222,7 @@ export function useCounterSale() {
     onRemove,
     onCart,
     onCustomer,
+    onPoints,
     leaveCart,
     newSale,
     discard,

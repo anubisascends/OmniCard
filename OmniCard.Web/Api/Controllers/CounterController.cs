@@ -111,6 +111,12 @@ public sealed class CounterController(
     public ActionResult<CounterCartDto> SetCustomer(int id, [FromBody] CounterCustomerRequest request) =>
         RunForCart(id, write: true, () => checkout.SetCustomer(id, request.CustomerId));
 
+    /// <summary>Put the customer's reward points on the cart (0 takes them off).</summary>
+    [HttpPut("carts/{id:int}/points")]
+    [RequirePermission(Permissions.SalesCounterSell)]
+    public ActionResult<CounterCartDto> SetPoints(int id, [FromBody] CounterPointsRequest request) =>
+        RunForCart(id, write: true, () => checkout.SetPoints(id, request));
+
     [HttpPatch("carts/{id:int}")]
     [RequirePermission(Permissions.SalesCounterSell)]
     public async Task<ActionResult<CounterCartDto>> UpdateCart(int id, [FromBody] CounterCartUpdateRequest request)

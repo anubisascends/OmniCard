@@ -48,6 +48,8 @@ public class ReceiptService(
         var taxGroups = OrderTax.Groups(order, lines.ToList());
         var change = payments.Where(p => p.Tendered is not null).Sum(p => p.Tendered!.Value - p.Amount);
 
+        var points = orderService.GetRewardPoints(orderId);
+
         string? logoAbs = null;
         if (!string.IsNullOrWhiteSpace(company.LogoPath))
         {
@@ -104,6 +106,8 @@ public class ReceiptService(
             Change = change,
             RefundedTotal = refunded,
             BalanceDue = payments.Count > 0 ? Math.Max(0m, order.GrandTotal(lines) - payments.Sum(p => p.Amount)) : 0m,
+            PointsEarned = points?.Earned,
+            PointsBalance = points?.Balance,
             CashierName = order.CashierName,
 
             WidthMm = receipt.WidthMm,
@@ -157,6 +161,7 @@ public class ReceiptService(
     {
         PaymentTender.StoreCredit => "Store credit",
         PaymentTender.GiftCard => "Gift card",
+        PaymentTender.RewardPoints => "Reward points",
         _ => tender.ToString(),
     };
 

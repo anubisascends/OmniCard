@@ -59,7 +59,7 @@ On a [register](#registers-and-pins), a cashier without one of these permissions
 
 ### The customer
 
-Leave the customer on **Walk-in** for a quick sale, or pick one from the list. After buying a customer's cards at [intake](help:intake#buy-the-cards), **Start a sale** opens the counter with that customer already on a new sale. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their store credit. A customer marked **Tax exempt** pays no tax.
+Leave the customer on **Walk-in** for a quick sale, or pick one from the list. After buying a customer's cards at [intake](help:intake#buy-the-cards), **Start a sale** opens the counter with that customer already on a new sale. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their store credit and, with a [reward program](help:rewards), their level and points. A customer marked **Tax exempt** pays no tax.
 
 ### Park a sale
 
@@ -76,9 +76,11 @@ Click **Pay** and add each way the customer pays: **Cash**, **Card**, **Store cr
 - **Store credit**: available when the sale has a customer with credit. It can't be more than their balance.
 - **Gift card**: type or scan the card's number. OmniCard shows the card's balance and uses no more than it holds.
 
+With a [reward program](help:rewards#pay-with-points), a customer can also pay with points: click **Redeem points** in the sale before you click **Pay**. The points pay first, and **Pay** takes the rest.
+
 Click **Complete sale** when nothing is left to pay. If a price or an item changed since you opened the sale (for example someone else sold the last copy), the sale is refused and reloaded so you can check it.
 
-After the sale, the page shows the change due. Click **Print receipt** for a receipt with each item, the discounts, the tax, how the customer paid and the change.
+After the sale, the page shows the change due. Click **Print receipt** for a receipt with each item, the discounts, the tax, how the customer paid and the change, plus any reward points earned.
 
 If something was rung up wrong, click **Return or void** on the same banner (see [Returns and voids](#returns-and-voids)).
 
@@ -106,14 +108,14 @@ Open the sale from the [Sales](help:sales) page's **Orders** board and click **R
 
 ### Void a sale
 
-A sale made today, with nothing returned yet, can be voided in one step: click **Void sale** and confirm. On a register, a cashier without **Void sales and refund counter returns** is asked for a [manager's approval](#manager-approval). Every copy goes back into stock and every payment goes back the way it was paid: cash and card are refunded, store credit goes back to the customer, and gift card payments go back onto the card. A gift card the sale loaded is unloaded again, so a sale whose new gift card has already been spent can't be voided. A return receipt opens for printing.
+A sale made today, with nothing returned yet, can be voided in one step: click **Void sale** and confirm. On a register, a cashier without **Void sales and refund counter returns** is asked for a [manager's approval](#manager-approval). Every copy goes back into stock and every payment goes back the way it was paid: cash and card are refunded, store credit goes back to the customer, gift card payments go back onto the card, and [reward points](help:rewards#returns-and-voids) go back to the customer. A gift card the sale loaded is unloaded again, so a sale whose new gift card has already been spent can't be voided. A return receipt opens for printing.
 
 ### Take a return
 
 1. Under **What's coming back**, type how many copies of each item come back in **Return** (or click **Everything**).
 2. Leave **Back into stock** ticked and check **Put back into**: it starts at the location the copies were sold from, else the site's intake location. In a box with lanes they go back into the lane they came from, or the first lane that takes them. A card sold from a binder goes back into its own pocket while that pocket is still empty, else it goes into the binder unplaced. Untick **Back into stock** for a copy that is damaged, kept by the customer or never came back: then only the money comes back.
 3. Optionally type a **Reason**.
-4. Under **Refund**, pick where the money goes in **Refund to**: **Cash**, **Card**, **Store credit** (the customer's balance; not for walk-in sales), **Gift card** (type or scan its number) or **Other**. The amount starts at what those copies paid, including their tax and their share of any discount. You can give back less (a restocking fee, for example), never more. Click **Split the refund** to give it back in more than one way.
+4. Under **Refund**, pick where the money goes in **Refund to**: **Cash**, **Card**, **Store credit** (the customer's balance; not for walk-in sales), **Gift card** (type or scan its number) or **Other**. What was paid with [reward points](help:rewards#returns-and-voids) goes back as **Reward points**. The amount starts at what those copies paid, including their tax and their share of any discount. You can give back less (a restocking fee, for example), never more. Click **Split the refund** to give it back in more than one way.
 5. Click **Take return**. A return receipt opens for printing.
 
 Copies that come back are part of your stock again at what they cost you. Your realized profit loses the refunded money, and the cost of copies that went back into stock. A copy that wasn't restocked still counts as sold at its cost.

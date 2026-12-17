@@ -32,6 +32,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import RedeemIcon from '@mui/icons-material/Redeem';
+import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
 import { CustomerGiftsDialog } from '../components/inventory/CustomerGiftsDialog';
 import DeleteIcon from '@mui/icons-material/Delete';
 import Snackbar from '@mui/material/Snackbar';
@@ -44,6 +45,9 @@ import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
 import { KioskQueue } from '../components/kiosk/KioskQueue';
 import { StoreCreditDialog } from '../components/intake/StoreCreditDialog';
+import { CustomerRewardsDialog } from '../components/rewards/CustomerRewardsDialog';
+import { RewardLevelBadge } from '../components/rewards/RewardLevelBadge';
+import { useRewardStatus } from '../components/rewards/useRewards';
 import { ListingsTab } from '../components/sales/ListingsTab';
 
 import { SelectField } from '../components/SelectField';
@@ -394,6 +398,10 @@ function CustomersTable() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [creditFor, setCreditFor] = useState<CustomerDto | null>(null);
   const [giftsFor, setGiftsFor] = useState<CustomerDto | null>(null);
+  const [rewardsFor, setRewardsFor] = useState<CustomerDto | null>(null);
+  const program = useRewardStatus();
+  // Points and levels stay in sight while someone has them, even after the program is turned off.
+  const showRewards = program.enabled || (data ?? []).some((c) => c.rewardLevel || c.points);
   const { canAny } = usePermissions();
   const canSeeGifts = canAny('inventory.writeoff', 'inventory.view', 'reports.read');
 
@@ -429,6 +437,8 @@ function CustomersTable() {
               <TableCell>{t('common.labels.phone')}</TableCell>
               <TableCell>{t('common.labels.location')}</TableCell>
               <TableCell align="right">{t('sales.customers.storeCredit')}</TableCell>
+              {showRewards && <TableCell>{t('rewards.customer.columnLevel')}</TableCell>}
+              {showRewards && <TableCell align="right">{t('rewards.customer.columnPoints')}</TableCell>}
               <TableCell align="right"></TableCell>
             </TableRow>
           </TableHead>
@@ -449,7 +459,22 @@ function CustomersTable() {
                     {fmt.money(c.storeCredit ?? 0)}
                   </Link>
                 </TableCell>
+                {showRewards && <TableCell>{c.rewardLevel && <RewardLevelBadge level={c.rewardLevel} />}</TableCell>}
+                {showRewards && (
+                  <TableCell align="right">
+                    <Link component="button" variant="body2" onClick={() => setRewardsFor(c)}>
+                      {fmt.number(c.points ?? 0)}
+                    </Link>
+                  </TableCell>
+                )}
                 <TableCell align="right">
+                  {showRewards && (
+                    <Tooltip title={t('rewards.button')}>
+                      <IconButton size="small" aria-label={t('rewards.button')} onClick={() => setRewardsFor(c)}>
+                        <WorkspacePremiumIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   {canSeeGifts && (
                     <Tooltip title={t('inventory.gifts.button')}>
                       <IconButton size="small" aria-label={t('inventory.gifts.button')} onClick={() => setGiftsFor(c)}>
@@ -482,6 +507,7 @@ function CustomersTable() {
       </Paper>
       <CustomerDialog open={dialogOpen} initial={editing} onClose={() => setDialogOpen(false)} />
       <StoreCreditDialog customer={creditFor} onClose={() => setCreditFor(null)} />
+      <CustomerRewardsDialog customer={rewardsFor} onClose={() => setRewardsFor(null)} />
       <CustomerGiftsDialog customer={giftsFor} onClose={() => setGiftsFor(null)} />
     </Stack>
   );

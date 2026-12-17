@@ -17,10 +17,12 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError } from '../../api/client';
-import type { CounterPaymentRequest, PaymentTender } from '../../api/types';
+import type { CounterPaymentRequest, PaymentTender, RewardPreviewDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
+import { pointsFor } from '../../lib/rewardMath';
+import { usePointsText } from '../rewards/useRewards';
 
-const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'Other'];
+const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
 
 interface PaymentRow {
   key: number;
@@ -47,6 +49,7 @@ export function PayDialog({
   amount,
   walkIn,
   customerCredit,
+  points,
   open,
   title,
   summary,
@@ -58,6 +61,9 @@ export function PayDialog({
   amount: number;
   walkIn: boolean;
   customerCredit?: number | null;
+  /** The customer's reward points, when they can be taken here as a payment (a pickup). On a counter sale points are
+   * on the cart instead, and `amount` is what's left. */
+  points?: RewardPreviewDto | null;
   open: boolean;
   title?: string;
   /** Shown above the amount (what's being paid for). */
@@ -70,6 +76,7 @@ export function PayDialog({
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
+  const pointsText = usePointsText();
   const [rows, setRows] = useState<PaymentRow[]>([]);
   const [nextKey, setNextKey] = useState(1);
   const [error, setError] = useState<string | null>(null);
@@ -97,11 +104,18 @@ export function PayDialog({
     problems.push(t('counter.pay.giftCardShort'));
   const creditUsed = cents(rows.filter((r) => r.tender === 'StoreCredit').reduce((s, r) => s + amountOf(r), 0));
   if (creditUsed > credit) problems.push(t('counter.pay.creditShort', { amount: fmt.money(credit) }));
+  const pointsMax = points?.allowRedemption ? points.maxCredit : 0;
+  const pointsUsed = cents(rows.filter((r) => r.tender === 'RewardPoints').reduce((s, r) => s + amountOf(r), 0));
+  const pointsCost = points ? pointsFor(pointsUsed, points.pointsPerDollar) : 0;
+  if (pointsUsed > pointsMax) problems.push(t('rewards.pay.tooMuch', { amount: fmt.money(pointsMax) }));
+  else if (points && pointsUsed > 0 && pointsCost < points.minimumPoints)
+    problems.push(pointsText('pay.tooFew', points.minimumPoints, { amount: fmt.money(points.minimumPoints / points.pointsPerDollar) }));
   const canComplete = !busy && remaining === 0 && problems.length === 0 && (total === 0 || rows.some((r) => amountOf(r) > 0));
 
   const add = (tender: PaymentTender) => {
     let amount = remaining;
     if (tender === 'StoreCredit') amount = Math.min(remaining, cents(credit - creditUsed));
+    if (tender === 'RewardPoints') amount = Math.min(remaining, cents(pointsMax - pointsUsed));
     setRows((rs) => [...rs, { key: nextKey, tender, amount: amount > 0 ? String(amount) : '', reference: '' }]);
     setNextKey((k) => k + 1);
   };
@@ -189,16 +203,22 @@ export function PayDialog({
             {fmt.money(total)}
           </Typography>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent="center">
-            {TENDERS.map((tender) => (
+            {TENDERS.filter((tender) => tender !== 'RewardPoints' || pointsMax > 0).map((tender) => (
               <Button
                 key={tender}
                 variant="outlined"
-                disabled={busy || (tender === 'StoreCredit' && (credit <= 0 || creditUsed >= credit))}
+                disabled={
+                  busy ||
+                  (tender === 'StoreCredit' && (credit <= 0 || creditUsed >= credit)) ||
+                  (tender === 'RewardPoints' && rows.some((r) => r.tender === 'RewardPoints'))
+                }
                 onClick={() => add(tender)}
               >
                 {tender === 'StoreCredit' && credit > 0
                   ? t('counter.pay.storeCreditWithBalance', { amount: fmt.money(credit) })
-                  : t(`counter.tenders.${tender}`)}
+                  : tender === 'RewardPoints'
+                    ? t('rewards.pay.tender', { amount: fmt.money(pointsMax) })
+                    : t(`counter.tenders.${tender}`)}
               </Button>
             ))}
           </Stack>
@@ -255,6 +275,11 @@ export function PayDialog({
                     <CloseIcon fontSize="small" />
                   </IconButton>
                 </Stack>
+                {row.tender === 'RewardPoints' && points && pointsCost > 0 && (
+                  <Typography variant="caption" color="text.secondary" sx={{ ml: { sm: '118px' } }}>
+                    {pointsText('pay.costs', pointsCost, { balance: fmt.number(points.balance) })}
+                  </Typography>
+                )}
                 {row.tender === 'GiftCard' && row.balance != null && (
                   <Typography variant="caption" color="text.secondary" sx={{ ml: { sm: '118px' } }}>
                     {t('counter.pay.giftCardBalance', { amount: fmt.money(row.balance) })}

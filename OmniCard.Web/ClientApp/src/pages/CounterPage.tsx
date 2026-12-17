@@ -34,6 +34,7 @@ import { usePermissions } from '../context/usePermissions';
 import { CounterStockSearch } from '../components/counter/CounterStockSearch';
 import { CounterCart } from '../components/counter/CounterCart';
 import { PayDialog } from '../components/counter/PayDialog';
+import { EarnedPoints, cartDue } from '../components/rewards/CartRewards';
 import { GiftCardLookupDialog, SellGiftCardDialog } from '../components/counter/GiftCardDialogs';
 import { ReturnDialog } from '../components/dialogs/OrderReturns';
 import { RegisterBar } from '../components/counter/RegisterBar';
@@ -225,6 +226,7 @@ export function CounterPage() {
             {t('counter.done.sale', { id: done.orderId })}
             {done.customerCredit != null && ` · ${t('counter.done.creditLeft', { amount: fmt.money(done.customerCredit) })}`}
           </Typography>
+          <EarnedPoints result={done} />
         </Alert>
       )}
 
@@ -303,6 +305,7 @@ export function CounterPage() {
                   onRemove={onRemove}
                   onCart={onCart}
                   onCustomer={onCustomer}
+                  onPoints={sale.onPoints}
                 />
                 <TextField
                   size="small"
@@ -322,7 +325,7 @@ export function CounterPage() {
                   disabled={busy || current.lines.length === 0}
                   onClick={() => setPayOpen(true)}
                 >
-                  {t('counter.pay.button', { amount: fmt.money(current.total) })}
+                  {t('counter.pay.button', { amount: fmt.money(cartDue(current)) })}
                 </Button>
                 <Stack direction="row" justifyContent="space-between">
                   <Button onClick={newSale} disabled={busy || current.lines.length === 0}>
@@ -346,13 +349,15 @@ export function CounterPage() {
 
       {current && (
         <PayDialog
-          amount={current.total}
+          amount={cartDue(current)}
           walkIn={current.walkIn}
           customerCredit={current.customerCredit}
           open={payOpen}
           onClose={() => setPayOpen(false)}
           onSubmit={async (payments) =>
-            onPaid(await withApproval(() => api.counterComplete(current.id, current.total, payments)))
+            onPaid(
+              await withApproval(() => api.counterComplete(current.id, current.total, payments, current.rewards?.redeemCredit)),
+            )
           }
           onStale={() => void qc.invalidateQueries({ queryKey: ['counter-cart', current.id] })}
         />
@@ -416,6 +421,9 @@ export function CounterPage() {
             paid: result.paid,
             change: result.change,
             customerCredit: result.customerCredit,
+            pointsEarned: result.pointsEarned,
+            pointsBalance: result.pointsBalance,
+            newLevel: result.newLevel,
           });
           setPickedUp(result);
           sale.afterSale();

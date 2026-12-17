@@ -57,6 +57,7 @@ On a register, a cashier without a permission can ask for a [manager's approval]
 The right-hand side shows the customer, the totals and the **Pay** button:
 
 - **Customer**: pick a customer, or tap the add-person button to add one. Leave it empty for a walk-in sale.
+- **Redeem points**: with a [reward program](help:rewards#pay-with-points), the customer's level and points show here, and this pays with their points on a keypad.
 - **% off** and **Amount off**: a discount on the whole sale, typed on a keypad. Tap **No discount** in that keypad to take it off.
 - **No tax**: no tax on the whole sale.
 - **Pay**: opens the payment dialog, the same as the [Counter's](help:counter#take-payment).

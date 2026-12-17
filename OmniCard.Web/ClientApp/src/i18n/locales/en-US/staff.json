@@ -43,7 +43,7 @@
     },
     "audit": {
       "title": "Audit log",
-      "description": "What staff did that you may want to check: prices changed at the counter, discounts, voids, refunds, store-credit and gift-card changes, register counts, cash in and out, reprices, PIN lockouts and registers. It follows the site picked in the top bar.",
+      "description": "What staff did that you may want to check: prices changed at the counter, discounts, voids, refunds, store-credit, gift-card and reward-point changes, register counts, cash in and out, reprices, PIN lockouts and registers. It follows the site picked in the top bar.",
       "csv": "Download CSV",
       "from": "From",
       "to": "To",
@@ -77,7 +77,9 @@
         "PinCleared": "PIN cleared",
         "RegisterEnrolled": "Register set up",
         "RegisterRevoked": "Register removed",
-        "WriteOff": "Removed from inventory"
+        "WriteOff": "Removed from inventory",
+        "PointsAdjust": "Reward points adjusted",
+        "RewardLevel": "Reward level changed"
       }
     }
   }
