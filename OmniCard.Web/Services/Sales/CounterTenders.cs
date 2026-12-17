@@ -123,6 +123,7 @@ public static class CounterTenders
                 Reference = giftCard is not null ? GiftCards.Masked(giftCard.Code)
                     : points.TryGetValue(p, out var used) ? RewardService.Reference(used) : p.Reference,
                 GiftCardId = giftCard?.Id,
+                PointsRedeemed = points.TryGetValue(p, out var spent) ? spent : null,
                 CreatedAt = now, CreatedByUserId = userId, CreatedByName = userName, ShiftId = shiftId,
             });
         }

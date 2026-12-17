@@ -33,7 +33,7 @@ import { languageName } from '../../lib/languageName';
 import { LocationPickerField } from '../LocationPickerField';
 import { SelectField } from '../SelectField';
 
-const TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
+const TENDERS: PaymentTender[] = ['Cash', 'Card', 'Check', 'StoreCredit', 'GiftCard', 'RewardPoints', 'Other'];
 const cents = (n: number) => Math.round(n * 100) / 100;
 
 interface LinePick {
@@ -353,7 +353,7 @@ function ReturnForm({
                     }}
                     sx={{ width: 130 }}
                   />
-                  {(r.tender === 'GiftCard' || r.tender === 'Card' || r.tender === 'Other') && (
+                  {(r.tender === 'GiftCard' || r.tender === 'Card' || r.tender === 'Check' || r.tender === 'Other') && (
                     <TextField
                       size="small"
                       label={
@@ -361,7 +361,9 @@ function ReturnForm({
                           ? t('counter.pay.giftCardNumber')
                           : r.tender === 'Card'
                             ? t('counter.pay.cardReference')
-                            : t('counter.pay.otherReference')
+                            : r.tender === 'Check'
+                              ? t('counter.pay.checkReference')
+                              : t('counter.pay.otherReference')
                       }
                       value={r.reference}
                       required={r.tender === 'GiftCard'}

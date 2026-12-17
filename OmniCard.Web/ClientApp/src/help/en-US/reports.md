@@ -46,7 +46,7 @@ A sale counts under the department it was sold under, so renaming or archiving a
 
 ## Payments
 
-**Payments** shows how you were paid in those dates: the money **Taken** and **Refunded** by cash, card, store credit, gift card, reward points and other payments. Cash is what stayed in the drawer, with change already taken off. Payments count on the day they were taken, which is how your bank and card statements count them too.
+**Payments** shows how you were paid in those dates: the money **Taken** and **Refunded** by cash, card, check, store credit, gift card, reward points and other payments. Cash is what stayed in the drawer, with change already taken off. Payments count on the day they were taken, which is how your bank and card statements count them too. Partial payments on a [customer's tab](help:register#customer-tabs) show here on the day they were taken, before the sale itself counts.
 
 ## Register shifts
 

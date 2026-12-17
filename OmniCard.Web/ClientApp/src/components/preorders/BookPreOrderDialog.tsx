@@ -34,7 +34,7 @@ interface Item {
   price: string;
 }
 
-export const DEPOSIT_TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'GiftCard', 'Other'];
+export const DEPOSIT_TENDERS: PaymentTender[] = ['Cash', 'Card', 'Check', 'StoreCredit', 'GiftCard', 'Other'];
 
 const cents = (n: number) => Math.round(n * 100) / 100;
 

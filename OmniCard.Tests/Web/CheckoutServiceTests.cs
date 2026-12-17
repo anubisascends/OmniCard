@@ -350,7 +350,7 @@ public class CheckoutServiceTests : IDisposable
             new CounterCompleteRequest { ExpectedTotal = 100m, Payments = [new() { Tender = "Cash", Amount = 100m }] }, Clerk);
 
         Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.RemoveLine(cart.Id, cart.Lines[0].Id)).StatusCode);
-        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.Discard(cart.Id)).StatusCode);
+        Assert.Equal(409, Assert.Throws<CheckoutException>(() => _checkout.Discard(cart.Id, Clerk)).StatusCode);
         Assert.Equal("Completed", _checkout.Get(cart.Id).Status);
         Assert.Equal(100m, _checkout.Get(cart.Id).Total);
     }

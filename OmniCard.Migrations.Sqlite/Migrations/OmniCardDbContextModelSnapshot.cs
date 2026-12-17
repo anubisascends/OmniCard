@@ -2315,6 +2315,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("REAL");
 
+                    b.Property<int>("CartRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("CashierName")
                         .HasMaxLength(256)
                         .HasColumnType("TEXT")
@@ -2370,7 +2375,15 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<DateTime?>("ParkedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("PointsRedeemed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("PointsWanted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(0);
@@ -2627,12 +2640,18 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<int>("OrderId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("PointsRedeemed")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(100)
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
                     b.Property<int?>("ReturnId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ReversesPaymentId")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("ShiftId")

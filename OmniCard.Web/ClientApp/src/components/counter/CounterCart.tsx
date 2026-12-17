@@ -28,7 +28,8 @@ import { useFormatters } from '../../i18n/format';
 import { languageName } from '../../lib/languageName';
 import { CommitField } from './CommitField';
 import { whereKept } from './CounterStockSearch';
-import { CartRewards, cartDue } from '../rewards/CartRewards';
+import { cartDue } from '../../lib/tickets';
+import { CartRewards } from '../rewards/CartRewards';
 import { usePointsText } from '../rewards/useRewards';
 
 /** Who may change what in the cart (the server checks the same rules). */
@@ -204,13 +205,14 @@ export function CounterCustomerField({
   );
 }
 
-/** The totals the receipt will show: subtotal, discounts, tax (one row per rate) and the total; with reward points on the
- * sale, what they pay and what's left. */
+/** The totals the receipt will show: subtotal, discounts, tax (one row per rate) and the total; with earlier payments or
+ * reward points on the sale, what they pay and what's left. */
 export function CounterTotals({ cart, big }: { cart: CounterCartDto; big?: boolean }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const pointsText = usePointsText();
   const redeemed = cart.rewards?.redeemCredit ?? 0;
+  const partly = redeemed > 0 || cart.paid > 0;
   const discountTotal = cart.lineDiscounts + cart.cartDiscount;
   // Departments with their own tax rate: one tax row per rate.
   const taxGroups = cart.taxGroups ?? [];
@@ -238,7 +240,7 @@ export function CounterTotals({ cart, big }: { cart: CounterCartDto; big?: boole
             value={fmt.money(cart.tax)}
           />
         ))}
-      <TotalRow label={t('counter.cart.total')} value={fmt.money(cart.total)} big huge={big && redeemed <= 0} />
+      <TotalRow label={t('counter.cart.total')} value={fmt.money(cart.total)} big huge={big && !partly} />
       {cart.pricesIncludeTax &&
         cart.tax > 0 &&
         (byRate ? taxGroups : [{ ratePercent: taxGroups[0]?.ratePercent ?? cart.taxRate, tax: cart.tax }]).map((g) => (
@@ -248,11 +250,15 @@ export function CounterTotals({ cart, big }: { cart: CounterCartDto; big?: boole
             value={fmt.money(g.tax)}
           />
         ))}
-      {redeemed > 0 && (
-        <>
-          <TotalRow label={pointsText('checkout.row', cart.rewards!.redeemPoints)} value={fmt.money(-redeemed)} />
-          <TotalRow label={t('rewards.checkout.due')} value={fmt.money(cartDue(cart))} big huge={big} />
-        </>
+      {cart.paid > 0 && <TotalRow label={t('counter.tab.paidSoFar')} value={fmt.money(-cart.paid)} />}
+      {redeemed > 0 && <TotalRow label={pointsText('checkout.row', cart.rewards!.redeemPoints)} value={fmt.money(-redeemed)} />}
+      {partly && (
+        <TotalRow
+          label={cart.overpaid > 0 ? t('counter.tab.overpaidRow') : t('counter.tab.balanceDue')}
+          value={fmt.money(cart.overpaid > 0 ? cart.overpaid : cartDue(cart))}
+          big
+          huge={big}
+        />
       )}
     </Paper>
   );

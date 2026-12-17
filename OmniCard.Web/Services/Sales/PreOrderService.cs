@@ -861,8 +861,7 @@ public sealed class PreOrderService(
         return new PreOrderDto(order.Id, order.SiteId, site, order.CustomerId, customer?.Name ?? "", customer?.Phone, customer?.Email,
             credit, order.OrderDate, StatusOf(order, quantityAll, SetAside(order, lines)), items, subtotal, taxTotal, total,
             tax.Label, taxRule.PricesIncludeTax, order.TaxExempt, paid, open ? Math.Max(0m, subtotal - paid) : 0m,
-            payments.Select(p => new OrderPaymentDto(p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName)
-                { ReturnId = p.ReturnId }).ToList(),
+            PaymentDtos.From(payments),
             pickUp, order.CustomerToldAt, order.CreatedAt, order.CompletedAt, order.Notes, access.CanWrite(order.SiteId))
         {
             Rewards = points,

@@ -47,6 +47,11 @@ public class ReceiptDocument
     public decimal Change { get; set; }
     /// <summary>What's still owed on an order that has been part paid (0 = nothing, or no payments yet).</summary>
     public decimal BalanceDue { get; set; }
+    /// <summary>A sale that isn't finished (a parked ticket): prints every payment so far with its date, the total paid
+    /// and what's still due.</summary>
+    public bool IsTab { get; set; }
+    /// <summary>On a tab: everything paid so far.</summary>
+    public decimal PaidTotal { get; set; }
     public string? CashierName { get; set; }
     /// <summary>Reward points the order earned (what returns took back taken off) and the customer's points after it;
     /// null on an order no points moved on.</summary>
@@ -75,6 +80,8 @@ public class ReceiptPayment
     /// <summary>What the customer handed over (cash before change), else the amount paid.</summary>
     public decimal Amount { get; set; }
     public string? Reference { get; set; }
+    /// <summary>When it was paid (store time), for a sale paid over several visits; null = with the sale.</summary>
+    public DateTime? At { get; set; }
 }
 
 public class ReceiptLine

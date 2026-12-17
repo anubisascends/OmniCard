@@ -9,7 +9,7 @@ import { useFormatters } from '../../i18n/format';
 import { SelectField } from '../SelectField';
 import { PayDialog } from '../counter/PayDialog';
 
-const GIVE_BACK_TENDERS: PaymentTender[] = ['Cash', 'Card', 'StoreCredit', 'Other'];
+const GIVE_BACK_TENDERS: PaymentTender[] = ['Cash', 'Card', 'Check', 'StoreCredit', 'Other'];
 
 /**
  * Pick up a pre-order at the counter: what's set aside (and where), its total with tax, what was paid already, and

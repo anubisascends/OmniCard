@@ -14,10 +14,13 @@ public enum PaymentTender
     /// <summary>The customer's reward points, used as store credit (a matching
     /// <see cref="Rewards.RewardPointTransaction"/> points at the order).</summary>
     RewardPoints,
+    /// <summary>A paper check; its number goes in <see cref="OrderPayment.Reference"/>.</summary>
+    Check,
 }
 
-/// <summary>One tender on an order (a counter sale can be split across several). Append-only: a refund is a
-/// negative payment.</summary>
+/// <summary>One tender on an order (a counter sale can be split across several, and a parked one paid bit by bit over
+/// several visits). Append-only on counter sales: a refund is a negative payment, and so is a void, which names the
+/// payment it takes back, so a shift that is already closed keeps its figures.</summary>
 public class OrderPayment
 {
     public const int MaxReferenceLength = 100;
@@ -35,6 +38,10 @@ public class OrderPayment
     public int? GiftCardId { get; set; }
     /// <summary>The return this refund belongs to (refunds only).</summary>
     public int? ReturnId { get; set; }
+    /// <summary>The payment this one takes back (a void: negative, the same tender).</summary>
+    public int? ReversesPaymentId { get; set; }
+    /// <summary>The reward points this used (<see cref="PaymentTender.RewardPoints"/>; negative = given back).</summary>
+    public int? PointsRedeemed { get; set; }
     /// <summary>The register shift that was open at the order's site when the payment was taken (null: none open).</summary>
     public int? ShiftId { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;

@@ -1,40 +1,33 @@
 import { useState } from 'react';
 import { Box, Button, Divider, Stack } from '@mui/material';
-import PaymentsIcon from '@mui/icons-material/Payments';
 import { useTranslation } from 'react-i18next';
-import type { CounterCartDto, CounterCartUpdateRequest } from '../../api/types';
+import type { CounterCartDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { CounterCustomerField, CounterTotals, type CounterRights } from '../counter/CounterCart';
-import { CartRewards, cartDue } from '../rewards/CartRewards';
+import { TicketActions, TicketNameField, TicketPayments } from '../counter/TicketPaying';
+import type { CounterSale } from '../counter/useCounterSale';
+import { CartRewards } from '../rewards/CartRewards';
 import { KeypadDialog, touchSx } from './TouchKeypad';
 
 /**
- * The register's right-hand pane: who's buying and their reward points, the totals, the sale discount and tax switch, and the big Pay
- * button. Park and Void ticket sit at the bottom, well away from Pay.
+ * The register's right-hand pane: who's buying and their reward points, the ticket's name, the totals, what was paid so
+ * far, the sale discount and tax switch, and the big Pay button with Partial payment and Park under it. Void ticket sits
+ * alone at the bottom, well away from them.
  */
 export function RegisterSummary({
+  sale,
   cart,
   rights,
-  busy,
-  walkInId,
-  onCart,
-  onCustomer,
-  onPoints,
   onPay,
-  onPark,
   onVoid,
 }: {
+  sale: CounterSale;
   cart: CounterCartDto;
   rights: CounterRights;
-  busy: boolean;
-  walkInId: number | null;
-  onCart: (change: CounterCartUpdateRequest) => void;
-  onCustomer: (customerId: number | null) => void;
-  onPoints: (change: { points: number } | { credit: number }) => void;
   onPay: () => void;
-  onPark: () => void;
   onVoid: () => void;
 }) {
+  const { busy, onCart } = sale;
   const { t } = useTranslation();
   const fmt = useFormatters();
   const [discount, setDiscount] = useState<'percent' | 'amount' | null>(null);
@@ -44,9 +37,11 @@ export function RegisterSummary({
 
   return (
     <Stack spacing={1.5}>
-      <CounterCustomerField cart={cart} walkInId={walkInId} onCustomer={onCustomer} />
-      <CartRewards cart={cart} busy={busy} onPoints={onPoints} />
+      <CounterCustomerField cart={cart} walkInId={sale.walkInId} onCustomer={sale.onCustomer} />
+      <CartRewards cart={cart} busy={busy} onPoints={sale.onPoints} />
+      <TicketNameField sale={sale} cart={cart} />
       <CounterTotals cart={cart} big />
+      <TicketPayments sale={sale} cart={cart} />
 
       <Stack direction="row" spacing={1}>
         <Button
@@ -81,28 +76,14 @@ export function RegisterSummary({
         </Button>
       </Stack>
 
-      <Button
-        variant="contained"
-        size="large"
-        startIcon={<PaymentsIcon />}
-        disabled={busy || empty}
-        onClick={onPay}
-        sx={{ minHeight: 80, fontSize: '1.5rem', fontWeight: 700, ...touchSx }}
-      >
-        {t('counter.pay.button', { amount: fmt.money(cartDue(cart)) })}
-      </Button>
+      <TicketActions sale={sale} cart={cart} huge onPay={onPay} />
 
-      {/* Destructive actions: apart from Pay, at the bottom. */}
+      {/* Destructive: apart from everything else, at the bottom. */}
       <Box sx={{ pt: 3 }}>
         <Divider sx={{ mb: 1.5 }} />
-        <Stack direction="row" spacing={2} justifyContent="space-between">
-          <Button variant="outlined" disabled={busy || empty} onClick={onPark} sx={big}>
-            {t('counter.park')}
-          </Button>
-          <Button variant="outlined" color="error" disabled={busy} onClick={onVoid} sx={big}>
-            {t('register.summary.voidTicket')}
-          </Button>
-        </Stack>
+        <Button variant="outlined" color="error" disabled={busy} onClick={onVoid} sx={big}>
+          {t('register.summary.voidTicket')}
+        </Button>
       </Box>
 
       <KeypadDialog

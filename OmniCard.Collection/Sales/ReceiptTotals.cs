@@ -30,8 +30,15 @@ public static class ReceiptTotals
             foreach (var (label, amount) in TaxRows(doc))
                 yield return ($"Incl. {label}", Money(amount), false);
         foreach (var payment in doc.Payments)
-            yield return (string.IsNullOrWhiteSpace(payment.Reference) ? payment.Tender : $"{payment.Tender} ({payment.Reference})",
+            yield return ((payment.At is DateTime at ? at.ToString("yyyy-MM-dd HH:mm ", CultureInfo.InvariantCulture) : "")
+                + (string.IsNullOrWhiteSpace(payment.Reference) ? payment.Tender : $"{payment.Tender} ({payment.Reference})"),
                 Money(payment.Amount), false);
+        if (doc.IsTab)
+        {
+            yield return ("Total paid to date", Money(doc.PaidTotal), true);
+            yield return ("Remaining balance due", Money(doc.BalanceDue), true);
+            yield break;
+        }
         if (doc.Change != 0m)
             yield return ("Change", Money(doc.Change), false);
         if (doc.RefundedTotal != 0m)
@@ -50,5 +57,6 @@ public static class ReceiptTotals
         : doc.TaxLine is not null ? [(doc.TaxLine, doc.TaxTotal)]
         : [];
 
-    private static string Money(decimal value) => "$" + value.ToString("N2", CultureInfo.InvariantCulture);
+    private static string Money(decimal value) =>
+        (value < 0m ? "-$" : "$") + Math.Abs(value).ToString("N2", CultureInfo.InvariantCulture);
 }

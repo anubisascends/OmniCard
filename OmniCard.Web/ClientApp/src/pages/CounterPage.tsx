@@ -16,25 +16,27 @@ import {
   ListItemText,
   Paper,
   Stack,
-  TextField,
   Typography,
 } from '@mui/material';
 import CardGiftcardIcon from '@mui/icons-material/CardGiftcard';
 import AddIcon from '@mui/icons-material/Add';
 import PauseCircleOutlineIcon from '@mui/icons-material/PauseCircleOutline';
-import PaymentsIcon from '@mui/icons-material/Payments';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import SearchIcon from '@mui/icons-material/Search';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
-import type { CounterCompleteResultDto, CounterStockDto, PreOrderPickUpResultDto } from '../api/types';
+import type { CounterStockDto, PreOrderPickUpResultDto } from '../api/types';
 import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
 import { CounterStockSearch } from '../components/counter/CounterStockSearch';
 import { CounterCart } from '../components/counter/CounterCart';
 import { PayDialog } from '../components/counter/PayDialog';
-import { EarnedPoints, cartDue } from '../components/rewards/CartRewards';
+import { ParkedSalesDialog } from '../components/counter/ParkedSalesDialog';
+import { VoidTicketDialog } from '../components/counter/TabDialogs';
+import { PutAsideNotice, TicketActions, TicketNameField, TicketPayments } from '../components/counter/TicketPaying';
+import { EarnedPoints } from '../components/rewards/CartRewards';
+import { cartDue } from '../lib/tickets';
 import { GiftCardLookupDialog, SellGiftCardDialog } from '../components/counter/GiftCardDialogs';
 import { ReturnDialog } from '../components/dialogs/OrderReturns';
 import { RegisterBar } from '../components/counter/RegisterBar';
@@ -71,9 +73,7 @@ export function CounterPage() {
     done,
     setDone,
     change,
-    withApproval,
     ensureCart,
-    leaveCart,
   } = sale;
   const { canOrAsk, atRegister } = useCanOrAsk();
   // On a register a manager can approve what the cashier may not do alone, so those stay open there.
@@ -81,6 +81,7 @@ export function CounterPage() {
 
   const [focusKey, setFocusKey] = useState(0);
   const [payOpen, setPayOpen] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
   const [sellGiftOpen, setSellGiftOpen] = useState(false);
   const [lookupGiftOpen, setLookupGiftOpen] = useState(false);
   const [parkedOpen, setParkedOpen] = useState(false);
@@ -102,13 +103,17 @@ export function CounterPage() {
   };
   const { onLine, onRemove, onCart, onCustomer } = sale;
 
-  const newSale = () => {
-    sale.newSale();
-    setFocusKey((k) => k + 1);
-  };
+  const focusSearch = () => setFocusKey((k) => k + 1);
+  const newSale = () => sale.newSale(focusSearch);
   const discard = () => {
-    if (cartId == null || !confirm(t('counter.discardConfirm'))) return;
-    sale.discard(() => setFocusKey((k) => k + 1));
+    if (cartId == null) return;
+    // Money on the sale goes back with it: shown and confirmed in its own dialog.
+    if (sale.current && sale.current.paid > 0) {
+      setVoidOpen(true);
+      return;
+    }
+    if (!confirm(t('counter.discardConfirm'))) return;
+    void sale.discard().then(focusSearch, (e: Error) => setError(e.message));
   };
 
   // `/counter?customer=12` (Intake ▸ Start a sale): a new sale for that customer, parking any sale in progress.
@@ -119,9 +124,9 @@ export function CounterPage() {
     if (!Number.isInteger(startFor) || startFor <= 0 || site === undefined || !canWriteSite) return;
     if (started.current === startFor) return;
     started.current = startFor;
-    leaveCart();
-    setDone(null);
     change.mutate(async () => {
+      await sale.putAside();
+      setDone(null);
       const created = await api.counterCartCreate(site);
       setCartId(created.id);
       return api.counterCustomer(created.id, startFor);
@@ -131,11 +136,6 @@ export function CounterPage() {
     setParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startFor, site, canWriteSite]);
-
-  const onPaid = (result: CounterCompleteResultDto) => {
-    setPayOpen(false);
-    sale.onPaid(result);
-  };
 
   if (multiSite && site === undefined) {
     return (
@@ -230,6 +230,7 @@ export function CounterPage() {
         </Alert>
       )}
 
+      <PutAsideNotice sale={sale} />
       {done && pickedUp && done.orderId === pickedUp.orderId && (pickedUp.restOrderId != null || pickedUp.givenBack > 0) && (
         <Alert severity="info" onClose={() => setPickedUp(null)}>
           {[
@@ -307,34 +308,14 @@ export function CounterPage() {
                   onCustomer={onCustomer}
                   onPoints={sale.onPoints}
                 />
-                <TextField
-                  size="small"
-                  label={t('counter.cart.note')}
-                  helperText={t('counter.cart.noteHint')}
-                  defaultValue={current.note ?? ''}
-                  key={`note-${current.id}`}
-                  onBlur={(e) => {
-                    if ((e.target.value.trim() || null) !== (current.note ?? null)) onCart({ note: e.target.value });
-                  }}
-                  slotProps={{ htmlInput: { maxLength: 200 } }}
-                />
-                <Button
-                  variant="contained"
-                  size="large"
-                  startIcon={<PaymentsIcon />}
-                  disabled={busy || current.lines.length === 0}
-                  onClick={() => setPayOpen(true)}
-                >
-                  {t('counter.pay.button', { amount: fmt.money(cartDue(current)) })}
-                </Button>
-                <Stack direction="row" justifyContent="space-between">
-                  <Button onClick={newSale} disabled={busy || current.lines.length === 0}>
-                    {t('counter.park')}
-                  </Button>
+                <TicketPayments sale={sale} cart={current} />
+                <TicketNameField sale={sale} cart={current} />
+                <TicketActions sale={sale} cart={current} onPay={() => setPayOpen(true)} />
+                <Box sx={{ textAlign: 'right' }}>
                   <Button color="error" onClick={discard} disabled={busy}>
                     {t('counter.discard')}
                   </Button>
-                </Stack>
+                </Box>
               </>
             ) : (
               cartId == null && (
@@ -354,11 +335,10 @@ export function CounterPage() {
           customerCredit={current.customerCredit}
           open={payOpen}
           onClose={() => setPayOpen(false)}
-          onSubmit={async (payments) =>
-            onPaid(
-              await withApproval(() => api.counterComplete(current.id, current.total, payments, current.rewards?.redeemCredit)),
-            )
-          }
+          onSubmit={async (payments) => {
+            await sale.complete(payments);
+            setPayOpen(false);
+          }}
           onStale={() => void qc.invalidateQueries({ queryKey: ['counter-cart', current.id] })}
         />
       )}
@@ -429,37 +409,25 @@ export function CounterPage() {
           sale.afterSale();
         }}
       />
-      <Dialog open={parkedOpen} onClose={() => setParkedOpen(false)} fullWidth maxWidth="xs">
-        <DialogTitle>{t('counter.parked.title')}</DialogTitle>
-        <DialogContent>
-          <List dense>
-            {parked.map((d) => (
-              <ListItemButton
-                key={d.id}
-                onClick={() => {
-                  setParkedOpen(false);
-                  sale.resume(d.id);
-                }}
-              >
-                <ListItemText
-                  primary={`${d.note || (d.walkIn ? t('counter.cart.walkIn') : d.customerName)} · ${fmt.money(d.total)}`}
-                  secondary={t('counter.parked.line', {
-                    items: d.items,
-                    when: fmt.dateTime(d.createdAt),
-                    cashier: d.cashierName || '—',
-                  })}
-                />
-              </ListItemButton>
-            ))}
-          </List>
-          <Typography variant="caption" color="text.secondary">
-            {t('counter.parked.hint')}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setParkedOpen(false)}>{t('common.actions.close')}</Button>
-        </DialogActions>
-      </Dialog>
+      <ParkedSalesDialog
+        open={parkedOpen}
+        parked={parked}
+        onClose={() => setParkedOpen(false)}
+        onResume={(id) => {
+          sale.resume(id);
+        }}
+      />
+      {current && (
+        <VoidTicketDialog
+          open={voidOpen}
+          cart={current}
+          onClose={() => setVoidOpen(false)}
+          onVoid={async (reason) => {
+            await sale.discard({ voidPayments: true, reason });
+            focusSearch();
+          }}
+        />
+      )}
     </Stack>
   );
 }

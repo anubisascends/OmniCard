@@ -48,14 +48,14 @@ Deleting a level moves its customers to the highest other level they qualify for
 
 Pick the customer on the [Counter](/counter) or the [Register](/register). Their level, points and what those are worth appear under the customer, with about how many points the sale will earn.
 
-![A sale on the Register with points used: the level badge, the Redeem points button and what's due](rewards-redeem.png)
+![A sale on the Register with points used: the customer's points, the money they take off and the balance due](rewards-redeem.png)
 
 1. Click **Redeem points**.
 2. Choose **Points** or **Dollars** and type how much, or click **Use max**, **50%** or **Clear**. A sale never uses more than the customer has, or more than it costs before tax: **points can't pay tax**.
-3. Click **Redeem**. The totals show what the points pay and what's still **Due**.
+3. Click **Redeem**. The totals show what the points pay and the **Balance due**.
 4. Click **Pay** and take the rest by cash, card or any other way. When points pay for everything and there's no tax, just click **Complete sale**.
 
-Click **Change** to use a different number of points, or **Clear** to use none. The points only leave the customer's balance when the sale is paid. If the customer used them somewhere else in the meantime, the sale is refused and reloaded so you can check it.
+Click **Change** to use a different number of points, or **Clear** to use none. The points only leave the customer's balance when the sale is paid, or at once when you take them as a [partial payment](help:register#take-a-partial-payment). If the customer used them somewhere else in the meantime, the sale is refused and reloaded so you can check it.
 
 The banner after the sale, and the receipt, show the points earned and the customer's new balance. A new level shows on the banner too.
 

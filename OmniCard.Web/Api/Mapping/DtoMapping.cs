@@ -219,7 +219,7 @@ public static class DtoMapping
         TaxLabel = o.TaxLabel,
         PricesIncludeTax = o.PricesIncludeTax,
         CashierName = o.CashierName,
-        CompletedAt = o.CompletedAt?.ToString("o"),
+        CompletedAt = o.CompletedAt is { } done ? DateTime.SpecifyKind(done, DateTimeKind.Utc).ToString("o") : null,
     };
 
     public static ActiveListingDto ToDto(ActiveListing l) =>

@@ -2281,6 +2281,11 @@ namespace OmniCard.Web.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)");
 
+                    b.Property<int>("CartRevision")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("CashierName")
                         .HasMaxLength(256)
                         .HasColumnType("nvarchar(256)");
@@ -2333,7 +2338,15 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("OrderNumber")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("ParkedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("PointsRedeemed")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<int>("PointsWanted")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
@@ -2593,11 +2606,17 @@ namespace OmniCard.Web.Migrations
                     b.Property<int>("OrderId")
                         .HasColumnType("int");
 
+                    b.Property<int?>("PointsRedeemed")
+                        .HasColumnType("int");
+
                     b.Property<string>("Reference")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
                     b.Property<int?>("ReturnId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ReversesPaymentId")
                         .HasColumnType("int");
 
                     b.Property<int?>("ShiftId")

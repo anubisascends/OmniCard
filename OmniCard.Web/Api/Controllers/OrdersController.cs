@@ -30,7 +30,8 @@ public sealed class OrdersController(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     RequestSiteAccess siteAccess,
     SellableStockService stock,
-    OrderPaymentService? payments = null) : ApiControllerBase
+    OrderPaymentService? payments = null,
+    CheckoutService? checkout = null) : ApiControllerBase
 {
     private OrderPaymentService Payments => payments ?? throw new InvalidOperationException("Order payments aren't registered.");
 
@@ -41,12 +42,12 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public ActionResult<OrderPaymentDto> AddPayment(int id, [FromBody] CounterPaymentRequest request)
     {
-        if (PreOrderProblem(id) is { } preOrder) return preOrder;
+        if (CounterProblem(id) is { } preOrder) return preOrder;
         try
         {
             var p = Payments.Add(id, request.Tender, request.Amount, request.Reference,
                 AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "");
-            return new OrderPaymentDto(p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName);
+            return PaymentDtos.From(p);
         }
         catch (CheckoutException ex)
         {
@@ -78,7 +79,7 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public IActionResult RemovePayment(int id, int paymentId)
     {
-        if (PreOrderProblem(id) is { } preOrder) return preOrder;
+        if (CounterProblem(id) is { } preOrder) return preOrder;
         try
         {
             Payments.Remove(id, paymentId, AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "");
@@ -97,7 +98,7 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
     public IActionResult Receipt(int id)
     {
-        var doc = receipts.BuildReceipt(id);
+        var doc = ReceiptOf(id);
         var bytes = TempFile.Produce(".pdf", p => receiptPdf.Export(doc, p));
         return File(bytes, "application/pdf", $"receipt-{id}.pdf");
     }
@@ -111,8 +112,17 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Read, Order = "id")]
     public ContentResult ReceiptHtml(int id)
     {
-        var doc = receipts.BuildReceipt(id);
+        var doc = ReceiptOf(id);
         return Content(ReceiptHtmlRenderer.Render(doc), "text/html");
+    }
+
+    /// <summary>The order's receipt; for a ticket still open at the counter, its tab slip.</summary>
+    private ReceiptDocument ReceiptOf(int id)
+    {
+        var doc = receipts.BuildReceipt(id);
+        return checkout is not null && orders.GetOrder(id) is { } order && CheckoutService.IsOpenCart(order)
+            ? TabReceipt.Build(doc, checkout.Get(id), orders.GetPayments(id), DateTime.Now)
+            : doc;
     }
 
     /// <summary>The kanban lanes in board order (customizable; falls back to built-in defaults).</summary>
@@ -160,9 +170,17 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public async Task<IActionResult> SetStatus(int id, [FromBody] SetOrderStatusRequest req)
     {
-        if (PreOrderProblem(id) is { } preOrder) return preOrder;
+        if (CounterProblem(id) is { } preOrder) return preOrder;
         if (!Enum.TryParse<OrderStatus>(req.Status, ignoreCase: true, out var status))
             return BadRequest(new { error = $"Invalid status '{req.Status}'." });
+        using (var ctx = dbFactory.CreateDbContext())
+        {
+            // A voided ticket (or a cancelled pre-order) was never sold: there is nothing to move on.
+            if (status != OrderStatus.Cancelled
+                && ctx.Orders.Any(o => o.Id == id && o.Channel == SalesChannel.Counter && o.Status == OrderStatus.Cancelled)
+                && !ctx.OrderLines.Any(l => l.OrderId == id && l.StockRecordedAt != null))
+                return Conflict(new { error = "This ticket was voided before it was sold. Ring it up again at the counter." });
+        }
         await orders.SetStatusAsync(id, status, req.StageKey);
         return NoContent();
     }
@@ -210,7 +228,7 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public async Task<ActionResult<OrderDto>> Ship(int id)
     {
-        if (PreOrderProblem(id) is { } preOrder) return preOrder;
+        if (CounterProblem(id) is { } preOrder) return preOrder;
         var order = orders.GetOrder(id);
         if (order is null)
             return NotFound();
@@ -252,8 +270,7 @@ public sealed class OrdersController(
         return new OrderDetailDto(DtoMapping.ToDto(order),
             lines.Select(l => ToLineDto(l) with { Returned = returned.GetValueOrDefault(l.Id) }).ToList())
         {
-            Payments = orders.GetPayments(id).Select(p => new OrderPaymentDto(
-                p.Id, p.Tender.ToString(), p.Amount, p.Tendered, p.Reference, p.CreatedAt, p.CreatedByName) { ReturnId = p.ReturnId }).ToList(),
+            Payments = PaymentDtos.From(orders.GetPayments(id)),
             Returns = ReturnService.ReturnsOf(ctx, id),
         };
     }
@@ -284,7 +301,7 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public IActionResult Update(int id, [FromBody] UpdateOrderRequest req)
     {
-        if (PreOrderProblem(id) is { } preOrder) return preOrder;
+        if (CounterProblem(id) is { } preOrder) return preOrder;
         if (!Enum.TryParse<SalesChannel>(req.Channel, ignoreCase: true, out var channel))
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
         if (req.SiteId is int siteId && SiteProblem(siteId) is { } problem)
@@ -331,7 +348,7 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id")]
     public IActionResult Delete(int id)
     {
-        if (PreOrderProblem(id) is { } preOrder) return preOrder;
+        if (CounterProblem(id) is { } preOrder) return preOrder;
         try
         {
             orders.DeleteOrder(id);
@@ -349,7 +366,7 @@ public sealed class OrdersController(
     [RequireSiteAccess(SiteAccessLevel.Write, Order = "id", Lots = "LotId")]
     public ActionResult<OrderLineDto> AddLine(int id, [FromBody] AddOrderLineRequest req)
     {
-        if (PreOrderProblem(id) is { } preOrder) return preOrder;
+        if (CounterProblem(id) is { } preOrder) return preOrder;
         var order = orders.GetOrder(id);
         if (order is null)
             return NotFound();
@@ -425,7 +442,7 @@ public sealed class OrdersController(
         using (var ctx = dbFactory.CreateDbContext())
         {
             var orderId = ctx.OrderLines.AsNoTracking().Where(l => l.Id == lineId).Select(l => (int?)l.OrderId).FirstOrDefault();
-            if (orderId is int oid && PreOrderProblem(oid) is { } preOrder) return preOrder;
+            if (orderId is int oid && CounterProblem(oid) is { } preOrder) return preOrder;
         }
         try
         {
@@ -438,13 +455,16 @@ public sealed class OrdersController(
         return NoContent();
     }
 
-    /// <summary>A 409 for an open pre-order: it's changed on Sales ▸ Pre-orders and picked up at the counter, never
-    /// shipped, edited or paid here.</summary>
-    private ActionResult? PreOrderProblem(int orderId)
+    /// <summary>A 409 for what is finished at the counter, never shipped, edited or paid here: an open pre-order, and a
+    /// ticket that is still being rung up or paid off.</summary>
+    private ActionResult? CounterProblem(int orderId)
     {
         using var ctx = dbFactory.CreateDbContext();
-        return ctx.Orders.AsNoTracking().Any(o => o.Id == orderId && o.IsPreOrder && o.Status == OrderStatus.Created)
-            ? Conflict(new { error = "This is a pre-order: change it on Sales ▸ Pre-orders and hand it over at the counter." })
+        var order = ctx.Orders.AsNoTracking().FirstOrDefault(o => o.Id == orderId);
+        if (order is { IsPreOrder: true, Status: OrderStatus.Created })
+            return Conflict(new { error = "This is a pre-order: change it on Sales ▸ Pre-orders and hand it over at the counter." });
+        return order is not null && CheckoutService.IsOpenCart(order)
+            ? Conflict(new { error = "This sale is still open: change it on Sales ▸ Counter or Sales ▸ Register." })
             : null;
     }
 
