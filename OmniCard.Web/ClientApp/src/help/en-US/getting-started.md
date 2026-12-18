@@ -88,15 +88,31 @@ Click a group's name to open or close it. OmniCard remembers which groups you le
 
 A number on the **Card Scanner** icon counts scan batches that are waiting for someone to review them. See [Scan batches](help:scan-batches). A number on the **Kiosk queue** icon counts pick lists customers sent from a kiosk that nobody has started picking. See [Customer kiosk](help:kiosk). While a group is closed, its icon shows the numbers of the pages inside it.
 
+### Find a page
+
+Type in **Search menu** at the top of the sidebar to find a page without opening groups. The box stays in place when you scroll the sidebar.
+
+![The sidebar searched for "aging": only Stock aging, under the open Reports group](getting-started-menu-search.png)
+
+- Type a group's name, such as `reports`, to see that group with every page in it.
+- Type a page's name, such as `aging`, to see only that page (**Stock aging**) under its group.
+- Some pages can also be found by other words: `POS` finds **POS Register** and **Counter**, `binders` finds **Locations & Binders**, and `theme` finds **Appearance**.
+
+Every group with a match opens while you search. Press **Enter** to open the first page found, or press the **Down arrow** or **Tab** to move into the list. Opening or closing a group while you search lasts only for that search.
+
+Click the **✕** in the box, or press **Esc**, to clear the search. The groups go back to how you left them before you searched, and the group of the page you're on opens. If nothing matches, the sidebar says **No matching menu items**; click **Clear search** to see the whole menu again.
+
+The search only finds pages you're allowed to open.
+
 ### Make the sidebar narrow
 
-Click **Collapse sidebar** at the bottom of the sidebar to shrink it to a narrow strip of icons and give the page more room, for example on the **POS Register**. Point at an icon to see its name. Click a group's icon to open a menu of its pages. Click the arrow at the bottom (**Expand sidebar**) to widen it again. OmniCard remembers your choice in this browser.
+Click **Collapse sidebar** at the bottom of the sidebar to shrink it to a narrow strip of icons and give the page more room, for example on the **POS Register**. Point at an icon to see its name. Click a group's icon to open a menu of its pages. Click the magnifying glass at the top (**Search menu**) to widen the sidebar and start typing a search. Click the arrow at the bottom (**Expand sidebar**) to widen it again. OmniCard remembers your choice in this browser.
 
 ### On a phone or tablet
 
 On a phone the sidebar is replaced by a bar along the bottom of the screen with **Dashboard**, **Scan**, **Collection** and **Locations** (the first four of these you're allowed to see). Tap **More** to open the full sidebar with every other page and **Help**.
 
-On a tablet the sidebar is always the narrow strip of icons. Tap the **menu button** (three lines) at the top left, or the arrow at the bottom of the strip, to slide the full sidebar over the page. It closes when you pick a page.
+On a tablet the sidebar is always the narrow strip of icons. Tap the **menu button** (three lines) at the top left, or the arrow at the bottom of the strip, to slide the full sidebar over the page. It closes when you pick a page. The magnifying glass at the top of the strip slides the full sidebar over with its **Search menu** box ready to type in.
 
 The game selector and the account menu stay in the top bar. You can also add OmniCard to your home screen so it opens like an app. See [Using OmniCard on a phone](help:mobile).
 

@@ -67,14 +67,20 @@ import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
  * pages in OmniCard Personal; `requiresStoreEdition` says so where it matters for clarity.
  */
 
-export type Section = NavSection & { icon: ReactNode; /** Sidebar label when the section's own is too terse. */ navLabelKey?: string };
+export type Section = NavSection & {
+  icon: ReactNode;
+  /** Sidebar label when the section's own is too terse. */
+  navLabelKey?: string;
+  /** Other words the menu search finds it by (`NavItem.keywordsKey`). */
+  keywordsKey?: string;
+};
 
 const PURCHASING_PERMS = ['purchasing.view', 'purchasing.manage', 'purchasing.receive'];
 
 export const SALES_SECTIONS: Section[] = [
   { key: 'orders', labelKey: 'sales.tabs.orders', icon: <ViewKanbanIcon />, perm: ['sales.orders.view'] },
   { key: 'listings', labelKey: 'sales.tabs.listings', icon: <SellIcon />, perm: ['sales.listings.view'] },
-  { key: 'customers', labelKey: 'sales.tabs.customers', icon: <PeopleAltIcon />, perm: ['sales.customers.view'] },
+  { key: 'customers', labelKey: 'sales.tabs.customers', keywordsKey: 'nav.keywords.customers', icon: <PeopleAltIcon />, perm: ['sales.customers.view'] },
   {
     key: 'kiosk',
     labelKey: 'sales.tabs.kiosk',
@@ -115,8 +121,8 @@ export const REPORT_SECTIONS: Section[] = [
   { key: 'departments', labelKey: 'reports.tabs.departments', icon: <CategoryIcon /> },
   { key: 'payments', labelKey: 'reports.tabs.payments', icon: <PaymentsIcon /> },
   // Register shifts are part of the counter, which OmniCard Personal doesn't have.
-  { key: 'shifts', labelKey: 'reports.tabs.shifts', icon: <ScheduleIcon />, requiresStoreEdition: true },
-  { key: 'aging', labelKey: 'reports.tabs.aging', icon: <HourglassBottomIcon /> },
+  { key: 'shifts', labelKey: 'reports.tabs.shifts', keywordsKey: 'nav.keywords.shifts', icon: <ScheduleIcon />, requiresStoreEdition: true },
+  { key: 'aging', labelKey: 'reports.tabs.aging', keywordsKey: 'nav.keywords.aging', icon: <HourglassBottomIcon /> },
   { key: 'sealed', labelKey: 'reports.tabs.sealed', icon: <Inventory2Icon /> },
   { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon /> },
   // Saved read-only SQL queries: everyone with reports.read runs them, reports.sql writes them.
@@ -132,22 +138,22 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'receipt', labelKey: 'settings.tabs.receipt', icon: <ReceiptLongIcon />, perm: SETTINGS },
   { key: 'scan', labelKey: 'settings.tabs.scan', icon: <DocumentScannerIcon />, perm: SETTINGS },
   { key: 'tag-rules', labelKey: 'settings.tabs.tagRules', icon: <AutoFixHighIcon />, requiresAdmin: true },
-  { key: 'pricing', labelKey: 'settings.tabs.pricing', icon: <PriceChangeIcon />, perm: ['sales.pricing.manage'] },
+  { key: 'pricing', labelKey: 'settings.tabs.pricing', keywordsKey: 'nav.keywords.pricing', icon: <PriceChangeIcon />, perm: ['sales.pricing.manage'] },
   { key: 'labels', labelKey: 'settings.tabs.labels', icon: <LabelIcon />, perm: ['labels.edit', 'labels.print'] },
   { key: 'departments', labelKey: 'settings.tabs.departments', icon: <CategoryIcon />, requiresAdmin: true },
   { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', icon: <StyleIcon />, perm: ['decktypes.view'] },
-  { key: 'appearance', labelKey: 'settings.tabs.appearance', icon: <PaletteIcon /> },
-  { key: 'catalog', labelKey: 'settings.tabs.catalog', icon: <CloudSyncIcon />, perm: ['catalog.view'] },
+  { key: 'appearance', labelKey: 'settings.tabs.appearance', keywordsKey: 'nav.keywords.appearance', icon: <PaletteIcon /> },
+  { key: 'catalog', labelKey: 'settings.tabs.catalog', keywordsKey: 'nav.keywords.catalog', icon: <CloudSyncIcon />, perm: ['catalog.view'] },
   { key: 'ebay', labelKey: 'settings.tabs.ebay', icon: <StorefrontIcon />, perm: ['ebay.view'] },
-  { key: 'roles', labelKey: 'settings.tabs.roles', icon: <BadgeIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'roles', labelKey: 'settings.tabs.roles', keywordsKey: 'nav.keywords.roles', icon: <BadgeIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'sites', labelKey: 'settings.tabs.sites', icon: <StoreMallDirectoryIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'kiosk', labelKey: 'settings.tabs.kiosk', icon: <TabletMacIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'intake', labelKey: 'settings.tabs.intake', icon: <RequestQuoteIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'counter', labelKey: 'settings.tabs.counter', icon: <PointOfSaleIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'rewards', labelKey: 'settings.tabs.rewards', icon: <WorkspacePremiumIcon />, requiresAdmin: true, requiresStoreEdition: true },
-  { key: 'users', labelKey: 'settings.tabs.users', icon: <PeopleIcon />, requiresAdmin: true, requiresStoreEdition: true },
-  { key: 'audit', labelKey: 'settings.tabs.audit', icon: <ManageSearchIcon />, perm: ['audit.read'], requiresStoreEdition: true },
-  { key: 'backup', labelKey: 'settings.tabs.backup', icon: <BackupIcon />, personalOnly: true },
+  { key: 'users', labelKey: 'settings.tabs.users', keywordsKey: 'nav.keywords.users', icon: <PeopleIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'audit', labelKey: 'settings.tabs.audit', keywordsKey: 'nav.keywords.audit', icon: <ManageSearchIcon />, perm: ['audit.read'], requiresStoreEdition: true },
+  { key: 'backup', labelKey: 'settings.tabs.backup', keywordsKey: 'nav.keywords.backup', icon: <BackupIcon />, personalOnly: true },
   { key: 'transfer', labelKey: 'settings.tabs.moveToServer', icon: <DriveFileMoveIcon />, personalOnly: true },
   {
     key: 'import-personal',
@@ -178,18 +184,19 @@ const GROUPS: NavGroup[] = [
     labelKey: 'nav.groups.collection',
     icon: <LibraryBooksIcon />,
     items: [
-      { id: 'collection', to: '/collection', labelKey: 'nav.items.cards', icon: <CollectionsBookmarkIcon />, perm: ['collection.view'], owns: ['/card/'] },
-      { id: 'inventory', to: '/inventory', labelKey: 'nav.items.sealed', icon: <Inventory2Icon />, perm: ['inventory.view'] },
+      { id: 'collection', to: '/collection', labelKey: 'nav.items.cards', keywordsKey: 'nav.keywords.cards', icon: <CollectionsBookmarkIcon />, perm: ['collection.view'], owns: ['/card/'] },
+      { id: 'inventory', to: '/inventory', labelKey: 'nav.items.sealed', keywordsKey: 'nav.keywords.sealed', icon: <Inventory2Icon />, perm: ['inventory.view'] },
       ...sectionItems('/open-product', OPEN_PRODUCT_SECTIONS, () => ({ perm: ['inventory.open'] })),
       {
         id: 'locations',
         to: '/locations',
         labelKey: 'nav.items.locations',
+        keywordsKey: 'nav.keywords.locations',
         icon: <GridViewIcon />,
         perm: ['locations.view'],
         owns: ['/location/', '/binder/', '/audit/'],
       },
-      { id: 'sets', to: '/sets', labelKey: 'nav.items.sets', icon: <ChecklistIcon />, perm: ['sets.view'] },
+      { id: 'sets', to: '/sets', labelKey: 'nav.items.sets', keywordsKey: 'nav.keywords.sets', icon: <ChecklistIcon />, perm: ['sets.view'] },
       { id: 'lists', to: '/lists', labelKey: 'nav.lists', icon: <FormatListBulletedIcon />, perm: ['lists.view'] },
       { id: 'buy-list', to: '/buy-list', labelKey: 'nav.buyList', icon: <TrackChangesIcon /> },
       // Personal keeps trades: it's here, not under Sales.
@@ -201,8 +208,8 @@ const GROUPS: NavGroup[] = [
     labelKey: 'nav.groups.scan',
     icon: <DocumentScannerIcon />,
     items: [
-      { id: 'scan', to: '/scan', labelKey: 'nav.items.scanner', icon: <PhotoCameraIcon />, perm: ['scan.view'], badge: 'scanBatches' },
-      { id: 'import', to: '/import', labelKey: 'nav.items.import', icon: <UploadFileIcon />, perm: ['import.run'] },
+      { id: 'scan', to: '/scan', labelKey: 'nav.items.scanner', keywordsKey: 'nav.keywords.scanner', icon: <PhotoCameraIcon />, perm: ['scan.view'], badge: 'scanBatches' },
+      { id: 'import', to: '/import', labelKey: 'nav.items.import', keywordsKey: 'nav.keywords.import', icon: <UploadFileIcon />, perm: ['import.run'] },
     ],
   },
   {
@@ -210,11 +217,11 @@ const GROUPS: NavGroup[] = [
     labelKey: 'nav.groups.sales',
     icon: <PointOfSaleIcon />,
     items: [
-      { id: 'register', to: '/register', labelKey: 'nav.items.register', icon: <CalculateIcon />, perm: COUNTER, requiresStoreEdition: true },
-      { id: 'counter', to: '/counter', labelKey: 'nav.counter', icon: <ShoppingCartCheckoutIcon />, perm: COUNTER, requiresStoreEdition: true },
+      { id: 'register', to: '/register', labelKey: 'nav.items.register', keywordsKey: 'nav.keywords.register', icon: <CalculateIcon />, perm: COUNTER, requiresStoreEdition: true },
+      { id: 'counter', to: '/counter', labelKey: 'nav.counter', keywordsKey: 'nav.keywords.counter', icon: <ShoppingCartCheckoutIcon />, perm: COUNTER, requiresStoreEdition: true },
       ...sectionItems('/sales', SALES_SECTIONS, (s) => (s.key === 'kiosk' ? { badge: 'kioskQueue' } : {})),
       ...sectionItems('/preorders', PREORDER_SECTIONS, () => ({ perm: PREORDERS })),
-      { id: 'ship', to: '/ship', labelKey: 'nav.ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
+      { id: 'ship', to: '/ship', labelKey: 'nav.ship', keywordsKey: 'nav.keywords.ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
     ],
   },
   {
@@ -222,7 +229,7 @@ const GROUPS: NavGroup[] = [
     labelKey: 'nav.groups.buying',
     icon: <ShoppingBasketIcon />,
     items: [
-      { id: 'intake', to: '/intake', labelKey: 'nav.intake', icon: <RequestQuoteIcon />, perm: ['intake.quote'], requiresStoreEdition: true },
+      { id: 'intake', to: '/intake', labelKey: 'nav.intake', keywordsKey: 'nav.keywords.intake', icon: <RequestQuoteIcon />, perm: ['intake.quote'], requiresStoreEdition: true },
       {
         id: 'intake-history',
         to: '/intake/history',
@@ -249,9 +256,9 @@ const GROUPS: NavGroup[] = [
 ];
 
 export const NAV_TREE: NavTree = {
-  pinned: [{ id: 'dashboard', to: '/', labelKey: 'nav.dashboard', icon: <DashboardIcon />, perm: ['dashboard.view'] }],
+  pinned: [{ id: 'dashboard', to: '/', labelKey: 'nav.dashboard', keywordsKey: 'nav.keywords.dashboard', icon: <DashboardIcon />, perm: ['dashboard.view'] }],
   groups: GROUPS,
-  footer: [{ id: 'help', to: '/help', labelKey: 'nav.help', icon: <HelpOutlineIcon /> }],
+  footer: [{ id: 'help', to: '/help', labelKey: 'nav.help', keywordsKey: 'nav.keywords.help', icon: <HelpOutlineIcon /> }],
 };
 
 /** A phone's bottom tab bar: the first four of these the user can reach, then More (the drawer). `prefix`

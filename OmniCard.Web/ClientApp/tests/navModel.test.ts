@@ -1,13 +1,16 @@
 // The sidebar's rules (components/nav/navModel.ts): visibility by permission / role / edition, empty-group
-// pruning, which item a page belongs to, and where a sectioned page's old `?tab=` links land.
+// pruning, which item a page belongs to, where a sectioned page's old `?tab=` links land, and the menu search.
 // Run with `npm test` (Node's own test runner; Node strips the TypeScript types).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   activeItem,
+  filterTree,
   groupOf,
+  isEmptyTree,
   isAllowed,
   sectionTarget,
+  searchTerms,
   startsWithPath,
   visibleTree,
   type NavGate,
@@ -164,4 +167,127 @@ test('an unknown or hidden section falls back to the first visible one', () => {
 
 test('nothing visible means nowhere to go', () => {
   assert.deepEqual(sectionTarget([], undefined, 'orders'), { section: null, redirect: false });
+});
+
+// ── Menu search ─────────────────────────────────────────────────────────────────────────────────────
+
+/** A small menu with real-looking labels; `text` plays the translator. */
+const strings: Record<string, string> = {
+  'g.reports': 'Reports',
+  'g.sales': 'Sales',
+  'g.admin': 'Administration',
+  'i.dashboard': 'Dashboard',
+  'i.help': 'Help',
+  'i.reportSales': 'Sales',
+  'i.aging': 'Stock aging',
+  'i.payments': 'Payments',
+  'i.register': 'POS Register',
+  'i.counter': 'Counter',
+  'k.counter': 'POS, point of sale, checkout',
+  'i.orders': 'Orders',
+  'i.users': 'Users',
+  'i.appearance': 'Appearance',
+  'i.prefs': 'Préférences',
+};
+const text = (key: string) => strings[key] ?? '';
+
+const menu: NavTree = {
+  pinned: [{ id: 'dashboard', to: '/', labelKey: 'i.dashboard', icon: null }],
+  groups: [
+    {
+      id: 'sales',
+      labelKey: 'g.sales',
+      icon: null,
+      items: [
+        { id: 'register', to: '/register', labelKey: 'i.register', icon: null, requiresStoreEdition: true },
+        { id: 'counter', to: '/counter', labelKey: 'i.counter', keywordsKey: 'k.counter', icon: null, requiresStoreEdition: true },
+        { id: 'sales.orders', to: '/sales/orders', labelKey: 'i.orders', icon: null },
+      ],
+    },
+    {
+      id: 'reports',
+      labelKey: 'g.reports',
+      icon: null,
+      items: [
+        { id: 'reports.sales', to: '/reports/sales', labelKey: 'i.reportSales', icon: null },
+        { id: 'reports.aging', to: '/reports/aging', labelKey: 'i.aging', icon: null },
+        { id: 'reports.payments', to: '/reports/payments', labelKey: 'i.payments', icon: null },
+      ],
+    },
+    {
+      id: 'administration',
+      labelKey: 'g.admin',
+      icon: null,
+      items: [
+        { id: 'settings.users', to: '/settings/users', labelKey: 'i.users', icon: null, requiresAdmin: true },
+        { id: 'settings.appearance', to: '/settings/appearance', labelKey: 'i.appearance', icon: null },
+        { id: 'settings.prefs', to: '/settings/prefs', labelKey: 'i.prefs', icon: null },
+      ],
+    },
+  ],
+  footer: [{ id: 'help', to: '/help', labelKey: 'i.help', icon: null }],
+};
+const groupItems = (t: NavTree) => Object.fromEntries(t.groups.map((g) => [g.id, g.items.map((i) => i.id)]));
+
+test('a blank or whitespace-only search is no search', () => {
+  assert.deepEqual(searchTerms('   '), []);
+  assert.deepEqual(searchTerms(''), []);
+  assert.equal(filterTree(menu, '  ', text), menu);
+});
+
+test("a group's name keeps the whole group", () => {
+  const found = filterTree(menu, 'reports', text);
+  assert.deepEqual(groupItems(found), { reports: ['reports.sales', 'reports.aging', 'reports.payments'] });
+  assert.deepEqual(found.pinned, []);
+  assert.deepEqual(found.footer, []);
+});
+
+test("an item's name keeps only that item under its group", () => {
+  assert.deepEqual(groupItems(filterTree(menu, 'aging', text)), { reports: ['reports.aging'] });
+});
+
+test('matching ignores case, accents and surrounding spaces', () => {
+  assert.deepEqual(groupItems(filterTree(menu, '  AGING ', text)), { reports: ['reports.aging'] });
+  assert.deepEqual(groupItems(filterTree(menu, 'preferences', text)), { administration: ['settings.prefs'] });
+});
+
+test('a group-name match and an item-name match show together', () => {
+  // "sales" is the Sales group (all of it) and the Sales report (just that one).
+  assert.deepEqual(groupItems(filterTree(menu, 'sales', text)), {
+    sales: ['register', 'counter', 'sales.orders'],
+    reports: ['reports.sales'],
+  });
+});
+
+test('every word must match, across the group and item names', () => {
+  assert.deepEqual(groupItems(filterTree(menu, 'reports aging', text)), { reports: ['reports.aging'] });
+  assert.deepEqual(groupItems(filterTree(menu, 'aging payments', text)), {});
+});
+
+test('keywords find an item by another name', () => {
+  assert.deepEqual(groupItems(filterTree(menu, 'checkout', text)), { sales: ['counter'] });
+  assert.deepEqual(groupItems(filterTree(menu, 'pos', text)), { sales: ['register', 'counter'] });
+});
+
+test('pinned and footer items match on their own names', () => {
+  const found = filterTree(menu, 'dash', text);
+  assert.deepEqual(found.pinned.map((i) => i.id), ['dashboard']);
+  assert.deepEqual(found.groups, []);
+  assert.deepEqual(filterTree(menu, 'help', text).footer.map((i) => i.id), ['help']);
+});
+
+test('nothing found is an empty tree', () => {
+  assert.equal(isEmptyTree(filterTree(menu, 'zzz', text)), true);
+  assert.equal(isEmptyTree(filterTree(menu, 'aging', text)), false);
+});
+
+test('search never finds what the edition or role hides', () => {
+  const personal = visibleTree(menu, gate({ isPersonal: true, isAdmin: true }));
+  assert.deepEqual(groupItems(filterTree(personal, 'register', text)), {});
+  assert.deepEqual(groupItems(filterTree(personal, 'pos', text)), {});
+  const notAdmin = visibleTree(menu, gate());
+  assert.deepEqual(groupItems(filterTree(notAdmin, 'users', text)), {});
+  assert.deepEqual(groupItems(filterTree(visibleTree(menu, gate({ isAdmin: true })), 'users', text)), {
+    administration: ['settings.users'],
+  });
 });
