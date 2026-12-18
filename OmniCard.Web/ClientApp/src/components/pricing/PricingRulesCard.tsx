@@ -52,6 +52,7 @@ import { useSites } from '../../context/useSites';
 import { useFormatters } from '../../i18n/format';
 import { SearchBox } from '../SearchBox';
 import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 import { RepriceRunLines } from './RepriceRunLines';
 
 const BASES: PriceBase[] = ['Market', 'Low', 'HigherOfMarketAndLow', 'LowerOfMarketAndLow'];
@@ -560,7 +561,6 @@ function RecentRuns() {
 export function PricingRulesCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const { multiSite } = useSites();
   const summary = useRuleSummary();
   const [game, setGame] = useState('Mtg');
@@ -594,13 +594,7 @@ export function PricingRulesCard() {
       </Typography>
 
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1, mb: 1 }}>
-        <SelectField size="small" label={t('common.labels.game')} value={game} onChange={(e) => setGame(e.target.value)} sx={{ minWidth: 200 }}>
-          {games.data?.map((g) => (
-            <MenuItem key={g.id} value={g.id}>
-              {g.displayName}
-            </MenuItem>
-          ))}
-        </SelectField>
+        <GameSelector size="small" label={t('common.labels.game')} value={game} onChange={(v) => setGame(v)} sx={{ minWidth: 200 }} />
         <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setDialog({ open: true, existing: null })}>
           {t('sales.pricing.rules.add')}
         </Button>

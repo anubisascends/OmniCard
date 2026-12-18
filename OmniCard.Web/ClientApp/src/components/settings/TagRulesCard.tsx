@@ -18,7 +18,6 @@ import {
   List,
   ListItem,
   ListItemText,
-  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -40,7 +39,7 @@ import type { TagRuleDto, TagRuleInput, TagRulePreviewDto } from '../../api/type
 import { useFormatters } from '../../i18n/format';
 import { SearchBox } from '../SearchBox';
 
-import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 const emptyRule = (game: string): TagRuleInput => ({ name: '', game, query: '', tags: [], enabled: true });
 
 /** `value`, settled for `delay` ms — keeps the live preview from querying on every keystroke. */
@@ -300,7 +299,6 @@ function RunRuleDialog({ rule, onClose }: { rule: TagRuleDto | null; onClose: ()
 export function TagRulesCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const [game, setGame] = useState('Mtg');
   const [dialog, setDialog] = useState<{ open: boolean; existing: TagRuleDto | null }>({ open: false, existing: null });
   const [running, setRunning] = useState<TagRuleDto | null>(null);
@@ -326,19 +324,13 @@ export function TagRulesCard() {
       </Typography>
 
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1, mb: 1 }}>
-        <SelectField
+        <GameSelector
           size="small"
           label={t('common.labels.game')}
           value={game}
-          onChange={(e) => setGame(e.target.value)}
+          onChange={(v) => setGame(v)}
           sx={{ minWidth: 200 }}
-        >
-          {games.data?.map((g) => (
-            <MenuItem key={g.id} value={g.id}>
-              {g.displayName}
-            </MenuItem>
-          ))}
-        </SelectField>
+        />
         <Button variant="outlined" startIcon={<AddIcon />} onClick={() => setDialog({ open: true, existing: null })}>
           {t('settings.tagRules.addRule')}
         </Button>

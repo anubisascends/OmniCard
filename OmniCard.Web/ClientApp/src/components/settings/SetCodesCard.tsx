@@ -11,7 +11,6 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
-  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -30,7 +29,7 @@ import { api } from '../../api/client';
 import type { CatalogSetCodeDto } from '../../api/types';
 import { usePermissions } from '../../context/usePermissions';
 import { useFormatters } from '../../i18n/format';
-import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 
 const needsAttention = (s: CatalogSetCodeDto) =>
   s.source !== 'Upstream' || s.overrideStatus !== null || s.sharedWith.length > 0;
@@ -51,7 +50,6 @@ export function SetCodesCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
   const { isAdmin, can } = usePermissions();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const [game, setGame] = useState('FinalFantasy');
   const [attentionOnly, setAttentionOnly] = useState(true);
   const [search, setSearch] = useState('');
@@ -100,22 +98,16 @@ export function SetCodesCard() {
 
       <Stack spacing={2} sx={{ mt: 1 }}>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
-          <SelectField
+          <GameSelector
             size="small"
             label={t('common.labels.game')}
             value={game}
-            onChange={(e) => {
-              setGame(e.target.value);
+            onChange={(v) => {
+              setGame(v);
               setApplied(false);
             }}
             sx={{ minWidth: 180 }}
-          >
-            {games.data?.map((g) => (
-              <MenuItem key={g.id} value={g.id}>
-                {g.displayName}
-              </MenuItem>
-            ))}
-          </SelectField>
+          />
           <TextField
             size="small"
             label={t('settings.setCodes.search')}

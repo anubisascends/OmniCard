@@ -126,6 +126,16 @@
     "tagRules": {
       "tagged_one": "Tag rules tagged {{formatted}} new card.",
       "tagged_other": "Tag rules tagged {{formatted}} new cards."
+    },
+    "gameSelector": {
+      "search": "Search games",
+      "clear": "Clear search",
+      "favorites": "Favorites",
+      "otherGames": "Other games",
+      "noMatches": "No matching games",
+      "addFavorite": "Add {{name}} to favorites",
+      "removeFavorite": "Remove {{name}} from favorites",
+      "resize": "Drag to resize (double-click to reset)"
     }
   }
 }

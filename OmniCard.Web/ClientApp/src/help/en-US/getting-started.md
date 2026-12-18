@@ -66,8 +66,20 @@ From then on, sign in with your password. You see the same screen if an administ
 
 - **OmniCard** on the left is the app name.
 - The **site selector** appears when you can see more than one site. It narrows the Dashboard, Collection, Sets, Locations, Inventory, Buy List, Sales, Intake and Lists pages to one site. Choose **All Sites** to see every site you have access to. Your choice is remembered for your account, so it follows you to other browsers.
-- The **game selector** filters most pages to one game. Choose **All Games** to see everything at once. Your choice is remembered in this browser.
+- The **game selector** filters most pages to one game. Choose **All Games** to see everything at once. Your choice is remembered in this browser. See [Choosing a game](#choosing-a-game) for how its list works.
 - The **Account** button (the person icon) opens your account menu. It shows **Signed in as** with your username, and has **My account** (change your email and password, see [Your account](help:account)) and **Sign out**. Administrators also see **Manage users**, a shortcut to user management.
+
+### Choosing a game
+
+Every box where you pick a game works the same way, in the top bar and on every page and dialog:
+
+- The games are listed **A to Z**. Choices such as **All Games** or **Any game** stay at the top.
+- **Search games** at the top of the list narrows it as you type. It finds part of a name (`magic`, `poke`) or the short name players use (`MTG`, `OPTCG`, `YGO`, `SWU`, `FAB`). Select the **✕** to clear it, or press Esc. With the keyboard, press the Down and Up arrows to move through the list and Enter to pick the highlighted game. You can also start typing on a closed game box to open it with a search.
+- Select the **☆ star** next to a game to make it a favorite, and the **★** to remove it. The list stays open while you do. Your favorites appear under **Favorites** at the top of every game list, A to Z, with the rest under **Other games**. Favorites are saved to your account, so they follow you to other browsers and devices.
+- Drag the **corner** of the list to make it bigger or smaller: the bottom-right corner, or the bottom-left one when the box is near the right edge of the screen (like the top bar's). The size is remembered in this browser for every game list, and it always fits your screen. Double-click the corner to go back to the standard size.
+
+> [!TIP]
+> On a phone or tablet the search box isn't selected when the list opens, so the on-screen keyboard stays out of the way. Tap **Search games** when you want to type.
 
 ### Sidebar
 

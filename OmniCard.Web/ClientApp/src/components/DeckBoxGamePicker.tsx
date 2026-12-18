@@ -5,6 +5,7 @@ import { MenuItem, Stack } from '@mui/material';
 import { api } from '../api/client';
 
 import { SelectField } from './SelectField';
+import { GameSelector } from './GameSelector';
 /**
  * The Game + Deck Type pickers a deck box requires. Reused by the Locations add bar, the move
  * picker's inline create section, and the deck-box assign dialog. Fetches the games list and the
@@ -25,7 +26,6 @@ export function DeckBoxGamePicker({
   direction?: 'row' | 'column';
 }) {
   const { t } = useTranslation();
-  const games = useQuery({ queryKey: ['games'], queryFn: () => api.games() });
   const deckTypes = useQuery({
     queryKey: ['deck-types', game],
     queryFn: () => api.deckTypes(game),
@@ -40,22 +40,16 @@ export function DeckBoxGamePicker({
 
   return (
     <Stack direction={direction} spacing={1}>
-      <SelectField
+      <GameSelector
         size="small"
         label={t('common.labels.game')}
         required
         value={game}
-        onChange={(e) => onGameChange(e.target.value)}
+        onChange={(v) => onGameChange(v)}
         error={game.length === 0}
         helperText={game.length === 0 ? t('deckbox.picker.gameRequired') : ' '}
         sx={{ minWidth: 200 }}
-      >
-        {(games.data ?? []).map((g) => (
-          <MenuItem key={g.id} value={g.id}>
-            {g.displayName}
-          </MenuItem>
-        ))}
-      </SelectField>
+      />
       <SelectField
         size="small"
         label={t('deckbox.picker.deckType')}

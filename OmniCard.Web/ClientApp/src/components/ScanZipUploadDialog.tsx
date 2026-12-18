@@ -28,6 +28,7 @@ import { holdScreenWakeLock, withRetry } from '../lib/resilientUpload';
 import { LocationPickerField } from './LocationPickerField';
 import { ScannerSelect, defaultScannerFor, scannerName, useScannerProfiles } from './ScannerSelect';
 import { SelectField } from './SelectField';
+import { GameSelector } from './GameSelector';
 import { SetMultiSelect } from './SetMultiSelect';
 import { invalidateScanBatches } from './ScanBatchesPanel';
 
@@ -350,24 +351,18 @@ export function ScanZipUploadDialog({
             slotProps={{ htmlInput: { maxLength: 150 } }}
           />
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-            <SelectField
+            <GameSelector
               size="small"
               label={t('common.labels.game')}
               value={game}
               disabled={settingsLocked}
-              onChange={(e) => {
-                setGame(String(e.target.value));
+              onChange={(v) => {
+                setGame(v);
                 setSets([]);
                 setLanguage('');
               }}
               sx={{ minWidth: 200 }}
-            >
-              {gamesQuery.data?.map((g) => (
-                <MenuItem key={g.id} value={g.id}>
-                  {g.displayName}
-                </MenuItem>
-              ))}
-            </SelectField>
+            />
             <SelectField
               size="small"
               label={t('common.labels.condition')}

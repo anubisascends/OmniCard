@@ -56,6 +56,7 @@ import { LanguageSelect, languageName } from '../lib/cardLanguages';
 import type { CardListDto, CardListItemDto, ListExportScope } from '../api/types';
 
 import { SelectField } from '../components/SelectField';
+import { GameSelector } from '../components/GameSelector';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 
 type PickerTarget = 'move' | 'add';
@@ -715,7 +716,6 @@ export function ListsPage() {
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [doneMessage, setDoneMessage] = useState<string | null>(null);
 
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const lists = useQuery({ queryKey: ['lists', game], queryFn: () => api.lists(game) });
 
   const create = useMutation({
@@ -754,22 +754,16 @@ export function ListsPage() {
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap" useFlexGap>
-          <SelectField
+          <GameSelector
             size="small"
             label={t('common.labels.game')}
             value={game}
-            onChange={(e) => {
-              setGame(e.target.value);
+            onChange={(v) => {
+              setGame(v);
               setSelectedId(null);
             }}
             sx={{ minWidth: 180 }}
-          >
-            {games.data?.map((g) => (
-              <MenuItem key={g.id} value={g.id}>
-                {g.displayName}
-              </MenuItem>
-            ))}
-          </SelectField>
+          />
           <Box sx={{ flexGrow: 1 }} />
           <TextField
             size="small"

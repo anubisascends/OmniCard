@@ -30,6 +30,7 @@ import type { LocationLaneDto, LocationSummaryDto, SetInfoDto } from '../../api/
 import { useFormatters } from '../../i18n/format';
 import { useIsPhone } from '../../lib/responsive';
 import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 import { SetMultiSelect } from '../SetMultiSelect';
 import { useDefaultSets } from '../locationCardFilter';
 
@@ -95,7 +96,6 @@ export function LocationLanesDialog({
     queryFn: () => api.locationLanes(loc.id),
     enabled: open,
   });
-  const games = useQuery({ queryKey: ['games'], queryFn: () => api.games(), enabled: open });
   const [lanes, setLanes] = useState<DraftLane[]>([]);
   // Where the cards of each removed lane go: removed lane id → draft key of the lane they move to.
   const [moves, setMoves] = useState<Record<number, string>>({});
@@ -207,7 +207,6 @@ export function LocationLanesDialog({
     },
   });
 
-  const gameOptions = games.data ?? [];
   const splitting = original.length === 1 && lanes.length >= 2;
   const merging = original.length >= 2 && lanes.length === 1;
 
@@ -313,24 +312,14 @@ export function LocationLanesDialog({
                       sx={{ width: { xs: '100%', sm: 140 } }}
                     />
                   </Stack>
-                  <SelectField
+                  <GameSelector
                     size="small"
                     label={t('common.labels.game')}
                     value={lane.game}
-                    onChange={(e) => update(lane.key, { game: e.target.value, sets: [], ruleQuery: null })}
+                    onChange={(v) => update(lane.key, { game: v, sets: [], ruleQuery: null })}
                     sx={{ width: { xs: '100%', sm: 200 }, flexShrink: 0 }}
-                  >
-                    <MenuItem value="">
-                      <em>{t('locations.cardFilter.anyGame')}</em>
-                    </MenuItem>
-                    {(gameOptions.length ? gameOptions : lane.game ? [{ id: lane.game, displayName: lane.game }] : []).map(
-                      (g) => (
-                        <MenuItem key={g.id} value={g.id}>
-                          {g.displayName}
-                        </MenuItem>
-                      ),
-                    )}
-                  </SelectField>
+                    options={[{ value: '', label: t('locations.cardFilter.anyGame'), italic: true }]}
+                  />
                   <Stack spacing={1} sx={{ flexGrow: 1, minWidth: 0 }}>
                     {lane.game ? (
                       <>

@@ -11,7 +11,6 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
-  MenuItem,
   Stack,
   Tab,
   Tabs,
@@ -29,7 +28,7 @@ import { useFormatters } from '../../i18n/format';
 import { isDeckBoxType } from '../../lib/locationTypes';
 import { LocationPickerDialog } from './LocationPickerDialog';
 
-import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 /** "Binder A · Reds · Pg 3 · Slot 5" — only the parts the pick has. */
 function usePickWhere() {
   const { t } = useTranslation();
@@ -122,7 +121,6 @@ export function DecklistCheckDialog({ open, onClose }: { open: boolean; onClose:
   const qc = useQueryClient();
   const { can } = usePermissions();
   const { game: activeGame } = useGame();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games, enabled: open });
 
   const [game, setGame] = useState(activeGame ?? 'Mtg');
   const [url, setUrl] = useState('');
@@ -194,19 +192,13 @@ export function DecklistCheckDialog({ open, onClose }: { open: boolean; onClose:
             {t('collection.decklist.description')}
           </Typography>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-            <SelectField
+            <GameSelector
               size="small"
               label={t('common.labels.game')}
               value={game}
-              onChange={(e) => setGame(e.target.value)}
+              onChange={(v) => setGame(v)}
               sx={{ minWidth: 180 }}
-            >
-              {(games.data ?? [{ id: game, displayName: game }]).map((g) => (
-                <MenuItem key={g.id} value={g.id}>
-                  {g.displayName}
-                </MenuItem>
-              ))}
-            </SelectField>
+            />
             <TextField
               size="small"
               fullWidth

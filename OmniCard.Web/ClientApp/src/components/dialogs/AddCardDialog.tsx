@@ -50,6 +50,7 @@ import {
 import { LONG_PRESS_SX, useCanHover, useLongPress } from '../../lib/responsive';
 
 import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 /** How many of this sitting's adds the dialog lists back. */
 const RECENT_LIMIT = 5;
@@ -946,29 +947,23 @@ export function AddCardDialog({
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-            <SelectField
+            <GameSelector
               size="small"
               label={t('common.labels.game')}
               value={game}
               disabled={lockGame}
               helperText={lockGame ? t('dialogs.addCard.lockedHelper') : undefined}
-              onChange={(e) => {
-                setGame(e.target.value);
+              onChange={(v) => {
+                setGame(v);
                 setSelected(null);
                 // Finishes are per game, and a list's language only applies to the list's game.
                 setFoilType(null);
                 setFilterOverride(null);
                 // Sets are per game: back on the filter's game its sets come back.
-                setSearchSets(setFilter?.game === e.target.value ? setFilter.sets : []);
+                setSearchSets(setFilter?.game === v ? setFilter.sets : []);
               }}
               sx={{ width: 220 }}
-            >
-              {(games.data ?? [{ id: 'Mtg', displayName: 'Magic: The Gathering' }]).map((g) => (
-                <MenuItem key={g.id} value={g.id}>
-                  {g.displayName}
-                </MenuItem>
-              ))}
-            </SelectField>
+            />
             {multiLanguage && (
               <LanguageFilterSelect languages={filterLanguages} value={languageFilter} onChange={setLanguageFilter} />
             )}

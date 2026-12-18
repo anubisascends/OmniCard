@@ -10,7 +10,6 @@ import {
   DialogTitle,
   FormControlLabel,
   IconButton,
-  MenuItem,
   Paper,
   Stack,
   Switch,
@@ -28,7 +27,7 @@ import DeleteIcon from '@mui/icons-material/DeleteOutline';
 import { api } from '../../api/client';
 import type { DeckTypeDto, DeckTypeUpsertRequest } from '../../api/types';
 
-import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 const emptyRules = (game: string): DeckTypeUpsertRequest => ({
   game,
   name: '',
@@ -192,7 +191,6 @@ function DeckTypeDialog({
 export function DeckTypesCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const [game, setGame] = useState('Mtg');
   const [dialog, setDialog] = useState<{ open: boolean; existing: DeckTypeDto | null }>({
     open: false,
@@ -218,19 +216,13 @@ export function DeckTypesCard() {
       </Typography>
 
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1, mb: 1 }}>
-        <SelectField
+        <GameSelector
           size="small"
           label={t('common.labels.game')}
           value={game}
-          onChange={(e) => setGame(e.target.value)}
+          onChange={(v) => setGame(v)}
           sx={{ minWidth: 200 }}
-        >
-          {games.data?.map((g) => (
-            <MenuItem key={g.id} value={g.id}>
-              {g.displayName}
-            </MenuItem>
-          ))}
-        </SelectField>
+        />
         <Button
           variant="outlined"
           startIcon={<AddIcon />}

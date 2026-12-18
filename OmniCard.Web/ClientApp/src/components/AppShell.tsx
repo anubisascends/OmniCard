@@ -36,6 +36,7 @@ import { useSite } from '../context/SiteContext';
 import { usePermissions } from '../context/usePermissions';
 import { useEdition } from '../context/useEdition';
 import { SelectField } from './SelectField';
+import { GameSelector } from './GameSelector';
 import { SideNav } from './nav/SideNav';
 import { BOTTOM_NAV, NAV_TREE } from './nav/navConfig';
 import {
@@ -59,7 +60,7 @@ const BOTTOM_NAV_HEIGHT = 56;
 
 /** The top bar's pickers (site, game): white text and outline on the coloured bar. */
 const topBarSelectSx = {
-  '& .MuiInputBase-root, & .MuiAutocomplete-popupIndicator': { color: 'inherit' },
+  '& .MuiInputBase-root, & .MuiAutocomplete-popupIndicator, & .MuiInputAdornment-root': { color: 'inherit' },
   '& .MuiOutlinedInput-root': {
     '& .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.5)' },
     '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.8)' },
@@ -73,7 +74,6 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { game, setGame } = useGame();
   const { siteId, setSiteId, sites, multiSite } = useSite();
   const qc = useQueryClient();
-  const gamesQuery = useQuery({ queryKey: ['games'], queryFn: api.games });
   const authQuery = useQuery({ queryKey: ['auth-status'], queryFn: api.authStatus });
   const { canAny, isAdmin } = usePermissions();
   const { isPersonal } = useEdition();
@@ -210,20 +210,14 @@ export function AppShell({ children }: { children: ReactNode }) {
               ))}
             </SelectField>
           )}
-          <SelectField
+          <GameSelector
             size="small"
             value={game ?? '__all__'}
-            onChange={(e) => setGame(e.target.value === '__all__' ? undefined : e.target.value)}
-            slotProps={{ htmlInput: { 'aria-label': t('common.labels.game') } }}
+            onChange={(v) => setGame(v === '__all__' ? undefined : v)}
+            options={[{ value: '__all__', label: t('nav.allGames') }]}
+            ariaLabel={t('common.labels.game')}
             sx={{ ...topBarSelectSx, width: { xs: 150, sm: 220 } }}
-          >
-            <MenuItem value="__all__">{t('nav.allGames')}</MenuItem>
-            {gamesQuery.data?.map((g) => (
-              <MenuItem key={g.id} value={g.id}>
-                {g.displayName}
-              </MenuItem>
-            ))}
-          </SelectField>
+          />
 
           {/* On a register: hand the counter to the next cashier. */}
           {register && signedIn && (

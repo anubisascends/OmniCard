@@ -12,7 +12,6 @@ import {
   DialogContent,
   DialogTitle,
   FormControlLabel,
-  ListSubheader,
   MenuItem,
   Radio,
   RadioGroup,
@@ -43,6 +42,7 @@ import { usePermissions } from '../../context/usePermissions';
 import { ALL_SITES, SiteSelect } from '../SiteSelect';
 import { SetMultiSelect } from '../SetMultiSelect';
 import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 
 const isDeckBox = (l: LocationSummaryDto) => l.type === 'Deck Box';
 
@@ -126,7 +126,6 @@ export function BulkGameSetsDialog({
   onDone: (result: LocationBulkResultDto) => void;
 }) {
   const { t } = useTranslation();
-  const games = useQuery({ queryKey: ['games'], queryFn: () => api.games() });
   const [gameChoice, setGameChoice] = useState<string>(KEEP);
   const [setsMode, setSetsMode] = useState<BulkSetsMode>('keep');
   const [sets, setSets] = useState<SetInfoDto[]>([]);
@@ -163,27 +162,18 @@ export function BulkGameSetsDialog({
       <DialogTitle>{t('locations.bulk.gameSets.title', { count: edit.ids.length })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
-          <SelectField
+          <GameSelector
             size="small"
             label={t('locations.bulk.gameSets.game')}
             value={gameChoice}
-            onChange={(e) => {
-              setGameChoice(e.target.value);
+            onChange={(v) => {
+              setGameChoice(v);
               setSets([]);
               if (setsMode !== 'clear') setSetsMode('keep');
             }}
-          >
-            <MenuItem value={KEEP}>
-              <em>{t('locations.bulk.gameSets.keepGame')}</em>
-            </MenuItem>
-            <MenuItem value={ANY}>{t('locations.cardFilter.anyGame')}</MenuItem>
-            <ListSubheader>{t('locations.bulk.gameSets.onlyGame')}</ListSubheader>
-            {(games.data ?? []).map((g) => (
-              <MenuItem key={g.id} value={g.id}>
-                {g.displayName}
-              </MenuItem>
-            ))}
-          </SelectField>
+            options={[{ value: KEEP, label: t('locations.bulk.gameSets.keepGame'), italic: true }, { value: ANY, label: t('locations.cardFilter.anyGame') }]}
+            gamesHeader={t('locations.bulk.gameSets.onlyGame')}
+          />
           <SelectField
             size="small"
             label={t('locations.cardFilter.defaultSets')}
