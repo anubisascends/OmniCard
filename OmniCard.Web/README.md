@@ -29,7 +29,7 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   Server for true multi-user concurrency (shadow `rowversion` tokens on the edited entities). EF
   migrations under `Migrations/` are applied automatically at startup.
 - **Per-game catalogs on SQL Server** — one database per game (`OmniCard_Scryfall`, `OmniCard_Optcg`,
-  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`, `OmniCard_FleshAndBlood`, `OmniCard_Gundam`, `OmniCard_Sorcery`), plus
+  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`, `OmniCard_FleshAndBlood`, `OmniCard_Gundam`, `OmniCard_Sorcery`, `OmniCard_Digimon`), plus
   `OmniCard_Sealed`, every game's TCGplayer sealed products for the Inventory page's catalog links. They're
   disposable reference caches (refresh wipes + reloads), so they use `EnsureCreated` at startup, not
   migrations. Refreshed in-place via the catalog "refresh" operations (Settings → Catalog data).
@@ -105,6 +105,18 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   the cheaper printing is the default pick. Catalog rows have no number; a foil is its own
   TCGplayer product (`X (Foil)`), folded into the base row (`TcgCsvCard.FoilProductId` prices the foil);
   landscape art (Arthurian Legends Sites) is turned upright before hashing. Prices: Normal and Foil.
+  Digimon Card Game (TCGCSV category 63) reads the card number at the right end of the name bar (`BT1-065`;
+  `DigimonNumberReader` + `OcrMatchingService.ReadDigimonNumbersAsync`: a block and a band over the lower right,
+  grey / min-channel / Otsu passes, reads voted). `DigimonService.FindOcrNumberCandidates` takes the first voted
+  read the catalog holds, else one whose letters are a letter off a catalog prefix (`BI13-030` → `BT13-030`), and
+  drops it when its art is nothing like the scan; the image picks among the printings of the number (alternate
+  arts, box toppers and event versions share it, so the deck type counts copies by number). TCGplayer's `Number`
+  carries the rarity (`BT26-052 C`), which is dropped (`DigimonService.PrintedNumber`). Set codes become the
+  printed ones when a set's numbers agree with its abbreviation (`BT-04` → `BT4`, `BT-25_PR` → `BT25_PR`), and a
+  release-event set TCGplayer files under its main set's code gets `_PR` (`BT-26` Timeless Bonds Release Event
+  Cards → `BT26_PR`); mixed sets (`D-PR`, `LM-09`, `BT01-03A`) keep TCGplayer's (`DigimonService.SetCodeFromNumbers`,
+  the `AutomaticSetCode` hook, which also receives the set name). Traits arrive as `Fairy/DATA SQUAD` and are
+  stored as `Fairy;DATA SQUAD`. Prices: Normal and Foil.
 - **Server-hosted artwork** — card images cached under `{dataDir}/card-images`, served at
   `/card-images` (see [Catalog data](#catalog-data)).
 - **Localized UI** — every SPA string runs through `react-i18next`; the display language follows the
@@ -489,7 +501,7 @@ scratch. Columns added in later versions (e.g. the catalog `Lang` column) are ad
 catalog DBs automatically at startup.
 
 **Sources.** MTG comes from Scryfall. Every other game — One Piece, Riftbound, Pokémon, Yu-Gi-Oh!,
-Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm — comes from [TCGCSV](https://tcgcsv.com) (TCGplayer data, republished daily).
+Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm, Digimon Card Game — comes from [TCGCSV](https://tcgcsv.com) (TCGplayer data, republished daily).
 One Piece and Riftbound used to come from poneglyph / Riftcodex. Their existing catalog rows are matched
 by TCGplayer product id and keep their ids (so owned copies are unaffected) and their own card data, which
 is more accurate than TCGplayer's listing; TCGCSV only gives them prices and fills fields they lack. Rows
@@ -553,7 +565,7 @@ the code (`Intl.DisplayNames`), else the code itself. Add a translation to `comm
 | MTG | all Scryfall languages | Scryfall `all_cards` (~400 MB gz) instead of `default_cards` once any non-English language is ticked | Same set + collector number as English; prices fall back to the English printing; placeholder scans borrow English art |
 | One Piece | English only | TCGCSV (English) | Japanese/French rows downloaded earlier from poneglyph (`OP01-001@ja`) are kept, with an English price fallback |
 | Pokémon | en, ja | TCGCSV category 85 "Pokemon Japan" | Separate sets (codes prefixed `JP-`), Japanese art, **real prices** |
-| Yu-Gi-Oh!, FFTCG, Riftbound, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery | English only | — | Copies can still be tagged with any printed language |
+| Yu-Gi-Oh!, FFTCG, Riftbound, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery, Digimon | English only | — | Copies can still be tagged with any printed language |
 
 When scanning, a copy's language is: the language **printed on the card** where OCR can read it (MTG's
 `• JP` marker next to the set code; Yu-Gi-Oh!'s `-DE`/`-JP` region code, which is also swapped to `-EN`

@@ -66,7 +66,7 @@ import { useFormatters } from '../i18n/format';
 import { SelectField } from '../components/SelectField';
 import { GameSelector } from '../components/GameSelector';
 // By CardGame ordinal; matches CardBackAssets.Slug. Each needs /img/card-back-{slug}.png.
-const CARD_BACK_SLUGS = ['mtg', 'optcg', 'riftbound', 'pokemon', 'yugioh', 'fftcg', 'cyberpunk', 'lorcana', 'swu', 'unionarena', 'fab', 'gundam', 'sorcery'];
+const CARD_BACK_SLUGS = ['mtg', 'optcg', 'riftbound', 'pokemon', 'yugioh', 'fftcg', 'cyberpunk', 'lorcana', 'swu', 'unionarena', 'fab', 'gundam', 'sorcery', 'digimon'];
 const cardBackSrc = (game: number): string | undefined => {
   const slug = CARD_BACK_SLUGS[game];
   return slug ? `/img/card-back-${slug}.png` : undefined;
@@ -74,7 +74,7 @@ const cardBackSrc = (game: number): string | undefined => {
 
 // CardGame enum names by ordinal (matches OmniCard.Shared.Cards.CardGame) — used to seed the
 // Add-card dialog's game selector from a card already in the binder.
-const GAME_NAMES = ['Mtg', 'OnePiece', 'Riftbound', 'Pokemon', 'YuGiOh', 'FinalFantasy', 'Cyberpunk', 'Lorcana', 'StarWarsUnlimited', 'UnionArena', 'FleshAndBlood', 'Gundam', 'Sorcery'];
+const GAME_NAMES = ['Mtg', 'OnePiece', 'Riftbound', 'Pokemon', 'YuGiOh', 'FinalFantasy', 'Cyberpunk', 'Lorcana', 'StarWarsUnlimited', 'UnionArena', 'FleshAndBlood', 'Gundam', 'Sorcery', 'Digimon'];
 const gameName = (game?: number | null): string =>
   (game != null && GAME_NAMES[game]) || 'Mtg';
 // What View on TCGplayer needs from a binder card.

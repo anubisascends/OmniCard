@@ -242,6 +242,13 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         sort = 0;
         list.Add(Def(CardGame.Sorcery, "sorcery.constructed", "Constructed", sort++, 91, null, 4, commanderSlots: 1));
 
+        // --- Digimon Card Game (a 50-card main deck + a Digi-Egg deck of up to 5) ---
+        // Both decks share the deck box, so 50–55. Copies count by card number ("BT1-010"), so an alternate art or an
+        // event version of the same number counts as the same card, up to four. The split between the two decks
+        // (Digi-Eggs only in the egg deck, at most five) is not checked.
+        sort = 0;
+        list.Add(Def(CardGame.Digimon, "digimon.standard", "Standard", sort++, 50, 55, 4, copiesByNumber: true));
+
         return list;
     }
 }

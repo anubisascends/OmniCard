@@ -26,6 +26,7 @@ const GAMES = [
   { id: 'FleshAndBlood', displayName: 'Flesh and Blood' },
   { id: 'Gundam', displayName: 'Gundam Card Game' },
   { id: 'Sorcery', displayName: 'Sorcery: Contested Realm' },
+  { id: 'Digimon', displayName: 'Digimon Card Game' },
 ];
 const byId = (id: string) => GAMES.find((g) => g.id === id)!;
 const names = (gs: { displayName: string }[]) => gs.map((g) => g.displayName);
@@ -33,6 +34,7 @@ const names = (gs: { displayName: string }[]) => gs.map((g) => g.displayName);
 test('games sort A–Z by display name, ignoring case and accents', () => {
   assert.deepEqual(names(sortGames(GAMES, 'en-US')), [
     'Cyberpunk TCG',
+    'Digimon Card Game',
     'Disney Lorcana',
     'Final Fantasy TCG',
     'Flesh and Blood',
@@ -72,7 +74,9 @@ test('a search finds names anywhere, ids, short names and ignores case, accents 
   assert.deepEqual(found('swu'), ['StarWarsUnlimited']);
   assert.deepEqual(found('fab'), ['FleshAndBlood']);
   assert.deepEqual(found('  '), GAMES.map((g) => g.id));
-  assert.deepEqual(found('digi'), []);
+  assert.deepEqual(found('digi'), ['Digimon']);
+  assert.deepEqual(found('dcg'), ['Digimon']);
+  assert.deepEqual(found('vanguard'), []);
   assert.ok(found('tcg').includes('Cyberpunk') && found('tcg').includes('OnePiece'));
   assert.ok(!matchesGame(byId('Mtg'), '!!'));
 });

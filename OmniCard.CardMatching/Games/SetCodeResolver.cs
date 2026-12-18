@@ -27,7 +27,16 @@ public static class SetCodeResolver
     public static IReadOnlyList<CatalogSetCodeInfo> Resolve(
         IEnumerable<SetCodeRow> rows,
         IReadOnlyList<SetCodeOverride> overrides,
-        Func<string, IReadOnlyList<string>, string?>? automatic)
+        Func<string, IReadOnlyList<string>, string?>? automatic) =>
+        Resolve(rows, overrides, automatic is null ? null : (upstream, _, numbers) => automatic(upstream, numbers));
+
+    /// <summary>Each set (group) in <paramref name="rows"/> with the code it should have.</summary>
+    /// <param name="automatic">The game's automatic fix: given the source code, the set's name and its card
+    /// numbers, the code to use instead, or null to keep it. Null for games without one.</param>
+    public static IReadOnlyList<CatalogSetCodeInfo> Resolve(
+        IEnumerable<SetCodeRow> rows,
+        IReadOnlyList<SetCodeOverride> overrides,
+        Func<string, string, IReadOnlyList<string>, string?>? automatic)
     {
         var byGroup = overrides
             .GroupBy(o => o.GroupId)
@@ -43,7 +52,7 @@ public static class SetCodeResolver
                 .OrderByDescending(g => g.Count()).First().Key;
             var numbers = group.Select(r => r.CollectorNumber).ToList();
 
-            var auto = automatic?.Invoke(upstream, numbers);
+            var auto = automatic?.Invoke(upstream, first.SetName, numbers);
             if (string.IsNullOrWhiteSpace(auto) || Same(auto, upstream)) auto = null;
 
             var code = upstream;

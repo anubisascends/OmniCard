@@ -63,6 +63,11 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     /// <see cref="SetCodeResolver"/>; an admin override wins over it). Default: none.</summary>
     protected virtual string? AutomaticSetCode(string upstreamCode, IReadOnlyList<string> collectorNumbers) => null;
 
+    /// <summary><see cref="AutomaticSetCode(string, IReadOnlyList{string})"/> for a game that also needs the set's name
+    /// (Digimon: TCGplayer gives a release-event group its main set's abbreviation). Default: the name-less hook.</summary>
+    protected virtual string? AutomaticSetCode(string upstreamCode, string setName, IReadOnlyList<string> collectorNumbers) =>
+        AutomaticSetCode(upstreamCode, collectorNumbers);
+
     /// <summary>Narrows the catalog rows matching an OCR'd collector number using the rest of the read — e.g.
     /// Cyberpunk TCG's printed set code, since its bare numbers ("006") repeat across sets. Whatever is left
     /// is settled by image hash; an empty result drops the read and lets the image match alone. Called
@@ -533,7 +538,7 @@ public abstract class TcgCsvGameService<TContext> : ICardGameService, ILowPriceS
     }
 
     private IReadOnlyList<CatalogSetCodeInfo> ResolveSetCodes(IEnumerable<SetCodeRow> rows, IReadOnlyList<SetCodeOverride> overrides) =>
-        SetCodeResolver.Resolve(rows, overrides, AutomaticSetCode);
+        SetCodeResolver.Resolve(rows, overrides, (upstream, setName, numbers) => AutomaticSetCode(upstream, setName, numbers));
 
     private static SetCodeRow ToSetCodeRow(TcgCsvCard c) =>
         new(c.ProductId, c.GroupId, c.Lang, c.SetName, c.UpstreamSetCode ?? c.SetCode, c.CollectorNumber);

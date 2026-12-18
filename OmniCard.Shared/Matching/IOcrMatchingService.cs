@@ -64,6 +64,11 @@ public interface IOcrMatchingService
     /// implement it.</summary>
     Task<FleshAndBloodPrintedCode> ReadFleshAndBloodCodeAsync(byte[] imageData)
         => Task.FromResult(FleshAndBloodPrintedCode.Empty);
+    /// <summary>Reads a Digimon Card Game card's number ("BT1-065", at the right end of the name bar): every number
+    /// the reads may mean, most voted first, for the catalog to pick from. Default empty so test doubles needn't
+    /// implement it.</summary>
+    Task<IReadOnlyList<string>> ReadDigimonNumbersAsync(byte[] imageData)
+        => Task.FromResult<IReadOnlyList<string>>([]);
     /// <summary>Reads a Star Wars: Unlimited card's bottom-right code line ("TWI • EN [rarity] 080/257": set code,
     /// language, number over set size). A landscape card (leader front, base) must be passed turned upright.
     /// Default <see cref="StarWarsUnlimitedPrintedCode.Empty"/> so test doubles needn't implement it.</summary>

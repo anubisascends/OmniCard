@@ -21,6 +21,7 @@ Expected files (served at /img/... by the app's static-file middleware):
   card-back-fab.png        Flesh and Blood
   card-back-gundam.png     Gundam Card Game
   card-back-sorcery.png    Sorcery: Contested Realm
+  card-back-digimon.png    Digimon Card Game
 
 Use a standard trading-card aspect ratio (roughly 63:88). Card-back art is the game
 publisher's intellectual property — supply images you have the right to bundle.

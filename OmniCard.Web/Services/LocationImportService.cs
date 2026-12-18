@@ -444,6 +444,7 @@ public sealed class LocationImportService(
         CardGame.FleshAndBlood => "Flesh and Blood",
         CardGame.Gundam => "Gundam Card Game",
         CardGame.Sorcery => "Sorcery: Contested Realm",
+        CardGame.Digimon => "Digimon Card Game",
         _ => game.ToString(),
     };
 

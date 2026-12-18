@@ -494,7 +494,30 @@ Set codes are TCGplayer's codes, which match the cards, so `set:gd01` finds Newt
 
 Set codes are TCGplayer's codes, so `set:a` finds Alpha, `set:b` Beta and `set:art` Arthurian Legends.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game and Sorcery: Contested Realm, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Digimon Card Game
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| color | `colour`, `c` | `c:purple` | Color: Red, Blue, Yellow, Green, Black, Purple or White. Shorthands: `r`, `u` (blue), `y`, `g`, `b` (black), `p`, `w`. |
+| level | `lv`, `lvl` | `lv=6` | Level. Supports < >. |
+| cost | `playcost`, `pc` | `cost<=5` | Play cost (an Option card's use cost). Supports < >. |
+| dp | `power`, `pow` | `dp>=12000` | Digimon power (DP). Supports < >. |
+| evocost | `digivolve`, `evo` | `evo<=2` | Digivolve cost. Supports < >. |
+| form | `stage` | `form:mega` | Form, for example In-Training, Rookie, Champion, Ultimate, Mega, Armor Form or Hybrid. |
+| attribute | `attr` | `attr:vaccine` | Attribute: Vaccine, Data, Virus, Free, Variable or Unknown. |
+| trait | `traits` | `trait:"royal knight"` | Trait (the card's Digimon type), for example Dragonkin, Royal Knight or X Antibody. |
+| text | `o`, `oracle` | `o:blocker` | Main effect text. |
+| inherited | `inherit`, `ie` | `inherited:draw` | Inherited effect text. |
+| security | `sec` | `security:"play this card"` | Security effect text. |
+
+- **Several colors or traits.** A two-color card is found by either color: `c:red`. `c=red` finds only cards whose one color is Red. In the same way `trait:"royal knight"` finds a *Holy Warrior/Royal Knight*, and `trait:knight` doesn't find it.
+- **Rarity** follows Common, Uncommon, Rare, Super Rare, Secret Rare, Special Rare, Ultimate Rare: `r>=sr` finds Super Rares and above. Shorthands: `c`, `u`, `r`, `sr`, `sec`, `sp`, `ur`. Promo cards are outside that order; find them with `r:p`.
+- **Card types** are Digimon, Tamer, Option and Digi-Egg: `t:tamer`.
+- **Card numbers** are shared by a card's alternate arts and event versions, so `cn:bt1-010` finds them all.
+
+Set codes are the ones the cards print, so `set:bt4` finds Great Legend and `set:ex1` Classic Collection. Release-event and pre-release cards have a set of their own, for example `set:bt26_pr`. Sets that mix cards from several sets keep TCGplayer's codes: `D-PR` for promotion cards, `LM-09` for a Limited Card Pack, `BT01-03A` for Release Special Booster 1.0.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm and Digimon Card Game, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -527,6 +550,7 @@ Select a single game for the full set of short forms.
 | `class:ninja c:red cost<=1` | Red Ninja cards costing 1 or less (Flesh and Blood). |
 | `trait:zeon t:unit lv<=4` | Zeon Units of level 4 or less (Gundam Card Game). |
 | `c:fire cat:spell cost<=2` | Fire spells costing 2 or less (Sorcery: Contested Realm). |
+| `c:purple form:mega dp>=12000` | Purple Megas with 12000 DP or more (Digimon Card Game). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting
