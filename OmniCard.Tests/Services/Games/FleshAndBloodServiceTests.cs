@@ -331,6 +331,141 @@ public class FleshAndBloodServiceTests : IDisposable
         Assert.Contains("de", CardLanguages.ForGame(CardGame.FleshAndBlood));
         Assert.Equal("fab", CardBackAssets.Slug(CardGame.FleshAndBlood));
     }
+
+    // Card art hashes for the code-line tests: SnatchArt is shared by the three Snatch pitches, every other card has
+    // its own (its product id scrambled, ~32 bits from any other); Far is 32 bits from SnatchArt.
+    private const ulong SnatchArt = 0;
+    private const ulong Far = 0xFFFF_FFFF;
+
+    /// <summary>The downloaded fixture catalog with art hashes set: every Snatch (red, yellow, blue) shares one art,
+    /// the rest are unlike it. <paramref name="change"/> adjusts rows before the service first reads them.</summary>
+    private async Task<FleshAndBloodService> HashedService(Action<FleshAndBloodDbContext>? change = null)
+    {
+        await DownloadedService();
+        using (var ctx = _factory.CreateDbContext())
+        {
+            foreach (var c in ctx.Cards)
+                c.ImageHash = c.Name.StartsWith("Snatch") ? SnatchArt : (ulong)c.ProductId * 0x9E3779B97F4A7C15UL;
+            change?.Invoke(ctx);
+            ctx.SaveChanges();
+        }
+        return CreateService();
+    }
+
+    private static OcrMatchResult Read(params string[] numbers) =>
+        new() { CollectorNumber = numbers[0], CollectorNumberConfidence = 0.9, CollectorTexts = numbers };
+
+    [Theory]
+    [InlineData("WTR168", 225247)]                    // the number names the pitch, whatever the art says
+    [InlineData("WTR169", 225248)]
+    [InlineData("WIR167", 225245)]                    // a prefix letter read as its look-alike
+    [InlineData("WTR038", 225054)]                    // the back face of a double-faced card
+    [InlineData("XXX999,WTR167", 225245)]             // a later read that names a row
+    public async Task CodeLineRead_NamesThePrinting(string reads, int productId)
+    {
+        var svc = await HashedService();
+
+        var match = svc.FindClosestMatch(SnatchArt, ocrResult: Read(reads.Split(',')));
+
+        Assert.Equal(productId.ToString(), match?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task CodeLineRead_ArtVariantsOfTheNumber_TheImagePicks()
+    {
+        ulong marvelArt = 0;
+        var svc = await HashedService(ctx => marvelArt = ctx.Cards.Single(c => c.ProductId == 606624).ImageHash!.Value);
+
+        Assert.Equal("606624", svc.FindClosestMatch(marvelArt, ocrResult: Read("HNT001"))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task CodeLineRead_ADigitMisreadNamingCardsUnlikeTheScan_GivesWayToALookAlikeWithItsArt()
+    {
+        // The scan is Retrace the Past, printed "HNT018" here; the read "HNT015" names Tarantula Toxin.
+        ulong retraceArt = 0;
+        var svc = await HashedService(ctx =>
+        {
+            var retrace = ctx.Cards.Single(c => c.ProductId == 609581);
+            retrace.CollectorNumber = "HNT018";
+            retraceArt = retrace.ImageHash!.Value;
+        });
+
+        Assert.Equal("609581", svc.FindClosestMatch(retraceArt, ocrResult: Read("HNT015"))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task CodeLineRead_WhoseArtAgrees_IsNeverOverruled()
+    {
+        // As above, but the scan looks like Tarantula Toxin: the read stands.
+        ulong toxinArt = 0;
+        var svc = await HashedService(ctx =>
+        {
+            ctx.Cards.Single(c => c.ProductId == 609581).CollectorNumber = "HNT018";
+            toxinArt = ctx.Cards.Single(c => c.ProductId == 606722).ImageHash!.Value;
+        });
+
+        Assert.Equal("606722", svc.FindClosestMatch(toxinArt, ocrResult: Read("HNT015"))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task CodeLineRead_NamingNothing_FallsThroughToTheImage()
+    {
+        var svc = await HashedService();
+
+        svc.FindClosestMatch(SnatchArt, ocrResult: Read("ZZZ123"));
+
+        Assert.NotEqual("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Theory]
+    [InlineData(225245, "Yellow", 225247)]
+    [InlineData(225247, "Blue", 225248)]
+    [InlineData(225245, "Red", null)]                 // already that pitch
+    [InlineData(225014, "Red", null)]                 // no pitch (equipment)
+    public async Task WithPitch_MovesAnImageMatchToTheSiblingOfTheScansPitch(int matched, string pitch, int? expected)
+    {
+        var svc = await HashedService();
+        using var ctx = _factory.CreateDbContext();
+        var match = svc.ToMatch(ctx.Cards.Single(c => c.ProductId == matched), 80);
+
+        Assert.Equal(expected?.ToString(), svc.WithPitch(match, pitch, SnatchArt)?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task WithPitch_KeepsTheMatch_WhenTheSiblingsArtIsUnlikeTheScan()
+    {
+        var svc = await HashedService(ctx => ctx.Cards.Single(c => c.ProductId == 225247).ImageHash = Far);
+        using var ctx = _factory.CreateDbContext();
+
+        Assert.Null(svc.WithPitch(svc.ToMatch(ctx.Cards.Single(c => c.ProductId == 225245), 80), "Yellow", SnatchArt));
+    }
+
+    [Theory]
+    [InlineData("Snatch (Red)", "2", "Red", "Snatch")]          // the name wins over a wrong Pitch Value
+    [InlineData("Snatch (yellow)", null, "Yellow", "Snatch")]
+    [InlineData("Tarantula Toxin", "1", "Red", "Tarantula Toxin")]
+    [InlineData("Scabskin Leathers", null, null, "Scabskin Leathers")]
+    public void PitchOf_AndNameWithoutIt(string name, string? pitchValue, string? pitch, string bare)
+    {
+        var card = new TcgCsvCard
+        {
+            Name = name,
+            ExtendedDataJson = pitchValue is null ? "[]" : $"[{Ext("Pitch Value", pitchValue)}]",
+        };
+
+        Assert.Equal(pitch, FleshAndBloodService.PitchOf(card));
+        Assert.Equal(bare, FleshAndBloodService.WithoutPitch(name));
+    }
+
+    [Theory]
+    [InlineData("CRU038", new[] { "CRU038" })]
+    [InlineData("WTR040 // WTR039", new[] { "WTR040", "WTR039" })]
+    [InlineData("1HP123", new[] { "1HP123" })]
+    [InlineData("", new string[0])]
+    public void PrintedNumbers_OfACatalogNumber(string catalog, string[] expected) =>
+        Assert.Equal(expected, FleshAndBloodService.PrintedNumbers(catalog));
 }
 
 file class FabRoutingHandler(Func<string, string?> route) : HttpMessageHandler

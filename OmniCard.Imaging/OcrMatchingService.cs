@@ -367,6 +367,52 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    /// <summary>Where the last <paramref name="count"/> glyphs of a word start: the word's columns (dark on light,
+    /// <paramref name="box"/> in <paramref name="image"/>) split into runs of inked columns, and the
+    /// <paramref name="count"/>-th from the right begins there. Null when the word doesn't split into that many.</summary>
+    private static int? LastGlyphsStart(SKBitmap image, Rectangle box, int count)
+    {
+        var px = ImageOps.GetBgra(image);
+        var inked = new bool[box.Width];
+        for (var x = 0; x < box.Width; x++)
+            for (var y = box.Top; y < box.Bottom && !inked[x]; y++)
+            {
+                var i = (y * image.Width + box.Left + x) * 4;
+                if (i >= 0 && i + 2 < px.Length && px[i + 1] < 128) inked[x] = true;
+            }
+        var starts = new List<int>();
+        for (var x = 0; x < box.Width; x++)
+            if (inked[x] && (x == 0 || !inked[x - 1])) starts.Add(x);
+        return starts.Count > count ? box.Left + starts[^count] : null;
+    }
+
+    // Runs Tesseract like RunOcr and returns each word it read with its box in toOcr's pixels.
+    private List<(string Text, Rectangle Box)> RunOcrWords(SKBitmap toOcr, PageSegMode psm, string? whitelist)
+    {
+        var words = new List<(string, Rectangle)>();
+        var engine = RentEngine();
+        try
+        {
+            engine.SetVariable("tessedit_char_whitelist", whitelist ?? string.Empty);
+            using var pix = Pix.LoadFromMemory(ImageOps.EncodePng(toOcr));
+            using var page = engine.Process(pix, psm);
+            using var iter = page.GetIterator();
+            iter.Begin();
+            do
+            {
+                var text = iter.GetText(PageIteratorLevel.Word);
+                if (!string.IsNullOrWhiteSpace(text) && iter.TryGetBoundingBox(PageIteratorLevel.Word, out var b))
+                    words.Add((text.Trim(), new Rectangle(b.X1, b.Y1, b.Width, b.Height)));
+            } while (iter.Next(PageIteratorLevel.Word));
+            return words;
+        }
+        finally
+        {
+            engine.SetVariable("tessedit_char_whitelist", string.Empty);
+            ReturnEngine(engine);
+        }
+    }
+
     // Upscale a crop to targetW and convert to high-contrast grayscale. Small holofoil set-code
     // text (Yu-Gi-Oh!) reads far better enlarged and desaturated than at native size in colour.
     private static SKBitmap UpscaleGray(SKBitmap crop, int targetW, float contrast)
@@ -821,6 +867,93 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         {
             _logger.LogWarning(ex, "Lorcana collector line read failed");
             return (LorcanaPrintedCode.Empty, reads);
+        }
+    }
+
+    public Task<FleshAndBloodPrintedCode> ReadFleshAndBloodCodeAsync(byte[] imageData)
+        => Task.Run(() => ReadFleshAndBloodCodeWithReads(imageData).Code);
+
+    // The passes over the Flesh and Blood line, as (text-band height in px after scaling, preparation).
+    private static readonly (int Height, SwuInk Ink)[] FleshAndBloodPasses =
+        [(48, SwuInk.MinChannel), (48, SwuInk.Otsu), (64, SwuInk.MinChannel), (64, SwuInk.MinChannelThreshold)];
+
+    /// <summary>Reads a Flesh and Blood card's bottom line (see <see cref="FleshAndBloodCodeReader"/>): the line is
+    /// found in the bottom band, then read in a few passes; every number a read could be gets a vote (the first, as
+    /// read, a full one; the shorter-prefix fallbacks less), and the language votes apart. Also returns the raw
+    /// reads.</summary>
+    internal (FleshAndBloodPrintedCode Code, List<string> Reads) ReadFleshAndBloodCodeWithReads(byte[] imageData)
+    {
+        var reads = new List<string>();
+        if (!_ocrAvailable) return (FleshAndBloodPrintedCode.Empty, reads);
+        try
+        {
+            using var bitmap = ImageOps.Decode(imageData);
+            var votes = new Dictionary<string, double>(StringComparer.Ordinal);
+            var languageVotes = new Dictionary<string, int>(StringComparer.Ordinal);
+            var pitchRect = ToPixelRect(FleshAndBloodCodeReader.PitchArea, bitmap.Width, bitmap.Height);
+            string? pitch;
+            using (var pitchCrop = ImageOps.Crop(bitmap, pitchRect))
+                pitch = FleshAndBloodCodeReader.ReadPitch(ImageOps.GetBgra(pitchCrop), pitchCrop.Width, pitchCrop.Height);
+            var empty = new FleshAndBloodPrintedCode([], null, pitch);
+            var area = ToPixelRect(FleshAndBloodCodeReader.SearchArea, bitmap.Width, bitmap.Height);
+            using var areaCrop = ImageOps.Crop(bitmap, area);
+            if (FleshAndBloodCodeReader.FindLine(ImageOps.GetBgra(areaCrop), areaCrop.Width, areaCrop.Height) is not { } line)
+            {
+                _logger.LogDebug("Flesh and Blood code line not found (pitch {Pitch})", pitch);
+                return (empty, reads);
+            }
+            using var crop = ImageOps.Crop(areaCrop, new Rectangle(line.X, line.Y, line.Width, line.Height));
+            foreach (var pass in FleshAndBloodPasses)
+            {
+                using var prepared = SwuPrepare(crop, (double)pass.Height / line.Height, pass.Ink);
+                using var padded = PadWhite(prepared, 20);
+                var words = RunOcrWords(padded, PageSegMode.SingleLine, FleshAndBloodCodeReader.Whitelist);
+                var text = string.Join(' ', words.Select(w => w.Text));
+                reads.Add(text);
+                var numbers = FleshAndBloodCodeReader.Numbers(text);
+                for (var i = 0; i < numbers.Count; i++)
+                    votes[numbers[i]] = votes.GetValueOrDefault(numbers[i]) + (i == 0 ? 1.0 : 0.5);
+                if (FleshAndBloodCodeReader.Language(text) is { } lang)
+                    languageVotes[lang] = languageVotes.GetValueOrDefault(lang) + 1;
+
+                // With letters allowed Tesseract reads this font's 8 and 9 as 'S' (→ 5) or 0: the number word's
+                // last three glyphs are read again as digits only, and that read counts most.
+                foreach (var (word, box) in words)
+                {
+                    if (FleshAndBloodCodeReader.Numbers(word) is not [var asRead, ..]) continue;
+                    var margin = box.Height / 4;
+                    var left = LastGlyphsStart(padded, box, 3)
+                               ?? box.Right - (int)Math.Ceiling(box.Width * Math.Min(1.0, 3.0 / Math.Max(1, word.Length)));
+                    var digitsBox = Rectangle.FromLTRB(Math.Max(0, left - 2),
+                        Math.Max(0, box.Top - margin), Math.Min(padded.Width, box.Right + margin),
+                        Math.Min(padded.Height, box.Bottom + margin));
+                    using var digitsCrop = ImageOps.Crop(padded, digitsBox);
+                    using var digitsPadded = PadWhite(digitsCrop, 20);
+                    var (digitsText, _) = RunOcr(digitsPadded, PageSegMode.SingleLine, "0123456789");
+                    var digits = new string(digitsText.Where(char.IsDigit).ToArray());
+                    reads.Add("#" + digitsText);
+                    if (digits.Length < 3) continue;
+                    var number = asRead[..^3] + digits[^3..];
+                    votes[number] = votes.GetValueOrDefault(number) + 1.5;
+                }
+            }
+
+            if (votes.Count == 0)
+            {
+                _logger.LogDebug("Flesh and Blood code line not read (pitch {Pitch}; reads: {Reads})", pitch, string.Join(" | ", reads));
+                return (empty, reads);
+            }
+            var numbersByVote = votes.OrderByDescending(v => v.Value).Select(v => v.Key).ToList();
+            var language = languageVotes.Count == 0 ? null : languageVotes.OrderByDescending(v => v.Value).First().Key;
+            var code = new FleshAndBloodPrintedCode(numbersByVote, language, pitch);
+            _logger.LogInformation("Flesh and Blood code line read: {Numbers} {Language}, pitch {Pitch} (reads: {Reads})",
+                string.Join(", ", numbersByVote), language, pitch, string.Join(" | ", reads));
+            return (code, reads);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Flesh and Blood code line read failed");
+            return (FleshAndBloodPrintedCode.Empty, reads);
         }
     }
 
