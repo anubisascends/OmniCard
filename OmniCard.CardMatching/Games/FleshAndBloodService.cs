@@ -8,6 +8,7 @@ using OmniCard.Shared.Matching;
 using OmniCard.Shared.Settings;
 using OmniCard.CardMatching.Search;
 using OmniCard.Data.Catalogs;
+using OmniCard.Imaging;
 
 namespace OmniCard.CardMatching.Games;
 
@@ -135,6 +136,196 @@ public sealed partial class FleshAndBloodService : TcgCsvGameService<FleshAndBlo
 
     protected override string? AutomaticSetCode(string upstreamCode, IReadOnlyList<string> collectorNumbers) =>
         SetCodeFromNumbers(upstreamCode, collectorNumbers);
+
+    // Every printed number → the rows carrying it ("WTR040 // WTR039" under both), for the code-line lookup.
+    private Dictionary<string, List<int>>? _numberIndex;
+
+    protected override void OnCatalogReloaded() => _numberIndex = null;
+
+    /// <summary>The rows the code-line reads name (<see cref="OcrMatchResult.CollectorNumber"/> first, then the
+    /// other reads in vote order in <see cref="OcrMatchResult.CollectorTexts"/>; see <see cref="ResolveNumbers"/>),
+    /// together with the rows of the same number with a digit read as a look-alike ("PEN089" read "PEN055"), which
+    /// <see cref="NarrowOcrCandidates"/> keeps only when the image clearly prefers them. A number is one printing of
+    /// one pitch colour; the rows sharing it are its art variants (Marvel, Extended Art), which the image settles.</summary>
+    protected override List<TcgCsvCard>? FindOcrNumberCandidates(OcrMatchResult ocr)
+    {
+        var (read, lookalikes) = ResolveRead(ocr);
+        var ids = read.Concat(lookalikes).Distinct().ToList();
+        return ids.Count == 0 ? [] : ReadCards.Where(c => ids.Contains(c.ProductId)).ToList();
+    }
+
+    /// <summary>Art distance (bits) under which the read number's own art confirms it.</summary>
+    internal const int ReadArtAgrees = 12;
+
+    /// <summary>The read number's rows, unless their art is far from the scan (over <see cref="ReadArtAgrees"/>)
+    /// while a digit look-alike's is close (within 10 bits and at least 6 nearer): a misread digit names another
+    /// card, whose art gives it away. Among close look-alikes one that a pass read wins, then the nearest. A read whose art agrees is never overruled, since a card's red, yellow and
+    /// blue versions can share art and the image can't tell them apart.</summary>
+    protected override List<TcgCsvCard> NarrowOcrCandidates(List<TcgCsvCard> candidates, OcrMatchResult ocr,
+        ulong imageHash, int maxDistance)
+    {
+        var (read, _) = ResolveRead(ocr);
+        int Distance(TcgCsvCard c) => c.ImageHash is { } h ? PerceptualHashService.HammingDistance(imageHash, h) : 64;
+        var asRead = candidates.Where(c => read.Contains(c.ProductId)).ToList();
+        var others = candidates.Where(c => !read.Contains(c.ProductId)).ToList();
+        if (asRead.Count == 0) return candidates;
+        var readBest = asRead.Min(Distance);
+        if (readBest <= ReadArtAgrees || others.Count == 0) return asRead;
+        var close = others.Where(c => Distance(c) <= 10 && Distance(c) + 6 <= readBest).ToList();
+        if (close.Count == 0) return asRead;
+        // A card's pitch versions can share art: a number one of the passes read beats a nearer look-alike.
+        var readTexts = new[] { ocr.CollectorNumber }.Concat(ocr.CollectorTexts)
+            .Where(r => r is not null).Select(r => r!.ToUpperInvariant()).ToHashSet();
+        var closest = close.Where(c => PrintedNumbers(c.CollectorNumber).Any(readTexts.Contains)).MinBy(Distance)
+                      ?? close.MinBy(Distance)!;
+        // Every row of that number (its art variants), for the image to settle.
+        var numbers = PrintedNumbers(closest.CollectorNumber).ToHashSet();
+        return others.Where(c => PrintedNumbers(c.CollectorNumber).Any(numbers.Contains)).ToList();
+    }
+
+    /// <summary>
+    /// An image match moved to the printing of the scan's pitch: the same card (name without its colour) in the same
+    /// set in <paramref name="pitch"/>, when the match is another colour and the sibling's art is about as close
+    /// (the red, yellow and blue versions of many cards share art, so the image alone picks among them by chance).
+    /// Null when the match already has that pitch, has none, or no such sibling exists. For matches the image
+    /// decided only: a printed number names the pitch already.
+    /// </summary>
+    public CardMatch? WithPitch(CardMatch match, string pitch, ulong scanHash)
+    {
+        if (match.Source is not TcgCsvCard row || PitchOf(row) is not { } rowPitch
+            || string.Equals(rowPitch, pitch, StringComparison.OrdinalIgnoreCase)) return null;
+        var name = WithoutPitch(row.Name);
+        var rowDistance = row.ImageHash is { } rh ? PerceptualHashService.HammingDistance(scanHash, rh) : 64;
+        var sibling = ReadCards.Where(c => c.SetCode == row.SetCode && c.Name.StartsWith(name)).AsEnumerable()
+            .Where(c => c.ProductId != row.ProductId && c.ImageHash is not null && WithoutPitch(c.Name) == name
+                        && string.Equals(PitchOf(c), pitch, StringComparison.OrdinalIgnoreCase))
+            .Select(c => (Card: c, Distance: PerceptualHashService.HammingDistance(scanHash, c.ImageHash!.Value)))
+            .Where(c => c.Distance <= Math.Max(rowDistance + 4, 10))
+            .OrderBy(c => c.Distance)
+            .FirstOrDefault();
+        return sibling.Card is null ? null : ToMatch(sibling.Card, match.Confidence);
+    }
+
+    // "Chokeslam (Red)" → Red. TCGplayer's name is trusted over its Pitch Value, which is sometimes wrong (Life of
+    // the Party (Red) carries 2); a card whose name has no colour falls back to the attribute.
+    internal static string? PitchOf(TcgCsvCard card) =>
+        PitchInName().Match(card.Name ?? "") is { Success: true } m
+            ? char.ToUpperInvariant(m.Groups[1].Value[0]) + m.Groups[1].Value[1..].ToLowerInvariant()
+            : PitchColor(ExtendedValue(card.ExtendedDataJson, "Pitch Value"));
+
+    internal static string WithoutPitch(string? name) => PitchInName().Replace(name ?? "", "").Trim();
+
+    [GeneratedRegex(@"\s*\((Red|Yellow|Blue)\)", RegexOptions.IgnoreCase)]
+    private static partial Regex PitchInName();
+
+    private static string? ExtendedValue(string? json, string key)
+    {
+        if (string.IsNullOrEmpty(json)) return null;
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            foreach (var e in doc.RootElement.EnumerateArray())
+                if (e.TryGetProperty("name", out var n) && string.Equals(n.GetString(), key, StringComparison.OrdinalIgnoreCase))
+                    return e.TryGetProperty("value", out var v) ? v.ToString() : null;
+        }
+        catch (JsonException) { }
+        return null;
+    }
+
+    private (List<int> Read, List<int> Lookalikes) ResolveRead(OcrMatchResult ocr)
+    {
+        var reads = new[] { ocr.CollectorNumber }.Concat(ocr.CollectorTexts)
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .Select(r => r!.Trim().ToUpperInvariant())
+            .Distinct().ToList();
+        if (reads.Count == 0) return ([], []);
+        var index = _numberIndex ??= BuildNumberIndex();
+        var numbers = ResolveNumbers(reads, index);
+        var read = numbers.SelectMany(n => index[n]).Distinct().ToList();
+        var lookalikes = numbers.SelectMany(DigitVariants).Distinct()
+            .Where(index.ContainsKey).SelectMany(n => index[n]).Where(id => !read.Contains(id)).Distinct().ToList();
+        return (read, lookalikes);
+    }
+
+    // What this font's digits read as when Tesseract gets them wrong: 8 and 9 as 5, 0 or 3, and back.
+    private static readonly Dictionary<char, char[]> DigitLookalikes = new()
+    {
+        ['0'] = ['8', '9', '6'], ['3'] = ['8', '9'], ['5'] = ['8', '9', '6'], ['6'] = ['5', '8'],
+        ['8'] = ['5', '0', '3', '6'], ['9'] = ['5', '0', '3'], ['1'] = ['7'], ['7'] = ['1'],
+    };
+
+    // A number with any of its three digits swapped for a look-alike.
+    private static IEnumerable<string> DigitVariants(string number)
+    {
+        if (number.Length < 5) yield break;
+        var (prefix, digits) = (number[..^3], number[^3..]);
+        IEnumerable<string> results = [""];
+        foreach (var c in digits)
+        {
+            var options = DigitLookalikes.TryGetValue(c, out var alikes) ? [c, .. alikes] : new[] { c };
+            results = results.SelectMany(r => options.Select(o => r + o)).ToList();
+        }
+        foreach (var v in results)
+            if (v != digits) yield return prefix + v;
+    }
+
+    // What a set prefix's letters read as: "IAR" as "1AR", "ELE" as "E1E", "EVR" as "EV8", "OUT" as "0UT".
+    private static readonly Dictionary<char, char[]> PrefixLookalikes = new()
+    {
+        ['1'] = ['I', 'L'], ['0'] = ['O', 'D'], ['8'] = ['B', 'R'], ['5'] = ['S'], ['6'] = ['G'], ['2'] = ['Z'],
+        ['I'] = ['1', 'L', 'T'], ['J'] = ['I'], ['L'] = ['I', '1'], ['O'] = ['0', 'D'], ['D'] = ['O', '0'], ['B'] = ['8'], ['S'] = ['5'],
+        ['G'] = ['6'], ['T'] = ['I'], ['V'] = ['U'], ['U'] = ['V'], ['W'] = ['M'], ['M'] = ['W'],
+    };
+
+    /// <summary>The catalog numbers the reads name, most voted read first: a read as it stands; else the first
+    /// read whose set prefix, with letters swapped for their look-alikes, is a number the catalog holds (every such
+    /// number of that read, for the image to settle).</summary>
+    internal static List<string> ResolveNumbers(IReadOnlyList<string> reads, IReadOnlyDictionary<string, List<int>> index)
+    {
+        foreach (var read in reads)
+            if (index.ContainsKey(read)) return [read];
+        foreach (var read in reads)
+        {
+            if (read.Length < 5) continue;
+            var (prefix, digits) = (read[..^3], read[^3..]);
+            var found = Variants(prefix).Select(v => v + digits).Where(index.ContainsKey).Distinct().ToList();
+            if (found.Count > 0) return found;
+        }
+        return [];
+    }
+
+    // The prefix with any of its characters swapped for a look-alike (up to all of them).
+    private static IEnumerable<string> Variants(string prefix)
+    {
+        IEnumerable<string> results = [""];
+        foreach (var c in prefix)
+        {
+            var options = PrefixLookalikes.TryGetValue(c, out var alikes) ? [c, .. alikes] : new[] { c };
+            results = results.SelectMany(r => options.Select(o => r + o)).ToList();
+        }
+        return results.Where(v => v != prefix);
+    }
+
+    private Dictionary<string, List<int>> BuildNumberIndex()
+    {
+        var index = new Dictionary<string, List<int>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var row in ReadCards.Where(c => c.CollectorNumber != "")
+                     .Select(c => new { c.ProductId, c.CollectorNumber }).AsEnumerable())
+            foreach (var number in PrintedNumbers(row.CollectorNumber))
+            {
+                if (!index.TryGetValue(number, out var ids)) index[number] = ids = [];
+                if (!ids.Contains(row.ProductId)) ids.Add(row.ProductId);
+            }
+        return index;
+    }
+
+    /// <summary>The printed numbers in a catalog number: "CRU038" → CRU038; a double-faced
+    /// "WTR040 // WTR039" → both.</summary>
+    internal static IEnumerable<string> PrintedNumbers(string? collectorNumber) =>
+        AnyPrintedNumber().Matches(collectorNumber ?? "").Select(m => m.Value.ToUpperInvariant()).Distinct();
+
+    [GeneratedRegex(@"(?<![A-Z0-9])[A-Z0-9]{2,4}\d{3}(?![0-9])", RegexOptions.IgnoreCase)]
+    private static partial Regex AnyPrintedNumber();
 
     /// <summary>Smallest number of cards with a printed set prefix a set needs before its numbers decide its code.</summary>
     internal const int MinPrefixedCards = 5;

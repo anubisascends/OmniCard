@@ -378,11 +378,12 @@ public sealed class WebScanMatchingService : IScanMatcher
                         return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter,
                             code.Number, code.Number is null ? 0 : LorcanaReadConfidence, current, code.SetCode);
                     }
-                case CardGame.UnionArena:
                 case CardGame.FleshAndBlood:
+                    return await RefineFleshAndBloodAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
+                case CardGame.UnionArena:
                 case CardGame.Gundam:
-                    // No code-line read yet: the image decides (Union Arena's printed "UE01BT/BLC-1-001", Flesh
-                    // and Blood's "HNT001" and Gundam's "GD01-070" need sample scans to tune a reader against).
+                    // No code-line read yet: the image decides (Union Arena's printed "UE01BT/BLC-1-001" and
+                    // Gundam's "GD01-070" need sample scans to tune a reader against).
                     return current;
                 case CardGame.StarWarsUnlimited:
                     return await RefineStarWarsUnlimitedAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
@@ -703,6 +704,61 @@ public sealed class WebScanMatchingService : IScanMatcher
     // Star Wars: Unlimited orientations to read the code line in: upright, then a quarter turn each way (a
     // landscape leader front or base fed sideways), then upside down.
     private static readonly int[] StarWarsUnlimitedOrientations = [0, 90, 270, 180];
+
+    /// <summary>How sure a Flesh and Blood code-line read is: past <see cref="EffectiveFilter"/>'s bar, since the
+    /// number names one printing of one pitch colour.</summary>
+    private const double FleshAndBloodReadConfidence = 0.9;
+
+    /// <summary>Art distance (bits) at which the image alone is sure of a Flesh and Blood card; a read whose art is
+    /// 10 bits further than such a match is a misread.</summary>
+    private const int FleshAndBloodImageSure = 8;
+
+    /// <summary>
+    /// Flesh and Blood: the bottom line's number ("CRU038", "EN | PEN210") names the printing, pitch colour
+    /// included, which the image alone often can't (the red, yellow and blue cards of a name, and reprints, can
+    /// share art). Every number the reads could be goes to <c>FleshAndBloodService.FindOcrNumberCandidates</c>,
+    /// most voted first; the image only picks between the rows sharing a number (a Marvel twin) and catches a misread
+    /// digit naming another card (there, and here when the image alone is sure of a card the read looks nothing
+    /// like). A read counts only when it named a catalog row; otherwise the image match stands, moved to the pitch
+    /// the scan's strip shows (<c>FleshAndBloodService.WithPitch</c>).
+    /// </summary>
+    private async Task<CardMatch?> RefineFleshAndBloodAsync(
+        byte[] imageBytes, ICardGameService gameService, ulong hash, ulong? edgeHash,
+        IReadOnlySet<string>? setFilter, CardMatch? current, LanguageEvidence languageEvidence)
+    {
+        var code = await _ocrService.ReadFleshAndBloodCodeAsync(imageBytes);
+        // The image decides: keep its card, but in the pitch the scan's strip shows.
+        async Task<CardMatch?> ImageMatch() =>
+            current is not null && code.Pitch is { } pitch && gameService is FleshAndBloodService fab
+                ? await RunGatedAsync(() => fab.WithPitch(current, pitch, hash)) ?? current
+                : current;
+        if (code.Numbers.Count == 0) return await ImageMatch();
+        var ocr = new OcrMatchResult
+        {
+            CollectorNumber = code.Numbers[0],
+            CollectorNumberConfidence = FleshAndBloodReadConfidence,
+            CollectorTexts = code.Numbers,
+        };
+        var (match, fromRead) = await RunGatedAsync(() =>
+        {
+            var m = gameService.FindClosestMatch(hash, null, ocr, EffectiveFilter(setFilter, FleshAndBloodReadConfidence), null, scanEdgeHash: edgeHash);
+            return (m, gameService.LastMatchDiagnostics?.DecisionPhase == OcrCollectorNumberPhase);
+        });
+        if (!fromRead || match is null) return await ImageMatch();
+        // A digit misread can name a real card the scan looks nothing like, while the image alone is sure of another.
+        static int ArtDistance(CardMatch m, ulong scan) =>
+            (m.Source as TcgCsvCard)?.ImageHash is { } art ? PerceptualHashService.HammingDistance(scan, art) : 64;
+        if (current is not null && current.GameSpecificId != match.GameSpecificId
+            && ArtDistance(current, hash) <= FleshAndBloodImageSure
+            && ArtDistance(match, hash) >= ArtDistance(current, hash) + 10)
+        {
+            _logger.LogInformation("Flesh and Blood read {Read} looks nothing like the scan; the image's {Image} stands",
+                match.CollectorNumber, current.CollectorNumber);
+            return await ImageMatch();
+        }
+        if (CardLanguages.Normalize(code.Language) is { } lang) languageEvidence.Detected ??= lang;
+        return match;
+    }
 
     /// <summary>
     /// Resolve a Star Wars: Unlimited scan from its bottom-right code line ("TWI • EN [rarity] 080/257"): the set

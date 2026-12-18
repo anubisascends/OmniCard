@@ -59,6 +59,11 @@ public interface IOcrMatchingService
     /// set number). Default <see cref="LorcanaPrintedCode.Empty"/> so test doubles needn't implement it.</summary>
     Task<LorcanaPrintedCode> ReadLorcanaCodeAsync(byte[] imageData)
         => Task.FromResult(LorcanaPrintedCode.Empty);
+    /// <summary>Reads a Flesh and Blood card's bottom line ("CRU038 …" or "EN | PEN210 …": the number, and the
+    /// language on 2025+ frames). Default <see cref="FleshAndBloodPrintedCode.Empty"/> so test doubles needn't
+    /// implement it.</summary>
+    Task<FleshAndBloodPrintedCode> ReadFleshAndBloodCodeAsync(byte[] imageData)
+        => Task.FromResult(FleshAndBloodPrintedCode.Empty);
     /// <summary>Reads a Star Wars: Unlimited card's bottom-right code line ("TWI • EN [rarity] 080/257": set code,
     /// language, number over set size). A landscape card (leader front, base) must be passed turned upright.
     /// Default <see cref="StarWarsUnlimitedPrintedCode.Empty"/> so test doubles needn't implement it.</summary>

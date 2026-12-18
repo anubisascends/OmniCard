@@ -74,8 +74,14 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   the printed product prefix (`UE01BT/BLC-1-001` → `BLC-1-001`, `UnionArenaService.CardNumber`), so star
   parallels and release-event reprints (`UEPR/BLC-1-001`) share it; the full printed code stays in the
   card's attributes.
-  Flesh and Blood has no OCR yet either: cards are matched by image alone (the printed number, e.g. `HNT001`,
-  is the obvious thing to read once there are sample scans). Its set codes come from the printed numbers:
+  Flesh and Blood reads the bottom line's number (`CRU038`, from 2025 `EN | PEN210`; `FleshAndBloodCodeReader`):
+  the line is found in the bottom band, read in a few passes, and the number's last three glyphs are read again
+  as digits only (the letter pass turns this font's 8 and 9 into S or 0). `FleshAndBloodService` snaps prefix
+  look-alikes (`1AR` → `IAR`) and, when the read's art is far from the scan, takes a digit look-alike whose art is
+  close. When nothing is read the image decides, moved to the pitch of the scan's colour strip
+  (`FleshAndBloodService.WithPitch`). Tuned on 1,133 fi-8170 scans (all matched; image alone got 539); local
+  end-to-end test `FleshAndBloodEndToEndTests` (`OMNICARD_FAB_E2E_SCANS` + `OMNICARD_FAB_E2E_CATALOG`).
+  Its set codes come from the printed numbers:
   TCGplayer leaves many groups without an abbreviation (The Hunted, High Seas, the Blitz decks), so a set
   whose numbers are at least 80% one prefix takes it (`FleshAndBloodService.SetCodeFromNumbers`, the
   `AutomaticSetCode` hook); mixed products such as the Silver Age chapters keep TCGplayer's code, or the
