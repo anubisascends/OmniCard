@@ -25,6 +25,7 @@ public static class CardAttributeExtractor
             CardGame.FleshAndBlood => TcgCsvAttribute(match.Source as TcgCsvCard, Games.FleshAndBloodService.PitchColorKey),
             CardGame.Gundam => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
             CardGame.Sorcery => TcgCsvAttribute(match.Source as TcgCsvCard, "Element"),
+            CardGame.Digimon => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
             _ => null
         };
     }
@@ -59,6 +60,7 @@ public static class CardAttributeExtractor
             CardGame.FleshAndBlood => (match.Source as TcgCsvCard)?.CardType,
             CardGame.Gundam => (match.Source as TcgCsvCard)?.CardType,
             CardGame.Sorcery => (match.Source as TcgCsvCard)?.CardType,
+            CardGame.Digimon => (match.Source as TcgCsvCard)?.CardType,
             _ => null
         };
     }

@@ -133,6 +133,9 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > Gundam Card Game cards are matched by their artwork only. A parallel (C+, R+, LR+ and so on) shares its card number with the regular printing, and promo versions often share its art too, so check those matches and correct them with **Search catalog** if needed.
 
 > [!NOTE]
+> On Digimon Card Game cards, OmniCard reads the card number at the right end of the name bar, for example *BT1-065*. The number finds the card, and the artwork picks the printing: an alternate art, a box topper or an event version shares its number with the regular card, so check those matches and correct them with **Search catalog** if needed. When the number can't be read, or the card it names looks nothing like the scan, the artwork alone finds the card.
+
+> [!NOTE]
 > Sorcery: Contested Realm cards print no set code or card number, so OmniCard reads the card's name (on a Site, the name along its long edge) to find the card, and the artwork picks the printing. Only when the artwork plainly shows a different card does it win over the name. Some printings share the same art, such as Alpha and Beta, or a card also sold in a preconstructed deck, so a scan can't tell them apart: the match comes up amber, and the card's other printings are listed under **Other printings that match** in the review panel. Check the card (Alpha and Beta differ by a small α or β next to the artist's name) and click the right printing. A foil copy is matched to the same card; tick **Foil** for it as usual.
 
 The colored chip on each row tells you how sure the match is:

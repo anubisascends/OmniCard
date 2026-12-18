@@ -870,6 +870,73 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    public Task<IReadOnlyList<string>> ReadDigimonNumbersAsync(byte[] imageData)
+        => Task.Run(() => (IReadOnlyList<string>)ReadDigimonNumbersWithReads(imageData).Numbers);
+
+    /// <summary>How a Digimon number region is prepared: dark ink kept (grey), white ink turned dark (min channel),
+    /// or Otsu's two tones.</summary>
+    internal enum DigimonInk { Gray, MinChannel, Otsu }
+
+    /// <summary>The passes over <see cref="DigimonNumberReader.Regions"/>, as (region index, preparation).</summary>
+    /// <summary>The passes over <see cref="DigimonNumberReader.Regions"/>, as (region index, preparation). Tuned on
+    /// 48 TCGplayer card images (BT1 to BT26, starters, EX, promos; 44 read): Otsu on the block reads the most, grey
+    /// and min channel take the dark- and the white-ink frames, and the band reads a few the block misses.</summary>
+    internal static readonly (int Region, DigimonInk Ink)[] DigimonPasses =
+    [
+        (0, DigimonInk.Otsu), (0, DigimonInk.MinChannel), (0, DigimonInk.Gray),
+        (1, DigimonInk.Gray), (1, DigimonInk.MinChannel),
+    ];
+
+    // The block's passes agreeing on a number this often (votes) settle it: the band isn't read.
+    private const double DigimonSettledVotes = 2.0;
+
+    /// <summary>Reads a Digimon Card Game card's number (see <see cref="DigimonNumberReader"/>) in several passes:
+    /// every number a read may mean gets a vote (the token as read a full one, its look-alike variants less), and
+    /// the numbers come back by vote. Also returns the raw reads.</summary>
+    internal (List<string> Numbers, List<string> Reads) ReadDigimonNumbersWithReads(byte[] imageData,
+        IReadOnlyList<(int Region, DigimonInk Ink)>? passes = null, string? whitelist = DigimonNumberReader.Whitelist)
+    {
+        var reads = new List<string>();
+        if (!_ocrAvailable) return ([], reads);
+        try
+        {
+            using var bitmap = ImageOps.Decode(imageData);
+            if (bitmap.Width > bitmap.Height) return ([], reads);
+            var votes = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var (region, ink) in passes ?? DigimonPasses)
+            {
+                var rect = ToPixelRect(DigimonNumberReader.Regions[region], bitmap.Width, bitmap.Height);
+                if (rect.Width < 10 || rect.Height < 5) continue;
+                using var crop = ImageOps.Crop(bitmap, rect);
+                using var prepared = ink switch
+                {
+                    DigimonInk.MinChannel => SwuPrepare(crop, (double)CollectorBinarizeTargetWidth / crop.Width, SwuInk.MinChannel),
+                    DigimonInk.Otsu => BinarizeOtsu(crop, CollectorBinarizeTargetWidth),
+                    _ => UpscaleGray(crop, CollectorBinarizeTargetWidth, 1.7f),
+                };
+                using var padded = PadWhite(prepared, 20);
+                var (text, _) = RunOcr(padded, PageSegMode.SparseText, whitelist);
+                reads.Add(text.ReplaceLineEndings(" "));
+                var numbers = DigimonNumberReader.Numbers(text);
+                for (var i = 0; i < numbers.Count; i++)
+                    votes[numbers[i]] = votes.GetValueOrDefault(numbers[i]) + (i == 0 ? 1.0 : 0.5);
+                if (region == 0 && votes.Count > 0 && votes.Values.Max() >= DigimonSettledVotes) break;
+            }
+            var byVote = votes.OrderByDescending(v => v.Value).Select(v => v.Key).ToList();
+            if (byVote.Count > 0)
+                _logger.LogInformation("Digimon number read: {Numbers} (reads: {Reads})",
+                    string.Join(", ", byVote.Take(6)), string.Join(" | ", reads));
+            else
+                _logger.LogDebug("Digimon number not read (reads: {Reads})", string.Join(" | ", reads));
+            return (byVote, reads);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Digimon number read failed");
+            return ([], reads);
+        }
+    }
+
     public Task<FleshAndBloodPrintedCode> ReadFleshAndBloodCodeAsync(byte[] imageData)
         => Task.Run(() => ReadFleshAndBloodCodeWithReads(imageData).Code);
 

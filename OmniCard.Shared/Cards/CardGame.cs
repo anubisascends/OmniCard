@@ -14,5 +14,6 @@ public enum CardGame
     UnionArena,
     FleshAndBlood,
     Gundam,
-    Sorcery
+    Sorcery,
+    Digimon
 }

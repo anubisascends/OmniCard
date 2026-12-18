@@ -82,6 +82,15 @@ public static class RarityScale
                 ["c"] = "Common", ["u"] = "Uncommon", ["uc"] = "Uncommon", ["r"] = "Rare", ["lr"] = "Legend Rare",
                 ["l"] = "Legend Rare", ["legend"] = "Legend Rare", ["p"] = "Promo",
             }),
+        // Special Rare (the "SP" versions) and Ultimate Rare sit above Secret Rare. Promo is off the ladder.
+        [CardGame.Digimon] = new(
+            ["Common", "Uncommon", "Rare", "Super Rare", "Secret Rare", "Special Rare", "Ultimate Rare"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["c"] = "Common", ["u"] = "Uncommon", ["uc"] = "Uncommon", ["r"] = "Rare", ["sr"] = "Super Rare",
+                ["sec"] = "Secret Rare", ["scr"] = "Secret Rare", ["sp"] = "Special Rare", ["spr"] = "Special Rare",
+                ["ur"] = "Ultimate Rare", ["p"] = "Promo",
+            }),
         [CardGame.Riftbound] = new(
             ["Common", "Uncommon", "Rare", "Epic", "Showcase"],
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)),

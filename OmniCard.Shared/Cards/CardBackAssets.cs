@@ -26,6 +26,7 @@ public static class CardBackAssets
         CardGame.FleshAndBlood => "fab",
         CardGame.Gundam => "gundam",
         CardGame.Sorcery => "sorcery",
+        CardGame.Digimon => "digimon",
         _ => "mtg",
     };
 

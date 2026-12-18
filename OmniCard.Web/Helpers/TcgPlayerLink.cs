@@ -12,7 +12,7 @@ namespace OmniCard.Web.Helpers;
 /// the exact product page; otherwise it falls back to a name search scoped to the game's product
 /// line.
 ///
-/// For the TCGCSV-backed games (Pokémon, Yu-Gi-Oh!, FFTCG, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam, Sorcery, Riftbound) the card's
+/// For the TCGCSV-backed games (Pokémon, Yu-Gi-Oh!, FFTCG, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam, Sorcery, Digimon, Riftbound) the card's
 /// <see cref="Product.GameCardId"/> <em>is</em> the TCGplayer product id, so no extra lookup is
 /// needed. MTG stores the Scryfall id in <c>GameCardId</c>, so its real product id is resolved
 /// separately (from scryfall.db) and passed in via <paramref name="resolvedProductId"/>. One Piece
@@ -117,6 +117,7 @@ public static class TcgPlayerLink
         CardGame.FleshAndBlood => "flesh-and-blood-tcg",
         CardGame.Gundam => "gundam-card-game",
         CardGame.Sorcery => "sorcery-contested-realm",
+        CardGame.Digimon => "digimon-card-game",
         _ => "all",
     };
 }

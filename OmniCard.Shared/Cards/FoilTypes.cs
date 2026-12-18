@@ -54,6 +54,10 @@ public static class FoilTypes
     // Sorcery: Contested Realm has one foil finish; box toppers, precon and promo versions are their own products.
     private static readonly IReadOnlyList<string> Sorcery = ["Foil", "Other"];
 
+    // Digimon Card Game's alternate arts, box toppers and event versions are their own products; a card's foil
+    // printing is "Foil".
+    private static readonly IReadOnlyList<string> Digimon = ["Foil", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -73,6 +77,7 @@ public static class FoilTypes
         CardGame.FleshAndBlood => FleshAndBlood,
         CardGame.Gundam => Gundam,
         CardGame.Sorcery => Sorcery,
+        CardGame.Digimon => Digimon,
         _ => ["Foil"],
     };
 

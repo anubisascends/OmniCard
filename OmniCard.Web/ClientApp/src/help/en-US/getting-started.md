@@ -30,6 +30,7 @@ OmniCard supports these games:
 | Flesh and Blood | English catalog from TCGplayer |
 | Gundam Card Game | English catalog from TCGplayer |
 | Sorcery: Contested Realm | English catalog from TCGplayer |
+| Digimon Card Game | English catalog from TCGplayer |
 
 ## Sign in
 

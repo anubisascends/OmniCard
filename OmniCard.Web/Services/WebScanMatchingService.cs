@@ -48,6 +48,17 @@ public sealed class WebScanMatchingService : IScanMatcher
 
     // A parsed Lorcana collector line ("54/204 • EN • 1"), likewise.
     private const double LorcanaReadConfidence = 0.9;
+    // The Digimon reader's numbers carry no confidence of their own: the catalog lookup and the art check decide.
+    private const double DigimonReadConfidence = 0.9;
+
+    /// <summary>The OCR input for a Digimon card's voted number reads, or null when nothing was read.</summary>
+    private static OcrMatchResult? DigimonOcr(IReadOnlyList<string> numbers) =>
+        numbers.Count == 0 ? null : new OcrMatchResult
+        {
+            CollectorNumber = numbers[0],
+            CollectorNumberConfidence = DigimonReadConfidence,
+            CollectorTexts = numbers,
+        };
 
     // A parsed Star Wars: Unlimited code line ("TWI • EN 080/257"), likewise.
     private const double StarWarsUnlimitedReadConfidence = 0.9;
@@ -380,6 +391,21 @@ public sealed class WebScanMatchingService : IScanMatcher
                     }
                 case CardGame.FleshAndBlood:
                     return await RefineFleshAndBloodAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
+                case CardGame.Digimon:
+                    {
+                        // The number at the right end of the name bar ("BT1-065") names the card; the image picks
+                        // the printing (alternate arts and event versions share it). The reads come by vote and
+                        // DigimonService takes the first the catalog holds; a read counts only when it decided.
+                        if (DigimonOcr(await _ocrService.ReadDigimonNumbersAsync(imageBytes)) is not { } ocr)
+                            return current;
+                        var (ocrMatch, fromRead) = await RunGatedAsync(() =>
+                        {
+                            var m = gameService.FindClosestMatch(hash, artHashes, ocr,
+                                EffectiveFilter(setFilter, DigimonReadConfidence), null, scanEdgeHash: edgeHash);
+                            return (m, gameService.LastMatchDiagnostics?.DecisionPhase == OcrCollectorNumberPhase);
+                        });
+                        return fromRead ? ocrMatch : current;
+                    }
                 case CardGame.UnionArena:
                 case CardGame.Gundam:
                     // No code-line read yet: the image decides (Union Arena's printed "UE01BT/BLC-1-001" and
@@ -903,6 +929,9 @@ public sealed class WebScanMatchingService : IScanMatcher
                     ocr = PokemonCodeOcr(pokemonCode);
                     if (CardLanguages.Normalize(pokemonCode.Language) is { } pokemonLang) languageEvidence.Detected ??= pokemonLang;
                     break;
+                case CardGame.Digimon:
+                    ocr = DigimonOcr(await _ocrService.ReadDigimonNumbersAsync(rotatedBytes));
+                    break;
                 case CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy:
                     {
                         var spec = game switch
@@ -1004,7 +1033,7 @@ public sealed class WebScanMatchingService : IScanMatcher
     private static bool IsEdgeHashGame(CardGame game) =>
         game is CardGame.OnePiece or CardGame.Riftbound or CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy
             or CardGame.Cyberpunk or CardGame.Lorcana or CardGame.StarWarsUnlimited or CardGame.UnionArena
-            or CardGame.FleshAndBlood or CardGame.Gundam or CardGame.Sorcery;
+            or CardGame.FleshAndBlood or CardGame.Gundam or CardGame.Sorcery or CardGame.Digimon;
 
     /// <summary>Lazily loads the MTG set-symbol hashes into the OCR service (needed for symbol
     /// detection). Cheap no-op after the first call.</summary>
