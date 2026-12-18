@@ -52,8 +52,9 @@ public static partial class DigimonNumberReader
 
     /// <summary>The numbers one read may mean ("BT1-065" as read first): digits read as letters are put back
     /// ("BT1-O65" → "BT1-065", "EXI3-005" → "EX13-005"); a prefix starting with a digit is tried as the letter it
-    /// looks like ("8T1-065" → "BT1-065"); a number followed by a stray glyph (the rarity mark: "ST1-040") is tried
-    /// at three and two digits — the catalog tells which exists.</summary>
+    /// looks like ("8T1-065" → "BT1-065"); a stray glyph before the prefix is dropped ("AEX7-073" → "EX7-073"); a
+    /// number followed by a stray glyph (the rarity mark: "ST1-040") is tried at three and two digits — the catalog
+    /// tells which exists.</summary>
     public static List<string> Variants(string prefix, string number)
     {
         var result = new List<string>();
@@ -70,11 +71,21 @@ public static partial class DigimonNumberReader
         var run = left.TakeWhile(char.IsAsciiLetter).Count();
         if (run >= 3 && DigitLookalikes.TryGetValue(left[run - 1], out var digit))
             prefixes.Add(left[..(run - 1)] + digit + left[run..]);
+        // "AEX7": a glyph of the frame read just before the prefix. Try the run's last two letters and its last one
+        // (every prefix is BT, EX, ST … or P), after every reading above.
+        var trimmed = new List<string>();
+        foreach (var p in prefixes)
+        {
+            var letters = p.TakeWhile(char.IsAsciiLetter).Count();
+            foreach (var keep in new[] { 2, 1 })
+                if (keep < letters) trimmed.Add(p[(letters - keep)..]);
+        }
 
-        foreach (var n in lengths)
-            foreach (var p in prefixes)
-                if (Normalize(p) is { } set && $"{set}-{digits[..n]}" is var v && !result.Contains(v))
-                    result.Add(v);
+        foreach (var group in new[] { prefixes, trimmed })
+            foreach (var n in lengths)
+                foreach (var p in group)
+                    if (Normalize(p) is { } set && $"{set}-{digits[..n]}" is var v && !result.Contains(v))
+                        result.Add(v);
         return result;
     }
 

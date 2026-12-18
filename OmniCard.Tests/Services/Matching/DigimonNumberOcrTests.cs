@@ -47,11 +47,13 @@ public class DigimonNumberOcrTests(ITestOutputHelper output)
         output.WriteLine($"numbers: {string.Join(", ", numbers)}");
         output.WriteLine($"reads: {string.Join(" | ", reads)}");
 
-        // The catalog takes the first read it holds; among these, only the right number (or a longer misread of a
-        // two-digit one, which the catalog doesn't hold) may come before it.
+        // The catalog takes the first read it holds; among these, only the right number with a stray glyph around it
+        // (the rarity mark after a two-digit one: "ST1-040"; a frame glyph before the prefix: "AEX7-073", "AEX7-07"),
+        // which the catalog doesn't hold, may come before it.
         var at = numbers.IndexOf(number);
         Assert.True(at >= 0, $"{number} not among {string.Join(", ", numbers)}");
-        Assert.All(numbers.Take(at), n => Assert.StartsWith(number, n));
+        Assert.All(numbers.Take(at), n =>
+            Assert.True(n.Contains(number) || (n.Length >= number.Length && n.Contains(number[..^1])), n));
     }
 
     [Fact]
@@ -87,6 +89,9 @@ public class DigimonNumberReaderTests
     [InlineData("EXI3-005", "EX13-005")]
     [InlineData("8T1-065", "BT1-065")]   // B read as 8
     [InlineData("BT01-065", "BT1-065")]  // no leading zero in the set's number
+    [InlineData("AEX7-073", "EX7-073")]  // a frame glyph read before the prefix (Linux Tesseract)
+    [InlineData("ABT1-065", "BT1-065")]
+    [InlineData("IP-115", "P-115")]
     public void Numbers_TheReadingAmongThem(string text, string expected) =>
         Assert.Contains(expected, DigimonNumberReader.Numbers(text));
 
@@ -102,7 +107,7 @@ public class DigimonNumberReaderTests
     {
         // "ST1-04" followed by its rarity mark read as a 0: the catalog holds only the two-digit number.
         var numbers = DigimonNumberReader.Numbers("ST1-040");
-        Assert.Equal(["ST1-040", "ST1-04"], numbers);
+        Assert.Equal(["ST1-040", "ST1-04"], numbers.Take(2));
         // A three-digit number with the mark read after it: three digits first.
         Assert.Equal("BT1-065", DigimonNumberReader.Numbers("BT1-0650")[0]);
     }
