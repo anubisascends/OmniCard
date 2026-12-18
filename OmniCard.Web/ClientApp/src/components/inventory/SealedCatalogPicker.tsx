@@ -14,7 +14,6 @@ import {
   InputAdornment,
   List,
   ListItemButton,
-  MenuItem,
   Stack,
   TextField,
   Tooltip,
@@ -24,7 +23,7 @@ import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import { api } from '../../api/client';
 import type { SealedCatalogProductDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
-import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 
 const BarcodeScanner = lazy(() => import('../BarcodeScanner').then((m) => ({ default: m.BarcodeScanner })));
 
@@ -107,7 +106,6 @@ export function SealedCatalogPicker({
   onPick: (product: SealedCatalogProductDto, scannedUpc?: string) => void;
 }) {
   const { t } = useTranslation();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games, enabled: open });
   const [searchGame, setSearchGame] = useState(game);
   const [text, setText] = useState(initialQuery);
   const [query, setQuery] = useState(initialQuery);
@@ -159,19 +157,13 @@ export function SealedCatalogPicker({
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
           <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1}>
-            <SelectField
+            <GameSelector
               size="small"
               label={t('common.labels.game')}
               value={searchGame}
-              onChange={(e) => setSearchGame(e.target.value)}
+              onChange={(v) => setSearchGame(v)}
               sx={{ minWidth: 180 }}
-            >
-              {games.data?.map((g) => (
-                <MenuItem key={g.id} value={g.id}>
-                  {g.displayName}
-                </MenuItem>
-              ))}
-            </SelectField>
+            />
             <TextField
               size="small"
               fullWidth

@@ -71,6 +71,7 @@ import { usePermissions } from '../context/usePermissions';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
+import { GameSelector } from '../components/GameSelector';
 // The columns a phone keeps: the location, how many cards (or search matches) it holds and their value.
 const PHONE_COLUMNS: Record<string, { width?: number; minWidth?: number }> = {
   name: { minWidth: 120 },
@@ -92,7 +93,6 @@ function AddLocationBar({ onAdded, siteFilter }: { onAdded: () => void; siteFilt
   const [game, setGame] = useState('');
   const [deckTypeId, setDeckTypeId] = useState<number | null>(null);
   const [defaultSets, setDefaultSets] = useState<SetInfoDto[]>([]);
-  const games = useQuery({ queryKey: ['games'], queryFn: () => api.games() });
 
   const isDeckBox = isDeckBoxType(type);
   const trimmed = name.trim();
@@ -169,26 +169,18 @@ function AddLocationBar({ onAdded, siteFilter }: { onAdded: () => void; siteFilt
           onDeckTypeChange={setDeckTypeId}
         />
       ) : (
-        <SelectField
+        <GameSelector
           size="small"
           label={t('common.labels.game')}
           value={game}
-          onChange={(e) => {
-            setGame(e.target.value);
+          onChange={(v) => {
+            setGame(v);
             setDefaultSets([]);
           }}
           helperText=" "
           sx={{ width: 200 }}
-        >
-          <MenuItem value="">
-            <em>{t('locations.cardFilter.anyGame')}</em>
-          </MenuItem>
-          {(games.data ?? []).map((g) => (
-            <MenuItem key={g.id} value={g.id}>
-              {g.displayName}
-            </MenuItem>
-          ))}
-        </SelectField>
+          options={[{ value: '', label: t('locations.cardFilter.anyGame'), italic: true }]}
+        />
       )}
       {game && (
         <SetMultiSelect

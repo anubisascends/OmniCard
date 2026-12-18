@@ -57,6 +57,7 @@ import { useIsPhone } from '../lib/responsive';
 import type { TFunction } from 'i18next';
 
 import { SelectField } from '../components/SelectField';
+import { GameSelector } from '../components/GameSelector';
 import { PriceHistoryChart } from '../components/prices/PriceHistoryChart';
 import { ReorderPointsSection } from '../components/purchasing/ReorderPointsSection';
 // Sealed categories (Single is managed in the Collection). Server identifiers — not translated.
@@ -144,7 +145,6 @@ export function ProductDialog({
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const departments = useQuery({ queryKey: ['departments'], queryFn: () => api.departments(), enabled: open });
   const [fields, setFields] = useState<ProductFields>({
     game: defaultGame,
@@ -280,18 +280,12 @@ export function ProductDialog({
             autoFocus
           />
           <Stack direction="row" spacing={2}>
-            <SelectField
+            <GameSelector
               label={t('common.labels.game')}
               value={fields.game}
-              onChange={(e) => setFields((f) => ({ ...f, game: e.target.value }))}
+              onChange={(v) => setFields((f) => ({ ...f, game: v }))}
               fullWidth
-            >
-              {games.data?.map((g) => (
-                <MenuItem key={g.id} value={g.id}>
-                  {g.displayName}
-                </MenuItem>
-              ))}
-            </SelectField>
+            />
             <SelectField
               label={t('common.labels.type')}
               value={fields.category}

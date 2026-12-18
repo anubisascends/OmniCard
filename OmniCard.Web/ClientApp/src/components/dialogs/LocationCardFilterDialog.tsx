@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import {
   Alert,
   Button,
@@ -8,7 +8,6 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
-  MenuItem,
   Stack,
   Typography,
 } from '@mui/material';
@@ -17,7 +16,7 @@ import type { LocationSummaryDto, SetInfoDto } from '../../api/types';
 import { SetMultiSelect } from '../SetMultiSelect';
 import { useDefaultSets } from '../locationCardFilter';
 
-import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 /**
  * Fixes a location to one game (or any game) and picks the sets its card searches start on. The game is a
  * hard rule: cards of other games can't be added, and the server refuses (409) a game the location's cards
@@ -37,7 +36,6 @@ export function LocationCardFilterDialog({
 }) {
   const { t } = useTranslation();
   const isDeckBox = loc.type === 'Deck Box';
-  const games = useQuery({ queryKey: ['games'], queryFn: () => api.games(), enabled: open });
   const initial = useDefaultSets(loc.game, loc.defaultSets);
   const [game, setGame] = useState(loc.game ?? '');
   const [sets, setSets] = useState<SetInfoDto[]>([]);
@@ -69,28 +67,18 @@ export function LocationCardFilterDialog({
       <DialogTitle>{t('locations.cardFilter.dialogTitle', { name: loc.name })}</DialogTitle>
       <DialogContent>
         <Stack spacing={2} sx={{ mt: 1 }}>
-          <SelectField
+          <GameSelector
             size="small"
             label={t('common.labels.game')}
             value={game}
             disabled={isDeckBox}
-            onChange={(e) => {
-              setGame(e.target.value);
+            onChange={(v) => {
+              setGame(v);
               setSets([]);
             }}
             helperText={isDeckBox ? t('locations.cardFilter.deckBoxGameHelp') : t('locations.cardFilter.gameHelp')}
-          >
-            {!isDeckBox && (
-              <MenuItem value="">
-                <em>{t('locations.cardFilter.anyGame')}</em>
-              </MenuItem>
-            )}
-            {(games.data ?? (loc.game ? [{ id: loc.game, displayName: loc.game }] : [])).map((g) => (
-              <MenuItem key={g.id} value={g.id}>
-                {g.displayName}
-              </MenuItem>
-            ))}
-          </SelectField>
+            options={isDeckBox ? [] : [{ value: '', label: t('locations.cardFilter.anyGame'), italic: true }]}
+          />
           {game ? (
             <SetMultiSelect
               game={game}

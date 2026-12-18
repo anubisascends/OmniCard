@@ -25,6 +25,7 @@ import { api } from '../../api/client';
 import type { BulkFinish, BulkPricingRuleDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 import { BULK_PRICING_QUERY_KEY } from '../../lib/bulkPricing';
 
 const FINISHES: BulkFinish[] = ['NonFoil', 'Foil', 'FoilType'];
@@ -69,7 +70,6 @@ export function BulkPricingCard() {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const saved = useQuery({ queryKey: BULK_PRICING_QUERY_KEY, queryFn: api.bulkPricing });
   const [draft, setDraft] = useState<BulkPricingRuleDto[] | null>(null);
   const rules = draft ?? saved.data?.rules ?? [];
@@ -145,20 +145,14 @@ export function BulkPricingCard() {
             {rules.map((r, i) => (
               <TableRow key={i}>
                 <TableCell>
-                  <SelectField
+                  <GameSelector
                     size="small"
                     label={t('common.labels.game')}
                     value={r.game ?? ALL_GAMES}
-                    onChange={(e) => update(i, { game: e.target.value === ALL_GAMES ? null : String(e.target.value) })}
+                    onChange={(v) => update(i, { game: v === ALL_GAMES ? null : v })}
                     sx={{ minWidth: 180 }}
-                  >
-                    <MenuItem value={ALL_GAMES}>{t('sales.pricing.bulk.allGames')}</MenuItem>
-                    {games.data?.map((g) => (
-                      <MenuItem key={g.id} value={g.id}>
-                        {g.displayName}
-                      </MenuItem>
-                    ))}
-                  </SelectField>
+                    options={[{ value: ALL_GAMES, label: t('sales.pricing.bulk.allGames') }]}
+                  />
                 </TableCell>
                 <TableCell>
                   <Stack direction="row" spacing={1}>

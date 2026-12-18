@@ -64,6 +64,7 @@ import { BinderDividerDialog, BinderDividerMarker, BinderDividerTabs, sectionOf 
 import { useFormatters } from '../i18n/format';
 
 import { SelectField } from '../components/SelectField';
+import { GameSelector } from '../components/GameSelector';
 // By CardGame ordinal; matches CardBackAssets.Slug. Each needs /img/card-back-{slug}.png.
 const CARD_BACK_SLUGS = ['mtg', 'optcg', 'riftbound', 'pokemon', 'yugioh', 'fftcg', 'cyberpunk', 'lorcana', 'swu', 'unionarena', 'fab', 'gundam', 'sorcery'];
 const cardBackSrc = (game: number): string | undefined => {
@@ -648,7 +649,6 @@ export function BinderPage() {
   const [filterSets, setFilterSets] = useState<SetInfoDto[]>([]);
   const [setsAnchor, setSetsAnchor] = useState<HTMLElement | null>(null);
   const setsButtonRef = useRef<HTMLButtonElement>(null);
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games, enabled: editMode });
   // The binder's foil rule, handed to the Add card dialog.
   const [foilRule, setFoilRule] = useState<AddCardFoilRule>(() => readFoilRule(binderId));
   useEffect(() => setFoilRule(readFoilRule(binderId)), [binderId]);
@@ -1373,23 +1373,17 @@ export function BinderPage() {
             >
               <Stack spacing={1.5} sx={{ p: 2, width: { xs: 'calc(100vw - 32px)', sm: 380 } }}>
                 <Typography variant="subtitle2">{t('binder.setFilter.title')}</Typography>
-                <SelectField
+                <GameSelector
                   size="small"
                   label={t('common.labels.game')}
                   value={setsGame}
                   disabled={!!locGame}
                   helperText={locGame ? t('binder.setFilter.gameFixed') : undefined}
-                  onChange={(e) => {
-                    setFilterGame(e.target.value);
+                  onChange={(v) => {
+                    setFilterGame(v);
                     setFilterSets([]);
                   }}
-                >
-                  {(games.data ?? [{ id: setsGame, displayName: setsGame }]).map((g) => (
-                    <MenuItem key={g.id} value={g.id}>
-                      {g.displayName}
-                    </MenuItem>
-                  ))}
-                </SelectField>
+                />
                 <SetMultiSelect
                   game={setsGame}
                   value={filterSets}

@@ -63,6 +63,7 @@ import {
 } from './widgetModel';
 
 import { SelectField } from '../SelectField';
+import { GameSelector } from '../GameSelector';
 import { SqlSchemaBrowser } from '../sql/SqlSchemaBrowser';
 interface WidgetEditorDialogProps {
   open: boolean;
@@ -271,22 +272,16 @@ function SearchFields({ draft, set, games }: { draft: DashboardWidgetDto; set: S
   const output = draft.output ?? 'summary';
   return (
     <>
-      <SelectField
+      <GameSelector
         label={t('dashboard.editor.game')}
         value={draft.game ?? ''}
-        onChange={(e) => set({ game: e.target.value || null })}
+        onChange={(v) => set({ game: v || null })}
         helperText={t('dashboard.editor.gameHint')}
         size="small"
         fullWidth
-        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-      >
-        <MenuItem value="">{t('dashboard.editor.allGames')}</MenuItem>
-        {games.map((g) => (
-          <MenuItem key={g.id} value={g.id}>
-            {g.displayName}
-          </MenuItem>
-        ))}
-      </SelectField>
+        games={games}
+        options={[{ value: '', label: t('dashboard.editor.allGames') }]}
+      />
       <Box>
         <SearchBox value={query} onChange={setQuery} game={draft.game ?? ''} />
         <Typography variant="caption" color="text.secondary">
@@ -363,22 +358,16 @@ function MoverFields({ draft, set, games }: { draft: DashboardWidgetDto; set: Se
   const { t } = useTranslation();
   return (
     <>
-      <SelectField
+      <GameSelector
         label={t('dashboard.editor.game')}
         value={draft.game ?? ''}
-        onChange={(e) => set({ game: e.target.value || null })}
+        onChange={(v) => set({ game: v || null })}
         helperText={t('dashboard.editor.gameHint')}
         size="small"
         fullWidth
-        slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-      >
-        <MenuItem value="">{t('dashboard.editor.allGames')}</MenuItem>
-        {games.map((g) => (
-          <MenuItem key={g.id} value={g.id}>
-            {g.displayName}
-          </MenuItem>
-        ))}
-      </SelectField>
+        games={games}
+        options={[{ value: '', label: t('dashboard.editor.allGames') }]}
+      />
       <SelectField
         label={t('dashboard.editor.direction')}
         value={draft.direction ?? 'both'}
@@ -447,21 +436,15 @@ function LowStockFields({ draft, set, games }: { draft: DashboardWidgetDto; set:
   return (
     <>
       <Stack direction="row" spacing={2}>
-        <SelectField
+        <GameSelector
           label={t('dashboard.editor.game')}
           value={draft.game ?? ''}
-          onChange={(e) => set({ game: e.target.value || null })}
+          onChange={(v) => set({ game: v || null })}
           size="small"
           sx={{ flex: 1 }}
-          slotProps={{ inputLabel: { shrink: true }, select: { displayEmpty: true } }}
-        >
-          <MenuItem value="">{t('dashboard.editor.allGames')}</MenuItem>
-          {games.map((g) => (
-            <MenuItem key={g.id} value={g.id}>
-              {g.displayName}
-            </MenuItem>
-          ))}
-        </SelectField>
+          games={games}
+          options={[{ value: '', label: t('dashboard.editor.allGames') }]}
+        />
         <TextField
           type="number"
           label={t('dashboard.editor.limit')}

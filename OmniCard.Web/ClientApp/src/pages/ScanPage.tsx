@@ -124,6 +124,7 @@ import {
 } from '../components/ScannerSelect';
 
 import { SelectField } from '../components/SelectField';
+import { GameSelector } from '../components/GameSelector';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 
 type ItemStatus = 'matching' | 'done' | 'error';
@@ -3581,19 +3582,13 @@ export function ScanPage({
       ) : (
         <Paper variant="outlined" sx={{ p: 2 }}>
           <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap alignItems="center">
-            <SelectField
+            <GameSelector
               size="small"
               label={t('common.labels.game')}
               value={game}
-              onChange={(e) => setGame(e.target.value)}
+              onChange={(v) => setGame(v)}
               sx={{ minWidth: { xs: '100%', sm: 200 } }}
-            >
-              {gamesQuery.data?.map((g) => (
-                <MenuItem key={g.id} value={g.id}>
-                  {g.displayName}
-                </MenuItem>
-              ))}
-            </SelectField>
+            />
             <SetMultiSelect
               game={game}
               value={artSets}

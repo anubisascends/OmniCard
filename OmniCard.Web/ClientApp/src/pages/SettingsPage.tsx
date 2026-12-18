@@ -81,6 +81,7 @@ import { SETTINGS_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
 import { SelectField } from '../components/SelectField';
+import { GameSelector } from '../components/GameSelector';
 const OPERATIONS: { key: 'prices' | 'bulk' | 'hashes' | 'images' | 'sealed' }[] = [
   { key: 'prices' },
   { key: 'bulk' },
@@ -170,7 +171,6 @@ function CatalogLanguages({ game, disabled }: { game: string; disabled: boolean 
 function CatalogCard() {
   const { t } = useTranslation();
   const qc = useQueryClient();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
   const [game, setGame] = useState('Mtg');
 
   const status = useQuery({
@@ -200,20 +200,14 @@ function CatalogCard() {
 
       <Stack spacing={2} sx={{ mt: 1 }}>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap alignItems="center">
-          <SelectField
+          <GameSelector
             size="small"
             label={t('common.labels.game')}
             value={game}
-            onChange={(e) => setGame(e.target.value)}
+            onChange={(v) => setGame(v)}
             sx={{ minWidth: 180 }}
             disabled={!!running}
-          >
-            {games.data?.map((g) => (
-              <MenuItem key={g.id} value={g.id}>
-                {g.displayName}
-              </MenuItem>
-            ))}
-          </SelectField>
+          />
           {OPERATIONS.map((o) => (
             <Button
               key={o.key}
