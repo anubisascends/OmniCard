@@ -34,6 +34,8 @@ export interface NavItem extends NavRule {
   to: string;
   /** Full i18n key. */
   labelKey: string;
+  /** Full i18n key of other words the menu search finds the item by (comma-separated, e.g. "POS, till"). */
+  keywordsKey?: string;
   icon: ReactNode;
   badge?: NavBadge;
   /** Detail pages the item owns besides its own path and the paths under it (e.g. `/binder/`). */
@@ -117,6 +119,53 @@ export function activeItem(tree: NavTree, pathname: string): NavItem | null {
 export function groupOf(tree: NavTree, itemId: string | undefined): NavGroup | null {
   if (!itemId) return null;
   return tree.groups.find((g) => g.items.some((i) => i.id === itemId)) ?? null;
+}
+
+// ── Menu search ─────────────────────────────────────────────────────────────────────────────────────
+
+/** Lower case with accents dropped, so a search needn't match either (`precommandes` finds `Précommandes`). */
+export function foldText(text: string): string {
+  return text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+}
+
+/** The words of a menu search; empty (no search) for blank or whitespace-only input. */
+export function searchTerms(query: string): string[] {
+  return foldText(query).split(/\s+/).filter(Boolean);
+}
+
+/** Turns an i18n key into what the user reads; returns '' for a missing keywords key. */
+export type NavText = (key: string) => string;
+
+function itemText(item: NavItem, text: NavText): string {
+  return foldText(`${text(item.labelKey)} ${item.keywordsKey ? text(item.keywordsKey) : ''}`);
+}
+
+const hasAll = (haystack: string, terms: string[]) => terms.every((term) => haystack.includes(term));
+
+/**
+ * The part of `tree` (already `visibleTree`) a menu search finds: an item stays when every word of the query is
+ * in its name, its keywords or its group's name. So a group whose name matches keeps all its items (`reports`),
+ * a word only an item has keeps just that item (`aging`), and words can mix (`reports aging`). Groups left
+ * empty are dropped. A blank query returns the tree unchanged.
+ */
+export function filterTree(tree: NavTree, query: string, text: NavText): NavTree {
+  const terms = searchTerms(query);
+  if (terms.length === 0) return tree;
+  const keep = (item: NavItem, groupLabel = '') => hasAll(`${groupLabel} ${itemText(item, text)}`, terms);
+  return {
+    pinned: tree.pinned.filter((i) => keep(i)),
+    groups: tree.groups
+      .map((g) => {
+        const groupLabel = foldText(text(g.labelKey));
+        return { ...g, items: g.items.filter((i) => keep(i, groupLabel)) };
+      })
+      .filter((g) => g.items.length > 0),
+    footer: tree.footer.filter((i) => keep(i)),
+  };
+}
+
+export function isEmptyTree(tree: NavTree): boolean {
+  return tree.pinned.length === 0 && tree.groups.length === 0 && tree.footer.length === 0;
 }
 
 // ── Sections: a page whose parts are sidebar items (`/sales/orders`, `/settings/catalog`) ─────────────

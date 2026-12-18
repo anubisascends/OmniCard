@@ -122,6 +122,16 @@ export function AppShell({ children }: { children: ReactNode }) {
       saveMiniMode(!m);
       return !m;
     });
+  // The rail's search button: widen the sidebar (a tablet slides the full one over) and focus its search box.
+  const [searchRequest, setSearchRequest] = useState(0);
+  const openSearch = () => {
+    if (railOnly) setMobileOpen(true);
+    else if (mini) {
+      setMini(false);
+      saveMiniMode(false);
+    }
+    setSearchRequest((n) => n + 1);
+  };
 
   // Background scan batches nobody has opened yet (watched scan folders) — the Scan item's badge.
   const batchCount = useQuery({
@@ -304,6 +314,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             mini={permanentMini}
             badges={badges}
             onToggleMini={railOnly ? () => setMobileOpen(true) : toggleMini}
+            onOpenSearch={openSearch}
+            focusSearch={searchRequest}
           />
         </Drawer>
       )}
@@ -317,7 +329,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             [`& .MuiDrawer-paper`]: { width: DRAWER_WIDTH, boxSizing: 'border-box', pb: 'env(safe-area-inset-bottom)' },
           }}
         >
-          <SideNav tree={tree} mini={false} badges={badges} onNavigate={closeMobile} />
+          <SideNav tree={tree} mini={false} badges={badges} onNavigate={closeMobile} focusSearch={searchRequest} />
         </Drawer>
       )}
 

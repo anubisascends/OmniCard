@@ -45,6 +45,36 @@
     "signedInAs": "Signed in as",
     "myAccount": "My account",
     "manageUsers": "Manage users",
-    "signOut": "Sign out"
+    "signOut": "Sign out",
+    "search": {
+      "placeholder": "Search menu…",
+      "label": "Search menu",
+      "clear": "Clear search",
+      "noMatches": "No matching menu items"
+    },
+    "keywords": {
+      "dashboard": "home, widgets, charts, totals",
+      "cards": "collection, singles, search",
+      "sealed": "inventory, products, boxes, packs, UPC",
+      "locations": "binders, boxes, deck boxes, display cases, storage",
+      "sets": "checklist, want list",
+      "scanner": "scan, camera, photo, scan batches",
+      "import": "CSV, export, decklist",
+      "register": "POS, till, point of sale, checkout",
+      "counter": "POS, point of sale, checkout, sell",
+      "customers": "store credit, clients",
+      "ship": "shipping, labels, fulfillment",
+      "intake": "buy, quote, trade-in",
+      "shifts": "cash drawer, till, X report, Z report",
+      "aging": "old stock, stale",
+      "pricing": "reprice, price rules, bulk",
+      "appearance": "theme, dark mode, colors",
+      "catalog": "prices, update, download, schedule, set codes",
+      "roles": "permissions",
+      "users": "accounts, passwords, PIN",
+      "audit": "log, history",
+      "backup": "restore",
+      "help": "documentation, guide, how to"
+    }
   }
 }
