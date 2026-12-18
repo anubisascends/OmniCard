@@ -3970,6 +3970,44 @@ public sealed record AgingItemDto(
 /// <summary>The stock aging report: totals per game and bucket, and the oldest unlisted copies.</summary>
 public sealed record AgingReportDto(IReadOnlyList<AgingRowDto> Rows, IReadOnlyList<AgingItemDto> Oldest);
 
+// ── Pick reports (Reports ▸ Stock aging ▸ Generate pick report; Reports ▸ Pick reports) ──────────────────────
+
+/// <summary>Make a pick report of these aging lots (each lot's unlisted copies). <see cref="SiteId"/> is the top-bar site.</summary>
+public sealed record CreatePickReportRequest(IReadOnlyList<int> LotIds, int? SiteId = null, string? Note = null);
+
+/// <summary>A pick report in a list. Counts are lines; <see cref="Copies"/> sums them.</summary>
+public sealed record PickReportSummaryDto(
+    int Id, string Code, string Status, DateTime CreatedAt, string CreatedByName, string? SiteName, int Lines, int Copies,
+    int Verified, DateTime? CompletedAt);
+
+/// <summary>
+/// One line of a pick report: what was printed (source), where the copies are now (<see cref="CurrentLocationId"/>,
+/// from the lot they're in now) and what became of them. <see cref="State"/> is where the lot stands now:
+/// <c>atSource</c> (not moved yet), <c>moved</c> (in another place), <c>gone</c> (sold, removed, traded or missing).
+/// </summary>
+public sealed record PickReportLineDto(
+    int Id, int Position, int LotId, int ProductId, string Category, string Game, string ProductName, string? SetCode,
+    string? CollectorNumber, string? Condition, bool Foil, int Quantity, int DaysAging,
+    int? SourceLocationId, string? SourceLocationName, string? SourceSection, int? SourcePage, int? SourceSlot, string? SourceSiteName,
+    string State, int? CurrentLocationId, string? CurrentLocationName, string? CurrentSection, int CurrentQuantity,
+    string Outcome, bool IsVerified, int? DestinationLocationId, string? DestinationLocationName, string? DestinationSection,
+    int? MovedQuantity, DateTime? VerifiedAt, string? VerifiedByName, bool CanWrite);
+
+/// <summary>A pick report with its lines.</summary>
+public sealed record PickReportDto(
+    int Id, string Code, string Status, DateTime CreatedAt, string CreatedByName, string? SiteName, string? Note,
+    DateTime? CompletedAt, IReadOnlyList<PickReportLineDto> Lines);
+
+/// <summary>
+/// Check lines off. <see cref="Action"/>: <c>move</c> (put the copies in <see cref="DestinationLocationId"/>, lane
+/// <see cref="Lane"/> or automatic: moves what's still elsewhere, confirms what's already there), <c>confirm</c> (they
+/// were moved on another screen: record where they are now) or <c>skip</c> (left in place, or gone).
+/// </summary>
+public sealed record VerifyPickLinesRequest(IReadOnlyList<int> LineIds, string Action, int? DestinationLocationId = null, string? Lane = null);
+
+/// <summary>Put lines back to not checked (only lines nothing was moved for).</summary>
+public sealed record ResetPickLinesRequest(IReadOnlyList<int> LineIds);
+
 /// <summary>A sealed product's stock at one site: <see cref="Sold30"/> = copies sold in the last 30 days there.</summary>
 public sealed record SealedStockRowDto(
     int ProductId, string Game, string Name, string? SetCode, string Category, string? SiteName, int Copies,

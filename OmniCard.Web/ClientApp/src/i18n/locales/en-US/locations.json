@@ -62,6 +62,8 @@
         "purchaseOrders_other": "{{countText}} purchase orders' receiving location",
         "openings_one": "{{countText}} opening's original location (for undo)",
         "openings_other": "{{countText}} openings' original location (for undo)",
+        "pickReports_one": "{{countText}} pick report line",
+        "pickReports_other": "{{countText}} pick report lines",
         "deckOrigins_one": "{{countText}} deck card's way back",
         "deckOrigins_other": "{{countText}} deck cards' way back",
         "soldFrom_one": "{{countText}} sold card's way back (for returns)",

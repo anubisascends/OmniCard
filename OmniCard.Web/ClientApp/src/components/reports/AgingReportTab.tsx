@@ -1,8 +1,11 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
   Box,
   Button,
+  Checkbox,
   LinearProgress,
   Paper,
   Stack,
@@ -12,12 +15,15 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import CheckIcon from '@mui/icons-material/Check';
 import DownloadIcon from '@mui/icons-material/Download';
+import FactCheckIcon from '@mui/icons-material/FactCheck';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
+import type { PickReportDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { csvMoney, downloadCsv } from '../../lib/csv';
 import { useReportLabels } from './useReportLabels';
@@ -36,6 +42,32 @@ export function AgingReportTab({ siteId, game }: { siteId: number | undefined; g
   });
   const rows = report.data?.rows ?? [];
   const oldest = report.data?.oldest ?? [];
+
+  // Lots ticked for a pick report (only those still shown count).
+  const queryClient = useQueryClient();
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [made, setMade] = useState<PickReportDto | null>(null);
+  const picked = oldest.filter((i) => selected.has(i.lotId)).map((i) => i.lotId);
+  const allPicked = oldest.length > 0 && picked.length === oldest.length;
+  const toggle = (lotId: number) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(lotId)) next.delete(lotId);
+      else next.add(lotId);
+      return next;
+    });
+  const toggleAll = () => setSelected(allPicked ? new Set() : new Set(oldest.map((i) => i.lotId)));
+  const generate = useMutation({
+    mutationFn: async () => {
+      const created = await api.pickReportCreate(picked, siteId);
+      setMade(created);
+      setSelected(new Set());
+      queryClient.invalidateQueries({ queryKey: ['pick-reports'] });
+      await api.pickReportPdf(created.id, created.code);
+      return created;
+    },
+  });
+  const downloadAgain = useMutation({ mutationFn: (r: PickReportDto) => api.pickReportPdf(r.id, r.code) });
   const games = [...new Set(rows.map((r) => r.game))];
   const at = (g: string | null, b: number) => {
     const match = rows.filter((r) => (g === null || r.game === g) && r.bucket === b);
@@ -125,15 +157,70 @@ export function AgingReportTab({ siteId, game }: { siteId: number | undefined; g
             {ageCols('copies')} · {ageCols('cost')} · {ageCols('market')}
           </Typography>
 
-          <Stack direction="row" alignItems="center">
+          <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
             <Typography variant="subtitle1">{t('reports.aging.oldest')}</Typography>
             <Box sx={{ flex: 1 }} />
+            {picked.length > 0 && (
+              <>
+                <Typography variant="body2" color="text.secondary">
+                  {t('reports.aging.pick.selected', { count: picked.length })}
+                </Typography>
+                <Button size="small" onClick={() => setSelected(new Set())}>{t('reports.aging.pick.clear')}</Button>
+              </>
+            )}
+            <Tooltip title={t('reports.aging.pick.generateHint')}>
+              <span>
+                <Button
+                  variant="contained"
+                  startIcon={<FactCheckIcon />}
+                  disabled={picked.length === 0 || generate.isPending}
+                  onClick={() => generate.mutate()}
+                >
+                  {t('reports.aging.pick.generate', { count: picked.length })}
+                </Button>
+              </span>
+            </Tooltip>
             <Button startIcon={<DownloadIcon />} onClick={exportOldest}>{t('reports.exportCsv')}</Button>
           </Stack>
+          {generate.isPending && <LinearProgress />}
+          {generate.error && <Alert severity="error">{(generate.error as Error).message}</Alert>}
+          {downloadAgain.error && <Alert severity="error">{(downloadAgain.error as Error).message}</Alert>}
+          {made && (
+            <Alert
+              severity="success"
+              onClose={() => setMade(null)}
+              action={
+                <Stack direction="row" spacing={1}>
+                  <Button color="inherit" size="small" disabled={downloadAgain.isPending} onClick={() => downloadAgain.mutate(made)}>
+                    {t('reports.aging.pick.downloadAgain')}
+                  </Button>
+                  <Button
+                    color="inherit"
+                    size="small"
+                    component={RouterLink}
+                    to={`/reports/pick-reports?code=${encodeURIComponent(made.code)}`}
+                  >
+                    {t('reports.aging.pick.open')}
+                  </Button>
+                </Stack>
+              }
+            >
+              {t('reports.aging.pick.made', { code: made.code })}
+            </Alert>
+          )}
           <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 520 }}>
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
+                  <TableCell padding="checkbox">
+                    <Checkbox
+                      size="small"
+                      checked={allPicked}
+                      indeterminate={picked.length > 0 && !allPicked}
+                      onChange={toggleAll}
+                      inputProps={{ 'aria-label': t('reports.aging.pick.selectAll') }}
+                    />
+                  </TableCell>
                   {oldestCols.map((c) => (
                     <TableCell key={c} align={['days', 'copies', 'unitCost', 'unitMarket'].includes(c) ? 'right' : 'left'} sx={{ whiteSpace: 'nowrap' }}>
                       {ageCols(c)}
@@ -143,7 +230,16 @@ export function AgingReportTab({ siteId, game }: { siteId: number | undefined; g
               </TableHead>
               <TableBody>
                 {oldest.map((i) => (
-                  <TableRow key={i.lotId} hover>
+                  <TableRow key={i.lotId} hover selected={selected.has(i.lotId)} onClick={() => toggle(i.lotId)} sx={{ cursor: 'pointer' }}>
+                    <TableCell padding="checkbox">
+                      <Checkbox
+                        size="small"
+                        checked={selected.has(i.lotId)}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={() => toggle(i.lotId)}
+                        inputProps={{ 'aria-label': t('reports.aging.pick.select', { name: i.name }) }}
+                      />
+                    </TableCell>
                     <TableCell>{i.name}</TableCell>
                     <TableCell sx={{ whiteSpace: 'nowrap' }}>{labels.game(i.game)}</TableCell>
                     <TableCell>{i.setCode?.toUpperCase()}</TableCell>

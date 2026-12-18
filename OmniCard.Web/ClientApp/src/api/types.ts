@@ -3831,6 +3831,73 @@ export interface AgingReportDto {
   oldest: AgingItemDto[];
 }
 
+export type PickReportStatus = 'Open' | 'PartiallyVerified' | 'Completed';
+export type PickLineOutcome = 'Pending' | 'Moved' | 'Confirmed' | 'Skipped';
+/** Where a pick line's copies are now: still in the place printed, somewhere else, or no longer in stock. */
+export type PickLineState = 'atSource' | 'moved' | 'gone';
+export type PickVerifyAction = 'move' | 'confirm' | 'skip';
+
+export interface PickReportSummaryDto {
+  id: number;
+  code: string;
+  status: PickReportStatus;
+  createdAt: string;
+  createdByName: string;
+  siteName: string | null;
+  lines: number;
+  copies: number;
+  verified: number;
+  completedAt: string | null;
+}
+
+export interface PickReportLineDto {
+  id: number;
+  position: number;
+  lotId: number;
+  productId: number;
+  category: string;
+  game: string;
+  productName: string;
+  setCode: string | null;
+  collectorNumber: string | null;
+  condition: string | null;
+  foil: boolean;
+  quantity: number;
+  daysAging: number;
+  sourceLocationId: number | null;
+  sourceLocationName: string | null;
+  sourceSection: string | null;
+  sourcePage: number | null;
+  sourceSlot: number | null;
+  sourceSiteName: string | null;
+  state: PickLineState;
+  currentLocationId: number | null;
+  currentLocationName: string | null;
+  currentSection: string | null;
+  currentQuantity: number;
+  outcome: PickLineOutcome;
+  isVerified: boolean;
+  destinationLocationId: number | null;
+  destinationLocationName: string | null;
+  destinationSection: string | null;
+  movedQuantity: number | null;
+  verifiedAt: string | null;
+  verifiedByName: string | null;
+  canWrite: boolean;
+}
+
+export interface PickReportDto {
+  id: number;
+  code: string;
+  status: PickReportStatus;
+  createdAt: string;
+  createdByName: string;
+  siteName: string | null;
+  note: string | null;
+  completedAt: string | null;
+  lines: PickReportLineDto[];
+}
+
 export interface SealedStockRowDto {
   productId: number;
   game: string;

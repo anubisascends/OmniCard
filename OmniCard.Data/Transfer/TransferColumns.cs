@@ -59,6 +59,8 @@ public static class TransferColumns
         new(typeof(AuditEvent), nameof(AuditEvent.ApprovedByUserId)),
         new(typeof(ProductOpening), nameof(ProductOpening.OpenedByUserId)),
         new(typeof(InventoryWriteOff), nameof(InventoryWriteOff.CreatedByUserId)),
+        new(typeof(PickReport), nameof(PickReport.CreatedByUserId)),
+        new(typeof(PickReportLine), nameof(PickReportLine.VerifiedByUserId)),
         new(typeof(CustomSqlReport), nameof(CustomSqlReport.CreatedByUserId)),
     ];
 

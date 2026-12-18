@@ -33,6 +33,7 @@ import CategoryIcon from '@mui/icons-material/Category';
 import PaymentsIcon from '@mui/icons-material/Payments';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
+import FactCheckIcon from '@mui/icons-material/FactCheck';
 import RedeemIcon from '@mui/icons-material/Redeem';
 import CodeIcon from '@mui/icons-material/Code';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
@@ -123,6 +124,8 @@ export const REPORT_SECTIONS: Section[] = [
   // Register shifts are part of the counter, which OmniCard Personal doesn't have.
   { key: 'shifts', labelKey: 'reports.tabs.shifts', keywordsKey: 'nav.keywords.shifts', icon: <ScheduleIcon />, requiresStoreEdition: true },
   { key: 'aging', labelKey: 'reports.tabs.aging', keywordsKey: 'nav.keywords.aging', icon: <HourglassBottomIcon /> },
+  // Pick reports made from Stock aging: opened again by code or barcode to check the moves off.
+  { key: 'pick-reports', labelKey: 'reports.tabs.pickReports', keywordsKey: 'nav.keywords.pickReports', icon: <FactCheckIcon /> },
   { key: 'sealed', labelKey: 'reports.tabs.sealed', icon: <Inventory2Icon /> },
   { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon /> },
   // Saved read-only SQL queries: everyone with reports.read runs them, reports.sql writes them.

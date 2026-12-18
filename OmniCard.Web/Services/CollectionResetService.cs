@@ -141,6 +141,10 @@ public sealed class CollectionResetService(
             .ExecuteUpdate(s => s.SetProperty(p => p.ReceivingLocationId, (int?)null));
         db.ProductOpenings.Where(o => o.SourceLocationId != null && doomedContainers.Contains(o.SourceLocationId.Value))
             .ExecuteUpdate(s => s.SetProperty(o => o.SourceLocationId, (int?)null).SetProperty(o => o.SourceSection, (string?)null));
+        db.PickReportLines.Where(l => l.SourceLocationId != null && doomedContainers.Contains(l.SourceLocationId.Value))
+            .ExecuteUpdate(s => s.SetProperty(l => l.SourceLocationId, (int?)null));
+        db.PickReportLines.Where(l => l.DestinationLocationId != null && doomedContainers.Contains(l.DestinationLocationId.Value))
+            .ExecuteUpdate(s => s.SetProperty(l => l.DestinationLocationId, (int?)null));
         var locations = db.StorageContainers.Where(c => doomedContainers.Contains(c.Id)).ExecuteDelete();
         db.StorageContainers.Where(c => c.CoverCardId != null && !db.Lots.Any(l => l.Id == c.CoverCardId))
             .ExecuteUpdate(s => s.SetProperty(c => c.CoverCardId, (int?)null));
