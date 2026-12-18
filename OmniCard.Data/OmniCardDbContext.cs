@@ -98,6 +98,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<ProductOpening> ProductOpenings => Set<ProductOpening>();
     public DbSet<ProductOpeningOutput> ProductOpeningOutputs => Set<ProductOpeningOutput>();
     public DbSet<InventoryWriteOff> InventoryWriteOffs => Set<InventoryWriteOff>();
+    public DbSet<PickReport> PickReports => Set<PickReport>();
+    public DbSet<PickReportLine> PickReportLines => Set<PickReportLine>();
     public DbSet<Department> Departments => Set<Department>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
@@ -662,6 +664,42 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(x => x.CreatedAt);
             e.HasIndex(x => x.SiteId);
             e.HasIndex(x => x.CustomerId);
+        });
+
+        // Pick reports (Reports ▸ Stock aging ▸ Generate pick report): copies to move, printed and checked off later.
+        // Lines keep snapshots and have no foreign keys to lots or locations (they may be gone).
+        modelBuilder.Entity<PickReport>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Code).IsRequired().HasMaxLength(16);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Note).HasMaxLength(PickReport.MaxNoteLength);
+            e.Property(x => x.CreatedByName).HasMaxLength(256);
+            e.HasMany(x => x.Lines).WithOne().HasForeignKey(l => l.PickReportId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.Code).IsUnique();
+            e.HasIndex(x => x.CreatedAt);
+        });
+
+        modelBuilder.Entity<PickReportLine>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.ProductName).HasMaxLength(500);
+            e.Property(x => x.SetCode).HasMaxLength(50);
+            e.Property(x => x.CollectorNumber).HasMaxLength(50);
+            e.Property(x => x.Condition).HasMaxLength(50);
+            e.Property(x => x.SourceLocationName).HasMaxLength(256);
+            e.Property(x => x.SourceSection).HasMaxLength(100);
+            e.Property(x => x.DestinationLocationName).HasMaxLength(256);
+            e.Property(x => x.DestinationSection).HasMaxLength(100);
+            e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.VerifiedByName).HasMaxLength(256);
+            e.Ignore(x => x.IsVerified);
+            e.HasIndex(x => x.PickReportId);
+            e.HasIndex(x => x.SourceSiteId);
         });
 
         modelBuilder.Entity<RegisterShift>(e =>

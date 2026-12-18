@@ -67,6 +67,7 @@
       "intake": "buy, quote, trade-in",
       "shifts": "cash drawer, till, X report, Z report",
       "aging": "old stock, stale",
+      "pickReports": "pick list, pick sheet, move, verify, barcode, scan",
       "pricing": "reprice, price rules, bulk",
       "appearance": "theme, dark mode, colors",
       "catalog": "prices, update, download, schedule, set codes",

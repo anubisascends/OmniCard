@@ -139,6 +139,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // Its openings and write-offs are kept for the record (and the P&L), under the target site.
         db.ProductOpenings.Where(o => o.SiteId == id).ExecuteUpdate(u => u.SetProperty(o => o.SiteId, targetId));
         db.InventoryWriteOffs.Where(w => w.SiteId == id).ExecuteUpdate(u => u.SetProperty(w => w.SiteId, targetId));
+        // Its pick reports are kept under the target site (who may read one goes by its lines' sites).
+        db.PickReports.Where(r => r.SiteId == id).ExecuteUpdate(u => u.SetProperty(r => r.SiteId, (int?)targetId));
+        db.PickReportLines.Where(l => l.SourceSiteId == id).ExecuteUpdate(u => u.SetProperty(l => l.SourceSiteId, targetId));
 
         // Its set-aside locations moved with the locations: the target keeps its own where it has one.
         if (buyListSettings is not null)

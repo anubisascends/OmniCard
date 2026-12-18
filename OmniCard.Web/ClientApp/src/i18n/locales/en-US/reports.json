@@ -27,7 +27,8 @@
       "aging": "Stock aging",
       "sealed": "Sealed stock",
       "writeOffs": "Write-offs & gifts",
-      "custom": "Custom SQL reports"
+      "custom": "Custom SQL reports",
+      "pickReports": "Pick reports"
     },
     "sales": {
       "period": "Rows",
@@ -120,7 +121,85 @@
         "days": "Days",
         "unitCost": "Cost each",
         "unitMarket": "Market each"
+      },
+      "pick": {
+        "select": "Pick {{name}}",
+        "selectAll": "Pick every item shown",
+        "selected_one": "{{count}} item picked",
+        "selected_other": "{{count}} items picked",
+        "clear": "Clear",
+        "generate": "Generate Pick Report ({{count}})",
+        "generateHint": "Saves the picked items under a code and downloads a sheet to tick off as you move them. Open it again under Pick reports to record where they went.",
+        "made": "Pick report {{code}} saved. Its sheet is downloading.",
+        "open": "Open",
+        "downloadAgain": "Download again"
       }
+    },
+    "pickReports": {
+      "help": "A pick report lists copies picked on Stock aging to move somewhere else. Scan the barcode on its sheet, or type its code, to check the moves off and record where everything went.",
+      "codeLabel": "Pick report code",
+      "codeHint": "Scan the barcode on the sheet or type its code, then press Enter.",
+      "open": "Open",
+      "recent": "Recent pick reports",
+      "openOnly": "Only unfinished",
+      "empty": "No pick reports yet. On Stock aging, tick the items to move and click Generate Pick Report.",
+      "columns": {
+        "code": "Code",
+        "created": "Made",
+        "by": "By",
+        "site": "Site",
+        "items": "Items",
+        "checked": "Checked",
+        "status": "Status",
+        "product": "Product",
+        "qty": "Qty",
+        "from": "Picked from",
+        "now": "Now",
+        "result": "Checked off"
+      },
+      "status": {
+        "Open": "Open",
+        "PartiallyVerified": "Partly checked",
+        "Completed": "Completed"
+      },
+      "back": "All pick reports",
+      "downloadPdf": "Download PDF",
+      "made": "Made {{date}} by {{name}}",
+      "progress": "{{done}} of {{total}} checked",
+      "noLocation": "No location",
+      "page": "Pg {{page}}",
+      "slot": "Slot {{slot}}",
+      "state": {
+        "atSource": "Not moved yet",
+        "moved": "Moved",
+        "gone": "No longer in stock"
+      },
+      "copiesNow_one": "{{count}} copy in this lot now",
+      "copiesNow_other": "{{count}} copies in this lot now",
+      "outcome": {
+        "Pending": "Not checked",
+        "Moved": "Moved to {{place}}",
+        "Confirmed": "Confirmed in {{place}}",
+        "Skipped": "Skipped"
+      },
+      "movedCopies_one": "{{count}} copy moved",
+      "movedCopies_other": "{{count}} copies moved",
+      "verifiedBy": "{{name}}, {{date}}",
+      "destination": "Where they went",
+      "destinationHint": "Choose where the copies went, then move the lines you ticked or every line still to check. Copies already in that place are only confirmed there; copies listed for sale or on an order stay behind.",
+      "moveSelected": "Move ticked ({{count}})",
+      "moveRemaining": "Move all remaining ({{count}})",
+      "confirmSelected": "Confirm where they are ({{count}})",
+      "confirmHint": "For copies already moved on another screen: records the place they're in now.",
+      "skipSelected": "Skip ({{count}})",
+      "skipHint": "Leaves the copies where they are (or marks gone ones done).",
+      "confirm": "Confirm",
+      "skip": "Skip",
+      "undo": "Undo",
+      "undoHint": "Mark as not checked again",
+      "selectLine": "Tick {{name}}",
+      "selectRemaining": "Tick every line still to check",
+      "readOnly": "You can look at this pick report, but moving its copies needs the right to edit the collection or sealed inventory."
     },
     "sealed": {
       "help": "Sealed products in stock at each site, with copies sold there in the last 30 days. Products that sold out in the last 30 days are listed with 0 copies. The dates above don't apply.",

@@ -168,6 +168,17 @@ public sealed class LocationMergeService(
             opening.SourceLocationId = keep.Id;
             opening.SourceSection = SectionAt(idx);
         }
+        // Pick reports keep naming where their copies came from and went: the merged location now.
+        foreach (var line in context.PickReportLines.Where(l => l.SourceLocationId != null && sourceIds.Contains(l.SourceLocationId.Value)))
+        {
+            line.SourceLocationId = keep.Id;
+            line.SourceLocationName = keep.Name;
+        }
+        foreach (var line in context.PickReportLines.Where(l => l.DestinationLocationId != null && sourceIds.Contains(l.DestinationLocationId.Value)))
+        {
+            line.DestinationLocationId = keep.Id;
+            line.DestinationLocationName = keep.Name;
+        }
         RepointSavedViews(context, keep.Id, sourceIds);
         keep.CoverCardId ??= plan.Sources.Select(s => s.CoverCardId).FirstOrDefault(c => c != null);
 
@@ -363,6 +374,8 @@ public sealed class LocationMergeService(
         Add("scanBatches", context.ScanBatches.Count(b => b.DefaultContainerId != null && sourceIds.Contains(b.DefaultContainerId.Value)));
         Add("purchaseOrders", context.PurchaseOrders.Count(p => p.ReceivingLocationId != null && sourceIds.Contains(p.ReceivingLocationId.Value)));
         Add("openings", context.ProductOpenings.Count(o => o.SourceLocationId != null && sourceIds.Contains(o.SourceLocationId.Value)));
+        Add("pickReports", context.PickReportLines.Count(l => (l.SourceLocationId != null && sourceIds.Contains(l.SourceLocationId.Value))
+                                                             || (l.DestinationLocationId != null && sourceIds.Contains(l.DestinationLocationId.Value))));
         Add("deckOrigins", context.Lots.Count(l => l.OriginLocationId != null && ids.Contains(l.OriginLocationId.Value)));
         Add("soldFrom", context.OrderLines.Count(l => l.LocationIdSnapshot != null && ids.Contains(l.LocationIdSnapshot.Value)));
         return result;

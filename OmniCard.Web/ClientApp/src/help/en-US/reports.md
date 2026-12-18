@@ -6,7 +6,7 @@
 
 At the top of the page, choose a range under **Dates** (**Today**, **This week**, **Last month** and so on), or type a **From** and **To** day. Both days are included. Days follow the server's clock: a sale at 11:30 PM counts on that day even if your browser is in another time zone.
 
-The dates apply to **Sales**, **Payments** and **Register shifts**. **Stock aging** and **Sealed stock** always show stock as it is now.
+The dates apply to **Sales**, **Payments** and **Register shifts**. **Stock aging** and **Sealed stock** always show stock as it is now, and **Pick reports** have no dates.
 
 ## Sales
 
@@ -59,6 +59,23 @@ A sale counts under the department it was sold under, so renaming or archiving a
 **Stock aging** shows copies in stock that aren't listed for sale, grouped by how long ago they came in: 0–30 days, 31–90 days, 91–180 days, 181–365 days, and over a year. Each cell shows the copies, then what they cost and their market value. Below is a list of the oldest unlisted copies, so you can price, list or move them.
 
 Copies listed for sale, traded away or marked missing don't count. The report follows the game picked in the top bar.
+
+To move old stock somewhere else, tick the items in **Oldest unlisted copies** (the box in the header ticks every item shown) and click **Generate Pick Report**. OmniCard saves them as a [pick report](#pick-reports) and downloads its sheet to print: the report's code with a barcode, then one line per item with a tick-box, how many copies, the product, where it is now, how many days it's been in stock and a blank to write its new place in. Copies listed for sale aren't on the sheet.
+
+## Pick reports
+
+**Pick reports** is where you check off a printed pick sheet once the items have moved. Scan the barcode on the sheet, or type its code (for example `PK-7KQ2MX`) in **Pick report code** and press Enter. A scan works even when no box is selected. Case, spaces and dashes don't matter, and you can leave off the `PK`. Without a code you see the recent pick reports; turn off **Only unfinished** to see the finished ones too.
+
+An open pick report shows each line with where it was picked from, where its copies are **Now** (**Not moved yet**, **Moved** or **No longer in stock**), and how it was **Checked off**:
+
+- **Move**: choose **Where they went**, tick lines and click **Move ticked**, or click **Move all remaining**. OmniCard moves the copies there, choosing the lane of a box with lanes for you. When only some of a lot's copies are on the sheet (others are listed for sale or on an order), just the sheet's copies move, into a lot of their own with the same tags. Copies already in that place are only confirmed there.
+- **Confirm where they are**: for copies someone already moved on another screen. It records the place they are in now and moves nothing.
+- **Skip**: leaves the copies where they are. Use it for copies that were sold or removed before you got to them.
+
+**Undo** puts a confirmed or skipped line back to not checked. A line OmniCard moved can't be undone here: move the copies back from their location's page. The report shows **Partly checked** until every line is checked off, then **Completed**. **Download PDF** prints the sheet again.
+
+> [!NOTE]
+> Anyone who can see reports can make and open pick reports. Moving copies also needs the right to edit the collection (cards) or sealed inventory (sealed product), and to change the sites involved. You only see a pick report when you can see every site its items came from.
 
 ## Sealed stock
 

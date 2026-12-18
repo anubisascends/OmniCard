@@ -1049,6 +1049,14 @@ stock aging (30/90/180/365 days); sealed stock; and a **Daily journal** CSV for 
 at midnight in the server's time zone. A line counts when its stock went out, returns on the day they
 came back, and gift cards sold aren't sales. API: `/api/reports/sales`, `aging`, `sealed`, `journal.csv`.
 
+**Pick reports** (both editions, migration `AddPickReports`): items ticked on Stock aging become a saved pick
+report with a short code (`PK-7KQ2MX`) and a printable sheet carrying the code as a Code 128 barcode
+(`GET /api/pick-reports/{id}.pdf`). Reports ▸ Pick reports opens one by code (typed, or scanned with a
+keyboard-wedge scanner) and checks its lines off: move the copies to a location, confirm where they already
+are, or skip them (`POST /api/pick-reports`, `GET /api/pick-reports/find?code=`, `POST …/{id}/verify`,
+`…/{id}/reset`). Reading and making them needs `reports.read`; moving copies also needs `collection.edit`
+(cards) or `inventory.edit` (sealed).
+
 **Register** (OmniCard Server; `/register`, permission `sales.counter.sell`): a touch point-of-sale over the
 same server carts as Sales ▸ Counter (a sale started on one carries on on the other in the same browser).
 A USB/Bluetooth keyboard-wedge barcode scanner works with nothing focused: a fast burst ending in Enter/Tab

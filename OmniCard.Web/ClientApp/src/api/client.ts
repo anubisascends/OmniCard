@@ -14,6 +14,9 @@ import type {
   DepartmentReportStatus,
   DepartmentSaveRequest,
   AgingReportDto,
+  PickReportDto,
+  PickReportSummaryDto,
+  PickVerifyAction,
   SealedStockRowDto,
   PricingRuleDto,
   PricingRuleInput,
@@ -1098,6 +1101,20 @@ export const api = {
     request<SalesReportDto>('/api/reports/sales', { method: 'POST', body: JSON.stringify(req) }),
   reportAging: (siteId?: number, game?: string, take?: number) =>
     request<AgingReportDto>(`/api/reports/aging${qs({ siteId, game, take })}`),
+  pickReports: (siteId?: number, open?: boolean) =>
+    request<PickReportSummaryDto[]>(`/api/pick-reports${qs({ siteId, open: open ? true : undefined })}`),
+  pickReport: (id: number) => request<PickReportDto>(`/api/pick-reports/${id}`),
+  pickReportFind: (code: string) => request<PickReportDto>(`/api/pick-reports/find${qs({ code })}`),
+  pickReportCreate: (lotIds: number[], siteId?: number) =>
+    request<PickReportDto>('/api/pick-reports', { method: 'POST', body: JSON.stringify({ lotIds, siteId }) }),
+  pickReportPdf: (id: number, code: string) => download(`/api/pick-reports/${id}.pdf`, `pick-report-${code}.pdf`),
+  pickReportVerify: (id: number, lineIds: number[], action: PickVerifyAction, destinationLocationId?: number) =>
+    request<PickReportDto>(`/api/pick-reports/${id}/verify`, {
+      method: 'POST',
+      body: JSON.stringify({ lineIds, action, destinationLocationId }),
+    }),
+  pickReportReset: (id: number, lineIds: number[]) =>
+    request<PickReportDto>(`/api/pick-reports/${id}/reset`, { method: 'POST', body: JSON.stringify({ lineIds }) }),
   reportSealed: (siteId?: number, game?: string) =>
     request<SealedStockRowDto[]>(`/api/reports/sealed${qs({ siteId, game })}`),
   reportJournalUrl: (from: string, to: string, siteId?: number) => `/api/reports/journal.csv${qs({ from, to, siteId })}`,
