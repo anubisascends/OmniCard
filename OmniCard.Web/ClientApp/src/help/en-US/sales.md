@@ -13,7 +13,7 @@ Selling usually follows these steps:
 
 To sell to a customer standing at your till, use the [Counter](help:counter) instead: it takes payment and records the sale in one step.
 
-The **Sales** group in the sidebar has a page each for **Orders**, **Listings** and **Customers**. If you use the [customer kiosk](help:kiosk), **Kiosk queue** holds the pick lists customers send to the counter.
+The **Sales** group in the sidebar has a page each for **Orders**, **Listings** and **Customers**. If you use the [customer kiosk](help:kiosk), **Kiosk queue** holds the pick lists customers send to the counter. **Customer holds** and **Customer buy lists** keep cards aside for customers who asked for them. See [Customer buy lists and holds](help:customer-holds).
 
 ![The Sales page Orders board](sales-orders-board.png)
 
@@ -322,6 +322,7 @@ Next time, pick your template from the **Template** list. To remove a template y
 - **Tax exempt**: tick **Tax exempt** when editing a customer who pays no tax (a reseller, for example). Their [counter sales](help:counter) charge no tax.
 - **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Click a sale in the **Reason** column to open its order. Credit is added when you buy their cards for trade at [intake](help:intake), and spent at the [counter](help:counter) or on an order's payments; with the **Adjust store credit and reward points** permission you can also add or take off credit, with a reason.
 - **Level** and **Points**: with a [reward program](help:rewards), click the points or the badge button to see the customer's rewards, adjust their points or set their level.
+- **Buy list**: click the bookmark button on their row to open the cards the customer is looking for, and the copies held for them. See [Customer buy lists and holds](help:customer-holds).
 - **Gifts**: click the gift button on their row to see what was given to them from inventory (gifts, giveaways and prizes), with what it cost and was worth. See [Remove from inventory](help:open-product#remove-from-inventory).
 
 Customers are also created automatically when you import orders from a CSV file.
@@ -330,7 +331,7 @@ Customers are also created automatically when you import orders from a CSV file.
 
 - **"Mark picked" shows an error about the for-sale location.** No for-sale location is set, or the one you chose was deleted. Set one in **Administration ▸ Sales**, or turn off **Move picked cards to the for-sale location**.
 - **I can't edit an order.** It's past **Packed**. See [Edit a shipped or completed order](help:sales#edit-a-shipped-or-completed-order).
-- **A card won't list.** It's already listed. Find it in **Sales ▸ Listings** and click **Unlist** first.
+- **A card won't list.** It's already listed. Find it in **Sales ▸ Listings** and click **Unlist** first. Copies held for a customer (marked **Held** in the collection) can't be listed until the hold is fulfilled or released in [Sales ▸ Customer holds](/sales/holds).
 - **My search for items to add finds nothing.** Type at least two letters, and check that the game selector at the top of the app is set to the item's game or **All Games**. With **Listed only**, only listed items are offered: switch to **In stock** to sell anything you own. Check the copy isn't already on another open order or held at the kiosk.
 
 For more help, see [Troubleshooting](help:troubleshooting).

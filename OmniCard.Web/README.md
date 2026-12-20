@@ -1388,6 +1388,32 @@ page at `/buy-list`). Everyone can read it; `POST`/`PUT`/`DELETE /api/buy-list` 
 
 Migrations: `AddBuyList`, `AddBuyListEntrySite`.
 
+## Customer buy lists + holds
+
+Cards each customer is looking for (`CustomerBuyListItem`), and copies held for them (`CustomerBuyListMatch`),
+both in the unified store. Both editions. Permissions `sales.holds.view` / `sales.holds.manage` (Administrator
+and Staff get both, Viewer view, through `UserService.LaterPermissions`); SPA **Sales ▸ Customer holds**
+(`/sales/holds`), **Sales ▸ Customer buy lists** and the bookmark button on **Sales ▸ Customers**.
+
+- **Matching.** Every card-in path (scan and batch commits, imports, Add card, binder add, intake, list
+  put-away, product opening outputs, restocked returns) calls `CustomerHoldService.MatchNewLots`. Free
+  copies (not on open orders, kiosk holds, listings or other holds) go to open requests by priority, then the
+  oldest request; each copy is held for one customer. New holds are `PendingHold` (reserved, time not started)
+  and come back on the endpoint's answer as `customerHolds`, which the SPA shows wherever the user is.
+- **Reservation.** Held copies count in `SellableStockService.ReservedCopies` (`StockAvailability.CustomerHeldCopies`),
+  so orders, the counter, the kiosk and listing skip them.
+- **Window.** `customer-hold-settings.json` in the data directory (Administration ▸ Customer holds): hours
+  (empty = no expiry), timer start (`OnHold` | `OnContacted`), auto-release, "ending soon" hours, and an
+  optional hold location per site (Confirm can move held copies there; repointed by location merge, moved by
+  site delete). `CustomerHoldSweepService` checks every 5 minutes: holds on copies that left stock are cancelled,
+  and with auto-release on, expired holds are released.
+- **Release cascades.** A released copy goes to the next request waiting (never back to the same request), as a
+  new `PendingHold`. **Fulfill** can make an open Manual order per customer + site at the held prices.
+- **API.** `/api/customer-buy-list[/{id}[/stock|/hold-stock]|/bulk]`, `/api/customers/{id}/buy-list`,
+  `/api/customer-holds[/count|/confirm|/contacted|/extend|/release|/fulfill|/settings]`.
+
+Migration: `AddCustomerHolds`.
+
 ## Customer kiosk
 
 A **customer-facing kiosk** at `/kiosk`: customers type a name, browse/search the cards in admin-chosen

@@ -857,6 +857,7 @@ public sealed class KioskService(
     {
         var result = HeldCopies(ctx);
         StockAvailability.Add(result, StockAvailability.CommittedCopies(ctx));
+        StockAvailability.Add(result, StockAvailability.CustomerHeldCopies(ctx));
         return StockAvailability.Add(result, StockAvailability.ExternallyListedCopies(ctx));
     }
 

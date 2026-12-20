@@ -34,7 +34,8 @@
       "register": "POS Register",
       "kioskQueue": "Kiosk queue",
       "preorderProducts": "Pre-orders by product",
-      "intakeHistory": "Intake history"
+      "intakeHistory": "Intake history",
+      "customerHolds": "Customer holds"
     },
     "navigation": "Main navigation",
     "collapseSidebar": "Collapse sidebar",
@@ -76,7 +77,9 @@
       "audit": "log, history",
       "backup": "restore",
       "help": "documentation, guide, how to",
-      "customerPurchases": "purchase history, who bought, buyers, customer history, sold to"
+      "customerPurchases": "purchase history, who bought, buyers, customer history, sold to",
+      "customerHolds": "reserve, set aside, wanted, notify",
+      "customerBuyLists": "want list, wishlist, requests"
     }
   }
 }

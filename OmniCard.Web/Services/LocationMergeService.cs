@@ -30,7 +30,8 @@ public sealed class LocationMergeService(
     IIntakeSettingsService intakeSettings,
     IBuyListSettingsService buyListSettings,
     IScanFolderSettingsService scanFolderSettings,
-    ILogger<LocationMergeService> logger)
+    ILogger<LocationMergeService> logger,
+    OmniCard.Shared.CustomerHolds.ICustomerHoldSettingsService? holdSettings = null)
 {
     /// <summary>A merge request that can't be carried out (→ 400).</summary>
     public sealed class LocationMergeException(string message) : InvalidOperationException(message);
@@ -368,6 +369,7 @@ public sealed class LocationMergeService(
             Add("buyListSetAside", IsSource(id) ? 1 : 0, game.DisplayName());
         foreach (var folder in scanFolderSettings.Get().Folders.Where(f => IsSource(f.DefaultContainerId)))
             Add("scanFolder", 1, folder.Game.DisplayName());
+        Add("holdLocation", holdSettings?.Get().SiteHoldLocationIds.Values.Count(id => IsSource(id)) ?? 0);
         Add("savedViews", context.SavedViews.Count(v => v.ContainerId != null && sourceIds.Contains(v.ContainerId.Value)));
         Add("listings", context.Listings.Count(l => l.OriginalLocationId != null && sourceIds.Contains(l.OriginalLocationId.Value)));
         Add("intakes", context.Intakes.Count(i => sourceIds.Contains(i.LocationId)));
@@ -433,6 +435,13 @@ public sealed class LocationMergeService(
             var buyList = buyListSettings.Get();
             if (buyList.RepointLocations(sourceIds.ToList(), keepId))
                 buyListSettings.Save(buyList);
+
+            if (holdSettings is not null)
+            {
+                var holds = holdSettings.Get();
+                if (holds.RepointLocations(sourceIds, keepId))
+                    holdSettings.Save(holds);
+            }
 
             var folders = scanFolderSettings.Get();
             if (folders.Folders.Any(f => IsSource(f.DefaultContainerId)))

@@ -52,6 +52,7 @@ import ViewWeekIcon from '@mui/icons-material/ViewWeek';
 import { api } from '../api/client';
 import { EXPORT_FORMATS } from '../lib/exportFormats';
 import { BulkChip } from './pricing/BulkChip';
+import { HeldChip } from './customerHolds/HeldChip';
 import { LanguageChip, languageName } from '../lib/cardLanguages';
 import type { CardDto, CardGroupDto, LocationLaneDto } from '../api/types';
 import { CardHoverPreview, type CardHover } from './CardHoverPreview';
@@ -506,23 +507,27 @@ export function CardTable({
       headerName: t('common.labels.status'),
       width: 100,
       sortable: false,
-      renderCell: (p) =>
-        p.row.listingStatus ? (
-          <Tooltip
-            title={
-              p.row.listingStatus === 'Picked'
-                ? t('collection.status.pickedTooltip')
-                : t('collection.status.listedTooltip')
-            }
-          >
-            <Chip
-              size="small"
-              color="warning"
-              variant="outlined"
-              label={t(`common.listingStatus.${p.row.listingStatus}`, { defaultValue: p.row.listingStatus })}
-            />
-          </Tooltip>
-        ) : null,
+      renderCell: (p) => (
+        <>
+          {p.row.listingStatus && (
+            <Tooltip
+              title={
+                p.row.listingStatus === 'Picked'
+                  ? t('collection.status.pickedTooltip')
+                  : t('collection.status.listedTooltip')
+              }
+            >
+              <Chip
+                size="small"
+                color="warning"
+                variant="outlined"
+                label={t(`common.listingStatus.${p.row.listingStatus}`, { defaultValue: p.row.listingStatus })}
+              />
+            </Tooltip>
+          )}
+          {!!p.row.heldCopies && <HeldChip copies={p.row.heldCopies} heldFor={p.row.heldFor} />}
+        </>
+      ),
     },
     ...(showSite
       ? [{ field: 'siteName', headerName: t('locations.sites.column'), width: 130, sortable: false } as GridColDef<TableRow>]

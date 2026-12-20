@@ -46,6 +46,14 @@ public sealed class IntakeService(
     /// <summary>What a bought line becomes: all of it, or its wanted and ordinary copies separately.</summary>
     private sealed record BoughtPart(PricedLine Line, int Quantity, bool OnBuyList, decimal UnitPaid);
 
+    /// <summary>The lots an intake made (to match them to customer buy lists).</summary>
+    public IReadOnlyList<int> LotIdsOf(int intakeId)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.IntakeLines.AsNoTracking().Where(l => l.IntakeId == intakeId && l.LotId != null)
+            .Select(l => l.LotId!.Value).Distinct().ToList();
+    }
+
     public IntakeQuoteDto Quote(IntakeQuoteRequest request) =>
         Quote(request.PriceBasis, request.Lines, settingsService.Get(), request.SiteId ?? Site.DefaultSiteId).Dto;
 

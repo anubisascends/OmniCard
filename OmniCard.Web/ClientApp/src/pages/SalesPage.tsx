@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
+  Badge,
   Box,
   Button,
   Card,
@@ -32,6 +33,7 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import RedeemIcon from '@mui/icons-material/Redeem';
+import BookmarkAddedIcon from '@mui/icons-material/BookmarkAdded';
 import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
 import { CustomerGiftsDialog } from '../components/inventory/CustomerGiftsDialog';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -49,6 +51,9 @@ import { CustomerRewardsDialog } from '../components/rewards/CustomerRewardsDial
 import { RewardLevelBadge } from '../components/rewards/RewardLevelBadge';
 import { useRewardStatus } from '../components/rewards/useRewards';
 import { ListingsTab } from '../components/sales/ListingsTab';
+import { HoldsQueue } from '../components/customerHolds/HoldsQueue';
+import { CustomerBuyListsSection } from '../components/customerHolds/CustomerBuyListsSection';
+import { CustomerBuyListDialog } from '../components/customerHolds/CustomerBuyListDialog';
 
 import { SelectField } from '../components/SelectField';
 import { useSite } from '../context/SiteContext';
@@ -399,11 +404,13 @@ function CustomersTable() {
   const [creditFor, setCreditFor] = useState<CustomerDto | null>(null);
   const [giftsFor, setGiftsFor] = useState<CustomerDto | null>(null);
   const [rewardsFor, setRewardsFor] = useState<CustomerDto | null>(null);
+  const [buyListFor, setBuyListFor] = useState<number | null>(null);
   const program = useRewardStatus();
   // Points and levels stay in sight while someone has them, even after the program is turned off.
   const showRewards = program.enabled || (data ?? []).some((c) => c.rewardLevel || c.points);
   const { canAny } = usePermissions();
   const canSeeGifts = canAny('inventory.writeoff', 'inventory.view', 'reports.read');
+  const canSeeBuyLists = canAny('sales.holds.view');
 
   const del = useMutation({
     mutationFn: (id: number) => api.customerDelete(id),
@@ -475,6 +482,26 @@ function CustomersTable() {
                       </IconButton>
                     </Tooltip>
                   )}
+                  {canSeeBuyLists && (
+                    <Tooltip
+                      title={
+                        c.holdsActive
+                          ? t('sales.customerBuyLists.buttonHolds', { wanted: c.buyListOpen ?? 0, held: c.holdsActive })
+                          : t('sales.customerBuyLists.button', { count: c.buyListOpen ?? 0 })
+                      }
+                    >
+                      <IconButton size="small" aria-label={t('sales.customerBuyLists.buttonLabel')} onClick={() => setBuyListFor(c.id)}>
+                        <Badge
+                          color={c.holdsActive ? 'secondary' : 'default'}
+                          badgeContent={c.holdsActive || c.buyListOpen || 0}
+                          max={99}
+                          sx={{ '& .MuiBadge-badge': { fontSize: 10, height: 16, minWidth: 16 } }}
+                        >
+                          <BookmarkAddedIcon fontSize="small" />
+                        </Badge>
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   {canSeeGifts && (
                     <Tooltip title={t('inventory.gifts.button')}>
                       <IconButton size="small" aria-label={t('inventory.gifts.button')} onClick={() => setGiftsFor(c)}>
@@ -509,6 +536,7 @@ function CustomersTable() {
       <StoreCreditDialog customer={creditFor} onClose={() => setCreditFor(null)} />
       <CustomerRewardsDialog customer={rewardsFor} onClose={() => setRewardsFor(null)} />
       <CustomerGiftsDialog customer={giftsFor} onClose={() => setGiftsFor(null)} />
+      <CustomerBuyListDialog customerId={buyListFor} onClose={() => setBuyListFor(null)} />
     </Stack>
   );
 }
@@ -525,6 +553,8 @@ export function SalesPage() {
       {section.key === 'listings' && <ListingsTab />}
       {section.key === 'customers' && <CustomersTable />}
       {section.key === 'kiosk' && <KioskQueue />}
+      {section.key === 'holds' && <HoldsQueue />}
+      {section.key === 'customer-buy-lists' && <CustomerBuyListsSection />}
     </Stack>
   );
 }

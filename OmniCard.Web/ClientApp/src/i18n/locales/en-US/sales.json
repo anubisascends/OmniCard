@@ -5,7 +5,9 @@
       "orders": "Orders",
       "listings": "Listings",
       "customers": "Customers",
-      "kiosk": "Kiosk"
+      "kiosk": "Kiosk",
+      "holds": "Customer holds",
+      "customerBuyLists": "Customer buy lists"
     },
     "orders": {
       "newOrder": "New order",
@@ -477,6 +479,210 @@
           "manual": "Type in on TCGplayer",
           "failed": "Failed"
         }
+      }
+    },
+    "holds": {
+      "search": "Search customers or cards",
+      "showHistory": "Show ended holds",
+      "pendingCount_one": "{{count}} to confirm",
+      "pendingCount_other": "{{count}} to confirm",
+      "expiredCount_one": "{{count}} expired",
+      "expiredCount_other": "{{count}} expired",
+      "openBuyLists": "Customer buy lists",
+      "empty": "No copies are held for customers. When cards come in that a customer asked for, they show up here.",
+      "noHistory": "No holds have ended yet.",
+      "noLocation": "No location",
+      "page": "page {{page}}",
+      "pagePocket": "page {{page}}, pocket {{slot}}",
+      "customer": "Customer",
+      "site": "Site",
+      "contacted": "Contacted",
+      "contactedAt_one": "{{when}}",
+      "contactedAt_other": "{{when}} ({{count}} times)",
+      "groupValue": "held value {{value}}",
+      "picked_one": "{{count}} ticked: actions apply to it",
+      "picked_other": "{{count}} ticked: actions apply to them",
+      "line": "{{quantity}} × {{name}}",
+      "resolvedAt": "Ended",
+      "order": "Order #{{id}}",
+      "status": {
+        "PendingHold": "To confirm",
+        "OnHold": "Held",
+        "Contacted": "Contacted",
+        "Fulfilled": "Fulfilled",
+        "Released": "Released",
+        "Cancelled": "Cancelled"
+      },
+      "time": {
+        "column": "Time left",
+        "pending": "Not started",
+        "noExpiry": "No end",
+        "noExpiryHint": "This hold's time starts when the customer is contacted.",
+        "left": "{{time}} left",
+        "expired": "Expired {{time}} ago",
+        "until": "Until {{when}}",
+        "days": "{{days}}d {{hours}}h",
+        "hours": "{{hours}}h {{minutes}}m",
+        "minutes": "{{minutes}}m"
+      },
+      "actions": {
+        "confirm": "Confirm hold",
+        "contact": "Contact",
+        "extend": "Extend",
+        "fulfill": "Fulfill",
+        "release": "Release"
+      },
+      "confirm": {
+        "title": "Confirm hold",
+        "windowNone": "Holds don't expire: they stay until they're fulfilled or released.",
+        "windowOnHold": "The copies are held for {{hours}} hours from now.",
+        "windowOnContact": "The copies are held for {{hours}} hours from when the customer is contacted.",
+        "chooseTime": "Hold until a time I choose",
+        "until": "Hold until",
+        "move": "Move the copies to the hold location"
+      },
+      "contact": {
+        "title": "Contact {{name}}",
+        "noContact": "No email or phone on file",
+        "messageLabel": "Message",
+        "copy": "Copy message",
+        "copied": "Copied",
+        "email": "Open in email",
+        "note": "What was said or done",
+        "noteHint": "For example: left a voicemail, texted, emailed.",
+        "markContacted": "Mark as contacted",
+        "subject": "Cards held for you {{store}}",
+        "message": {
+          "greeting": "Hi {{name}},",
+          "intro": "Good news: {{store}} have cards you asked for, held for you:",
+          "us": "we",
+          "line": "{{quantity}} × {{name}} ({{printing}})",
+          "linePrice": "{{quantity}} × {{name}} ({{printing}}): {{price}} each",
+          "until": "We'll hold them for you until {{when}}.",
+          "forHours": "We'll hold them for you for {{hours}} hours.",
+          "noEnd": "We'll hold them for you until you can come in.",
+          "closing": "Let us know if you'd still like them. Thanks!"
+        }
+      },
+      "extend": {
+        "title": "Extend hold",
+        "plusHours": "+{{hours}} h",
+        "until": "Hold until"
+      },
+      "fulfill": {
+        "title": "Fulfill hold",
+        "createOrder": "Put the cards on an order",
+        "createOrderHint": "Makes an open order for the customer at the held prices (one per site). The copies stay reserved until it ships.",
+        "noOrderHint": "Ends the hold without an order, for cards sold some other way. The copies are free again.",
+        "ordersMade_one": "Order created",
+        "ordersMade_other": "{{count}} orders created"
+      },
+      "release": {
+        "title": "Release hold",
+        "hint": "The copies are offered to the next customer waiting for the card. This customer still wants the card, but isn't offered these copies again.",
+        "reason": "Reason",
+        "stopWanting": "The customer no longer wants these cards (take them off their buy list)"
+      },
+      "alert": {
+        "title_one": "Hold a card for a customer?",
+        "title_other": "Hold {{count}} cards for customers?",
+        "body_one": "A customer asked for these cards. They are set aside until you decide.",
+        "body_other": "{{count}} customers asked for these cards. They are set aside until you decide.",
+        "line": "{{quantity}} × {{name}} for {{customer}}",
+        "hold_one": "Hold",
+        "hold_other": "Hold {{count}}",
+        "dontHold": "Don't hold",
+        "later": "Later",
+        "openQueue": "Customer holds",
+        "declinedNote": "Not held when the card came in."
+      }
+    },
+    "customerBuyLists": {
+      "search": "Search customers or cards",
+      "allCustomers": "All customers",
+      "closed_one": "Show closed ({{count}})",
+      "closed_other": "Show closed ({{count}})",
+      "showClosed_one": "Show closed ({{count}})",
+      "showClosed_other": "Show closed ({{count}})",
+      "openFor": "Customer",
+      "openList": "Open buy list",
+      "empty": "No cards here yet.",
+      "takes": "Takes",
+      "wanted": "Wanted",
+      "held": "Held",
+      "hadOf": "{{had}} of {{wanted}}",
+      "anyPrinting": "Any printing",
+      "exact": "Only {{set}} #{{number}}",
+      "minCondition": "{{condition}} or better",
+      "maxPrice": "up to {{price}}",
+      "anySite": "Any site",
+      "lapsed": "Lapsed",
+      "until": "until {{when}}",
+      "inStock": "In stock",
+      "button_one": "Buy list: {{count}} card wanted",
+      "button_other": "Buy list: {{count}} cards wanted",
+      "buttonHolds": "Buy list: {{wanted}} wanted, {{held}} held",
+      "buttonLabel": "Buy list",
+      "finish": {
+        "Any": "Any finish",
+        "NonFoil": "Non-foil",
+        "Foil": "Foil"
+      },
+      "status": {
+        "Active": "Wanted",
+        "PartiallyMatched": "Partly matched",
+        "Fulfilled": "Fulfilled",
+        "Cancelled": "Cancelled"
+      },
+      "add": {
+        "title": "Add to {{customer}}'s buy list"
+      },
+      "dialog": {
+        "title": "{{customer}}: buy list",
+        "wanted": "Wanted",
+        "holds": "Held",
+        "history": "History",
+        "addCard": "Add card",
+        "paste": "Paste a list",
+        "noHolds": "Nothing is held for this customer right now."
+      },
+      "edit": {
+        "title": "{{name}} for {{customer}}",
+        "wantedHint": "Had: {{had}} · held now: {{held}}",
+        "printing": "Printing",
+        "finish": "Finish",
+        "minCondition": "Condition",
+        "anyCondition": "Any condition",
+        "maxPrice": "Highest price",
+        "maxPriceHint": "Copies priced above it aren't held. Empty = any price.",
+        "site": "Site",
+        "expires": "Wanted until",
+        "expiresHint": "Empty = until it's fulfilled or removed.",
+        "cancelled": "No longer wanted (copies held for it are released)"
+      },
+      "remove": {
+        "title": "Remove from buy list",
+        "body": "Take {{name}} off {{customer}}'s buy list?",
+        "holds_one": "The copy held for it is released to the next customer waiting.",
+        "holds_other": "The {{count}} copies held for it are released to the next customer waiting."
+      },
+      "bulk": {
+        "title": "Paste a list for {{customer}}",
+        "text": "Cards",
+        "placeholder": "4 Lightning Bolt\n1 Sol Ring (C21) 263",
+        "hint": "One card per line. A line with a set and number asks for that printing only; the rest take any printing.",
+        "add": "Add cards",
+        "result": "Added {{added}}, raised {{merged}} already on the list.",
+        "unresolved_one": "{{count}} line wasn't recognized (left in the box).",
+        "unresolved_other": "{{count}} lines weren't recognized (left in the box)."
+      },
+      "stock": {
+        "title": "{{name}} in stock for {{customer}}",
+        "hint_one": "Free copies the request takes. {{count}} more is wanted.",
+        "hint_other": "Free copies the request takes. {{count}} more are wanted.",
+        "none": "No free copies in stock match this request.",
+        "free": "Free",
+        "hold": "Hold for customer"
       }
     }
   }

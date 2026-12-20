@@ -134,6 +134,13 @@ public class CollectionCard : INotifyPropertyChanged
     [NotMapped]
     public ListingStatus? ListingStatus { get; set; }
 
+    /// <summary>Copies held for customers (customer buy list holds), and whom for. Not persisted.</summary>
+    [NotMapped]
+    public int HeldCopies { get; set; }
+
+    [NotMapped]
+    public string? HeldFor { get; set; }
+
     /// <summary>All card IDs in this stack (including this card). Only populated when stacked.</summary>
     [NotMapped]
     public List<int>? StackedIds { get; set; }

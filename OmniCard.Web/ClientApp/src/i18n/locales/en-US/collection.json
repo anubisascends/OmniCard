@@ -141,7 +141,11 @@
     "confirmDelete_other": "Delete {{count}} cards? This cannot be undone.",
     "status": {
       "pickedTooltip": "Listed for sale and picked into the for-sale location. Unlist it from Sales ▸ Listings to change.",
-      "listedTooltip": "Already listed for sale. Unlist it from Sales ▸ Listings to change."
+      "listedTooltip": "Already listed for sale. Unlist it from Sales ▸ Listings to change.",
+      "held_one": "Held",
+      "held_other": "{{count}} held",
+      "heldTooltip_one": "Held for a customer: {{customers}}",
+      "heldTooltip_other": "{{count}} copies held for customers: {{customers}}"
     },
     "moveDialogTitle_one": "Move {{count}} card to…",
     "moveDialogTitle_other": "Move {{count}} cards to…",

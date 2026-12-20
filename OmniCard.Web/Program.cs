@@ -448,12 +448,13 @@ if (!edition.IsPersonal)
         sp.GetRequiredService<TimeProvider>(),
         sp.GetRequiredService<ILogger<OmniCard.Web.Services.Transfer.TransferImportService>>()));
 // Deleting a site moves its per-site settings (buy-list set-aside, for-sale and intake locations, counter tax,
-// automatic reprice) to the target site.
+// automatic reprice, hold location) to the target site.
 builder.Services.AddSingleton(sp => new SiteService(writableFactory, siteAccessService,
     sp.GetRequiredService<OmniCard.Shared.BuyList.IBuyListSettingsService>(),
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IIntakeSettingsService>(),
     sp.GetRequiredService<OmniCard.Web.Services.Sales.CounterSettingsService>(),
-    sp.GetRequiredService<OmniCard.Web.Services.Pricing.PricingSettingsService>()));
+    sp.GetRequiredService<OmniCard.Web.Services.Pricing.PricingSettingsService>(),
+    sp.GetRequiredService<OmniCard.Shared.CustomerHolds.ICustomerHoldSettingsService>()));
 // Admin "Reset collection" (Settings ▸ Reset collection): wipes owned cards/locations, keeps sales data.
 builder.Services.AddSingleton(sp => new CollectionResetService(writableFactory,
     sp.GetRequiredService<ISalesSettingsService>(), sp.GetRequiredService<IScanFolderSettingsService>(),
@@ -480,6 +481,11 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.RepriceService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.SalesReportService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.CustomerPurchaseReportService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.PickReportService>();
+// Customer buy lists + holds (Sales ▸ Customer holds / Customer buy lists): cards coming in are matched to customers'
+// requests and held for them; one singleton so its write lock is shared. The sweep releases expired holds.
+builder.Services.AddSingleton<OmniCard.Shared.CustomerHolds.ICustomerHoldSettingsService, OmniCard.Web.Services.CustomerHolds.CustomerHoldSettingsService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.CustomerHolds.CustomerHoldService>();
+builder.Services.AddHostedService<OmniCard.Web.Services.CustomerHolds.CustomerHoldSweepService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.RegisterShiftService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.ProductOpeningService>();

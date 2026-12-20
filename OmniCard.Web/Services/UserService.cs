@@ -66,6 +66,11 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
     internal static readonly IReadOnlyList<(string Role, string Permission)> LaterPermissions =
     [
         (AdministratorRole, Permissions.ReportsSql),
+        (AdministratorRole, Permissions.SalesHoldsView),
+        (AdministratorRole, Permissions.SalesHoldsManage),
+        (StaffRole, Permissions.SalesHoldsView),
+        (StaffRole, Permissions.SalesHoldsManage),
+        (ViewerRole, Permissions.SalesHoldsView),
     ];
 
     internal static string LaterPermissionKey(string role, string permission) => $"RolePermission:{role}:{permission}";
@@ -102,6 +107,7 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         Permissions.ImportRun, Permissions.ExportRun,
         Permissions.SalesOrdersCreate, Permissions.SalesOrdersEdit, Permissions.SalesOrdersImport,
         Permissions.SalesCustomersCreate, Permissions.SalesCustomersEdit,
+        Permissions.SalesHoldsManage,
         Permissions.SalesListingsCreate, Permissions.SalesListingsEdit, Permissions.SalesListingsPick,
         Permissions.IntakeQuote, Permissions.IntakeBuy,
         Permissions.SalesCounterSell,

@@ -154,6 +154,9 @@ export interface CardDto {
   isTraded: boolean;
   /** "Listed" or "Picked" when this lot is already on the market, else null. Used to block re-listing. */
   listingStatus?: string | null;
+  /** Copies of this lot held for customers (pending, held or contacted holds), and for whom (names, comma-separated). */
+  heldCopies?: number;
+  heldFor?: string | null;
   /** TCGplayer product (or search) link — only on the single-card read. */
   tcgPlayerUrl?: string | null;
 }
@@ -278,7 +281,7 @@ export interface MergeLocationsPreviewDto {
   movedCards: number;
   movedSealedLots: number;
   removed: string[];
-  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins, soldFrom. */
+  /** kind: kiosk, forSale, intakeLocation, buyListSetAside, holdLocation, scanFolder, savedViews, listings, intakes, scanBatches, deckOrigins, soldFrom. */
   repointed: { kind: string; count: number; detail: string | null }[];
 }
 
@@ -1203,6 +1206,9 @@ export interface CustomerDto {
   /** Their reward level and points (null/0 without a reward program). */
   rewardLevel?: RewardLevelRefDto | null;
   points?: number;
+  /** Cards still wanted on their buy list, and copies held for them now. */
+  buyListOpen?: number;
+  holdsActive?: number;
 }
 
 // --- Reward program (OmniCard Server) ---
@@ -1737,6 +1743,8 @@ export interface ScanCommitResultDto {
   lotIds?: number[] | null;
   /** What the commit did with the Buy List (when asked to apply it and a card was on it). */
   buyList?: BuyListCommitResultDto | null;
+  /** Copies flagged for customers waiting for them (see `CustomerHoldAlert`). */
+  customerHolds?: CustomerHoldDto[] | null;
 }
 
 /** One card line in an audit summary bucket. */
@@ -1948,6 +1956,7 @@ export interface ScanBatchCommitResultDto {
   /** True once the batch has no open items left. */
   batchClosed: boolean;
   buyList?: BuyListCommitResultDto | null;
+  customerHolds?: CustomerHoldDto[] | null;
 }
 
 export interface ScanFolderConfigDto {
@@ -3340,6 +3349,7 @@ export interface IntakeAcceptResultDto {
   buyList?: BuyListCommitResultDto | null;
   /** The seller (null = an anonymous cash buy). */
   customerId?: number | null;
+  customerHolds?: CustomerHoldDto[] | null;
 }
 
 export interface IntakeSummaryDto {
@@ -4503,4 +4513,196 @@ export interface WriteOffDto {
   siteId: number;
   siteName?: string | null;
   createdByName: string;
+}
+
+// --- Customer buy lists + holds ---
+
+export type CustomerBuyListMatchSpecificity = 'AnyPrinting' | 'ExactPrinting';
+export type CustomerBuyListFinish = 'Any' | 'NonFoil' | 'Foil';
+export type CustomerBuyListItemStatus = 'Active' | 'PartiallyMatched' | 'Fulfilled' | 'Cancelled';
+export type CustomerHoldStatus = 'PendingHold' | 'OnHold' | 'Contacted' | 'Fulfilled' | 'Released' | 'Cancelled';
+export type HoldTimerStart = 'OnHold' | 'OnContacted';
+
+/** One card a customer is looking for; `heldQuantity` = copies held for them now. */
+export interface CustomerBuyListItemDto {
+  id: number;
+  customerId: number;
+  customerName: string;
+  game: string;
+  siteId?: number | null;
+  siteName?: string | null;
+  name: string;
+  gameCardId: string;
+  setCode?: string | null;
+  setName?: string | null;
+  collectorNumber?: string | null;
+  imageUri?: string | null;
+  matchSpecificity: CustomerBuyListMatchSpecificity;
+  finish: CustomerBuyListFinish;
+  minCondition?: string | null;
+  maxPrice?: number | null;
+  priority: BuyListPriority;
+  desiredQuantity: number;
+  fulfilledQuantity: number;
+  heldQuantity: number;
+  status: CustomerBuyListItemStatus;
+  notes?: string | null;
+  expiresAt?: string | null;
+  expired: boolean;
+  createdAt: string;
+  createdByName?: string | null;
+  /** On a create: the customer already asked for this card, so the quantity went up instead. */
+  merged?: boolean;
+}
+
+export interface CustomerBuyListItemCreateRequest {
+  customerId: number;
+  game: string;
+  siteId?: number | null;
+  name: string;
+  gameCardId: string;
+  setCode?: string | null;
+  setName?: string | null;
+  collectorNumber?: string | null;
+  imageUri?: string | null;
+  matchSpecificity: CustomerBuyListMatchSpecificity;
+  finish: CustomerBuyListFinish;
+  minCondition?: string | null;
+  maxPrice?: number | null;
+  priority: BuyListPriority;
+  desiredQuantity: number;
+  notes?: string | null;
+  expiresAt?: string | null;
+}
+
+export interface CustomerBuyListItemUpdateRequest {
+  siteId?: number | null;
+  matchSpecificity: CustomerBuyListMatchSpecificity;
+  finish: CustomerBuyListFinish;
+  minCondition?: string | null;
+  maxPrice?: number | null;
+  priority: BuyListPriority;
+  desiredQuantity: number;
+  notes?: string | null;
+  expiresAt?: string | null;
+  cancelled: boolean;
+}
+
+export interface CustomerBuyListBulkRequest {
+  customerId: number;
+  game: string;
+  siteId?: number | null;
+  text: string;
+  finish: CustomerBuyListFinish;
+  priority: BuyListPriority;
+}
+
+export interface CustomerBuyListBulkResultDto {
+  added: number;
+  merged: number;
+  unresolved: string[];
+}
+
+export interface CustomerBuyListPageDto {
+  items: CustomerBuyListItemDto[];
+  openCount: number;
+  closedCount: number;
+}
+
+/** Copies held (or flagged to hold) for a customer, with where they are and how to reach the customer. */
+export interface CustomerHoldDto {
+  id: number;
+  itemId: number;
+  customerId: number;
+  customerName: string;
+  customerEmail?: string | null;
+  customerPhone?: string | null;
+  customerNotes?: string | null;
+  game: string;
+  lotId: number;
+  quantity: number;
+  status: CustomerHoldStatus;
+  active: boolean;
+  expired: boolean;
+  expiringSoon: boolean;
+  name: string;
+  setCode?: string | null;
+  setName?: string | null;
+  collectorNumber?: string | null;
+  condition?: string | null;
+  language?: string | null;
+  isFoil: boolean;
+  imageUri?: string | null;
+  siteId?: number | null;
+  siteName?: string | null;
+  locationId?: number | null;
+  locationName?: string | null;
+  section?: string | null;
+  page?: number | null;
+  slot?: number | null;
+  unitPrice?: number | null;
+  priority: BuyListPriority;
+  desiredQuantity: number;
+  holdStartedAt?: string | null;
+  holdExpiresAt?: string | null;
+  expiresSetByHand: boolean;
+  contactedAt?: string | null;
+  lastContactedAt?: string | null;
+  contactCount: number;
+  contactNote?: string | null;
+  resolvedAt?: string | null;
+  resolvedByName?: string | null;
+  resolvedNote?: string | null;
+  orderId?: number | null;
+  createdAt: string;
+  canWrite: boolean;
+}
+
+export interface CustomerHoldCountDto {
+  pending: number;
+  expired: number;
+  active: number;
+}
+
+export interface CustomerBuyListOverviewDto {
+  items: CustomerBuyListItemDto[];
+  holds: CustomerHoldDto[];
+  history: CustomerHoldDto[];
+}
+
+/** What a hold action did: the holds acted on, new holds it flagged for the next customer, orders it made. */
+export interface CustomerHoldActionResultDto {
+  holds: CustomerHoldDto[];
+  customerHolds: CustomerHoldDto[];
+  orderIds: number[];
+}
+
+export interface CustomerHoldStockDto {
+  lotId: number;
+  name: string;
+  setCode?: string | null;
+  collectorNumber?: string | null;
+  condition?: string | null;
+  isFoil: boolean;
+  freeCopies: number;
+  siteId?: number | null;
+  siteName?: string | null;
+  locationName?: string | null;
+  price?: number | null;
+}
+
+export interface CustomerHoldLocationDto {
+  siteId: number;
+  siteName?: string | null;
+  locationId?: number | null;
+  locationName?: string | null;
+}
+
+export interface CustomerHoldSettingsDto {
+  /** null or 0 = holds don't expire. */
+  defaultHoldHours?: number | null;
+  timerStartsOn: HoldTimerStart;
+  autoReleaseExpired: boolean;
+  expiringSoonHours: number;
+  holdLocations: CustomerHoldLocationDto[];
 }

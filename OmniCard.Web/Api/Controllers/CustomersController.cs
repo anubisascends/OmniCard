@@ -31,6 +31,22 @@ public sealed class CustomersController(
         return ctx.RewardLevels.AsNoTracking().Select(l => new RewardLevelRefDto(l.Id, l.Name, l.BadgeColor)).ToDictionary(l => l.Id);
     }
 
+    /// <summary>Per customer: open buy list requests and copies held for them now.</summary>
+    private (Dictionary<int, int> Wants, Dictionary<int, int> Holds) BuyListCounts()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var wants = ctx.CustomerBuyListItems.AsNoTracking()
+            .Where(i => i.Status == OmniCard.Shared.CustomerHolds.CustomerBuyListItemStatus.Active
+                        || i.Status == OmniCard.Shared.CustomerHolds.CustomerBuyListItemStatus.PartiallyMatched)
+            .GroupBy(i => i.CustomerId).Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionary(x => x.Key, x => x.Count);
+        var holds = ctx.CustomerBuyListMatches.AsNoTracking()
+            .Where(m => OmniCard.Shared.CustomerHolds.CustomerBuyListMatch.ActiveStatuses.Contains(m.Status))
+            .GroupBy(m => m.CustomerId).Select(g => new { g.Key, Copies = g.Sum(m => m.Quantity) })
+            .ToDictionary(x => x.Key, x => x.Copies);
+        return (wants, holds);
+    }
+
     [HttpGet]
     [CounterSurface]
     [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
@@ -38,11 +54,14 @@ public sealed class CustomersController(
     {
         var balances = storeCredit.Balances();
         var levels = RewardLevels();
+        var (wants, holds) = BuyListCounts();
         return customers.GetAll()
             .Select(c => DtoMapping.ToDto(c) with
             {
                 StoreCredit = balances.GetValueOrDefault(c.Id),
                 RewardLevel = c.RewardLevelId is int level ? levels.GetValueOrDefault(level) : null,
+                BuyListOpen = wants.GetValueOrDefault(c.Id),
+                HoldsActive = holds.GetValueOrDefault(c.Id),
             })
             .ToList();
     }

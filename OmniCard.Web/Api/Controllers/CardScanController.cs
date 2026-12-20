@@ -38,7 +38,8 @@ public sealed class CardScanController(
     TagRuleService tagRules,
     BuyListService buyList,
     RequestSiteAccess siteAccess,
-    ILogger<CardScanController> logger) : ControllerBase
+    ILogger<CardScanController> logger,
+    OmniCard.Web.Services.CustomerHolds.CustomerHoldService? holds = null) : ControllerBase
 {
     /// <summary>Upper bound on correction-search results. High enough to show every printing of a
     /// card (the old hard cap of 20 hid later printings); still bounded so a bare common name can't
@@ -326,8 +327,10 @@ public sealed class CardScanController(
         var lotIds = outcome.LotIds;
         var ruleTagged = request.ApplyTagRules ? tagRules.ApplyToNewLots(lotIds) : 0;
 
+        var customerHolds = holds?.MatchNewLots(lotIds, siteAccess.Current) ?? [];
+
         logger.LogInformation("Committed {Count} scanned card(s) to location {LocationId}", lotIds.Count, request.ContainerId);
-        return Ok(new ScanCommitResultDto(request.Items.Count, ruleTagged, lotIds, outcome.BuyList));
+        return Ok(new ScanCommitResultDto(request.Items.Count, ruleTagged, lotIds, outcome.BuyList, customerHolds));
     }
 
     /// <summary>Which scanned cards are on the game's Buy List, so the Scan and Intake pages can flag them

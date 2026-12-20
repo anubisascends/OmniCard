@@ -258,7 +258,9 @@ public sealed class LocationBulkService(
             .Where(e => lotIds.Contains(e.LotId) && e.Status == EbayListingStatus.Active)
             .Select(e => e.LotId).ToHashSet();
         var ordered = OmniCard.Collection.Sales.StockAvailability.CommittedCopies(ctx, lotIds);
-        var held = kiosk?.HeldCopies(ctx) ?? [];
+        // Kiosk holds and copies held for customers both count as held.
+        var held = OmniCard.Collection.Sales.StockAvailability.Add(kiosk?.HeldCopies(ctx) ?? [],
+            OmniCard.Collection.Sales.StockAvailability.CustomerHeldCopies(ctx, lotIds));
         var listRefs = ctx.CardListItems.AsNoTracking()
             .Where(i => i.SourceLotId != null && lotIds.Contains(i.SourceLotId.Value))
             .GroupBy(i => i.SourceLotId!.Value).Select(g => new { LotId = g.Key, Count = g.Count() })

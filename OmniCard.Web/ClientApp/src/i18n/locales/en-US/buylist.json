@@ -113,6 +113,7 @@
       "cash": "Cash % for Buy List cards",
       "trade": "Trade % for Buy List cards",
       "customerHint": "Sellers can see a higher per-card offer if the customer view shows card offers."
-    }
+    },
+    "customerLists": "Customers' buy lists"
   }
 }

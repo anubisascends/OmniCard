@@ -37,7 +37,8 @@ public sealed class ListsController(
     ListFulfillmentPlanner planner,
     IDecklistPrintExporter printExporter,
     RequestSiteAccess? siteAccess = null,
-    TagRuleService? tagRules = null) : ApiControllerBase
+    TagRuleService? tagRules = null,
+    OmniCard.Web.Services.CustomerHolds.CustomerHoldService? customerHolds = null) : ApiControllerBase
 {
     [HttpGet]
     [RequirePermission(Permissions.ListsView)]
@@ -499,6 +500,7 @@ public sealed class ListsController(
             }).ToList();
             var lotIds = binderCards.ImportCollectionCardLots(cards, skipDuplicates: false);
             ruleTagged = tagRules?.ApplyToNewLots(lotIds) ?? 0;
+            customerHolds?.MatchNewLots(lotIds, siteAccess?.Current);
             added = toAdd.Sum(p => p.MissingQuantity);
             listDeleted = lists.ConsumeItems(id, toAdd
                 .Select(p => new ListItemConsumption(p.Item.Id, p.MissingQuantity))

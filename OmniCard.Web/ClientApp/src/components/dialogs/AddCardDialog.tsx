@@ -77,13 +77,17 @@ export type AddCardTarget =
   | { kind: 'list'; listId: number; language?: string | null }
   /** A card the owner wants: the picked printing, or any printing of it, on its game's Buy List — the global
    * list, or the site's own when `siteId` is set (`siteName` for the title). */
-  | { kind: 'buyList'; siteId?: number; siteName?: string };
+  | { kind: 'buyList'; siteId?: number; siteName?: string }
+  /** A card a customer is looking for, on their own buy list (Sales ▸ Customers ▸ Buy list): the same fields as the
+   * Buy List (printing, finish, priority, note); `siteId` limits it to one site's stock. */
+  | { kind: 'customerBuyList'; customerId: number; customerName: string; siteId?: number; siteName?: string };
 
 /** How to take one add back: delete the new lot, or take the added copies off a (possibly merged) list line. */
 type Undo =
   | { kind: 'lot'; lotId: number }
   | { kind: 'listItem'; itemId: number; quantity: number }
-  | { kind: 'buyListEntry'; entryId: number };
+  | { kind: 'buyListEntry'; entryId: number }
+  | { kind: 'customerBuyListItem'; itemId: number };
 
 type RecentAdd = {
   key: number;
@@ -202,7 +206,8 @@ export function AddCardDialog({
   const startGame = defaultGame ?? 'Mtg';
   const multiAdd = target.kind !== 'pocket';
   const showOwned = (target.kind === 'pocket' || target.kind === 'list') && !simplified;
-  const buyList = target.kind === 'buyList';
+  // A customer's buy list asks for the same things as the owner's Buy List.
+  const buyList = target.kind === 'buyList' || target.kind === 'customerBuyList';
   const lockGame = (target.kind === 'location' || target.kind === 'pocket') && !!target.lockGame;
   const listLanguage = target.kind === 'list' ? target.language || null : null;
 
@@ -439,6 +444,12 @@ export function AddCardDialog({
       qc.invalidateQueries({ queryKey: ['buy-list'] });
       return;
     }
+    if (target.kind === 'customerBuyList') {
+      qc.invalidateQueries({ queryKey: ['customer-buy-list-overview'] });
+      qc.invalidateQueries({ queryKey: ['customer-buy-list'] });
+      qc.invalidateQueries({ queryKey: ['customers'] });
+      return;
+    }
     if (target.kind === 'location') qc.invalidateQueries({ queryKey: ['location', target.locationId] });
     qc.invalidateQueries({ queryKey: ['collection'] });
     qc.invalidateQueries({ queryKey: ['location-cards'] });
@@ -486,6 +497,10 @@ export function AddCardDialog({
         await api.buyListDelete(u.entryId);
         return;
       }
+      if (u.kind === 'customerBuyListItem') {
+        await api.customerBuyListDelete(u.itemId);
+        return;
+      }
       const left = (listQuantities.current.get(u.itemId) ?? u.quantity) - u.quantity;
       if (left < 1) {
         await api.listRemoveItem(u.itemId);
@@ -504,7 +519,7 @@ export function AddCardDialog({
   });
   // Deleting a location's new copy needs the delete permission; a list line only needs list editing,
   // which adding already required (likewise a Buy List entry: adding needed an administrator).
-  const canUndo = target.kind === 'list' || target.kind === 'buyList' || can('collection.delete');
+  const canUndo = target.kind === 'list' || buyList || can('collection.delete');
   const busy = add.isPending || undo.isPending;
 
   const pick = (r: ScanSearchResultDto) => {
@@ -566,7 +581,7 @@ export function AddCardDialog({
 
   /** Pocket: move this copy into the pocket. List: reference it on the list. */
   const addOwned = (card: CardDto) => {
-    if (busy || target.kind === 'location' || target.kind === 'buyList') return;
+    if (busy || target.kind === 'location' || buyList) return;
     setHover(null);
     add.mutate({
       close: target.kind === 'pocket',
@@ -605,7 +620,7 @@ export function AddCardDialog({
     const finish = isFoil ? foilType?.trim() || null : null;
     const price = purchasePrice === '' ? null : Number(purchasePrice);
     const details =
-      target.kind === 'buyList'
+      buyList
         ? [t(`buyList.priority.${priority}`)]
         : target.kind === 'list'
           ? [s.language ? languageName(t, s.language) : null, finishLabel(isFoil, finish)]
@@ -675,6 +690,26 @@ export function AddCardDialog({
             });
             // A merged add raised an existing entry's quantity; removing the entry wouldn't undo that.
             return entry.merged ? null : { kind: 'buyListEntry', entryId: entry.id };
+          }
+          case 'customerBuyList': {
+            const item = await api.customerBuyListCreate({
+              customerId: target.customerId,
+              game,
+              siteId: target.siteId ?? null,
+              name: s.name,
+              gameCardId: s.gameCardId,
+              setCode: s.setCode,
+              setName: s.setName,
+              collectorNumber: s.collectorNumber,
+              imageUri: s.imageUri,
+              matchSpecificity: pinPrinting ? 'ExactPrinting' : 'AnyPrinting',
+              finish: finishChoice === 'any' ? 'Any' : finishChoice === 'foil' ? 'Foil' : 'NonFoil',
+              priority,
+              desiredQuantity: qty,
+              notes: note.trim() || null,
+            });
+            // Copies already in stock aren't held from here: the customer's buy list offers them (In stock).
+            return item.merged ? null : { kind: 'customerBuyListItem', itemId: item.id };
           }
         }
       },
@@ -932,6 +967,7 @@ export function AddCardDialog({
       <DialogTitle>
         {target.kind === 'location' && t('dialogs.addCard.title', { location: target.locationName })}
         {target.kind === 'list' && t('dialogs.addToList.title')}
+        {target.kind === 'customerBuyList' && t('sales.customerBuyLists.add.title', { customer: target.customerName })}
         {target.kind === 'buyList' &&
           (target.siteName ? t('buyList.add.titleSite', { site: target.siteName }) : t('buyList.add.title'))}
         {target.kind === 'pocket' && (
