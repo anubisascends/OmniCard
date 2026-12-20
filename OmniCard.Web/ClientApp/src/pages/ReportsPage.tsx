@@ -17,6 +17,7 @@ import { WriteOffsReportTab } from '../components/reports/WriteOffsReportTab';
 import { DepartmentsReportTab } from '../components/reports/DepartmentsReportTab';
 import { CustomReportsTab } from '../components/reports/CustomReportsTab';
 import { PickReportsTab } from '../components/reports/PickReportsTab';
+import { CustomerPurchasesTab } from '../components/reports/CustomerPurchasesTab';
 import { REPORT_LEGACY, REPORT_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
@@ -50,14 +51,21 @@ export function ReportsPage() {
   if (redirect) return redirect;
   if (!section) return null;
 
-  // Custom SQL reports bring their own dates (in the query) and pick reports have none: no range, no journal.
-  if (tab === 'custom' || tab === 'pick-reports')
+  // Custom SQL reports bring their own dates (in the query), customer purchases their own optional ones, and pick
+  // reports have none: no range, no journal.
+  if (tab === 'custom' || tab === 'pick-reports' || tab === 'customer-purchases')
     return (
       <Box>
         <Box sx={{ mb: 1 }}>
           <SectionHeading pageKey="reports.title" section={section} />
         </Box>
-        {tab === 'custom' ? <CustomReportsTab /> : <PickReportsTab siteId={siteId} multiSite={multiSite} />}
+        {tab === 'custom' ? (
+          <CustomReportsTab />
+        ) : tab === 'pick-reports' ? (
+          <PickReportsTab siteId={siteId} multiSite={multiSite} />
+        ) : (
+          <CustomerPurchasesTab siteId={siteId} multiSite={multiSite} />
+        )}
       </Box>
     );
 

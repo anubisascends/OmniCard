@@ -4427,6 +4427,62 @@ export interface WriteOffRequest {
   note?: string | null;
 }
 
+/** Reports ▸ Customer purchases: the search (see the server's CustomerPurchaseRequest). */
+export type CustomerPurchaseStatus = 'active' | 'sold' | 'open' | 'cancelled' | 'all';
+export type CustomerPurchaseSort = 'date' | 'customer' | 'product' | 'quantity' | 'price' | 'total' | 'order';
+export type CustomerPurchaseKind = 'Single' | 'Sealed' | 'AdHoc' | 'GiftCard' | 'Imported' | 'Other';
+
+export interface CustomerPurchaseQuery {
+  customer?: string;
+  customerId?: number;
+  product?: string;
+  from?: string;
+  to?: string;
+  status?: CustomerPurchaseStatus;
+  siteId?: number;
+  page: number;
+  pageSize: number;
+  sort?: CustomerPurchaseSort;
+  dir?: 'asc' | 'desc';
+}
+
+/** One order line a customer bought; an imported order with no lines is one row with no lineId (kind Imported). */
+export interface CustomerPurchaseRowDto {
+  lineId?: number | null;
+  orderId: number;
+  orderNumber?: string | null;
+  orderDate: string;
+  status: string;
+  isPreOrder: boolean;
+  voided: boolean;
+  channel: string;
+  customerId: number;
+  customerName?: string | null;
+  customerEmail?: string | null;
+  isWalkIn: boolean;
+  productName?: string | null;
+  setName?: string | null;
+  condition?: string | null;
+  foil: boolean;
+  foilType?: string | null;
+  language?: string | null;
+  kind: CustomerPurchaseKind;
+  quantity: number;
+  returnedQuantity: number;
+  unitPrice: number;
+  lineTotal: number;
+  siteId: number;
+  siteName?: string | null;
+}
+
+export interface CustomerPurchaseReportDto {
+  rows: CustomerPurchaseRowDto[];
+  page: number;
+  pageSize: number;
+  summary: { lines: number; orders: number; customers: number; quantity: number; returned: number; total: number };
+  customerName?: string | null;
+}
+
 export interface WriteOffDto {
   id: number;
   createdAt: string;

@@ -478,6 +478,7 @@ builder.Services.AddSingleton<OmniCard.Shared.Pricing.IBulkPricingSettingsServic
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.PricingRuleService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Pricing.RepriceService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.SalesReportService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Reports.CustomerPurchaseReportService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.PickReportService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.RegisterShiftService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService>();

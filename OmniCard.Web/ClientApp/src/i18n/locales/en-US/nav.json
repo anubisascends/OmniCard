@@ -75,7 +75,8 @@
       "users": "accounts, passwords, PIN",
       "audit": "log, history",
       "backup": "restore",
-      "help": "documentation, guide, how to"
+      "help": "documentation, guide, how to",
+      "customerPurchases": "purchase history, who bought, buyers, customer history, sold to"
     }
   }
 }

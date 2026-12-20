@@ -9,14 +9,20 @@ using OmniCard.Web.Services.Reports;
 namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
-/// Reports (<c>/api/reports</c>): sales by period and breakdown with payments by tender, sales by department, stock aging, sealed stock
+/// Reports (<c>/api/reports</c>): sales by period and breakdown with payments by tender, sales by department, customer purchases, stock aging, sealed stock
 /// levels, write-offs &amp; gifts and the daily journal CSV. Every report follows the top-bar site (<c>siteId</c>; the readable sites when
 /// none) and needs <see cref="Permissions.ReportsRead"/>.
 /// </summary>
 [RequirePermission(Permissions.ReportsRead)]
 public sealed class ReportsController(SalesReportService reports, RequestSiteAccess siteAccess,
-    OmniCard.Web.Services.Inventory.InventoryWriteOffService writeOffs) : ApiControllerBase
+    OmniCard.Web.Services.Inventory.InventoryWriteOffService writeOffs, CustomerPurchaseReportService purchases) : ApiControllerBase
 {
+    /// <summary>Who bought what (Reports ▸ Customer purchases): order lines searched by customer and/or product,
+    /// a page at a time, with totals over everything matched.</summary>
+    [HttpGet("customer-purchases")]
+    public ActionResult<CustomerPurchaseReportDto> CustomerPurchases([FromQuery] CustomerPurchaseRequest request) =>
+        Run(() => purchases.Search(request, siteAccess.Current.ScopeTo(request.SiteId)));
+
     /// <summary>Copies removed from inventory without a sale (gifts, giveaways, damage, losses) between two days
     /// (both included), newest first.</summary>
     [HttpGet("write-offs")]
