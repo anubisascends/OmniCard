@@ -1,4 +1,5 @@
 import DashboardIcon from '@mui/icons-material/Dashboard';
+import PersonSearchIcon from '@mui/icons-material/PersonSearch';
 import LibraryBooksIcon from '@mui/icons-material/LibraryBooks';
 import CollectionsBookmarkIcon from '@mui/icons-material/CollectionsBookmark';
 import Inventory2Icon from '@mui/icons-material/Inventory2';
@@ -121,6 +122,8 @@ export const REPORT_SECTIONS: Section[] = [
   { key: 'sales', labelKey: 'reports.tabs.sales', icon: <TrendingUpIcon /> },
   { key: 'departments', labelKey: 'reports.tabs.departments', icon: <CategoryIcon /> },
   { key: 'payments', labelKey: 'reports.tabs.payments', icon: <PaymentsIcon /> },
+  // Who bought what: order lines searched by customer or product (brings its own optional dates).
+  { key: 'customer-purchases', labelKey: 'reports.tabs.customerPurchases', keywordsKey: 'nav.keywords.customerPurchases', icon: <PersonSearchIcon /> },
   // Register shifts are part of the counter, which OmniCard Personal doesn't have.
   { key: 'shifts', labelKey: 'reports.tabs.shifts', keywordsKey: 'nav.keywords.shifts', icon: <ScheduleIcon />, requiresStoreEdition: true },
   { key: 'aging', labelKey: 'reports.tabs.aging', keywordsKey: 'nav.keywords.aging', icon: <HourglassBottomIcon /> },

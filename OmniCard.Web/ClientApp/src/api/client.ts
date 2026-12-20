@@ -267,6 +267,8 @@ import type {
   WriteOffTargetDto,
   WriteOffRequest,
   WriteOffDto,
+  CustomerPurchaseQuery,
+  CustomerPurchaseReportDto,
 } from './types';
 
 /** Write-request bodies (mirror the Contracts upsert records). */
@@ -1409,6 +1411,8 @@ export const api = {
   writeOff: (body: WriteOffRequest) =>
     request<WriteOffDto>('/api/inventory/write-offs', { method: 'POST', body: JSON.stringify(body) }),
   customerGifts: (customerId: number) => request<WriteOffDto[]>(`/api/inventory/write-offs${qs({ customerId })}`),
+  reportCustomerPurchases: (query: CustomerPurchaseQuery) =>
+    request<CustomerPurchaseReportDto>(`/api/reports/customer-purchases${qs({ ...query })}`),
   reportWriteOffs: (from: string, to: string, siteId?: number) =>
     request<WriteOffDto[]>(`/api/reports/write-offs${qs({ from, to, siteId })}`),
 

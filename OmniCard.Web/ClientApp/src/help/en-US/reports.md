@@ -1,12 +1,12 @@
 # Reports
 
-**Reports** shows what you sold, how you were paid and what stock has been sitting the longest. Every report follows the site picked in the top bar, and you can export each table as a CSV file. Each report is its own item under **Reports** in the sidebar; the dates you pick stay put as you move between them. You need the **Sales and stock reports** permission.
+**Reports** shows what you sold, who bought it, how you were paid and what stock has been sitting the longest. Every report follows the site picked in the top bar, and you can export most tables as a CSV file. Each report is its own item under **Reports** in the sidebar; the dates you pick stay put as you move between them. You need the **Sales and stock reports** permission.
 
 ## Pick the dates
 
 At the top of the page, choose a range under **Dates** (**Today**, **This week**, **Last month** and so on), or type a **From** and **To** day. Both days are included. Days follow the server's clock: a sale at 11:30 PM counts on that day even if your browser is in another time zone.
 
-The dates apply to **Sales**, **Payments** and **Register shifts**. **Stock aging** and **Sealed stock** always show stock as it is now, and **Pick reports** have no dates.
+The dates apply to **Sales**, **Payments** and **Register shifts**. **Customer purchases** has its own **From** and **To**, which you can leave empty. **Stock aging** and **Sealed stock** always show stock as it is now, and **Pick reports** have no dates.
 
 ## Sales
 
@@ -47,6 +47,25 @@ A sale counts under the department it was sold under, so renaming or archiving a
 ## Payments
 
 **Payments** shows how you were paid in those dates: the money **Taken** and **Refunded** by cash, card, check, store credit, gift card, reward points and other payments. Cash is what stayed in the drawer, with change already taken off. Payments count on the day they were taken, which is how your bank and card statements count them too. Partial payments on a [customer's tab](help:register#customer-tabs) show here on the day they were taken, before the sale itself counts.
+
+## Customer purchases
+
+**Customer purchases** shows who bought what, one row per item sold. It starts with the newest purchases.
+
+- Type in **Customer** to find a customer by name, email, phone or TCGplayer username.
+- Type in **Product** to find a card or product by its name or set, or type or scan a whole UPC. You see everyone who bought it.
+- Use both boxes together to see whether one customer bought a product. Each word you type must appear somewhere, in any order, and case doesn't matter.
+- **From** and **To** limit the order dates. Leave them empty to search every order.
+- **Orders** chooses which orders to show: **All but cancelled** (the default), **Shipped or completed**, **Not shipped yet**, **Cancelled only** or **All orders**.
+
+Click a customer's name to see everything that customer bought. The search box becomes **Customer: name**; click its **×** to search again. Click the filter button next to a product to see everyone who bought it. Click a column heading to sort by it.
+
+Each row shows the date, the customer, the product (with its set, condition, finish and language), how many copies, the price of one copy, the total after discounts and before tax, and the order with its channel and status. Click the order to open it, if you can see orders. Above the table you see totals for every item the search found, not just the page you're on: **Items**, **Orders**, **Customers**, **Copies**, **Returned** and **Total**.
+
+> [!NOTE]
+> A counter sale shows once it's paid for. A cart still being rung up doesn't. A sale to the counter's walk-in customer shows **Walk-in**. A pre-order that hasn't been picked up shows **Pre-order**. A voided sale shows **Voided** and a cancelled order's items are crossed out. Copies that came back show under the quantity as **returned**. An order imported from TCGplayer without its items is one row, **Imported order (items not recorded)**, which a product search can't find.
+
+This report is on screen only: there's no PDF or CSV.
 
 ## Register shifts
 

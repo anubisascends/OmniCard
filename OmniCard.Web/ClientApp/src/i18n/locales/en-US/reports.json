@@ -23,6 +23,7 @@
       "sales": "Sales",
       "departments": "Departments",
       "payments": "Payments",
+      "customerPurchases": "Customer purchases",
       "shifts": "Register shifts",
       "aging": "Stock aging",
       "sealed": "Sealed stock",
@@ -325,6 +326,65 @@
       "noRows": "No rows matched.",
       "rowsPerPage": "Rows per page",
       "displayedRows": "{{from}}–{{to}} of {{total}}"
+    },
+    "customerPurchases": {
+      "help": "Who bought what: one row per item sold. Search by customer to see everything they bought, or by product to see who bought it. Click a customer to see their whole history, or the filter button next to a product to see everyone who bought it. Totals cover every matching item, not just this page.",
+      "customer": "Customer",
+      "customerPlaceholder": "Name, email, phone or username",
+      "product": "Product",
+      "productPlaceholder": "Card or product name, set, or UPC",
+      "status": "Orders",
+      "statuses": {
+        "active": "All but cancelled",
+        "sold": "Shipped or completed",
+        "open": "Not shipped yet",
+        "cancelled": "Cancelled only",
+        "all": "All orders"
+      },
+      "pinned": "Customer: {{name}}",
+      "showCustomer": "Show everything this customer bought",
+      "showProduct": "Show everyone who bought this",
+      "walkIn": "Walk-in",
+      "unknownCustomer": "Unknown customer",
+      "preOrder": "Pre-order",
+      "voided": "Voided",
+      "returned_one": "{{value}} returned",
+      "returned_other": "{{value}} returned",
+      "empty": "Nothing has been sold yet.",
+      "noMatches": "No purchases match this search.",
+      "summary": {
+        "lines": "Items",
+        "orders": "Orders",
+        "customers": "Customers",
+        "quantity": "Copies",
+        "returned": "Returned",
+        "total": "Total"
+      },
+      "columns": {
+        "date": "Date",
+        "customer": "Customer",
+        "product": "Product",
+        "quantity": "Qty",
+        "unitPrice": "Unit price",
+        "total": "Total",
+        "order": "Order",
+        "site": "Site"
+      },
+      "kinds": {
+        "Single": "Single",
+        "Sealed": "Sealed",
+        "AdHoc": "Register item",
+        "GiftCard": "Gift card",
+        "Imported": "Imported order (items not recorded)",
+        "Other": "Other"
+      },
+      "orderStatuses": {
+        "Created": "Created",
+        "Packed": "Packed",
+        "Shipped": "Shipped",
+        "Completed": "Completed",
+        "Cancelled": "Cancelled"
+      }
     }
   }
 }

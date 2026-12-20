@@ -3959,6 +3959,38 @@ public sealed record DepartmentReportRowDto(
 
 public sealed record DepartmentReportDto(IReadOnlyList<DepartmentReportRowDto> Rows, DepartmentReportRowDto Totals);
 
+// ── Customer purchases (Reports ▸ Customer purchases) ────────────────────────────────────────────────────
+
+/// <summary>Who bought what. <see cref="Customer"/> matches name, email, phone or TCGplayer username, and
+/// <see cref="Product"/> the line's name or set (every word must appear somewhere; a whole UPC matches too);
+/// <see cref="CustomerId"/> keeps one customer. <see cref="From"/>/<see cref="To"/> are order days (both included,
+/// server time zone; either may be left out). <see cref="Status"/> is <c>active</c> (default: not cancelled),
+/// <c>sold</c> (shipped or completed), <c>open</c>, <c>cancelled</c> or <c>all</c>. <see cref="Sort"/> is
+/// <c>date</c> (default), <c>customer</c>, <c>product</c>, <c>quantity</c>, <c>price</c>, <c>total</c> or <c>order</c>;
+/// <see cref="Dir"/> <c>asc</c> or <c>desc</c>. <see cref="Page"/> counts from 0.</summary>
+public sealed record CustomerPurchaseRequest(
+    string? Customer = null, int? CustomerId = null, string? Product = null, DateOnly? From = null, DateOnly? To = null,
+    string? Status = null, int? SiteId = null, int Page = 0, int PageSize = 50, string? Sort = null, string? Dir = null);
+
+/// <summary>One order line a customer bought (or, for an imported order with no lines, the order itself:
+/// <see cref="LineId"/> null, <see cref="Kind"/> <c>Imported</c>). <see cref="Kind"/> is <c>Single</c>,
+/// <c>Sealed</c>, <c>AdHoc</c>, <c>GiftCard</c>, <c>Imported</c> or <c>Other</c> (no product on record).
+/// <see cref="LineTotal"/> is after discounts, before tax; <see cref="ReturnedQuantity"/> the copies that came back.
+/// <see cref="IsWalkIn"/> marks the counter's walk-in customer.</summary>
+public sealed record CustomerPurchaseRowDto(
+    int? LineId, int OrderId, string? OrderNumber, DateTime OrderDate, string Status, bool IsPreOrder, bool Voided,
+    string Channel, int CustomerId, string? CustomerName, string? CustomerEmail, bool IsWalkIn, string? ProductName,
+    string? SetName, string? Condition, bool Foil, string? FoilType, string? Language, string Kind, int Quantity,
+    int ReturnedQuantity, decimal UnitPrice, decimal LineTotal, int SiteId, string? SiteName);
+
+/// <summary>Totals over every row the filter matched (not just the page).</summary>
+public sealed record CustomerPurchaseSummaryDto(int Lines, int Orders, int Customers, int Quantity, int Returned, decimal Total);
+
+/// <summary>A page of <see cref="CustomerPurchaseRowDto"/>s. <see cref="CustomerName"/> is the
+/// <see cref="CustomerPurchaseRequest.CustomerId"/> customer's name, when one was asked for.</summary>
+public sealed record CustomerPurchaseReportDto(
+    IReadOnlyList<CustomerPurchaseRowDto> Rows, int Page, int PageSize, CustomerPurchaseSummaryDto Summary, string? CustomerName);
+
 /// <summary>Unlisted copies in stock by how long ago they came in. <see cref="Bucket"/> 0..4 = 0–30, 31–90,
 /// 91–180, 181–365, over 365 days.</summary>
 public sealed record AgingRowDto(string Game, int Bucket, int Copies, decimal Cost, decimal Market);

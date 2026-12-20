@@ -1049,6 +1049,12 @@ stock aging (30/90/180/365 days); sealed stock; and a **Daily journal** CSV for 
 at midnight in the server's time zone. A line counts when its stock went out, returns on the day they
 came back, and gift cards sold aren't sales. API: `/api/reports/sales`, `aging`, `sealed`, `journal.csv`.
 
+**Customer purchases** (both editions, no migration) answers "who bought what": one row per order line,
+searched by customer (name, email, phone, TCGplayer username) and/or product (name, set or a whole UPC),
+with optional order dates and an order filter (all but cancelled by default). Open counter carts never show;
+voided sales and returned copies are marked; an imported order without lines is one row. Filtered, sorted
+and paged in SQL. API: `GET /api/reports/customer-purchases`. On screen only (no PDF/CSV).
+
 **Pick reports** (both editions, migration `AddPickReports`): items ticked on Stock aging become a saved pick
 report with a short code (`PK-7KQ2MX`) and a printable sheet carrying the code as a Code 128 barcode
 (`GET /api/pick-reports/{id}.pdf`). Reports ▸ Pick reports opens one by code (typed, or scanned with a
