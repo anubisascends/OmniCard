@@ -18,7 +18,6 @@ internal sealed class FakeClock(DateTimeOffset start) : TimeProvider
 /// <summary>In-memory SQLite store + a temp directory holding the data dir and a scan folder root.</summary>
 internal sealed class ScanBatchFixture : IDisposable
 {
-    private readonly SqliteConnection _conn;
     public DbContextOptions<OmniCardDbContext> Options { get; }
     public IDbContextFactory<OmniCardDbContext> Factory { get; }
     public string Root { get; }
@@ -30,17 +29,27 @@ internal sealed class ScanBatchFixture : IDisposable
 
     public ScanBatchFixture()
     {
-        _conn = new SqliteConnection("Data Source=:memory:");
-        _conn.Open();
-        Options = new DbContextOptionsBuilder<OmniCardDbContext>().UseSqlite(_conn).Options;
-        using (var ctx = new OmniCardDbContext(Options)) ctx.Database.EnsureCreated();
-        Factory = new Factory_(Options);
-
         Root = Path.Combine(Path.GetTempPath(), "omnicard-batches-" + Guid.NewGuid().ToString("N"));
         DataDir = Path.Combine(Root, "data");
         ScanRoot = Path.Combine(Root, "scans");
         Directory.CreateDirectory(DataDir);
         Directory.CreateDirectory(ScanRoot);
+
+        // A database file, so every context opens its own connection as in the app: the processor matches
+        // on several threads at once, and one shared SqliteConnection isn't safe across threads (a worker's
+        // connection-opened hook re-registering instr while another's query ran failed with SQLite Error 5).
+        // WAL lets the workers read while one writes; no pooling, so Dispose can delete the file.
+        var connectionString = new SqliteConnectionStringBuilder
+        {
+            DataSource = Path.Combine(Root, "store.db"), Pooling = false,
+        }.ToString();
+        Options = new DbContextOptionsBuilder<OmniCardDbContext>().UseSqlite(connectionString).Options;
+        using (var ctx = new OmniCardDbContext(Options))
+        {
+            ctx.Database.EnsureCreated();
+            ctx.Database.ExecuteSqlRaw("PRAGMA journal_mode=WAL;");
+        }
+        Factory = new Factory_(Options);
         Paths = new DataPath(DataDir);
         Storage = new ScanBatchStorage(Paths);
     }
@@ -49,7 +58,6 @@ internal sealed class ScanBatchFixture : IDisposable
 
     public void Dispose()
     {
-        _conn.Dispose();
         try { Directory.Delete(Root, recursive: true); } catch { /* best effort */ }
     }
 
