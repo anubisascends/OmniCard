@@ -270,6 +270,78 @@ public class GundamServiceTests : IDisposable
         Assert.Contains("ja", CardLanguages.ForGame(CardGame.Gundam));
         Assert.Equal("gundam", CardBackAssets.Slug(CardGame.Gundam));
     }
+
+    // --- OCR ---
+
+    private const ulong BaseArt = 0x00FF00FF00FF00FFUL;
+    private const ulong ParallelArt = 0x0F0F0F0F0F0F0F0FUL;
+
+    /// <summary>A Show of Resolve (GD01-100) has its own art and its U+ parallel another; every other row (the promo
+    /// included) has art unlike both.</summary>
+    private async Task<GundamService> ServiceWithArt()
+    {
+        await DownloadedService();
+        using (var ctx = _factory.CreateDbContext())
+        {
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, 0x5555555555555555UL));
+            ctx.Cards.Where(c => c.ProductId == 643249).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, BaseArt));
+            ctx.Cards.Where(c => c.ProductId == 645342).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, ParallelArt));
+        }
+        return CreateService();
+    }
+
+    private static OcrMatchResult Reads(params string[] numbers) => new()
+    {
+        CollectorNumber = numbers[0], CollectorNumberConfidence = 0.9, CollectorTexts = numbers,
+    };
+
+    [Fact]
+    public async Task OcrNumber_NamesTheCard_ImagePicksThePrinting()
+    {
+        var svc = await ServiceWithArt();
+
+        Assert.Equal("643249", svc.FindClosestMatch(BaseArt ^ 0x3UL, ocrResult: Reads("GD01-100"))?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+        Assert.Equal("645342", svc.FindClosestMatch(ParallelArt ^ 0x3UL, ocrResult: Reads("GD01-100"))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task OcrNumber_ReadWhoseArtIsUnlikeTheScan_GivesWayToTheNext()
+    {
+        var svc = await ServiceWithArt();
+
+        // GD01-087 is held but its art is nothing like the scan (a 9 read as 8, say): the next read names the card.
+        Assert.Equal("643249", svc.FindClosestMatch(BaseArt, ocrResult: Reads("GD01-087", "GD01-100"))?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+
+        // No read looks like the scan: the image decides.
+        svc.FindClosestMatch(BaseArt, ocrResult: Reads("GD01-087"));
+        Assert.NotEqual("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task OcrNumber_PrefixOneGlyphOff_Snaps()
+    {
+        var svc = await ServiceWithArt();
+        Assert.Equal("643249", svc.FindClosestMatch(BaseArt, ocrResult: Reads("GO01-100"))?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Theory]
+    [InlineData(new[] { "GD03-083" }, new[] { "GD03-083" })]
+    [InlineData(new[] { "SD03-083", "GD03-083" }, new[] { "GD03-083" })]          // a look-alike the catalog lacks
+    [InlineData(new[] { "ST03-005", "ST09-005" }, new[] { "ST03-005", "ST09-005" })] // both held: the art decides
+    [InlineData(new[] { "GO03-083" }, new[] { "GD03-083" })]                       // one glyph off GD03
+    [InlineData(new[] { "Q-001" }, new string[0])]                                  // one glyph is too little to snap
+    public void ResolveReads(string[] reads, string[] expected)
+    {
+        var index = new Dictionary<string, List<int>>
+        {
+            ["GD03-083"] = [1, 2], ["ST03-005"] = [3], ["ST09-005"] = [4], ["R-001"] = [5],
+        };
+        var prefixes = new HashSet<string> { "GD03", "ST03", "ST09", "R" };
+        Assert.Equal(expected, GundamService.ResolveReads(reads, index, prefixes));
+    }
 }
 
 file class GundamRoutingHandler(Func<string, string?> route) : HttpMessageHandler

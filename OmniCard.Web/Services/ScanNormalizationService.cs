@@ -73,6 +73,12 @@ public sealed class ScanNormalizationService(
 
         if (use is null)
         {
+            // Padding makes a scan too wide for every scanner's window; cut back to the card, it is in the layout.
+            if (TryReframe(image, game) is { } reframed)
+            {
+                logger.LogInformation("No scanner profile fits the scan's framing; {Reason}", reframed.Reason);
+                return new(reframed, asked);
+            }
             logger.LogInformation("No scanner profile fits the scan's framing; used as it is");
             return new(new(image, false, "no scanner's framing fits"), asked);
         }
@@ -82,7 +88,9 @@ public sealed class ScanNormalizationService(
         try
         {
             var result = ScanNormalizer.Normalize(image, game, use.Calibration);
-            if (result.Applied)
+            if (result.Applied && use.Calibration.IsReference)
+                logger.LogDebug("Scan under scanner profile {Profile}: {Reason}", use.Id, result.Reason);
+            else if (result.Applied)
                 logger.LogDebug("Scan normalized with scanner profile {Profile} ({DpiX:0}×{DpiY:0} dpi)", use.Id, result.DpiX, result.DpiY);
             else if (!use.Calibration.IsReference)
                 logger.LogInformation("Scan left as is under scanner profile {Profile}: {Reason}", use.Id, result.Reason);
@@ -93,6 +101,16 @@ public sealed class ScanNormalizationService(
             // Undecodable here means undecodable for the matcher too; let it report the error.
             logger.LogWarning(ex, "Scan could not be normalized with scanner profile {Profile}", use.Id);
             return new(new(image, false, "not decodable"), use, asked.Detect);
+        }
+    }
+
+    private NormalizedScan? TryReframe(byte[] image, CardGame game)
+    {
+        try { return ScanNormalizer.Reframe(image, game); }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+        {
+            logger.LogDebug(ex, "Scan could not be read for padding");
+            return null;
         }
     }
 

@@ -27,6 +27,56 @@ public class ScanNormalizerTests
         Assert.Same(image, result.Image);
     }
 
+    /// <summary>The reference scan with <paramref name="left"/> columns of PaperStream's flat white fill added on the
+    /// left (and <paramref name="right"/> on the right), as it pads white-bordered cards.</summary>
+    private static byte[] Padded(byte[] image, int left, int right = 0)
+    {
+        using var src = ImageOps.Decode(image);
+        using var padded = ImageOps.Create(src.Width + left + right, src.Height, new SKColor(240, 240, 240));
+        ImageOps.DrawOver(padded, src, left, 0);
+        return ImageOps.EncodePng(padded);
+    }
+
+    [Theory]
+    [InlineData(60, 0)]
+    [InlineData(31, 0)]
+    [InlineData(0, 45)]
+    public void PaddedReferenceScan_IsCutBackToTheLayout(int left, int right)
+    {
+        var original = Ricoh("0001");
+        var result = ScanNormalizer.Normalize(Padded(original, left, right), CardGame.Lorcana, ScannerCalibration.Reference);
+        Assert.True(result.Applied, result.Reason);
+
+        using var bmp = ImageOps.Decode(result.Image);
+        var layout = ScanLayout.For(CardGame.Lorcana);
+        Assert.Equal((layout.Width, layout.Height), (bmp.Width, bmp.Height));
+
+        // What the matcher sees is the scan as the reference scanner frames it: the same pHash, give or take.
+        var hasher = new PerceptualHashService(Microsoft.Extensions.Logging.Abstractions.NullLogger<PerceptualHashService>.Instance);
+        using var originalBmp = ImageOps.Decode(original);
+        Assert.InRange(PerceptualHashService.HammingDistance(hasher.ComputeHash(originalBmp), hasher.ComputeHash(bmp)), 0, 4);
+    }
+
+    [Fact]
+    public void FlatFillOnlyAlongTheBottom_IsTheLayoutsOwnMargin()
+    {
+        // Every fi-8170 scan carries 10-14 rows of flat fill below the card: that is the layout, not padding.
+        var image = Ricoh("0001");
+        using var bmp = ImageOps.Decode(image);
+        var fill = ScanFill.Find(ImageOps.GetBgra(bmp), bmp.Width, bmp.Height);
+        Assert.Equal((0, 0, 0), (fill.Left, fill.Top, fill.Right));
+        Assert.InRange(fill.Bottom, ScanFill.MinFillPx, 20);
+        Assert.Null(ScanNormalizer.Reframe(image, CardGame.Lorcana));
+    }
+
+    [Fact]
+    public void BlankPage_IsNotAPaddedCard()
+    {
+        var page = TestImages.Png(637, 825, new SKColor(240, 240, 240));
+        Assert.Null(ScanNormalizer.Reframe(page, CardGame.Mtg));
+        Assert.Null(ScanNormalizer.Reframe(TestImages.Png(1061, 769, SKColors.White), CardGame.Mtg)); // landscape
+    }
+
     [Theory]
     [InlineData(CardGame.Lorcana)]
     [InlineData(CardGame.Mtg)]
