@@ -52,6 +52,7 @@ import {
 import { useNavGate } from './nav/useSectionRoute';
 import { ApprovalProvider } from './staff/ManagerApproval';
 import { useIdleLock } from './staff/useIdleLock';
+import { CustomerHoldAlert } from './customerHolds/CustomerHoldAlert';
 
 const DRAWER_WIDTH = 240;
 /** The icon-only rail (desktop when collapsed; always on a tablet). */
@@ -149,7 +150,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     refetchInterval: 20_000,
     refetchIntervalInBackground: false,
   });
-  const badges = { scanBatches: batchCount.data?.unclaimed ?? 0, kioskQueue: kioskCount.data?.queued ?? 0 };
+  // Copies flagged for customers but not confirmed yet, and holds past their time — the Customer holds item's badge.
+  const holdCount = useQuery({
+    queryKey: ['customer-hold-count', siteId ?? null],
+    queryFn: () => api.customerHoldCount(siteId),
+    enabled: canAny('sales.holds.view') && !pinSession,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+  });
+  const badges = {
+    scanBatches: batchCount.data?.unclaimed ?? 0,
+    kioskQueue: kioskCount.data?.queued ?? 0,
+    customerHolds: (holdCount.data?.pending ?? 0) + (holdCount.data?.expired ?? 0),
+  };
 
   const withBadge = (icon: ReactNode, badge?: NavBadge) =>
     badge ? (
@@ -345,6 +358,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </Alert>
         )}
         <ApprovalProvider>{children}</ApprovalProvider>
+        {!pinSession && <CustomerHoldAlert />}
       </Box>
 
       {isPhone && (

@@ -412,7 +412,7 @@ public sealed class ScanBatchService(
         var closed = CloseIfEmpty(ctx, id);
         logger.LogInformation("Committed {Count} card(s) from scan batch {Batch} to location {LocationId}",
             commitItems.Count, batch.Name, containerId);
-        return new ScanBatchCommitResultDto(commitItems.Count, closed, outcome.BuyList);
+        return new ScanBatchCommitResultDto(commitItems.Count, closed, outcome.BuyList) { LotIds = outcome.LotIds };
     }
 
     /// <summary>Throw away every open item and close the batch. The reviewer or an admin may discard;

@@ -25,7 +25,8 @@
       "backup": "Backup",
       "moveToServer": "Move to OmniCard Server",
       "importPersonal": "Import from OmniCard Personal",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "customerHolds": "Customer holds"
     },
     "roles": {
       "title": "Roles",
@@ -653,6 +654,34 @@
       "rate": "Tax rate",
       "rateHelp": "0 to 50. 0 makes it tax-exempt.",
       "taxPrecedence": "A line marked untaxed, or a tax-exempt sale, pays no tax. Otherwise the department's own rate applies, else the site's. Completed sales keep the rate they were charged."
+    },
+    "customerHolds": {
+      "title": "Customer holds",
+      "intro": "When cards come in that a customer asked for, they are set aside for that customer. These settings decide how long a hold lasts and where held copies go.",
+      "window": "Hold for",
+      "hours_one": "{{count}} hour",
+      "hours_other": "{{count}} hours",
+      "noExpiry": "No expiry",
+      "custom": "Custom",
+      "customHours": "Hours",
+      "hoursUnit": "h",
+      "timerStarts": "Time starts",
+      "timerOnHold": "When the hold is confirmed",
+      "timerOnContacted": "When the customer is contacted",
+      "timerStartsHint": {
+        "OnHold": "Each hold runs from when it's confirmed.",
+        "OnContacted": "A hold doesn't run out before the customer is told about it."
+      },
+      "autoRelease": "Release expired holds on their own",
+      "autoReleaseHint": "Every few minutes, expired holds are released and the copies offered to the next customer waiting. Off: expired holds stay flagged until someone acts.",
+      "soon": "Ending soon",
+      "soonHint": "Holds with less time than this left are marked.",
+      "locations": "Hold location",
+      "locationsHint": "Where held copies can be moved when a hold is confirmed. Empty = they stay where they are.",
+      "location": "Hold location",
+      "locationAtSite": "Hold location at {{site}}",
+      "locationNone": "Copies stay where they are",
+      "saved": "Saved."
     }
   }
 }

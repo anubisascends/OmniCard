@@ -24,6 +24,8 @@ public class ListingService(
             .Where(l => ids.Contains(l.LotId) && ActiveStatuses.Contains(l.Status))
             .Select(l => l.LotId)
             .ToHashSet();
+        // A whole-lot listing would take copies held for a customer: those lots are skipped (release the hold first).
+        alreadyListed.UnionWith(StockAvailability.CustomerHeldCopies(ctx, ids).Keys);
 
         var lotLocations = ctx.Lots
             .Where(l => ids.Contains(l.Id))
@@ -66,9 +68,11 @@ public class ListingService(
             // Copies already on an open order are promised: only the rest can be listed (a split must leave the
             // order's copies in the lot it points at).
             var onOrders = StockAvailability.CommittedCopies(ctx, [lotId]).GetValueOrDefault(lotId);
-            if (quantity > lot.Quantity - onOrders)
-                throw new ArgumentOutOfRangeException(nameof(quantity),
-                    $"Only {Math.Max(0, lot.Quantity - onOrders)} of these copies can be listed: the rest are on open orders.");
+            var held = StockAvailability.CustomerHeldCopies(ctx, [lotId]).GetValueOrDefault(lotId);
+            if (quantity > lot.Quantity - onOrders - held)
+                throw new ArgumentOutOfRangeException(nameof(quantity), held > 0
+                    ? $"Only {Math.Max(0, lot.Quantity - onOrders - held)} of these copies can be listed: {held} are held for a customer (release the hold first) and {onOrders} are on open orders."
+                    : $"Only {Math.Max(0, lot.Quantity - onOrders)} of these copies can be listed: the rest are on open orders.");
 
             // Reject re-listing a lot that already has an active listing (Listed or Picked). Without this
             // the split path below would carve off a fresh sibling lot and create a *second* active listing

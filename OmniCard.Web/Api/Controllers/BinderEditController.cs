@@ -40,6 +40,7 @@ public sealed class BinderEditController : ControllerBase
     private readonly RequestSiteAccess _siteAccess;
     private readonly TagRuleService _tagRules;
     private readonly BinderDividerService _dividers;
+    private readonly OmniCard.Web.Services.CustomerHolds.CustomerHoldService? _holds;
 
     public BinderEditController(
         IStorageContainerService containers,
@@ -50,8 +51,10 @@ public sealed class BinderEditController : ControllerBase
         BinderStateBuilder state,
         RequestSiteAccess siteAccess,
         TagRuleService tagRules,
-        BinderDividerService dividers)
+        BinderDividerService dividers,
+        OmniCard.Web.Services.CustomerHolds.CustomerHoldService? holds = null)
     {
+        _holds = holds;
         _dividers = dividers;
         _siteAccess = siteAccess;
         _tagRules = tagRules;
@@ -381,7 +384,7 @@ public sealed class BinderEditController : ControllerBase
             string.IsNullOrWhiteSpace(r.Condition) ? "NM" : r.Condition,
             r.IsFoil, foilType, r.PurchasePrice, r.ContainerId, r.Page, r.Slot, r.Language);
         _tagRules.ApplyToNewLots([lotId]);
-        return Ok(new { status = "ok" });
+        return Ok(new { status = "ok", customerHolds = _holds?.MatchNewLots([lotId], _siteAccess.Current) ?? [] });
     }
 
     public sealed record PasteRequest(int SourceLotId, int ContainerId, int Page, int Slot);
@@ -396,7 +399,7 @@ public sealed class BinderEditController : ControllerBase
         try { lotId = _binderCards.PasteCopyToSlot(r.SourceLotId, r.ContainerId, r.Page, r.Slot); }
         catch (InvalidOperationException ex) { return BadRequest(new { error = ex.Message }); }
         _tagRules.ApplyToNewLots([lotId]);
-        return Ok(new { status = "ok" });
+        return Ok(new { status = "ok", customerHolds = _holds?.MatchNewLots([lotId], _siteAccess.Current) ?? [] });
     }
 
     /// <summary>Whether one catalog printing matches a search query — the binder editor's foil rule

@@ -58,6 +58,8 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import BookmarkAddedIcon from '@mui/icons-material/BookmarkAdded';
+import ContactPageIcon from '@mui/icons-material/ContactPage';
 import type { ReactNode } from 'react';
 import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
 
@@ -91,6 +93,9 @@ export const SALES_SECTIONS: Section[] = [
     perm: ['sales.kiosk.view'],
     requiresStoreEdition: true,
   },
+  // Copies held for customers who asked for them (flagged when cards come in), and what each customer wants.
+  { key: 'holds', labelKey: 'sales.tabs.holds', navLabelKey: 'nav.items.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, perm: ['sales.holds.view'] },
+  { key: 'customer-buy-lists', labelKey: 'sales.tabs.customerBuyLists', keywordsKey: 'nav.keywords.customerBuyLists', icon: <ContactPageIcon />, perm: ['sales.holds.view'] },
 ];
 
 export const PREORDER_SECTIONS: Section[] = [
@@ -147,6 +152,7 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'pricing', labelKey: 'settings.tabs.pricing', keywordsKey: 'nav.keywords.pricing', icon: <PriceChangeIcon />, perm: ['sales.pricing.manage'] },
   { key: 'labels', labelKey: 'settings.tabs.labels', icon: <LabelIcon />, perm: ['labels.edit', 'labels.print'] },
   { key: 'departments', labelKey: 'settings.tabs.departments', icon: <CategoryIcon />, requiresAdmin: true },
+  { key: 'customer-holds', labelKey: 'settings.tabs.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, requiresAdmin: true },
   { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', icon: <StyleIcon />, perm: ['decktypes.view'] },
   { key: 'appearance', labelKey: 'settings.tabs.appearance', keywordsKey: 'nav.keywords.appearance', icon: <PaletteIcon /> },
   { key: 'catalog', labelKey: 'settings.tabs.catalog', keywordsKey: 'nav.keywords.catalog', icon: <CloudSyncIcon />, perm: ['catalog.view'] },
@@ -225,7 +231,9 @@ const GROUPS: NavGroup[] = [
     items: [
       { id: 'register', to: '/register', labelKey: 'nav.items.register', keywordsKey: 'nav.keywords.register', icon: <CalculateIcon />, perm: COUNTER, requiresStoreEdition: true },
       { id: 'counter', to: '/counter', labelKey: 'nav.counter', keywordsKey: 'nav.keywords.counter', icon: <ShoppingCartCheckoutIcon />, perm: COUNTER, requiresStoreEdition: true },
-      ...sectionItems('/sales', SALES_SECTIONS, (s) => (s.key === 'kiosk' ? { badge: 'kioskQueue' } : {})),
+      ...sectionItems('/sales', SALES_SECTIONS, (s) =>
+        s.key === 'kiosk' ? { badge: 'kioskQueue' } : s.key === 'holds' ? { badge: 'customerHolds' } : {},
+      ),
       ...sectionItems('/preorders', PREORDER_SECTIONS, () => ({ perm: PREORDERS })),
       { id: 'ship', to: '/ship', labelKey: 'nav.ship', keywordsKey: 'nav.keywords.ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
     ],

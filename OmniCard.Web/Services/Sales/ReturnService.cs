@@ -39,7 +39,8 @@ public sealed class ReturnService(
     IIntakeSettingsService intakeSettings,
     TagRuleService? tagRules = null,
     TimeProvider? clock = null,
-    RewardService? rewards = null)
+    RewardService? rewards = null,
+    CustomerHolds.CustomerHoldService? customerHolds = null)
 {
     private readonly object _lock = new();
     private TimeProvider Clock => clock ?? TimeProvider.System;
@@ -234,6 +235,7 @@ public sealed class ReturnService(
             return Apply(ctx, order, picks, refunds, reason, isVoid: false, access, who);
         });
         tagRules?.ApplyToNewLots(newLots);
+        customerHolds?.MatchNewLots(newLots);
         using var read = dbFactory.CreateDbContext();
         return ReturnsOf(read, orderId).First(r => r.Id == returnId);
     }
@@ -292,6 +294,7 @@ public sealed class ReturnService(
             return Apply(ctx, order, picks, refunds, reason, isVoid: true, access, who);
         });
         tagRules?.ApplyToNewLots(newLots);
+        customerHolds?.MatchNewLots(newLots);
         using var read = dbFactory.CreateDbContext();
         return ReturnsOf(read, orderId).First(r => r.Id == returnId);
     }

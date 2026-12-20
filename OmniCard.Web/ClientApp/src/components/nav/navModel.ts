@@ -27,7 +27,7 @@ export interface NavRule {
 }
 
 /** A live count shown on an item's icon. */
-export type NavBadge = 'scanBatches' | 'kioskQueue';
+export type NavBadge = 'scanBatches' | 'kioskQueue' | 'customerHolds';
 
 export interface NavItem extends NavRule {
   id: string;

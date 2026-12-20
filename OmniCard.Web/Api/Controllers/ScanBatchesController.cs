@@ -21,7 +21,7 @@ namespace OmniCard.Web.Api.Controllers;
 [Route("api/scan/batches")]
 public sealed class ScanBatchesController(
     ScanBatchService batches, ScanBatchUploadService uploads, ScanBatchDiagnosticsService diagnostics,
-    RequestSiteAccess siteAccess) : ControllerBase
+    RequestSiteAccess siteAccess, OmniCard.Web.Services.CustomerHolds.CustomerHoldService? holds = null) : ControllerBase
 {
     private int? UserId => AppAuthGate.CurrentUserId(HttpContext);
     private bool IsAdmin => AppAuthGate.IsAdmin(HttpContext);
@@ -186,7 +186,11 @@ public sealed class ScanBatchesController(
     {
         try
         {
-            return Run(() => batches.Commit(id, UserId ?? 0, request.ContainerId, request.ItemIds, siteAccess.CanWriteLocation, request.Lane));
+            return Run(() =>
+            {
+                var result = batches.Commit(id, UserId ?? 0, request.ContainerId, request.ItemIds, siteAccess.CanWriteLocation, request.Lane);
+                return result with { CustomerHolds = holds?.MatchNewLots(result.LotIds, siteAccess.Current) ?? [] };
+            });
         }
         catch (UnknownScanGameException ex)
         {

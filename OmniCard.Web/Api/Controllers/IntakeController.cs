@@ -20,7 +20,8 @@ public sealed class IntakeController(
     IntakeService intake,
     IIntakeSettingsService settings,
     IStorageContainerService containers,
-    RequestSiteAccess siteAccess) : ApiControllerBase
+    RequestSiteAccess siteAccess,
+    OmniCard.Web.Services.CustomerHolds.CustomerHoldService? holds = null) : ApiControllerBase
 {
     /// <summary>The intake settings — the counter needs the percentages, the customer view and whether
     /// <paramref name="siteId"/> (default: the default site) has an intake location; Settings ▸ Intake
@@ -81,8 +82,9 @@ public sealed class IntakeController(
             return StatusCode(403, new { error = "You can't add cards to the intake location's site." });
         try
         {
-            return intake.Accept(request, AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "",
+            var result = intake.Accept(request, AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "",
                 siteAccess.CanWriteLocation);
+            return holds is null ? result : result with { CustomerHolds = holds.MatchNewLots(intake.LotIdsOf(result.IntakeId), siteAccess.Current) };
         }
         catch (IntakeException ex)
         {

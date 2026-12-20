@@ -27,6 +27,7 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import ManageSearchIcon from '@mui/icons-material/ManageSearch';
+import ContactPageIcon from '@mui/icons-material/ContactPage';
 import SearchIcon from '@mui/icons-material/Search';
 import { useTranslation } from 'react-i18next';
 import { api } from '../api/client';
@@ -62,7 +63,7 @@ export function BuyListPage() {
   const siteName = sites.find((s) => s.id === siteId)?.name;
   // The site whose set-aside location is shown: the picked one, or the only one there is.
   const setAsideSite = siteId ?? (multiSite ? undefined : defaultSite?.id);
-  const { isAdmin } = usePermissions();
+  const { isAdmin, can } = usePermissions();
   const qc = useQueryClient();
   const [fulfilled, setFulfilled] = useState(false);
   const [search, setSearch] = useState('');
@@ -105,6 +106,12 @@ export function BuyListPage() {
         <Button component={RouterLink} to="/collection?q=is%3Abuylist" startIcon={<ManageSearchIcon />}>
           {t('buyList.findInCollection')}
         </Button>
+        {/* Customers' own wish lists live under Sales (they hold copies for a person, not buy them). */}
+        {can('sales.holds.view') && (
+          <Button component={RouterLink} to="/sales/customer-buy-lists" startIcon={<ContactPageIcon />}>
+            {t('buyList.customerLists')}
+          </Button>
+        )}
         {isAdmin && (
           <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
             {siteName ? t('buyList.addCardToSite', { site: siteName }) : t('buyList.addCard')}

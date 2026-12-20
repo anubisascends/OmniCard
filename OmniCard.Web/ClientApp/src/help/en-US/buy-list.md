@@ -2,6 +2,9 @@
 
 The Buy List holds the cards the collection's owner wants to buy. Each game has its own list. A game's list can hold cards wanted for every site (the global list) and cards wanted at one site only, such as your shop. When a wanted card turns up in a scan or an intake, OmniCard flags it so nobody passes it up, and customers can see what you're looking for on the kiosk.
 
+> [!NOTE]
+> To keep cards aside for a particular customer, use their own buy list instead. See [Customer buy lists and holds](help:customer-holds).
+
 ## Who can do what
 
 - **Everyone** can open the [Buy List](/buy-list) and search the collection for wanted cards.

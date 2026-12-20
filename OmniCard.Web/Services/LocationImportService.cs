@@ -26,7 +26,8 @@ public sealed class LocationImportService(
     IDecklistService decklists,
     ICardService cardService,
     TagRules.TagRuleService tagRules,
-    ILogger<LocationImportService> logger)
+    ILogger<LocationImportService> logger,
+    CustomerHolds.CustomerHoldService? holds = null)
 {
     /// <summary>Exactly one of <see cref="Result"/> / <see cref="Failure"/> is set, unless the location
     /// doesn't exist (<see cref="LocationNotFound"/>).</summary>
@@ -301,7 +302,8 @@ public sealed class LocationImportService(
         logger.LogInformation("Imported {Lines} lines ({Copies} copies) from {Source} into location {Location}",
             lines.Count, singles.Count, source, target.Name);
         var ruleTagged = tagRules.ApplyToNewLots(lotIds);
-        return new Outcome(new LocationImportResultDto(source, format, lines.Count, singles.Count, substitutions, ruleTagged), null);
+        return new Outcome(new LocationImportResultDto(source, format, lines.Count, singles.Count, substitutions, ruleTagged,
+            CustomerHolds: holds?.MatchNewLots(lotIds) ?? []), null);
     }
 
     /// <summary>One card per physical copy: a line of quantity N becomes N cards of quantity 1, each

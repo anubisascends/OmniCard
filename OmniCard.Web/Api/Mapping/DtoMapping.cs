@@ -86,6 +86,8 @@ public static class DtoMapping
         IsMissing = c.IsMissing,
         IsTraded = c.IsTraded,
         ListingStatus = c.ListingStatus?.ToString(),
+        HeldCopies = c.HeldCopies,
+        HeldFor = c.HeldFor,
     };
 
     public static LocationSummaryDto ToDto(LocationTileSummary s) => new()

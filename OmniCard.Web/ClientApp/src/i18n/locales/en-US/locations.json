@@ -50,6 +50,7 @@
         "intakeLocation": "Intake location",
         "buyListSetAside": "Buy List set-aside ({{detail}})",
         "scanFolder": "Scan folder ({{detail}})",
+        "holdLocation": "Customer hold location",
         "savedViews_one": "{{countText}} saved view",
         "savedViews_other": "{{countText}} saved views",
         "listings_one": "{{countText}} listing",

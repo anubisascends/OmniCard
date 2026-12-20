@@ -77,6 +77,7 @@ import { CounterSettingsCard } from '../components/counter/CounterSettingsCard';
 import { AuditLogCard } from '../components/settings/AuditLogCard';
 import { RewardProgramCard } from '../components/settings/RewardProgramCard';
 import { DepartmentsCard } from '../components/settings/DepartmentsCard';
+import { CustomerHoldSettingsCard } from '../components/customerHolds/CustomerHoldSettingsCard';
 import { SETTINGS_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
@@ -1854,6 +1855,7 @@ const SECTION_CONTENT: Record<string, () => JSX.Element> = {
   ),
   labels: () => <LabelTemplatesCard />,
   departments: () => <DepartmentsCard />,
+  'customer-holds': () => <CustomerHoldSettingsCard />,
   'deck-types': () => <DeckTypesCard />,
   appearance: () => <AppearanceCard />,
   catalog: () => (

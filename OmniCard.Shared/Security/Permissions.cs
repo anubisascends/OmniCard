@@ -106,6 +106,12 @@ public static class Permissions
     /// <summary>Manually credit or debit a customer's store credit (intake trade credit is issued by Buy).</summary>
     public const string SalesCustomersCredit = "sales.customers.credit";
 
+    // Sales · Customer holds
+    /// <summary>See customers' buy lists and the copies held for them.</summary>
+    public const string SalesHoldsView = "sales.holds.view";
+    /// <summary>Edit customers' buy lists and act on holds (confirm, contact, extend, fulfil, release).</summary>
+    public const string SalesHoldsManage = "sales.holds.manage";
+
     // Sales · Listings
     public const string SalesListingsView = "sales.listings.view";
     public const string SalesListingsCreate = "sales.listings.create";
@@ -277,6 +283,11 @@ public static class Permissions
             new(SalesCustomersEdit, "edit", "Edit"),
             new(SalesCustomersDelete, "delete", "Delete"),
             new(SalesCustomersCredit, "credit", "Adjust store credit and reward points"),
+        ]),
+        new("sales.holds", "Sales · Customer holds",
+        [
+            new(SalesHoldsView, "view", "View customer buy lists and holds"),
+            new(SalesHoldsManage, "manage", "Edit customer buy lists and manage holds"),
         ]),
         new("sales.listings", "Sales · Listings",
         [

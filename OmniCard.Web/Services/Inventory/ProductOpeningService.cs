@@ -28,7 +28,8 @@ public sealed class ProductOpeningService(
     SellableStockService stock,
     TagRuleService? tagRules = null,
     PreOrderService? preOrders = null,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    CustomerHolds.CustomerHoldService? customerHolds = null)
 {
     private readonly object _lock = new();
     private DateTime Now => (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
@@ -236,6 +237,7 @@ public sealed class ProductOpeningService(
         }
 
         if (newLots.Count > 0) tagRules?.ApplyToNewLots(newLots);
+        if (newLots.Count > 0) customerHolds?.MatchNewLots(newLots);
         // Customers who pre-ordered what came out get their copies first, as when a delivery arrives.
         if (preOrders is not null)
         {

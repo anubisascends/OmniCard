@@ -269,6 +269,18 @@ import type {
   WriteOffDto,
   CustomerPurchaseQuery,
   CustomerPurchaseReportDto,
+  CustomerBuyListBulkRequest,
+  CustomerBuyListBulkResultDto,
+  CustomerBuyListItemCreateRequest,
+  CustomerBuyListItemDto,
+  CustomerBuyListItemUpdateRequest,
+  CustomerBuyListOverviewDto,
+  CustomerBuyListPageDto,
+  CustomerHoldActionResultDto,
+  CustomerHoldCountDto,
+  CustomerHoldDto,
+  CustomerHoldSettingsDto,
+  CustomerHoldStockDto,
 } from './types';
 
 /** Write-request bodies (mirror the Contracts upsert records). */
@@ -377,6 +389,22 @@ export function approvalNeeded(error: unknown): string | null {
   return typeof approval === 'string' ? approval : null;
 }
 
+/** Who wants to hear about copies flagged for customers (`CustomerHoldAlert`). Any answer carrying a non-empty
+ *  `customerHolds` list — a scan commit, an import, intake, a released hold handed to the next customer — is passed on,
+ *  so no page has to remember to show them. */
+const holdListeners = new Set<(holds: CustomerHoldDto[]) => void>();
+
+export function onCustomerHolds(listener: (holds: CustomerHoldDto[]) => void): () => void {
+  holdListeners.add(listener);
+  return () => holdListeners.delete(listener);
+}
+
+function announceHolds<T>(body: T): T {
+  const holds = (body as { customerHolds?: unknown } | null | undefined)?.customerHolds;
+  if (Array.isArray(holds) && holds.length > 0) holdListeners.forEach((l) => l(holds as CustomerHoldDto[]));
+  return body;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const approval = pendingApproval;
   pendingApproval = null;
@@ -402,7 +430,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     throw new ApiError(res.status, message, body);
   }
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return announceHolds((await res.json()) as T);
 }
 
 /** POST a multipart/form-data body (for endpoints that accept file uploads). */
@@ -420,7 +448,7 @@ async function postForm<T>(path: string, form: FormData, signal?: AbortSignal): 
     throw new ApiError(res.status, message, b);
   }
   if (res.status === 204) return undefined as T;
-  return (await res.json()) as T;
+  return announceHolds((await res.json()) as T);
 }
 
 /** POST a JSON body and save the response as a file (name from Content-Disposition, else `fallbackName`). */
@@ -1467,7 +1495,7 @@ export const api = {
       }
       throw new ApiError(res.status, message);
     }
-    return (await res.json()) as CsvImportResultDto;
+    return announceHolds((await res.json()) as CsvImportResultDto);
   },
   /** Import a Moxfield/Archidekt deck URL straight into a location as owned lots. */
   importUrl: (body: { url: string; game: string; containerId: number; condition: string; skipDuplicates: boolean }) =>
@@ -1957,6 +1985,63 @@ export const api = {
   /** A site's set-aside location for a game (the location's own site), or clears `siteId`'s. */
   buyListSetAside: (game: string, locationId: number | null, siteId?: number) =>
     request<void>('/api/buy-list/set-aside', { method: 'PUT', body: JSON.stringify({ game, locationId, siteId }) }),
+
+  // Customer buy lists + holds.
+  customerBuyList: (params: { customerId?: number; game?: string; closed?: boolean; siteId?: number }) =>
+    request<CustomerBuyListPageDto>(`/api/customer-buy-list${qs(params)}`),
+  customerBuyListOverview: (customerId: number) =>
+    request<CustomerBuyListOverviewDto>(`/api/customers/${customerId}/buy-list`),
+  customerBuyListCreate: (body: CustomerBuyListItemCreateRequest) =>
+    request<CustomerBuyListItemDto>('/api/customer-buy-list', { method: 'POST', body: JSON.stringify(body) }),
+  customerBuyListUpdate: (id: number, body: CustomerBuyListItemUpdateRequest) =>
+    request<{ item: CustomerBuyListItemDto; customerHolds: CustomerHoldDto[] }>(`/api/customer-buy-list/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+  customerBuyListDelete: (id: number) =>
+    request<{ customerHolds: CustomerHoldDto[] }>(`/api/customer-buy-list/${id}`, { method: 'DELETE' }),
+  customerBuyListBulk: (body: CustomerBuyListBulkRequest) =>
+    request<CustomerBuyListBulkResultDto>('/api/customer-buy-list/bulk', { method: 'POST', body: JSON.stringify(body) }),
+  /** Free copies in stock the request would take. */
+  customerBuyListStock: (id: number) => request<CustomerHoldStockDto[]>(`/api/customer-buy-list/${id}/stock`),
+  /** Hold those copies at once (every one it takes when `lotIds` is left out). */
+  customerBuyListHoldStock: (id: number, lotIds?: number[]) =>
+    request<CustomerHoldActionResultDto>(`/api/customer-buy-list/${id}/hold-stock`, {
+      method: 'POST',
+      body: JSON.stringify({ lotIds: lotIds ?? null }),
+    }),
+  customerHolds: (params: { siteId?: number; customerId?: number; history?: boolean }) =>
+    request<CustomerHoldDto[]>(`/api/customer-holds${qs(params)}`),
+  customerHoldCount: (siteId?: number) => request<CustomerHoldCountDto>(`/api/customer-holds/count${qs({ siteId })}`),
+  customerHoldConfirm: (matchIds: number[], expiresAt?: string | null, moveToHoldLocation = false) =>
+    request<CustomerHoldActionResultDto>('/api/customer-holds/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ matchIds, expiresAt: expiresAt ?? null, moveToHoldLocation }),
+    }),
+  customerHoldContacted: (matchIds: number[], note?: string | null) =>
+    request<CustomerHoldActionResultDto>('/api/customer-holds/contacted', {
+      method: 'POST',
+      body: JSON.stringify({ matchIds, note: note ?? null }),
+    }),
+  customerHoldExtend: (matchIds: number[], change: { hours?: number; until?: string }) =>
+    request<CustomerHoldActionResultDto>('/api/customer-holds/extend', {
+      method: 'POST',
+      body: JSON.stringify({ matchIds, hours: change.hours ?? null, until: change.until ?? null }),
+    }),
+  customerHoldRelease: (matchIds: number[], note?: string | null, stopWanting = false) =>
+    request<CustomerHoldActionResultDto>('/api/customer-holds/release', {
+      method: 'POST',
+      body: JSON.stringify({ matchIds, note: note ?? null, stopWanting }),
+    }),
+  customerHoldFulfill: (matchIds: number[], createOrder: boolean, note?: string | null) =>
+    request<CustomerHoldActionResultDto>('/api/customer-holds/fulfill', {
+      method: 'POST',
+      body: JSON.stringify({ matchIds, createOrder, note: note ?? null }),
+    }),
+  customerHoldSettings: () => request<CustomerHoldSettingsDto>('/api/customer-holds/settings'),
+  /** Admin only. */
+  customerHoldSettingsSave: (body: CustomerHoldSettingsDto) =>
+    request<CustomerHoldSettingsDto>('/api/customer-holds/settings', { method: 'PUT', body: JSON.stringify(body) }),
 
   tagRules: (game?: string) => request<TagRuleDto[]>(`/api/tag-rules${qs({ game })}`),
   tagRuleCreate: (body: TagRuleInput) =>

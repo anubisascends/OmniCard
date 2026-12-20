@@ -1,4 +1,5 @@
 using OmniCard.Data;
+using OmniCard.Shared.CustomerHolds;
 using OmniCard.Shared.Sales;
 
 namespace OmniCard.Collection.Sales;
@@ -6,7 +7,8 @@ namespace OmniCard.Collection.Sales;
 /// <summary>The one availability rule for selling copies, shared by the order editor, the kiosk and the
 /// locations overview: a lot's free copies are its quantity minus the copies on open orders (lines whose
 /// stock hasn't gone out yet) minus what kiosk customers hold (<c>KioskService.HeldCopies</c>, added by the
-/// web callers). The kiosk also keeps copies listed on TCGplayer or eBay off its shelves.</summary>
+/// web callers) minus copies held for customers (<see cref="CustomerHeldCopies"/>). The kiosk also keeps copies listed
+/// on TCGplayer or eBay off its shelves.</summary>
 public static class StockAvailability
 {
     /// <summary>Lines on open (Created/Packed) orders whose copies are still in inventory. A line of an order
@@ -42,6 +44,26 @@ public static class StockAvailability
             .GroupBy(l => l.LotId)
             .Select(g => new { LotId = g.Key, Quantity = g.Sum(l => l.Quantity) })
             .ToDictionary(x => x.LotId, x => x.Quantity);
+
+    /// <summary>Copies per lot held for customers (<see cref="CustomerBuyListMatch.IsActive"/> holds), optionally only
+    /// for <paramref name="lotIds"/> and leaving out holds for <paramref name="exceptCustomerId"/>. They count like copies
+    /// on an open order: nobody else may sell, list or open them.</summary>
+    public static Dictionary<int, int> CustomerHeldCopies(OmniCardDbContext ctx, IReadOnlyCollection<int>? lotIds = null,
+        int? exceptCustomerId = null)
+    {
+        var holds = ctx.CustomerBuyListMatches.Where(m => CustomerBuyListMatch.ActiveStatuses.Contains(m.Status));
+        if (lotIds is not null)
+        {
+            var ids = lotIds.Distinct().ToList();
+            holds = holds.Where(m => ids.Contains(m.LotId));
+        }
+        if (exceptCustomerId is int customer)
+            holds = holds.Where(m => m.CustomerId != customer);
+        return holds
+            .GroupBy(m => m.LotId)
+            .Select(g => new { LotId = g.Key, Quantity = g.Sum(m => m.Quantity) })
+            .ToDictionary(x => x.LotId, x => x.Quantity);
+    }
 
     /// <summary>Adds <paramref name="more"/> into <paramref name="into"/> (per-lot copy counts).</summary>
     public static Dictionary<int, int> Add(Dictionary<int, int> into, IReadOnlyDictionary<int, int> more)

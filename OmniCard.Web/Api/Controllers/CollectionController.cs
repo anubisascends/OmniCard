@@ -50,6 +50,7 @@ public sealed class CollectionController(
         var lotIdsFor = (CollectionCard c) => c.StackedIds is { Count: > 0 } ids ? ids : [c.Id];
 
         var allLotIds = cards.SelectMany(lotIdsFor).Distinct().ToList();
+        AnnotateHolds(cards, allLotIds, lotIdsFor);
         var statusByLot = listings.GetActiveListingStatusByLot(allLotIds);
         if (statusByLot.Count == 0) return;
 
@@ -60,6 +61,26 @@ public sealed class CollectionController(
                 .ToList();
             if (statuses.All(s => s.HasValue))
                 c.ListingStatus = statuses.Max(); // Picked outranks Listed (higher enum value)
+        }
+    }
+
+    /// <summary>Stamps copies held for customers (and whom for) on each row, so the table can flag them.</summary>
+    private void AnnotateHolds(IReadOnlyList<CollectionCard> cards, List<int> lotIds, Func<CollectionCard, List<int>> lotIdsFor)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var holds = (from m in ctx.CustomerBuyListMatches.AsNoTracking()
+                     where lotIds.Contains(m.LotId) && OmniCard.Shared.CustomerHolds.CustomerBuyListMatch.ActiveStatuses.Contains(m.Status)
+                     join c in ctx.Customers.AsNoTracking() on m.CustomerId equals c.Id
+                     select new { m.LotId, m.Quantity, c.Name })
+                    .ToList();
+        if (holds.Count == 0) return;
+        foreach (var card in cards)
+        {
+            var ids = lotIdsFor(card);
+            var mine = holds.Where(h => ids.Contains(h.LotId)).ToList();
+            if (mine.Count == 0) continue;
+            card.HeldCopies = mine.Sum(h => h.Quantity);
+            card.HeldFor = string.Join(", ", mine.Select(h => h.Name).Distinct(StringComparer.OrdinalIgnoreCase));
         }
     }
 

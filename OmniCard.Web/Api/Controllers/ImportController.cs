@@ -26,7 +26,8 @@ public sealed class ImportController(
     ICardService cardService,
     LocationImportService locationImport,
     TagRuleService tagRules,
-    DeckBoxSyncService deckSync) : ApiControllerBase
+    DeckBoxSyncService deckSync,
+    OmniCard.Web.Services.CustomerHolds.CustomerHoldService? holds = null) : ApiControllerBase
 {
     [HttpPost("csv")]
     [RequirePermission(Permissions.ImportRun)]
@@ -68,6 +69,7 @@ public sealed class ImportController(
             {
                 imported = lotIds.Count,
                 ruleTagged,
+                customerHolds = holds?.MatchNewLots(lotIds) ?? [],
                 totalRows = preview.TotalRows,
                 detectedFormat = preview.DetectedFormat.ToString(),
                 warnings = preview.Warnings,
@@ -178,7 +180,8 @@ public sealed class ImportController(
 
         return new ImportUrlResultDto(
             deckName, imported, skipped, entries.Sum(e => e.Quantity), unresolved, substituted,
-            tagRules.ApplyToNewLots(lotIds), deckSync.LinkIfUnlinked(request.ContainerId, request.Url));
+            tagRules.ApplyToNewLots(lotIds), deckSync.LinkIfUnlinked(request.ContainerId, request.Url),
+            holds?.MatchNewLots(lotIds) ?? []);
     }
 
     /// <summary>All-or-nothing CSV import into the location in the route (the Location view's Import).

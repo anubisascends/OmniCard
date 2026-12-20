@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Shared.Binder;
 using OmniCard.Shared.BuyList;
+using OmniCard.Shared.CustomerHolds;
 using OmniCard.Shared.Dashboard;
 using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Intake;
@@ -90,6 +91,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<PurchaseReceipt> PurchaseReceipts => Set<PurchaseReceipt>();
     public DbSet<ReorderPoint> ReorderPoints => Set<ReorderPoint>();
     public DbSet<BuyListEntry> BuyListEntries => Set<BuyListEntry>();
+    public DbSet<CustomerBuyListItem> CustomerBuyListItems => Set<CustomerBuyListItem>();
+    public DbSet<CustomerBuyListMatch> CustomerBuyListMatches => Set<CustomerBuyListMatch>();
     public DbSet<DashboardLayout> DashboardLayouts => Set<DashboardLayout>();
     public DbSet<UserPreference> UserPreferences => Set<UserPreference>();
     public DbSet<RegisterDevice> RegisterDevices => Set<RegisterDevice>();
@@ -1135,6 +1138,54 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(b => new { b.Game, b.WantedQuantity });
             // A site's own want list; deleting the site moves its entries first (SiteService.Delete).
             e.HasOne<Site>().WithMany().HasForeignKey(b => b.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // Cards customers are looking for, and the copies held for them. Deleting a customer deletes both.
+        modelBuilder.Entity<CustomerBuyListItem>(e =>
+        {
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Id).ValueGeneratedOnAdd();
+            e.Property(i => i.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(i => i.Name).IsRequired().HasMaxLength(CustomerBuyListItem.MaxNameLength);
+            e.Property(i => i.MatchName).IsRequired().HasMaxLength(CustomerBuyListItem.MaxNameLength);
+            e.Property(i => i.GameCardId).IsRequired().HasMaxLength(128);
+            e.Property(i => i.SetCode).HasMaxLength(32);
+            e.Property(i => i.SetName).HasMaxLength(256);
+            e.Property(i => i.CollectorNumber).HasMaxLength(64);
+            e.Property(i => i.MatchSpecificity).HasConversion<string>().HasMaxLength(16);
+            e.Property(i => i.Finish).HasConversion<string>().HasMaxLength(16);
+            e.Property(i => i.MinCondition).HasMaxLength(8);
+            e.Property(i => i.MaxPrice).HasPrecision(18, 2);
+            e.Property(i => i.Priority).HasConversion<string>().HasMaxLength(16);
+            e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(i => i.Notes).HasMaxLength(CustomerBuyListItem.MaxNoteLength);
+            e.Property(i => i.CreatedByName).HasMaxLength(256);
+            e.HasIndex(i => i.CustomerId);
+            e.HasIndex(i => new { i.Game, i.Status });
+            e.HasOne<Customer>().WithMany().HasForeignKey(i => i.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            // Deleting the site moves its requests first (SiteService.Delete).
+            e.HasOne<Site>().WithMany().HasForeignKey(i => i.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // A lot may sell or go while held: no foreign key to it (CustomerHoldService.Reconcile cancels the hold).
+        modelBuilder.Entity<CustomerBuyListMatch>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).ValueGeneratedOnAdd();
+            e.Property(m => m.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(m => m.NameSnapshot).IsRequired().HasMaxLength(CustomerBuyListItem.MaxNameLength);
+            e.Property(m => m.SetCodeSnapshot).HasMaxLength(32);
+            e.Property(m => m.CollectorNumberSnapshot).HasMaxLength(64);
+            e.Property(m => m.ConditionSnapshot).HasMaxLength(32);
+            e.Property(m => m.ContactNote).HasMaxLength(CustomerBuyListMatch.MaxNoteLength);
+            e.Property(m => m.ResolvedNote).HasMaxLength(CustomerBuyListMatch.MaxNoteLength);
+            e.Property(m => m.ResolvedByName).HasMaxLength(256);
+            e.Ignore(m => m.IsActive);
+            e.HasIndex(m => new { m.Status, m.LotId });
+            e.HasIndex(m => m.ItemId);
+            e.HasIndex(m => m.CustomerId);
+            // CustomerId copies the item's (no foreign key of its own: the item's cascade already takes it).
+            e.HasOne<CustomerBuyListItem>().WithMany().HasForeignKey(m => m.ItemId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Dashboard widget layouts: one per user, plus everyone's default (null user). The unfiltered

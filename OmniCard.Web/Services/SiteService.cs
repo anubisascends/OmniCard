@@ -17,7 +17,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
     OmniCard.Shared.Sales.ISalesSettingsService? salesSettings = null,
     OmniCard.Shared.Intake.IIntakeSettingsService? intakeSettings = null,
     OmniCard.Web.Services.Sales.CounterSettingsService? counterSettings = null,
-    OmniCard.Web.Services.Pricing.PricingSettingsService? pricingSettings = null)
+    OmniCard.Web.Services.Pricing.PricingSettingsService? pricingSettings = null,
+    OmniCard.Shared.CustomerHolds.ICustomerHoldSettingsService? holdSettings = null)
 {
     /// <summary>All sites, default first, then by sort order and name.</summary>
     public List<Site> GetAll()
@@ -106,6 +107,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // The site's own want list joins the target site's.
         foreach (var entry in db.BuyListEntries.Where(e => e.SiteId == id))
             entry.SiteId = targetId;
+        // Customers' requests waiting for its stock now wait for the target site's.
+        foreach (var item in db.CustomerBuyListItems.Where(i => i.SiteId == id))
+            item.SiteId = targetId;
         // Its orders and kiosks now belong to the target site.
         foreach (var order in db.Orders.Where(o => o.SiteId == id))
             order.SiteId = targetId;
@@ -172,6 +176,16 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         counterSettings?.MoveSiteTax(id, targetId);
         // And its automatic reprice.
         pricingSettings?.MoveSite(id, targetId);
+        // And its hold location (moved with the locations); the target keeps its own where it has one.
+        if (holdSettings is not null)
+        {
+            var holds = holdSettings.Get();
+            if (holds.SiteHoldLocationIds.Remove(id, out var holdLocation))
+            {
+                holds.SiteHoldLocationIds.TryAdd(targetId, holdLocation);
+                holdSettings.Save(holds);
+            }
+        }
         return true;
     }
 

@@ -69,10 +69,13 @@ public sealed partial class SellableStockService(
     KioskService? kiosk = null,
     OmniCard.Web.Services.Pricing.PricingRuleService? pricing = null)
 {
-    /// <summary>Copies per lot that can't be sold again: on open orders or held by kiosk customers.</summary>
-    public Dictionary<int, int> ReservedCopies(OmniCardDbContext ctx)
+    /// <summary>Copies per lot that can't be sold again: on open orders, held by kiosk customers, or held for a customer
+    /// (<see cref="StockAvailability.CustomerHeldCopies"/>; <paramref name="exceptCustomerId"/>'s own holds don't count,
+    /// for a sale to that customer).</summary>
+    public Dictionary<int, int> ReservedCopies(OmniCardDbContext ctx, int? exceptCustomerId = null)
     {
         var reserved = StockAvailability.CommittedCopies(ctx);
+        StockAvailability.Add(reserved, StockAvailability.CustomerHeldCopies(ctx, exceptCustomerId: exceptCustomerId));
         return kiosk is null ? reserved : StockAvailability.Add(reserved, kiosk.HeldCopies(ctx));
     }
 
@@ -177,6 +180,25 @@ public sealed partial class SellableStockService(
                     select new Row { Lot = lot, Product = p, SiteId = c == null ? Site.DefaultSiteId : c.SiteId, LocationName = c == null ? null : c.Name })
                    .ToList();
         return rows.Count == 0 ? null : ToStock(ctx, rows, listedOnly: false, conditionPercent, take: 1, keepEmpty: true).FirstOrDefault();
+    }
+
+    /// <summary>Several lots as sellable stock (see <see cref="Find"/>), keyed by lot id; lots gone, missing or traded are
+    /// left out.</summary>
+    public Dictionary<int, SellableStock> FindMany(IReadOnlyCollection<int> lotIds, Func<string?, decimal>? conditionPercent = null)
+    {
+        if (lotIds.Count == 0) return [];
+        var ids = lotIds.Distinct().ToList();
+        using var ctx = dbFactory.CreateDbContext();
+        var rows = (from lot in ctx.Lots.AsNoTracking()
+                    where ids.Contains(lot.Id) && lot.Quantity > 0 && !lot.IsMissing && !lot.IsTraded
+                    join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
+                    join c in ctx.StorageContainers.AsNoTracking() on lot.LocationId equals (int?)c.Id into cj
+                    from c in cj.DefaultIfEmpty()
+                    select new Row { Lot = lot, Product = p, SiteId = c == null ? Site.DefaultSiteId : c.SiteId, LocationName = c == null ? null : c.Name })
+                   .ToList();
+        return rows.Count == 0
+            ? []
+            : ToStock(ctx, rows, listedOnly: false, conditionPercent, take: rows.Count, keepEmpty: true).ToDictionary(s => s.LotId);
     }
 
     private List<SellableStock> ToStock(OmniCardDbContext ctx, List<Row> rows, bool listedOnly,

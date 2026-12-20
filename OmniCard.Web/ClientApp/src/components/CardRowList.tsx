@@ -9,6 +9,7 @@ import { LanguageChip } from '../lib/cardLanguages';
 import { useFormatters } from '../i18n/format';
 import { LONG_PRESS_SX, useLongPress } from '../lib/responsive';
 import type { CardHover } from './CardHoverPreview';
+import { HeldChip } from './customerHolds/HeldChip';
 
 type Row = CardDto & { group?: CardGroupDto };
 
@@ -154,6 +155,7 @@ export function CardRowList({
                     label={t(`common.listingStatus.${row.listingStatus}`, { defaultValue: row.listingStatus })}
                   />
                 )}
+                {!!row.heldCopies && <HeldChip copies={row.heldCopies} heldFor={row.heldFor} small />}
               </Stack>
               {showLocation && row.containerName && (
                 <Typography variant="caption" color="text.secondary" noWrap component="div">

@@ -134,6 +134,9 @@ public sealed record CardDto
     /// market. For a stacked row it's only set when every underlying lot is listed, so partially-listed
     /// stacks stay listable. The client uses it to disable "List for sale" on cards already on the market.</summary>
     public string? ListingStatus { get; init; }
+    /// <summary>Copies held for customers (their buy lists), and the customers' names; 0 / null when none.</summary>
+    public int HeldCopies { get; init; }
+    public string? HeldFor { get; init; }
     /// <summary>TCGplayer product (or search) link — only filled for the single-card read.</summary>
     public string? TcgPlayerUrl { get; init; }
 }
@@ -1257,6 +1260,9 @@ public sealed record CustomerDto
     /// <summary>The customer's reward level, if any, and reward points.</summary>
     public RewardLevelRefDto? RewardLevel { get; init; }
     public int Points { get; init; }
+    /// <summary>Cards on the customer's buy list still wanted, and copies held for them now (list reads only).</summary>
+    public int BuyListOpen { get; init; }
+    public int HoldsActive { get; init; }
 }
 
 public sealed record ProductDto
@@ -1789,7 +1795,7 @@ public sealed record ImportUrlRequest
 public sealed record ImportUrlResultDto(
     string DeckName, int Imported, int Skipped, int TotalCards,
     IReadOnlyList<string> UnresolvedNames, IReadOnlyList<string> SubstitutedNames, int RuleTagged = 0,
-    bool LinkedDeckBox = false);
+    bool LinkedDeckBox = false, IReadOnlyList<CustomerHoldDto>? CustomerHolds = null);
 
 /// <summary>Body of <c>POST /api/import/location/{id}/url</c>: a Moxfield/Archidekt deck imported
 /// all-or-nothing into the location in the route.</summary>
@@ -1811,7 +1817,7 @@ public sealed record LocationImportIssueDto(int? Row, string? Card, string Messa
 /// imported as another printing of the same card.</summary>
 public sealed record LocationImportResultDto(
     string Source, string? Format, int Lines, int Copies, IReadOnlyList<LocationImportIssueDto> Substitutions,
-    int RuleTagged = 0, bool LinkedDeckBox = false);
+    int RuleTagged = 0, bool LinkedDeckBox = false, IReadOnlyList<CustomerHoldDto>? CustomerHolds = null);
 
 /// <summary>A rejected location import (HTTP 422): nothing was written. <see cref="Error"/> is the
 /// summary; <see cref="Errors"/> every problem found, so the user can fix them all in one pass.</summary>
@@ -1944,7 +1950,8 @@ public sealed record ScanCommitRequest
 /// <summary>Outcome of a scan commit. <paramref name="LotIds"/> are the created lots, in input order unless
 /// the Buy List moved some (lets the Add card dialog undo an add, which never uses the Buy List).</summary>
 public sealed record ScanCommitResultDto(
-    int Imported, int RuleTagged = 0, IReadOnlyList<int>? LotIds = null, BuyListCommitResultDto? BuyList = null);
+    int Imported, int RuleTagged = 0, IReadOnlyList<int>? LotIds = null, BuyListCommitResultDto? BuyList = null,
+    IReadOnlyList<CustomerHoldDto>? CustomerHolds = null);
 
 /// <summary>Export staged (not-yet-committed) scans as files without writing anything to the
 /// collection. One format ⇒ that file; several ⇒ a zip with one file per format.
@@ -2143,7 +2150,13 @@ public sealed record ScanBatchCommitRequest
 }
 
 /// <summary>Result of a batch commit; <see cref="BatchClosed"/> is true once no open items remain.</summary>
-public sealed record ScanBatchCommitResultDto(int Imported, bool BatchClosed, BuyListCommitResultDto? BuyList = null);
+public sealed record ScanBatchCommitResultDto(int Imported, bool BatchClosed, BuyListCommitResultDto? BuyList = null,
+    IReadOnlyList<CustomerHoldDto>? CustomerHolds = null)
+{
+    /// <summary>The lots made (for the controller to match to customer buy lists).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<int> LotIds { get; init; } = [];
+}
 
 public sealed record ScanBatchCountDto(int Unclaimed);
 
@@ -3184,6 +3197,9 @@ public sealed record IntakeAcceptResultDto(
     int IntakeId, int CardCount, decimal CashPaid, decimal TradePaid, decimal? CustomerCreditBalance,
     BuyListCommitResultDto? BuyList = null)
 {
+    /// <summary>Bought cards that match customers' buy lists, flagged to hold for them.</summary>
+    public IReadOnlyList<CustomerHoldDto>? CustomerHolds { get; init; }
+
     /// <summary>The seller (null = an anonymous cash buy), so the counter can start a sale for them.</summary>
     public int? CustomerId { get; init; }
 }
