@@ -23,7 +23,9 @@ public enum MissingEdgeFill
 /// how its colours map onto the reference scanner's; the scan is rescaled to reference pixels, tone-mapped,
 /// placed on a bed-grey canvas of the reference size, and any card edge the scanner cut off is filled back
 /// in (<see cref="MissingEdgeFill"/>). Reference-layout input
-/// (the reference scanner, webcam captures) passes through byte-for-byte. Anything that doesn't look like
+/// (the reference scanner, webcam captures) passes through byte-for-byte, unless the scanner padded it with flat
+/// fill (<see cref="ScanFill"/>): then the card is cut back out and placed where the layout puts it
+/// (<see cref="Reframe"/>). Anything that doesn't look like
 /// one card of the game at the scanner's scale (landscape images, a scan far larger or smaller than the
 /// card) also passes through untouched: the normalizer never makes a scan it doesn't understand worse.
 /// </summary>
@@ -32,7 +34,7 @@ public static class ScanNormalizer
     public static NormalizedScan Normalize(byte[] image, CardGame game, ScannerCalibration calibration,
         MissingEdgeFill fill = MissingEdgeFill.Extend)
     {
-        if (calibration.IsReference) return new(image, false, "reference layout");
+        if (calibration.IsReference) return Reframe(image, game) ?? new(image, false, "reference layout");
 
         using var src = ImageOps.Decode(image);
         int w = src.Width, h = src.Height;
@@ -68,6 +70,33 @@ public static class ScanNormalizer
         var output = Compose(bgra, tw, th, x0, y0, layout, fill);
         using var bmp = ImageOps.FromBgra(output, layout.Width, layout.Height);
         return new(ImageOps.EncodePng(bmp), true, "normalized", dpiX, dpiY);
+    }
+
+    /// <summary>
+    /// A reference-layout scan the scanner padded with flat fill, cut back to the reference layout
+    /// (<see cref="ScanFill.LayoutIn"/>) and brought to its size. Null when the scan carries no side fill (or isn't
+    /// a portrait card), so it passes through untouched.
+    /// </summary>
+    public static NormalizedScan? Reframe(byte[] image, CardGame game)
+    {
+        if (ImageOps.ReadSize(image) is not { } size || size.Width >= size.Height) return null;
+        using var src = ImageOps.Decode(image);
+        int w = src.Width, h = src.Height;
+        var bgra = ImageOps.GetBgra(src);
+        var layout = ScanLayout.For(game);
+        if (ScanFill.LayoutIn(bgra, w, h, layout) is not { } frame) return null;
+
+        var cut = new byte[frame.Width * frame.Height * 4];
+        for (int y = 0; y < frame.Height; y++)
+            Buffer.BlockCopy(bgra, ((frame.Y + y) * w + frame.X) * 4, cut, y * frame.Width * 4, frame.Width * 4);
+        var output = frame.Width == layout.Width && frame.Height == layout.Height
+            ? cut
+            : GdiPlusResampler.Resize(cut, frame.Width, frame.Height, frame.Width * 4, layout.Width, layout.Height);
+        for (int i = 3; i < output.Length; i += 4) output[i] = 255; // the resampler leaves partial alpha on edges
+
+        using var bmp = ImageOps.FromBgra(output, layout.Width, layout.Height);
+        return new(ImageOps.EncodePng(bmp), true,
+            FormattableString.Invariant($"padded scan cut back to the layout (columns {frame.X}–{frame.Right} of {w}×{h})"));
     }
 
     /// <summary>Maps the scanner's colours onto the reference scanner's, in place (BGRA).</summary>

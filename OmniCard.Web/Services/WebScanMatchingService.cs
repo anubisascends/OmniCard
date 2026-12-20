@@ -51,7 +51,7 @@ public sealed class WebScanMatchingService : IScanMatcher
     // The Digimon reader's numbers carry no confidence of their own: the catalog lookup and the art check decide.
     private const double DigimonReadConfidence = 0.9;
 
-    /// <summary>The OCR input for a Digimon card's voted number reads, or null when nothing was read.</summary>
+    /// <summary>The OCR input for a Digimon (or Gundam) card's voted number reads, or null when nothing was read.</summary>
     private static OcrMatchResult? DigimonOcr(IReadOnlyList<string> numbers) =>
         numbers.Count == 0 ? null : new OcrMatchResult
         {
@@ -391,12 +391,16 @@ public sealed class WebScanMatchingService : IScanMatcher
                     }
                 case CardGame.FleshAndBlood:
                     return await RefineFleshAndBloodAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
-                case CardGame.Digimon:
+                case CardGame.Digimon or CardGame.Gundam:
                     {
-                        // The number at the right end of the name bar ("BT1-065") names the card; the image picks
-                        // the printing (alternate arts and event versions share it). The reads come by vote and
-                        // DigimonService takes the first the catalog holds; a read counts only when it decided.
-                        if (DigimonOcr(await _ocrService.ReadDigimonNumbersAsync(imageBytes)) is not { } ocr)
+                        // The number names the card ("BT1-065" at the right end of Digimon's name bar, "GD03-083" on
+                        // Gundam's top-right tab); the image picks the printing (alternate arts, parallels and promos
+                        // share it). The reads come by vote and the service takes the first the catalog holds whose
+                        // art looks like the scan; a read counts only when it decided.
+                        var numbers = game == CardGame.Gundam
+                            ? await _ocrService.ReadGundamNumbersAsync(imageBytes)
+                            : await _ocrService.ReadDigimonNumbersAsync(imageBytes);
+                        if (DigimonOcr(numbers) is not { } ocr)
                             return current;
                         var (ocrMatch, fromRead) = await RunGatedAsync(() =>
                         {
@@ -407,9 +411,8 @@ public sealed class WebScanMatchingService : IScanMatcher
                         return fromRead ? ocrMatch : current;
                     }
                 case CardGame.UnionArena:
-                case CardGame.Gundam:
-                    // No code-line read yet: the image decides (Union Arena's printed "UE01BT/BLC-1-001" and
-                    // Gundam's "GD01-070" need sample scans to tune a reader against).
+                    // No code-line read yet: the image decides (the printed "UE01BT/BLC-1-001" needs sample scans
+                    // to tune a reader against).
                     return current;
                 case CardGame.StarWarsUnlimited:
                     return await RefineStarWarsUnlimitedAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
@@ -931,6 +934,9 @@ public sealed class WebScanMatchingService : IScanMatcher
                     break;
                 case CardGame.Digimon:
                     ocr = DigimonOcr(await _ocrService.ReadDigimonNumbersAsync(rotatedBytes));
+                    break;
+                case CardGame.Gundam:
+                    ocr = DigimonOcr(await _ocrService.ReadGundamNumbersAsync(rotatedBytes));
                     break;
                 case CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy:
                     {

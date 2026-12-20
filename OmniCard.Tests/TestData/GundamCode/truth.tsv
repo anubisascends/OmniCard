@@ -1,0 +1,707 @@
+# scan	printed number	name	source (the user's Gundam_Bulk_01 batch, 770 fi-8170 scans of 2026-12-20, padded by PaperStream)
+# source: reviewer = named by the user in review; read+art = the number read decided it and the art is within 8 bits (not checked by eye)
+0001	GD03-121	Unheralded Attack	read+art
+0003	GD03-081	AEU Enact Demonstration Color	read+art
+0004	GD02-099	Gaelio Bauduin	read+art
+0005	GD03-083	AEU Hellion	reviewer
+0006	GD03-081	AEU Enact Demonstration Color	reviewer
+0007	GD03-121	Unheralded Attack	reviewer
+0008	GD03-122	Veteran Tactics	reviewer
+0009	GD03-120	Immortal Colasour	read+art
+0010	GD03-099	Emma Sheen	read+art
+0011	GD03-121	Unheralded Attack	read+art
+0012	GD03-100	Soma Peries	read+art
+0013	GD03-081	AEU Enact Demonstration Color	reviewer
+0014	GD03-121	Unheralded Attack	reviewer
+0015	GD03-122	Veteran Tactics	reviewer
+0016	GD03-132	Radish	read+art
+0017	GD03-121	Unheralded Attack	reviewer
+0018	GD03-083	AEU Hellion	reviewer
+0019	GD03-119	Awkward Approach	read+art
+0020	GD03-119	Awkward Approach	reviewer
+0021	GD03-099	Emma Sheen	reviewer
+0022	GD03-100	Soma Peries	reviewer
+0023	GD03-083	AEU Hellion	reviewer
+0024	GD03-099	Emma Sheen	read+art
+0025	GD03-120	Immortal Colasour	reviewer
+0026	GD03-099	Emma Sheen	read+art
+0027	GD03-132	Radish	read+art
+0028	GD03-081	AEU Enact Demonstration Color	read+art
+0029	GD03-081	AEU Enact Demonstration Color	read+art
+0030	GD03-120	Immortal Colasour	reviewer
+0031	GD03-132	Radish	read+art
+0032	GD03-081	AEU Enact Demonstration Color	reviewer
+0033	GD03-122	Veteran Tactics	reviewer
+0034	GD03-132	Radish	read+art
+0035	GD03-083	AEU Hellion	reviewer
+0036	GD03-100	Soma Peries	reviewer
+0037	GD03-083	AEU Hellion	reviewer
+0038	GD03-119	Awkward Approach	read+art
+0039	GD03-119	Awkward Approach	read+art
+0040	GD03-120	Immortal Colasour	reviewer
+0041	GD03-099	Emma Sheen	read+art
+0042	GD03-099	Emma Sheen	read+art
+0043	ST14-011	Paptimus Scirocco	read+art
+0044	ST14-014	Blazing Mobile Suit Rider	reviewer
+0045	ST14-014	Blazing Mobile Suit Rider	read+art
+0046	ST14-014	Blazing Mobile Suit Rider	read+art
+0047	GD03-132	Radish	read+art
+0048	GD03-122	Veteran Tactics	reviewer
+0049	ST14-004	Geara Doga (Heavy Armed Type)	reviewer
+0050	ST14-004	Geara Doga (Heavy Armed Type)	reviewer
+0051	ST14-004	Geara Doga (Heavy Armed Type)	read+art
+0052	ST14-004	Geara Doga (Heavy Armed Type)	read+art
+0053	GD03-100	Soma Peries	read+art
+0055	ST14-016	Gryphios 2	read+art
+0056	ST14-016	Gryphios 2	read+art
+0058	GD02-130	Sleipnir	read+art
+0059	GD03-078	Tieren High Mobility Type	read+art
+0060	GD03-079	G-Defenser	read+art
+0061	GD03-078	Tieren High Mobility Type	read+art
+0062	GD03-079	G-Defenser	read+art
+0063	GD03-079	G-Defenser	read+art
+0064	GD03-078	Tieren High Mobility Type	read+art
+0065	GD03-078	Tieren High Mobility Type	read+art
+0066	GD03-078	Tieren High Mobility Type	reviewer
+0067	GD03-082	Union Flag	read+art
+0069	GD03-082	Union Flag	read+art
+0070	GD03-078	Tieren High Mobility Type	read+art
+0071	GD03-079	G-Defenser	read+art
+0072	GD03-079	G-Defenser	read+art
+0073	GD03-078	Tieren High Mobility Type	read+art
+0074	GD03-082	Union Flag	read+art
+0075	GD03-079	G-Defenser	read+art
+0076	GD03-082	Union Flag	read+art
+0078	ST14-003	Palace Athene	read+art
+0079	ST14-003	Palace Athene	read+art
+0080	GD03-075	Super Gundam	reviewer
+0081	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0082	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0083	GD03-075	Super Gundam	read+art
+0084	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0085	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0086	GD03-075	Super Gundam	reviewer
+0087	GD03-075	Super Gundam	read+art
+0088	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0089	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0090	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0091	GD03-075	Super Gundam	read+art
+0092	GD03-075	Super Gundam	reviewer
+0093	GD03-075	Super Gundam	read+art
+0094	GD03-080	Gundam Kimaris Trooper (Trooper Mode)	read+art
+0095	GD03-075	Super Gundam	read+art
+0096	ST14-002	Gundam NT-1 Full Armor	read+art
+0097	ST14-002	Gundam NT-1 Full Armor	reviewer
+0098	ST14-002	Gundam NT-1 Full Armor	reviewer
+0099	GD03-076	Freedom Gundam (Meteor)	read+art
+0100	GD03-076	Freedom Gundam (Meteor)	reviewer
+0101	GD03-076	Freedom Gundam (Meteor)	reviewer
+0102	ST14-005	G-Falcon DX	read+art
+0103	ST14-005	G-Falcon DX	read+art
+0104	GD03-076	Freedom Gundam (Meteor)	reviewer
+0105	GD03-077	Justice Gundam (METEOR)	read+art
+0106	GD03-077	Justice Gundam (METEOR)	read+art
+0107	GD03-077	Justice Gundam (METEOR)	read+art
+0108	GD03-077	Justice Gundam (METEOR)	read+art
+0109	GD03-066	Gundam Barbatos 5th Form (Ground Type)	reviewer
+0110	GD03-117	Orga's Order	read+art
+0111	GD02-065	Jenice Custom	read+art
+0112	GD02-065	Jenice Custom	read+art
+0113	GD03-063	0 Gundam	reviewer
+0114	GD03-063	0 Gundam	reviewer
+0115	GD03-063	0 Gundam	reviewer
+0116	GD03-063	0 Gundam	reviewer
+0117	ST09-005	Zaku Warrior	reviewer
+0118	ST09-005	Zaku Warrior	reviewer
+0119	ST09-005	Zaku Warrior	reviewer
+0120	ST09-005	Zaku Warrior	read+art
+0121	ST09-005	Zaku Warrior	read+art
+0122	ST09-005	Zaku Warrior	read+art
+0123	ST09-005	Zaku Warrior	read+art
+0124	ST09-005	Zaku Warrior	read+art
+0125	ST09-010	Minerva	reviewer
+0126	ST09-010	Minerva	read+art
+0127	ST09-010	Minerva	read+art
+0128	ST09-010	Minerva	read+art
+0129	ST09-010	Minerva	read+art
+0131	ST09-010	Minerva	read+art
+0132	ST09-010	Minerva	read+art
+0133	ST07-015	Ptolemaios	read+art
+0134	ST07-015	Ptolemaios	read+art
+0135	ST07-015	Ptolemaios	read+art
+0136	ST07-015	Ptolemaios	read+art
+0137	ST07-015	Ptolemaios	read+art
+0138	ST07-015	Ptolemaios	read+art
+0139	ST07-015	Ptolemaios	read+art
+0140	ST07-015	Ptolemaios	reviewer
+0141	GD03-063	0 Gundam	reviewer
+0142	GD03-063	0 Gundam	reviewer
+0143	GD03-063	0 Gundam	reviewer
+0144	GD03-063	0 Gundam	reviewer
+0145	GD03-063	0 Gundam	reviewer
+0146	GD02-114	It's Name is Ryusei-Go	reviewer
+0147	GD03-117	Orga's Order	read+art
+0148	GD03-117	Orga's Order	read+art
+0149	GD03-115	Distant Reunion	reviewer
+0150	GD03-117	Orga's Order	read+art
+0151	GD03-115	Distant Reunion	reviewer
+0152	GD03-116	Towards Destiny	read+art
+0153	GD03-115	Distant Reunion	reviewer
+0154	GD03-116	Towards Destiny	read+art
+0155	GD03-117	Orga's Order	read+art
+0156	GD03-115	Distant Reunion	reviewer
+0157	GD03-116	Towards Destiny	read+art
+0158	GD03-117	Orga's Order	read+art
+0159	GD03-117	Orga's Order	read+art
+0160	GD03-115	Distant Reunion	reviewer
+0161	GD03-117	Orga's Order	reviewer
+0162	GD03-115	Distant Reunion	reviewer
+0163	GD02-116	Comrades Come First	reviewer
+0164	GD03-129	Hotarubi	read+art
+0165	GD03-097	Wistario Afam	read+art
+0166	GD03-096	Jamil Neate	read+art
+0167	GD03-095	Azee Gurumin	read+art
+0168	GD03-097	Wistario Afam	read+art
+0169	GD03-097	Wistario Afam	read+art
+0170	ST07-013	Armed Intervention	read+art
+0171	GD03-095	Azee Gurumin	read+art
+0172	GD03-129	Hotarubi	read+art
+0173	ST07-013	Armed Intervention	read+art
+0174	GD03-096	Jamil Neate	reviewer
+0175	GD03-096	Jamil Neate	reviewer
+0176	GD03-095	Azee Gurumin	reviewer
+0177	ST09-008	Shinn Asuka	read+art
+0178	ST09-008	Shinn Asuka	read+art
+0179	ST09-008	Shinn Asuka	read+art
+0180	ST09-008	Shinn Asuka	read+art
+0181	ST09-008	Shinn Asuka	read+art
+0182	GD03-129	Hotarubi	read+art
+0183	ST09-008	Shinn Asuka	reviewer
+0184	ST09-008	Shinn Asuka	reviewer
+0185	ST09-008	Shinn Asuka	reviewer
+0186	GD03-096	Jamil Neate	read+art
+0187	GD03-095	Azee Gurumin	read+art
+0188	GD03-097	Wistario Afam	read+art
+0189	GD03-095	Azee Gurumin	reviewer
+0190	ST07-009	Setsuna F. Seiei	reviewer
+0192	ST07-010	Tieria Erde	reviewer
+0193	ST07-010	Tieria Erde	read+art
+0194	ST07-010	Tieria Erde	read+art
+0195	ST07-009	Setsuna F. Seiei	reviewer
+0196	GD03-097	Wistario Afam	reviewer
+0197	ST07-013	Armed Intervention	read+art
+0198	ST07-013	Armed Intervention	read+art
+0199	GD03-095	Azee Gurumin	read+art
+0200	ST07-010	Tieria Erde	reviewer
+0201	ST07-013	Armed Intervention	read+art
+0202	ST07-013	Armed Intervention	read+art
+0203	ST07-009	Setsuna F. Seiei	read+art
+0204	ST07-009	Setsuna F. Seiei	read+art
+0206	ST07-010	Tieria Erde	read+art
+0207	ST07-010	Tieria Erde	read+art
+0208	ST07-010	Tieria Erde	read+art
+0209	GD03-129	Hotarubi	read+art
+0210	GD03-096	Jamil Neate	read+art
+0211	GD02-095	Lafter Frankland	read+art
+0213	GD03-060	CGS Mobile Worker (Commander Type)	read+art
+0214	GD03-058	Farsia	read+art
+0215	GD03-058	Farsia	read+art
+0216	GD03-058	Farsia	read+art
+0218	GD03-060	CGS Mobile Worker (Commander Type)	read+art
+0219	GD03-060	CGS Mobile Worker (Commander Type)	read+art
+0220	GD03-060	CGS Mobile Worker (Commander Type)	read+art
+0221	GD03-060	CGS Mobile Worker (Commander Type)	read+art
+0222	GD03-058	Farsia	read+art
+0223	ST07-004	Gundam Virtue (ST07-004)	read+art
+0224	ST07-004	Gundam Virtue (ST07-004)	read+art
+0225	ST07-004	Gundam Virtue (ST07-004)	read+art
+0226	ST07-004	Gundam Virtue (ST07-004)	read+art
+0227	ST07-004	Gundam Virtue (ST07-004)	read+art
+0228	ST07-004	Gundam Virtue (ST07-004)	read+art
+0229	GD03-068	Gundam Hajiroboshi	read+art
+0230	GD03-068	Gundam Hajiroboshi	read+art
+0231	GD03-068	Gundam Hajiroboshi	read+art
+0233	GD03-065	Zedas M	read+art
+0234	GD03-065	Zedas M	read+art
+0235	GD03-065	Zedas M	read+art
+0236	GD03-065	Zedas M	read+art
+0237	ST07-002	Gundam Exia (ST07-002)	read+art
+0238	ST07-002	Gundam Exia (ST07-002)	read+art
+0239	ST07-002	Gundam Exia (ST07-002)	read+art
+0240	ST07-002	Gundam Exia (ST07-002)	read+art
+0241	ST07-002	Gundam Exia (ST07-002)	read+art
+0242	ST07-002	Gundam Exia (ST07-002)	read+art
+0243	ST07-002	Gundam Exia (ST07-002)	read+art
+0244	ST07-002	Gundam Exia (ST07-002)	read+art
+0245	ST09-006	Sword Impulse Gundam	read+art
+0246	ST09-006	Sword Impulse Gundam	read+art
+0247	ST09-006	Sword Impulse Gundam	read+art
+0248	ST09-006	Sword Impulse Gundam	read+art
+0249	ST09-006	Sword Impulse Gundam	read+art
+0250	ST09-006	Sword Impulse Gundam	read+art
+0251	ST09-006	Sword Impulse Gundam	read+art
+0252	ST09-006	Sword Impulse Gundam	read+art
+0253	ST09-006	Sword Impulse Gundam	read+art
+0254	ST09-006	Sword Impulse Gundam	read+art
+0255	ST09-006	Sword Impulse Gundam	read+art
+0256	GD03-062	GX-Bit	read+art
+0257	GD03-062	GX-Bit	read+art
+0258	GD03-062	GX-Bit	read+art
+0259	GD03-062	GX-Bit	read+art
+0260	GD03-062	GX-Bit	read+art
+0261	GD03-062	GX-Bit	read+art
+0262	GD03-062	GX-Bit	read+art
+0263	GD03-062	GX-Bit	read+art
+0264	GD02-061	Hyakuri	read+art
+0266	GD03-130	Downes	read+art
+0267	GD03-130	Downes	read+art
+0268	GD03-130	Downes	read+art
+0269	GD03-130	Downes	read+art
+0270	GD03-130	Downes	read+art
+0271	GD03-130	Downes	read+art
+0272	GD03-130	Downes	read+art
+0275	GD03-067	Rouei	read+art
+0279	GD03-059	Zedas R	read+art
+0280	GD03-059	Zedas R	read+art
+0281	GD03-059	Zedas R	read+art
+0282	GD03-059	Zedas R	read+art
+0283	ST09-009	Giant Killing	read+art
+0284	ST09-009	Giant Killing	read+art
+0285	ST09-009	Giant Killing	read+art
+0286	ST09-009	Giant Killing	read+art
+0287	ST07-003	Gundam Virtue (ST07-003)	read+art
+0291	ST07-003	Gundam Virtue (ST07-003)	read+art
+0292	ST07-003	Gundam Virtue (ST07-003)	read+art
+0294	ST07-003	Gundam Virtue (ST07-003)	read+art
+0295	GD03-066	Gundam Barbatos 5th Form (Ground Type)	read+art
+0296	GD03-066	Gundam Barbatos 5th Form (Ground Type)	read+art
+0297	GD03-066	Gundam Barbatos 5th Form (Ground Type)	read+art
+0298	GD03-066	Gundam Barbatos 5th Form (Ground Type)	read+art
+0299	GD03-066	Gundam Barbatos 5th Form (Ground Type)	read+art
+0300	ST09-007	Blast Impulse Gundam	read+art
+0301	ST09-007	Blast Impulse Gundam	read+art
+0303	ST09-007	Blast Impulse Gundam	read+art
+0304	ST09-007	Blast Impulse Gundam	read+art
+0305	ST09-007	Blast Impulse Gundam	read+art
+0306	ST09-007	Blast Impulse Gundam	read+art
+0307	ST09-007	Blast Impulse Gundam	read+art
+0308	GD03-066	Gundam Barbatos 5th Form (Ground Type)	read+art
+0312	GD03-057	GN Armor (Type-E)	read+art
+0314	GD03-064	Defurse	read+art
+0315	GD03-064	Defurse	read+art
+0316	GD03-064	Defurse	read+art
+0317	GD03-064	Defurse	read+art
+0318	GD03-064	Defurse	read+art
+0319	GD03-064	Defurse	read+art
+0320	GD03-061	Gundam Barbatos 6th Form	read+art
+0321	GD03-061	Gundam Barbatos 6th Form	read+art
+0322	GD03-061	Gundam Barbatos 6th Form	read+art
+0323	GD03-061	Gundam Barbatos 6th Form	read+art
+0324	GD03-061	Gundam Barbatos 6th Form	read+art
+0325	GD03-089	Bernard Wiseman	read+art
+0326	GD03-126	Cyclops Team	read+art
+0327	GD03-090	Mikhail Kaminsky	read+art
+0328	ST07-012	Allelujah Haptism	read+art
+0329	ST07-012	Allelujah Haptism	read+art
+0330	GD03-090	Mikhail Kaminsky	read+art
+0331	GD03-089	Bernard Wiseman	read+art
+0332	GD03-107	Over the River and Through the Woods	read+art
+0333	GD02-124	Diva	read+art
+0334	GD02-090	Challia Bull (GQ)	read+art
+0335	GD03-108	How Many Miles to the Battlefield?	read+art
+0336	GD03-107	Over the River and Through the Woods	read+art
+0337	GD03-090	Mikhail Kaminsky	read+art
+0338	GD03-089	Bernard Wiseman	read+art
+0339	GD02-090	Challia Bull (GQ)	read+art
+0340	GD02-034	GQuuuuuuX	read+art
+0341	ST07-011	Lockon Stratos (Neil)	read+art
+0343	GD03-090	Mikhail Kaminsky	read+art
+0344	GD03-089	Bernard Wiseman	read+art
+0345	GD03-108	How Many Miles to the Battlefield?	read+art
+0346	GD03-126	Cyclops Team	read+art
+0347	GD03-107	Over the River and Through the Woods	read+art
+0348	GD03-107	Over the River and Through the Woods	read+art
+0349	GD03-108	How Many Miles to the Battlefield?	read+art
+0350	GD03-107	Over the River and Through the Woods	read+art
+0351	GD03-090	Mikhail Kaminsky	read+art
+0352	GD03-125	Peacemillion	read+art
+0353	GD03-125	Peacemillion	read+art
+0354	GD03-125	Peacemillion	read+art
+0355	GD03-125	Peacemillion	read+art
+0356	GD03-032	Zaku (Four Snake Eyes') [YETI] (GQ)	read+art
+0357	GD03-032	Zaku (Four Snake Eyes') [YETI] (GQ)	read+art
+0358	GD03-032	Zaku (Four Snake Eyes') [YETI] (GQ)	read+art
+0359	GD03-032	Zaku (Four Snake Eyes') [YETI] (GQ)	read+art
+0360	GD03-032	Zaku (Four Snake Eyes') [YETI] (GQ)	read+art
+0361	GD03-032	Zaku (Four Snake Eyes') [YETI] (GQ)	read+art
+0362	GD03-108	How Many Miles to the Battlefield?	read+art
+0363	GD03-126	Cyclops Team	read+art
+0364	GD03-090	Mikhail Kaminsky	read+art
+0365	GD03-107	Over the River and Through the Woods	read+art
+0366	GD03-125	Peacemillion	read+art
+0367	GD03-089	Bernard Wiseman	read+art
+0368	ST07-014	Tactical Visionary	read+art
+0369	GD03-107	Over the River and Through the Woods	read+art
+0370	GD03-089	Bernard Wiseman	read+art
+0371	GD03-090	Mikhail Kaminsky	read+art
+0372	GD03-126	Cyclops Team	read+art
+0373	GD03-108	How Many Miles to the Battlefield?	read+art
+0374	ST07-014	Tactical Visionary	read+art
+0375	ST07-014	Tactical Visionary	read+art
+0376	ST07-014	Tactical Visionary	read+art
+0377	ST07-014	Tactical Visionary	read+art
+0378	ST07-011	Lockon Stratos (Neil)	read+art
+0379	ST07-011	Lockon Stratos (Neil)	read+art
+0380	ST07-011	Lockon Stratos (Neil)	read+art
+0381	ST07-012	Allelujah Haptism	read+art
+0382	ST07-012	Allelujah Haptism	read+art
+0383	ST07-012	Allelujah Haptism	read+art
+0384	GD03-125	Peacemillion	read+art
+0385	ST07-014	Tactical Visionary	read+art
+0386	ST07-014	Tactical Visionary	read+art
+0387	ST07-014	Tactical Visionary	read+art
+0388	ST07-014	Tactical Visionary	read+art
+0389	ST07-011	Lockon Stratos (Neil)	read+art
+0390	ST07-011	Lockon Stratos (Neil)	read+art
+0392	ST07-012	Allelujah Haptism	read+art
+0393	ST07-012	Allelujah Haptism	read+art
+0394	ST07-012	Allelujah Haptism	read+art
+0395	ST13-016	Sodon	read+art
+0396	ST13-016	Sodon	read+art
+0397	ST13-016	Sodon	read+art
+0398	ST13-016	Sodon	read+art
+0399	ST13-013	I'm a Newtype	read+art
+0400	ST13-013	I'm a Newtype	read+art
+0401	ST13-013	I'm a Newtype	read+art
+0402	ST13-011	Haman Karn	read+art
+0403	ST13-011	Haman Karn	read+art
+0404	ST13-011	Haman Karn	read+art
+0405	ST13-011	Haman Karn	read+art
+0406	ST13-013	I'm a Newtype	read+art
+0407	ST13-013	I'm a Newtype	read+art
+0408	ST13-013	I'm a Newtype	read+art
+0409	ST13-011	Haman Karn	read+art
+0410	ST13-011	Haman Karn	read+art
+0411	ST13-011	Haman Karn	read+art
+0412	ST13-011	Haman Karn	read+art
+0413	ST13-016	Sodon	read+art
+0414	ST13-016	Sodon	read+art
+0415	ST13-016	Sodon	read+art
+0416	ST13-016	Sodon	read+art
+0417	GD03-028	Auda's Maganac	read+art
+0418	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0419	GD02-028	Abdul's Maganac	read+art
+0420	GD03-028	Auda's Maganac	read+art
+0421	GD03-031	Gundam AGE-1 Flat	read+art
+0422	GD03-028	Auda's Maganac	read+art
+0423	GD03-027	Z'Gok E	read+art
+0424	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0425	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0426	GD03-031	Gundam AGE-1 Flat	read+art
+0427	GD03-028	Auda's Maganac	read+art
+0429	GD03-028	Auda's Maganac	read+art
+0430	GD03-031	Gundam AGE-1 Flat	read+art
+0431	GD03-031	Gundam AGE-1 Flat	read+art
+0432	GD03-027	Z'Gok E	read+art
+0433	GD03-031	Gundam AGE-1 Flat	read+art
+0434	GD03-031	Gundam AGE-1 Flat	read+art
+0435	GD03-024	Hy-Gogg	read+art
+0436	GD03-024	Hy-Gogg	read+art
+0437	GD03-027	Z'Gok E	read+art
+0438	GD03-024	Hy-Gogg	read+art
+0439	GD03-027	Z'Gok E	read+art
+0440	GD03-024	Hy-Gogg	read+art
+0441	GD03-028	Auda's Maganac	read+art
+0442	GD03-024	Hy-Gogg	read+art
+0443	GD03-027	Z'Gok E	read+art
+0444	ST07-006	Gundam Dynames (ST07-006)	read+art
+0445	ST07-006	Gundam Dynames (ST07-006)	read+art
+0446	ST07-006	Gundam Dynames (ST07-006)	read+art
+0447	ST07-006	Gundam Dynames (ST07-006)	read+art
+0448	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0449	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0450	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0451	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0452	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0453	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0454	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0455	ST13-005	GFreD	read+art
+0456	ST13-005	GFreD	read+art
+0457	ST13-005	GFreD	read+art
+0458	ST14-010	Perfect Strike Gundam	read+art
+0459	ST14-010	Perfect Strike Gundam	read+art
+0460	ST14-010	Perfect Strike Gundam	read+art
+0461	ST07-006	Gundam Dynames (ST07-006)	read+art
+0462	ST07-006	Gundam Dynames (ST07-006)	read+art
+0463	ST07-006	Gundam Dynames (ST07-006)	read+art
+0464	ST07-006	Gundam Dynames (ST07-006)	read+art
+0465	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0466	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0467	ST07-007	Gundam Kyrios (ST07-007)	read+art
+0468	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0469	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0470	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0471	ST07-008	Gundam Kyrios (Flight Mode)	read+art
+0472	ST13-003	Bertigo	read+art
+0473	ST13-003	Bertigo	read+art
+0474	ST13-003	Bertigo	read+art
+0475	ST13-003	Bertigo	read+art
+0476	ST13-004	GX-Bit	read+art
+0477	ST13-004	GX-Bit	read+art
+0478	ST13-004	GX-Bit	read+art
+0479	GD03-026	Gundam Dynames	read+art
+0480	GD03-030	Gundam Kyrios (Tail Unit Flight Mode)	read+art
+0481	GD03-030	Gundam Kyrios (Tail Unit Flight Mode)	read+art
+0482	GD03-026	Gundam Dynames	read+art
+0483	GD03-026	Gundam Dynames	read+art
+0484	GD03-026	Gundam Dynames	read+art
+0485	GD03-030	Gundam Kyrios (Tail Unit Flight Mode)	read+art
+0486	GD03-030	Gundam Kyrios (Tail Unit Flight Mode)	read+art
+0487	GD03-030	Gundam Kyrios (Tail Unit Flight Mode)	read+art
+0488	GD03-026	Gundam Dynames	read+art
+0489	ST14-009	Duel Gundam (Assault Shroud)	read+art
+0490	ST14-009	Duel Gundam (Assault Shroud)	read+art
+0491	ST14-009	Duel Gundam (Assault Shroud)	read+art
+0492	ST14-009	Duel Gundam (Assault Shroud)	read+art
+0493	ST14-007	Full Armor Unicorn Gundam (Unicorn Mode)	read+art
+0494	ST14-007	Full Armor Unicorn Gundam (Unicorn Mode)	read+art
+0495	ST14-007	Full Armor Unicorn Gundam (Unicorn Mode)	read+art
+0496	ST14-007	Full Armor Unicorn Gundam (Unicorn Mode)	read+art
+0497	ST13-002	Elmeth	read+art
+0498	ST13-002	Elmeth	read+art
+0499	ST13-002	Elmeth	read+art
+0500	GD03-106	M.A.V. Tactics	read+art
+0501	GD03-106	M.A.V. Tactics	read+art
+0502	GD03-106	M.A.V. Tactics	read+art
+0503	ST14-015	Battlefield Emotions	read+art
+0504	ST14-015	Battlefield Emotions	read+art
+0505	ST14-008	Gundam Heavyarms Custom (EW)	read+art
+0506	ST14-008	Gundam Heavyarms Custom (EW)	read+art
+0507	ST14-008	Gundam Heavyarms Custom (EW)	read+art
+0508	GD03-029	Gundam Heavyarms Custom	read+art
+0509	GD03-025	Gundam Sandrock Custom	read+art
+0510	GD03-025	Gundam Sandrock Custom	read+art
+0511	GD03-025	Gundam Sandrock Custom	read+art
+0512	GD03-025	Gundam Sandrock Custom	read+art
+0513	GD03-029	Gundam Heavyarms Custom	read+art
+0514	GD03-029	Gundam Heavyarms Custom	read+art
+0515	GD03-029	Gundam Heavyarms Custom	read+art
+0516	GD03-025	Gundam Sandrock Custom	read+art
+0517	GD03-025	Gundam Sandrock Custom	read+art
+0518	GD03-110	Eliminate Target	read+art
+0519	GD03-128	Doritea	read+art
+0520	GD03-093	Carris Nautilus	read+art
+0521	GD03-111	Infiltrator Present	read+art
+0522	GD03-112	Warped Intent	read+art
+0523	GD03-128	Doritea	read+art
+0524	GD03-093	Carris Nautilus	read+art
+0525	ST04-011	Athrun Zala	read+art
+0526	ST04-011	Athrun Zala	read+art
+0527	ST04-011	Athrun Zala	read+art
+0528	ST04-011	Athrun Zala	read+art
+0529	ST04-011	Athrun Zala	read+art
+0530	ST04-011	Athrun Zala	read+art
+0532	ST04-016	Vesalius	read+art
+0533	ST04-016	Vesalius	read+art
+0534	ST04-011	Athrun Zala	read+art
+0535	GD03-092	Nyaan	read+art
+0536	GD03-092	Nyaan	read+art
+0537	GD03-111	Infiltrator Present	read+art
+0538	GD03-110	Eliminate Target	read+art
+0539	GD03-092	Nyaan	read+art
+0540	GD03-127	Jachin Due	read+art
+0541	GD03-112	Warped Intent	read+art
+0542	GD03-092	Nyaan	read+art
+0543	GD03-111	Infiltrator Present	read+art
+0544	GD03-127	Jachin Due	read+art
+0545	GD03-112	Warped Intent	read+art
+0546	GD03-128	Doritea	read+art
+0547	GD03-092	Nyaan	read+art
+0549	GD03-093	Carris Nautilus	read+art
+0550	GD03-093	Carris Nautilus	read+art
+0551	GD03-128	Doritea	read+art
+0553	GD03-112	Warped Intent	read+art
+0554	GD03-093	Carris Nautilus	read+art
+0555	GD03-110	Eliminate Target	read+art
+0556	GD03-127	Jachin Due	read+art
+0557	GD03-128	Doritea	read+art
+0558	GD03-092	Nyaan	read+art
+0559	GD03-092	Nyaan	read+art
+0560	GD03-092	Nyaan	read+art
+0561	GD03-128	Doritea	read+art
+0562	GD03-127	Jachin Due	read+art
+0563	GD03-093	Carris Nautilus	read+art
+0564	GD03-112	Warped Intent	read+art
+0565	GD03-127	Jachin Due	read+art
+0566	GD03-093	Carris Nautilus	read+art
+0567	GD03-128	Doritea	read+art
+0568	GD03-093	Carris Nautilus	read+art
+0569	GD03-112	Warped Intent	read+art
+0570	GD03-127	Jachin Due	read+art
+0571	GD03-111	Infiltrator Present	read+art
+0572	GD03-112	Warped Intent	read+art
+0574	GD02-049	Daughtress	read+art
+0575	GD03-092	Nyaan	read+art
+0576	GD03-110	Eliminate Target	read+art
+0577	GD02-108	That One Looks A Lot Stronger?	read+art
+0578	ST13-012	Suletta Mercury	read+art
+0579	ST13-012	Suletta Mercury	read+art
+0580	ST13-012	Suletta Mercury	read+art
+0581	ST13-012	Suletta Mercury	read+art
+0582	ST13-012	Suletta Mercury	read+art
+0583	ST13-012	Suletta Mercury	read+art
+0584	ST13-012	Suletta Mercury	read+art
+0585	ST13-012	Suletta Mercury	read+art
+0586	GD03-092	Nyaan	read+art
+0588	GD03-113	Human Karma	read+art
+0589	GD03-046	CGUE	read+art
+0590	GD03-047	DINN (Commander Type)	read+art
+0591	GD03-046	CGUE	read+art
+0592	GD03-044	Daughtress Flyer	read+art
+0593	GD03-047	DINN (Commander Type)	read+art
+0594	GD03-113	Human Karma	read+art
+0595	GD03-046	CGUE	read+art
+0596	GD03-045	Balient	read+art
+0597	GD03-046	CGUE	read+art
+0598	GD03-046	CGUE	read+art
+0599	GD03-045	Balient	read+art
+0600	GD03-046	CGUE	read+art
+0601	GD03-047	DINN (Commander Type)	read+art
+0603	GD03-044	Daughtress Flyer	read+art
+0605	GD03-045	Balient	read+art
+0606	GD03-113	Human Karma	read+art
+0607	GD03-113	Human Karma	read+art
+0609	GD03-045	Balient	read+art
+0610	GD03-044	Daughtress Flyer	read+art
+0611	GD03-113	Human Karma	read+art
+0612	GD03-047	DINN (Commander Type)	read+art
+0613	GD03-045	Balient	read+art
+0614	GD03-044	Daughtress Flyer	read+art
+0615	GD03-045	Balient	read+art
+0616	GD02-043	Daughtress Weapon	read+art
+0617	GD03-045	Balient	read+art
+0619	GD03-047	DINN (Commander Type)	read+art
+0620	GD02-050	Ga-Zowmn (Sleeves)	read+art
+0621	GD02-046	Sayla's Light-Type Guncannon	read+art
+0622	GD02-052	Guncannon (GQ)	read+art
+0623	GD03-113	Human Karma	read+art
+0624	GD02-042	Gundam Ashtaron (MA Mode)	read+art
+0625	ST13-008	Gundam Throne Zwei	read+art
+0626	ST13-008	Gundam Throne Zwei	read+art
+0627	ST13-008	Gundam Throne Zwei	read+art
+0628	ST13-009	Gundam Pharact	read+art
+0629	ST13-009	Gundam Pharact	read+art
+0631	ST13-009	Gundam Pharact	read+art
+0632	ST13-014	Final Duty	read+art
+0633	ST13-014	Final Duty	read+art
+0637	ST13-009	Gundam Pharact	read+art
+0639	ST13-014	Final Duty	read+art
+0640	ST13-014	Final Duty	read+art
+0643	ST13-015	Operation to Intercept Solomon	read+art
+0644	GD03-044	Daughtress Flyer	read+art
+0645	GD03-042	Duel Gundam (Assault Shroud) (GD03-042)	read+art
+0646	ST04-007	Aegis Gundam (MA Mode)	read+art
+0647	ST04-007	Aegis Gundam (MA Mode)	read+art
+0648	ST04-007	Aegis Gundam (MA Mode)	read+art
+0649	ST04-007	Aegis Gundam (MA Mode)	read+art
+0650	ST04-007	Aegis Gundam (MA Mode)	read+art
+0651	ST04-007	Aegis Gundam (MA Mode)	read+art
+0652	ST04-007	Aegis Gundam (MA Mode)	read+art
+0653	ST04-007	Aegis Gundam (MA Mode)	read+art
+0654	GD03-043	Messer Type-F02	read+art
+0655	GD03-042	Duel Gundam (Assault Shroud) (GD03-042)	read+art
+0656	GD03-040	Gundam Virsago & Gundam Ashtaron	read+art
+0657	GD03-040	Gundam Virsago & Gundam Ashtaron	read+art
+0658	GD03-042	Duel Gundam (Assault Shroud) (GD03-042)	read+art
+0659	GD03-043	Messer Type-F02	read+art
+0660	GD03-040	Gundam Virsago & Gundam Ashtaron	read+art
+0661	GD03-043	Messer Type-F02	read+art
+0662	GD03-042	Duel Gundam (Assault Shroud) (GD03-042)	read+art
+0663	GD03-042	Duel Gundam (Assault Shroud) (GD03-042)	read+art
+0664	GD03-040	Gundam Virsago & Gundam Ashtaron	read+art
+0665	GD03-040	Gundam Virsago & Gundam Ashtaron	read+art
+0666	GD03-043	Messer Type-F02	read+art
+0667	GD03-040	Gundam Virsago & Gundam Ashtaron	read+art
+0668	ST13-007	Gyunei's Jagd Doga	read+art
+0669	ST13-007	Gyunei's Jagd Doga	read+art
+0670	GD03-042	Duel Gundam (Assault Shroud) (GD03-042)	read+art
+0671	ST13-010	Red Gundam (0079)	read+art
+0674	ST13-010	Red Gundam (0079)	read+art
+0675	ST13-010	Red Gundam (0079)	read+art
+0684	EXR-001	EX Resource	read+art
+0685	EXR-001	EX Resource	read+art
+0686	R-001	Resource	read+art
+0687	R-025	Resource (R-025)	read+art
+0688	R-025	Resource (R-025)	read+art
+0689	R-028	Resource (R-028)	read+art
+0690	R-028	Resource (R-028)	read+art
+0691	R-028	Resource (R-028)	read+art
+0692	R-026	Resource (R-026)	read+art
+0693	R-026	Resource (R-026)	read+art
+0695	R-026	Resource (R-026) (C+)	read+art
+0696	R-018	Resource (R-018)	read+art
+0697	R-020	Resource (R-020)	read+art
+0698	R-020	Resource (R-020)	read+art
+0699	R-017	Resource (R-017) (C+)	read+art
+0700	R-024	Resource (R-024)	read+art
+0701	R-024	Resource (R-024)	read+art
+0702	R-023	Resource (R-023)	read+art
+0703	R-023	Resource (R-023)	read+art
+0704	R-023	Resource (R-023)	read+art
+0705	R-023	Resource (R-023)	read+art
+0706	R-023	Resource (R-023)	read+art
+0707	R-023	Resource (R-023)	read+art
+0708	R-021	Resource (R-021)	read+art
+0709	R-021	Resource (R-021)	read+art
+0710	R-021	Resource (R-021)	read+art
+0712	R-021	Resource (R-021) (C+)	read+art
+0713	R-019	Resource (R-019)	read+art
+0714	R-027	Resource (R-027)	read+art
+0715	R-027	Resource (R-027)	read+art
+0716	R-027	Resource (R-027)	read+art
+0717	R-027	Resource (R-027)	read+art
+0718	R-022	Resource (R-022)	read+art
+0719	R-022	Resource (R-022)	read+art
+0720	R-022	Resource (R-022)	read+art
+0721	R-029	Resource (R-029)	read+art
+0722	R-029	Resource (R-029)	read+art
+0725	T-014	Ad Balloon (T-014) Token	read+art
+0726	T-015	CGS Mobile Worker (T-015) Token	read+art
+0727	T-012	Daughtress (T-012) Token	read+art
+0728	T-020	GFreD (T-020) Token	read+art
+0729	T-014	Ad Balloon (T-014) Token	read+art
+0730	T-016	Graze Custom (T-016) Token	read+art
+0731	T-013	Hy-Gogg (T-013) Token	read+art
+0732	T-017	Gundam Barbatos 4th Form (T-017) Token	read+art
+0733	T-013	Hy-Gogg (T-013) Token	read+art
+0734	T-017	Gundam Barbatos 4th Form (T-017) Token	read+art
+0735	GD03-085	Christina Mackenzie	read+art
+0736	GD03-087	Sarah Zabiarov	read+art
+0737	GD03-087	Sarah Zabiarov	read+art
+0738	GD03-086	Yazan Gable	read+art
+0739	GD03-104	Reccoa's Shadow	read+art
+0740	GD03-103	Field Directive	read+art
+0741	GD03-086	Yazan Gable	read+art
+0742	GD03-104	Reccoa's Shadow	read+art
+0743	GD02-013	Hizack	read+art
+0744	GD03-124	Ribo Colony	read+art
+0745	GD03-087	Sarah Zabiarov	read+art
+0746	GD03-103	Field Directive	read+art
+0748	GD03-104	Reccoa's Shadow	read+art
+0749	GD03-085	Christina Mackenzie	read+art
+0750	GD03-103	Field Directive	read+art
+0751	GD03-007	Gundam NT-1 Full Armor	read+art
+0752	GD03-008	Bolinoak Sammahn	read+art
+0753	GD03-008	Bolinoak Sammahn	read+art
+0754	GD03-014	Hizack Custom	read+art
+0755	GD03-102	Privileged Position	read+art
+0756	GD02-018	Taurus	read+art
+0757	GD03-011	GM Sniper II	read+art
+0758	GD03-013	Hizack	read+art
+0759	GD03-007	Gundam NT-1 Full Armor	read+art
+0760	GD02-012	Core Booster	read+art
+0761	GD03-007	Gundam NT-1 Full Armor	read+art
+0764	GD03-013	Hizack	read+art
+0765	GD03-008	Bolinoak Sammahn	read+art
+0767	GD03-009	Palace Athene	read+art
+0770	GD03-016	Full Armor Unicorn Gundam (Unicorn Mode)	read+art

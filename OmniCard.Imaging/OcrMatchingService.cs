@@ -870,6 +870,77 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    public Task<IReadOnlyList<string>> ReadGundamNumbersAsync(byte[] imageData)
+        => Task.Run(() => (IReadOnlyList<string>)ReadGundamNumbersWithReads(imageData).Numbers);
+
+    /// <summary>How a Gundam number region is prepared: the number is white on the dark tab, so the min channel
+    /// inverted (white ink stays bright in every channel, the coloured art beside it doesn't), the same thresholded,
+    /// or Otsu's two tones.</summary>
+    internal enum GundamInk { MinChannel, MinChannelThreshold, Otsu }
+
+    /// <summary>The passes over <see cref="GundamNumberReader.Regions"/>, as (region index, preparation).</summary>
+    internal static readonly (int Region, GundamInk Ink)[] GundamPasses =
+    [
+        (0, GundamInk.MinChannel), (0, GundamInk.MinChannelThreshold), (0, GundamInk.Otsu),
+        (1, GundamInk.MinChannel), (1, GundamInk.MinChannelThreshold),
+    ];
+
+    // Passes agreeing on a number this often (votes) settle it.
+    private const double GundamSettledVotes = 2.0;
+
+    // The number's glyphs are scaled to about this height (px) before reading.
+    private const int GundamTextHeight = 64;
+
+    /// <summary>Reads a Gundam Card Game card's number (see <see cref="GundamNumberReader"/>) in several passes:
+    /// every number a read may mean gets a vote (the token as read a full one, its look-alike variants less), and
+    /// the numbers come back by vote. Also returns the raw reads.</summary>
+    internal (List<string> Numbers, List<string> Reads) ReadGundamNumbersWithReads(byte[] imageData,
+        IReadOnlyList<(int Region, GundamInk Ink)>? passes = null, string? whitelist = GundamNumberReader.Whitelist)
+    {
+        var reads = new List<string>();
+        if (!_ocrAvailable) return ([], reads);
+        try
+        {
+            using var bitmap = ImageOps.Decode(imageData);
+            if (bitmap.Width > bitmap.Height) return ([], reads);
+            var votes = new Dictionary<string, double>(StringComparer.Ordinal);
+            foreach (var (region, ink) in passes ?? GundamPasses)
+            {
+                var r = GundamNumberReader.Regions[region];
+                var rect = ToPixelRect(r, bitmap.Width, bitmap.Height);
+                if (rect.Width < 10 || rect.Height < 5) continue;
+                using var crop = ImageOps.Crop(bitmap, rect);
+                // The glyphs fill about GundamNumberReader.TextShare of the region's height.
+                double scale = GundamTextHeight / (rect.Height * GundamNumberReader.TextShare[region]);
+                using var prepared = ink switch
+                {
+                    GundamInk.Otsu => BinarizeOtsu(crop, (int)Math.Round(crop.Width * scale)),
+                    GundamInk.MinChannelThreshold => SwuPrepare(crop, scale, SwuInk.MinChannelThreshold),
+                    _ => SwuPrepare(crop, scale, SwuInk.MinChannel),
+                };
+                using var padded = PadWhite(prepared, 20);
+                var (text, _) = RunOcr(padded, PageSegMode.SingleLine, whitelist);
+                reads.Add(text.ReplaceLineEndings(" "));
+                var numbers = GundamNumberReader.Numbers(text);
+                for (var i = 0; i < numbers.Count; i++)
+                    votes[numbers[i]] = votes.GetValueOrDefault(numbers[i]) + (i == 0 ? 1.0 : 0.5);
+                if (votes.Count > 0 && votes.Values.Max() >= GundamSettledVotes) break;
+            }
+            var byVote = votes.OrderByDescending(v => v.Value).Select(v => v.Key).ToList();
+            if (byVote.Count > 0)
+                _logger.LogInformation("Gundam number read: {Numbers} (reads: {Reads})",
+                    string.Join(", ", byVote.Take(6)), string.Join(" | ", reads));
+            else
+                _logger.LogDebug("Gundam number not read (reads: {Reads})", string.Join(" | ", reads));
+            return (byVote, reads);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Gundam number read failed");
+            return ([], reads);
+        }
+    }
+
     public Task<IReadOnlyList<string>> ReadDigimonNumbersAsync(byte[] imageData)
         => Task.Run(() => (IReadOnlyList<string>)ReadDigimonNumbersWithReads(imageData).Numbers);
 

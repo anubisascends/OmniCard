@@ -3,7 +3,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 using OmniCard.CardMatching.Games;
 using OmniCard.Data.Catalogs;
 using OmniCard.Imaging;
+using OmniCard.Imaging.Scanning;
 using OmniCard.Shared.Cards;
+using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
 using OmniCard.Tests.Services.Matching;
 using OmniCard.Web.Services;
@@ -59,7 +61,11 @@ public class SorceryEndToEndTests(ITestOutputHelper output)
 
         var results = await ParallelImages.MapAsync(Truth.OrderBy(t => t.Key).ToList(), async t =>
         {
-            var dto = await matcher.MatchAsync(File.ReadAllBytes(Path.Combine(scans, t.Key + ".jpg")), CardGame.Sorcery, isFoil: false);
+            // As the app does: the scan first goes through the normalizer (most of these fi-8170 scans carry
+            // PaperStream's side padding, which it cuts back off; see ScanFill).
+            var scan = ScanNormalizer.Normalize(File.ReadAllBytes(Path.Combine(scans, t.Key + ".jpg")), CardGame.Sorcery,
+                ScannerCalibration.Reference).Image;
+            var dto = await matcher.MatchAsync(scan, CardGame.Sorcery, isFoil: false);
             var ok = dto.Matched && dto.SetCode == "ART" && SorceryNameMatcher.PrintedName(dto.Name ?? "") == t.Value
                      && (dto.Alternatives is not { Count: > 0 } || dto.Confidence <= SorceryService.AmbiguousConfidence);
             var alts = dto.Alternatives is { Count: > 0 } a ? " alt: " + string.Join(", ", a.Select(x => $"{x.SetCode} {x.Name}")) : "";

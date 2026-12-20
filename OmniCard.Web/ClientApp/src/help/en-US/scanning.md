@@ -130,7 +130,10 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > On Flesh and Blood cards, OmniCard reads the number on the bottom line, for example *CRU038* on older cards or *EN | PEN210* from 2025 on. Each pitch has its own number, so the number tells the red, yellow and blue versions of a card apart, and it tells a card from a reprint in another set even when the art is the same. On 2025 and later cards the language on the line becomes the copy's language. When the line can't be read, the artwork finds the card and the color strip at the top picks its pitch. A Marvel or Extended Art printing shares its number with the regular card and is told apart by its artwork, so check those matches.
 
 > [!NOTE]
-> Gundam Card Game cards are matched by their artwork only. A parallel (C+, R+, LR+ and so on) shares its card number with the regular printing, and promo versions often share its art too, so check those matches and correct them with **Search catalog** if needed.
+> On Gundam Card Game cards, OmniCard reads the card number on the dark tab in the top-right corner, for example *GD03-083*. The number finds the card, and the artwork picks the printing: a parallel (C+, R+, LR+ and so on) or a promo version shares its number with the regular card, so check those matches and correct them with **Search catalog** if needed. When the number can't be read, or the card it names looks nothing like the scan, the artwork alone finds the card.
+
+> [!TIP]
+> Some scanner software adds a plain white strip down one side of cards with light borders, such as Gundam Card Game and Sorcery: Contested Realm cards. OmniCard notices the strip and crops it off before matching, so you don't need to change your scanner settings for it.
 
 > [!NOTE]
 > On Digimon Card Game cards, OmniCard reads the card number at the right end of the name bar, for example *BT1-065*. The number finds the card, and the artwork picks the printing: an alternate art, a box topper or an event version shares its number with the regular card, so check those matches and correct them with **Search catalog** if needed. When the number can't be read, or the card it names looks nothing like the scan, the artwork alone finds the card.
