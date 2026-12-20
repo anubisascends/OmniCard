@@ -89,6 +89,10 @@ public class GundamNumberReaderTests
     [InlineData("EXB-002", "EXB-002")]
     [InlineData("T-030", "T-030")]
     [InlineData("7 GD03-078 0", "GD03-078")]
+    // As the Tesseract of Ubuntu's libtesseract5 reads the ST14-004 fixture (CI): S+T read as "S57", 0 as U.
+    [InlineData("3 14-UU4 | 3114-UU5 | 14-UU4 | S5714-004 | N", "ST14-004")]
+    [InlineData("3114-UU4", "ST14-004")]
+    [InlineData("ST14-UU4", "ST14-004")]
     public void Numbers_TakeTheNumberAndItsLookalikes(string read, string expected) =>
         Assert.Contains(expected, GundamNumberReader.Numbers(read));
 

@@ -26,20 +26,22 @@ public static partial class GundamNumberReader
     public const string Whitelist = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-";
 
     // Letters (+ the set's two digits), a hyphen, three digits — with the look-alikes Tesseract gives on the narrow
-    // condensed print (6 for G and 0 for D in "GD", O/I/S/B … among the digits).
-    [GeneratedRegex(@"(?<![A-Z0-9])([A-Z0-9]{1,6}) ?[-~=] ?([0-9OISBZGQDLT]{3})", RegexOptions.IgnoreCase)]
+    // condensed print (6 for G and 0 for D in "GD", O/I/S/B … among the digits; the Tesseract of Linux distributions
+    // also gives U for 0, 7 for T and 3 for S: "S5714-004", "3114-UU5" for ST14-004).
+    [GeneratedRegex(@"(?<![A-Z0-9])([A-Z0-9]{1,6}) ?[-~=] ?([0-9OISBZGQDLTU]{3})", RegexOptions.IgnoreCase)]
     private static partial Regex Token();
 
     private static readonly Dictionary<char, char> DigitLookalikes = new()
     {
         ['O'] = '0', ['Q'] = '0', ['D'] = '0', ['I'] = '1', ['L'] = '1', ['T'] = '1', ['S'] = '5', ['B'] = '8',
-        ['Z'] = '2', ['G'] = '6',
+        ['Z'] = '2', ['G'] = '6', ['U'] = '0',
     };
 
     // A digit among the prefix's letters, as each letter it may be (the commonest first).
     private static readonly Dictionary<char, string> LetterLookalikes = new()
     {
-        ['8'] = "B", ['5'] = "SG", ['0'] = "DO", ['1'] = "TI", ['2'] = "Z", ['6'] = "G", ['9'] = "G",
+        ['8'] = "B", ['5'] = "SG", ['0'] = "DO", ['1'] = "TI", ['2'] = "Z", ['6'] = "G", ['9'] = "G", ['7'] = "T",
+        ['3'] = "S",
     };
 
     /// <summary>Every number a block of OCR text may hold, most likely first: each code-shaped token as read, then
