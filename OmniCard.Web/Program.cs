@@ -86,7 +86,11 @@ builder.Services.AddSingleton(edition);
 
 // Load shared settings from %localappdata%/OmniCard (same as desktop app). Personal has its own folder,
 // %localappdata%/OmniCard Personal, so a PC running a Server never hands Personal its SQL Server settings.
-var sharedSettingsDir = edition.LocalAppDataFolder;
+// --SettingsDirectory points it elsewhere: the Playwright suite's throwaway servers use an empty folder,
+// since this file is added last and would otherwise override their connection string with the real one.
+var sharedSettingsDir = builder.Configuration.GetValue<string>("SettingsDirectory") is { Length: > 0 } settingsOverride
+    ? Path.GetFullPath(settingsOverride)
+    : edition.LocalAppDataFolder;
 var sharedAppsettings = Path.Combine(sharedSettingsDir, "appsettings.json");
 if (File.Exists(sharedAppsettings))
     builder.Configuration.AddJsonFile(sharedAppsettings, optional: true, reloadOnChange: true);
@@ -140,6 +144,12 @@ builder.Services.AddControllers(options =>
     options.Filters.Add<OmniCard.Web.Api.Infrastructure.PinSessionFilter>();
 });
 builder.Services.AddHttpClient();
+// CatalogSources:TcgCsv (browser tests only): every client sends tcgcsv.com requests to a local stub.
+// (HttpClient's own log still names tcgcsv.com: it logs the request before this handler moves it.)
+var catalogRedirects = CatalogSourceRedirect.Read(builder.Configuration);
+if (catalogRedirects.Count > 0)
+    builder.Services.ConfigureHttpClientDefaults(http =>
+        http.AddHttpMessageHandler(() => new CatalogSourceRedirect(catalogRedirects)));
 builder.Services.AddOpenApi();
 
 // The store and one catalog DB per game (SQL Server: OmniCard + OmniCard_<Game>; Personal:
@@ -655,6 +665,9 @@ builder.Services.AddSession(options =>
 });
 
 var app = builder.Build();
+if (catalogRedirects.Count > 0)
+    app.Logger.LogWarning("Catalog sources redirected (CatalogSources): {Redirects}",
+        string.Join(", ", catalogRedirects.Select(r => $"{r.Key} → {r.Value}")));
 
 // Personal: restore a backup (--restore <zip>, or one picked in Settings ▸ Backup, which restarts the app)
 // before anything reads a settings file or opens a database.

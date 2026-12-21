@@ -31,15 +31,17 @@ const DAILY_AT = '06:00';
  */
 export function PersonalWelcome() {
   const { isPersonal } = useEdition();
-  const [pref, setPref] = useUserPreference('personal.welcome', { done: false });
+  // Wait for the saved preference: a new browser has no local copy, and must not flash the dialog at an
+  // owner who already put it away.
+  const [pref, setPref, prefLoaded] = useUserPreference('personal.welcome', { done: false });
   const summary = useQuery({
     queryKey: ['catalog-summary'],
     queryFn: api.catalogSummary,
-    enabled: isPersonal && !pref.done,
+    enabled: isPersonal && prefLoaded && !pref.done,
     staleTime: Infinity,
   });
   const empty = !!summary.data && summary.data.every((g) => g.setCount === 0);
-  if (!isPersonal || pref.done || !empty || !summary.data) return null;
+  if (!isPersonal || !prefLoaded || pref.done || !empty || !summary.data) return null;
   return <WelcomeDialog games={summary.data} onClose={() => setPref({ done: true })} />;
 }
 

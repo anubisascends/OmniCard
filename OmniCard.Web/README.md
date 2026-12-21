@@ -162,6 +162,9 @@ loaded automatically if present). Key settings:
 |-----|---------|
 | `DataDirectory` (or `--db <path>` CLI arg) | Folder holding `scans/`, `card-images/`, `symbols/`, `dataprotection-keys/`. |
 | `ConnectionStrings:OmniCard` | SQL Server unified store. Default: `Server=localhost;Database=OmniCard;Trusted_Connection=True;TrustServerCertificate=True;` The per-game catalog DBs reuse this with the database name swapped (or set `ConnectionStrings:OmniCard_<Game>` explicitly). |
+| `CatalogDatabasePrefix` | Optional. Names the per-game catalog DBs `<prefix>_<Game>` instead of `OmniCard_<Game>`, so a second instance on the same SQL Server keeps its own catalogs (the Playwright suite uses it). |
+| `CatalogSources:TcgCsv` | Test use only. Sends every `https://tcgcsv.com/…` request the server makes to this address instead (same path), and logs a warning at startup. The Playwright suite points it at its local TCGCSV stub. Leave unset. |
+| `SettingsDirectory` (or `--SettingsDirectory <path>`) | Optional. Folder whose `appsettings.json` is loaded instead of `%LOCALAPPDATA%\OmniCard` (Personal: `%LOCALAPPDATA%\OmniCard Personal`). That file is read last, so it overrides the command line and environment; the Playwright suite points this at an empty folder. |
 | `Binder:EditPassphrase` | Legacy binder-editor gate (separate from the per-user sign-in). |
 | `Logging:File:Enabled` | `true` adds daily rolling log files under `<DataDirectory>/logs` (`Logging:File:RetainedFileCount`, default 14). Off by default; on in the Docker image. |
 | `ConnectionStrings:OmniCardDashboard` | Optional. A login the Dashboard's SQL widgets run under instead of the app's own (the database name is swapped per catalog, as above). See [Dashboard widgets](#dashboard-widgets). |
@@ -1687,8 +1690,49 @@ different currency.
 
 ## Tests
 
-Web-facing tests live under `OmniCard.Tests/Web/` (controllers, services). Run the whole suite:
+Web-facing xUnit tests live under `OmniCard.Tests/Web/` (controllers, services).
 
 ```bash
-dotnet test OmniCard.Tests/OmniCard.Tests.csproj
+dotnet test OmniCard.Tests/OmniCard.Tests.csproj   # xUnit: services, controllers, imaging/OCR baselines
+cd OmniCard.Web/ClientApp && npm test               # the SPA's pure-logic tests (Node's own runner)
+cd OmniCard.Web/ClientApp && npm run test:e2e       # Playwright browser tests (below)
 ```
+
+### Browser tests (Playwright)
+
+`OmniCard.Web/ClientApp/e2e` drives a real OmniCard.Web serving the built SPA in Chromium. Global setup
+builds the SPA when a source file is newer than `wwwroot/app`, then builds OmniCard.Web in Release, and
+Playwright starts two throwaway servers:
+
+- **OmniCard Server** on `http://127.0.0.1:5055`, on a new SQL Server database `OmniCardE2E_<run>` and its own
+  catalog databases (`CatalogDatabasePrefix`), signed in once as the seeded **Admin / admin**. Global
+  teardown drops these databases again, along with any more than a day old that a crashed run left.
+- **OmniCard Personal** on `http://127.0.0.1:5056`, SQLite files only.
+- A **TCGCSV stub** on `http://127.0.0.1:5057` (`e2e/stubs/tcgcsv.ts`), which both servers update their
+  catalogs from (`CatalogSources:TcgCsv`). It serves 13 Pokémon cards from two sets (SV: Scarlet & Violet 151,
+  Jungle) in `e2e/data/tcgcsv`, without images. The `setup` project loads them on Server through
+  `POST /api/catalog/refresh` (card data, then prices); on Personal, `personal-setup` downloads them through the
+  first-run Welcome dialog. Rebuild the fixture from the real TCGCSV with
+  `node e2e/tools/make-tcgcsv-fixture.ts` (its product list is in the script).
+
+Both get an empty `SettingsDirectory`, so your own `%LOCALAPPDATA%\OmniCard\appsettings.json` never points
+a test server at real data. Each run's data folders and server logs are kept under
+`ClientApp/test-results/omnicard/` until the next run. The browser can't reach the internet during a test
+(no Scryfall, TCGCSV, CDNs, eBay or GitHub), and any page error, console error or 5xx answer fails it.
+
+| Setting | Default |
+|---------|---------|
+| `OMNICARD_E2E_SQL` | `Server=localhost;Trusted_Connection=True;TrustServerCertificate=True;` (no database name) |
+| `OMNICARD_E2E_SERVER_PORT` / `OMNICARD_E2E_PERSONAL_PORT` / `OMNICARD_E2E_TCGCSV_PORT` | `5055` / `5056` / `5057` |
+| `OMNICARD_E2E_CONFIGURATION` | `Release` |
+| `OMNICARD_E2E_SKIP_BUILD=1` | Use the SPA and server builds already on disk (CI builds them first). |
+| `OMNICARD_E2E_KEEP_DATABASES=1` | Keep the run's SQL Server databases, to look at what it left. |
+| `OMNICARD_E2E_REUSE=1` | Test a server already running on those ports instead of starting one (never in CI). |
+
+Without SQL Server, `npx playwright test --project=personal` runs the Personal edition only.
+`npm run test:e2e:ui` opens Playwright's UI mode and `npm run test:e2e:report` the last HTML report. Firefox
+and WebKit runs are opt-in: `--project=server-firefox` / `--project=server-webkit` (after
+`npx playwright install firefox webkit`). Once, after `npm install`: `npx playwright install chromium`.
+
+In CI the `e2e` job of `ci.yml` runs the suite on Ubuntu against a SQL Server 2022 service container and
+uploads `playwright-report/` (plus `test-results/` with traces, videos and server logs when a run fails).

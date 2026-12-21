@@ -81,3 +81,93 @@ jobs:
 
       - name: Test
         run: dotnet test OmniCard.Tests/OmniCard.Tests.csproj --no-build -c Release
+
+  # Browser (Playwright) tests against a real OmniCard.Web serving the built SPA: OmniCard Server on a
+  # throwaway SQL Server (the service container below) and OmniCard Personal on SQLite. Nothing reaches the
+  # internet from the browser (e2e/fixtures.ts). See CLAUDE.md ▸ Playwright E2E tests.
+  e2e:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          # Only this job's throwaway container: not a secret.
+          MSSQL_SA_PASSWORD: "E2e-only_Passw0rd"
+        ports:
+          - 1433:1433
+        options: >-
+          --health-cmd "/opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P 'E2e-only_Passw0rd' -Q 'SELECT 1' -b -o /dev/null"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 20
+          --health-start-period 20s
+
+    env:
+      OMNICARD_E2E_SQL: "Server=localhost,1433;User Id=sa;Password=E2e-only_Passw0rd;TrustServerCertificate=True;Encrypt=False;"
+      # Built by the steps below, so global setup doesn't build again.
+      OMNICARD_E2E_SKIP_BUILD: "1"
+
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install native dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libtesseract5 liblept5 fonts-dejavu-core fonts-liberation
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: OmniCard.Web/ClientApp/package-lock.json
+
+      - name: Install SPA dependencies
+        working-directory: OmniCard.Web/ClientApp
+        run: npm ci
+
+      - name: Build SPA
+        working-directory: OmniCard.Web/ClientApp
+        run: npm run build
+
+      - name: Build OmniCard.Web
+        run: dotnet build OmniCard.Web/OmniCard.Web.csproj -c Release
+
+      - name: Type-check the E2E suite
+        working-directory: OmniCard.Web/ClientApp
+        run: npm run typecheck:e2e
+
+      - name: Install Playwright Chromium
+        working-directory: OmniCard.Web/ClientApp
+        run: npx playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        working-directory: OmniCard.Web/ClientApp
+        run: npx playwright test
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report
+          path: OmniCard.Web/ClientApp/playwright-report/
+          retention-days: 14
+
+      # Traces, screenshots, videos and the servers' own logs (test-results/omnicard/<edition>/data/logs).
+      - name: Upload test results
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-test-results
+          path: OmniCard.Web/ClientApp/test-results/
+          retention-days: 14

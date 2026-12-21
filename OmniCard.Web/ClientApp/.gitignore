@@ -1,3 +1,9 @@
 node_modules/
 dist/
 *.local
+# Playwright E2E output (npm run test:e2e): reports, traces, the run's server data, the saved sign-in.
+/test-results/
+/playwright-report/
+/blob-report/
+/playwright/.cache/
+/e2e/.auth/

@@ -1,0 +1,79 @@
+{
+  "success": true,
+  "errors": [],
+  "results": [
+    {
+      "productId": 45120,
+      "lowPrice": 78.85,
+      "midPrice": 147.49,
+      "highPrice": 1042.1,
+      "marketPrice": 149.39,
+      "directLowPrice": null,
+      "subTypeName": "1st Edition Holofoil"
+    },
+    {
+      "productId": 45120,
+      "lowPrice": 19.99,
+      "midPrice": 29.94,
+      "highPrice": 192.34,
+      "marketPrice": 40.01,
+      "directLowPrice": null,
+      "subTypeName": "Unlimited Holofoil"
+    },
+    {
+      "productId": 45122,
+      "lowPrice": 325,
+      "midPrice": 368.34,
+      "highPrice": 812.35,
+      "marketPrice": 559.74,
+      "directLowPrice": null,
+      "subTypeName": "1st Edition Holofoil"
+    },
+    {
+      "productId": 45122,
+      "lowPrice": 80,
+      "midPrice": 189.99,
+      "highPrice": 694.7,
+      "marketPrice": 191.04,
+      "directLowPrice": 215,
+      "subTypeName": "Unlimited Holofoil"
+    },
+    {
+      "productId": 45163,
+      "lowPrice": 13.49,
+      "midPrice": 30.99,
+      "highPrice": 9999,
+      "marketPrice": 30.76,
+      "directLowPrice": 18.67,
+      "subTypeName": "1st Edition"
+    },
+    {
+      "productId": 45163,
+      "lowPrice": 0.5,
+      "midPrice": 4.9,
+      "highPrice": 149,
+      "marketPrice": 6.93,
+      "directLowPrice": 2.49,
+      "subTypeName": "Unlimited"
+    },
+    {
+      "productId": 106988,
+      "lowPrice": 16.95,
+      "midPrice": 22.99,
+      "highPrice": 9999,
+      "marketPrice": 30.61,
+      "directLowPrice": 99.89,
+      "subTypeName": "1st Edition"
+    },
+    {
+      "productId": 106988,
+      "lowPrice": 5.51,
+      "midPrice": 12.99,
+      "highPrice": 100,
+      "marketPrice": 15.77,
+      "directLowPrice": null,
+      "subTypeName": "Unlimited"
+    }
+  ],
+  "totalItems": 8
+}

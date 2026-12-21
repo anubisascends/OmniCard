@@ -1,0 +1,264 @@
+{
+  "totalItems": 4,
+  "success": true,
+  "errors": [],
+  "results": [
+    {
+      "productId": 45120,
+      "name": "Clefable (1)",
+      "cleanName": "Clefable 1",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 635,
+      "url": "https://www.tcgplayer.com/product/45120/pokemon-jungle-clefable-1",
+      "modifiedOn": "2026-02-17T13:18:33.347",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "01/64"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Holo Rare"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Colorless"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "70"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Stage 1"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[1] Metronome\r\n<br>\r\nChoose 1 of the Defending Pokémon's attacks. Metronome copies that attack except for its Energy costs and anything else required in order to use that attack, such as discarding Energy cards. <em>(No matter what type the Defending Pokémon is, Clefable's type is still Colorless.)</em>"
+        },
+        {
+          "name": "Attack 2",
+          "displayName": "Attack 2",
+          "value": "[2] Minimize\r\n<br>\r\nAll damage done by attacks to Clefable during your opponent's next turn is reduced by 20 <em>(after applying Weakness and Resistance)</em>."
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "F"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "P-30"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "productId": 45122,
+      "name": "Snorlax (11)",
+      "cleanName": "Snorlax 11",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 635,
+      "url": "https://www.tcgplayer.com/product/45122/pokemon-jungle-snorlax-11",
+      "modifiedOn": "2026-08-04T13:07:02.8",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "11/64"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Holo Rare"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Colorless"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "90"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Basic"
+        },
+        {
+          "name": "CardText",
+          "displayName": "Card Text",
+          "value": "<strong>Pokémon Power: Thick Skinned</strong>\r\n<br>\r\nSnorlax can't become Asleep, Confused, Paralyzed, or Poisoned. This power can't be used if Snorlax is already Asleep, Confused, or Paralyzed."
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[4] Body Slam (30)\r\n<br>Flip a coin. If heads, the Defending Pokémon is now Paralyzed."
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "F"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "P-30"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "4"
+        }
+      ]
+    },
+    {
+      "productId": 45163,
+      "name": "Pikachu",
+      "cleanName": "Pikachu",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 635,
+      "url": "https://www.tcgplayer.com/product/45163/pokemon-jungle-pikachu",
+      "modifiedOn": "2026-08-05T22:55:00.827",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "60/64"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Common"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Lightning"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "50"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Basic"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[LL] Spark (20)\r\n<br>If your opponent has any Benched Pokémon, choose 1 of them and this attack does 10 damage to it. <em>(Don't apply Weakness and Resistance for Benched Pokémon.)</em>"
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "F"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "productId": 106988,
+      "name": "Scyther (26)",
+      "cleanName": "Scyther 26",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 635,
+      "url": "https://www.tcgplayer.com/product/106988/pokemon-jungle-scyther-26",
+      "modifiedOn": "2026-02-18T02:27:05.97",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "26/64"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Rare"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Grass"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "70"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Basic"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[G] Swords Dance\r\n<br>During your next turn, Scyther's Slash attack's base damage is 60 instead of 30."
+        },
+        {
+          "name": "Attack 2",
+          "displayName": "Attack 2",
+          "value": "[3] Slash (30)"
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "R"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "F-30"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,25 @@
+{
+  "totalItems": 2,
+  "success": true,
+  "errors": [],
+  "results": [
+    {
+      "groupId": 23237,
+      "name": "SV: Scarlet & Violet 151",
+      "abbreviation": "MEW",
+      "isSupplemental": false,
+      "publishedOn": "2023-09-22T00:00:00",
+      "modifiedOn": "2026-12-10T17:02:52.903",
+      "categoryId": 3
+    },
+    {
+      "groupId": 635,
+      "name": "Jungle",
+      "abbreviation": "JU",
+      "isSupplemental": false,
+      "publishedOn": "1999-06-16T00:00:00",
+      "modifiedOn": "2026-12-19T06:05:11.053",
+      "categoryId": 3
+    }
+  ]
+}
