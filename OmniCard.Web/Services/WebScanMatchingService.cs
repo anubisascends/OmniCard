@@ -63,6 +63,9 @@ public sealed class WebScanMatchingService : IScanMatcher
     // A parsed Star Wars: Unlimited code line ("TWI • EN 080/257"), likewise.
     private const double StarWarsUnlimitedReadConfidence = 0.9;
 
+    // Games whose matched printing sets the copy's finish when the printing is only made in foil (step 8b).
+    private static readonly HashSet<CardGame> FoilOnlyPrintingGames = [CardGame.StarWarsUnlimited];
+
     // A parsed Pokémon code line ("POR EN 009/088"), likewise.
     private const double PokemonReadConfidence = 0.9;
 
@@ -197,6 +200,16 @@ public sealed class WebScanMatchingService : IScanMatcher
         //    to the same printing in that language when the catalog holds it (downloaded languages).
         (match, var copyLanguage) = await ResolveLanguageAsync(gameService, match, languageEvidence.Detected, CardLanguages.Normalize(language));
 
+        // 8b. A printing made only in foil makes the copy a foil, whatever the scan's setting (Star Wars: Unlimited
+        //     sells a set's foils as their own "(Foil)" products, which print their own number). Other games'
+        //     TCGCSV prices aren't trusted for this: a missing normal price there is often a data gap.
+        var foilFromPrinting = false;
+        if (foilDetected is null && match is not null && FoilOnlyPrintingGames.Contains(game)
+            && PrintingFinish.Of(match.Source).Foil == true)
+        {
+            foilDetected = isFoil = foilFromPrinting = true;
+        }
+
         _logger.LogInformation(
             match is null ? "Scan produced no match for {Game} (pHash {Hash:X16})"
                           : "Scan matched \"{Name}\" ({Set} #{Num}) for {Game}",
@@ -207,6 +220,7 @@ public sealed class WebScanMatchingService : IScanMatcher
             Language = copyLanguage,
             LanguageDetected = match is not null && languageEvidence.Detected is not null,
             FoilDetected = foilDetected,
+            FoilFromPrinting = foilFromPrinting,
         };
         // Attach the current market price so the client can render the value-tier badge. The lookup
         // hits the game service's shared read context, so it goes through the same gate as matching.

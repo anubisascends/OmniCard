@@ -31,6 +31,18 @@ public class PrintingFinishTests
         Assert.Equal((null, null), PrintingFinish.Of(new TcgCsvCard { Game = CardGame.Pokemon }));
     }
 
+    [Theory]
+    [InlineData("Faith in Your Friends (Foil)", true)]
+    [InlineData("A-Wing (Hyperspace Foil)", true)]
+    [InlineData("Sly Moore - Witness to Power (Prestige Foil)", true)]
+    [InlineData("Faith in Your Friends", null)]
+    [InlineData("A-Wing (Hyperspace)", null)]
+    public void StarWarsUnlimited_foil_products_are_foil_only_by_name(string name, bool? foil)
+    {
+        // Named foil even before TCGplayer prices it (a new set).
+        Assert.Equal(foil, PrintingFinish.Of(new TcgCsvCard { Game = CardGame.StarWarsUnlimited, Name = name }).Foil);
+    }
+
     [Fact]
     public void YuGiOh_subtypes_are_editions_not_finishes()
     {

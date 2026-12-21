@@ -121,7 +121,7 @@ OmniCard compares each picture with the catalog's card artwork and also reads th
 > On Pokémon cards from Scarlet & Violet on (2023 and later), OmniCard reads the line in the bottom-left corner, for example *POR EN 051/088*: the set code, the language and the card number over the set size. The set code is what tells a card from a later reprint with the same number and art. When the language on the line can be read, it becomes the copy's language. Older Pokémon cards print no set code, so OmniCard reads their number and the artwork picks the set; check those matches more carefully.
 
 > [!NOTE]
-> On Star Wars: Unlimited cards, OmniCard reads the line in the bottom-right corner, for example *TWI • EN 080/257*: the set code, the language and the card number. The language on the line becomes the copy's language. Leaders and bases are landscape cards; if your scanner takes them in sideways or a card goes in upside down, OmniCard turns the picture to read the line. A leader scanned on its unit side has no such line, so it's found by its artwork. Tokens aren't in the TCGplayer catalog for every set and may come up as **No match**.
+> On Star Wars: Unlimited cards, OmniCard reads the line in the bottom-right corner, for example *TWI • EN 080/257*: the set code, the language and the card number. The language on the line becomes the copy's language. Leaders and bases are landscape cards; if your scanner takes them in sideways or a card goes in upside down, OmniCard turns the picture to read the line. A leader scanned on its unit side has no such line, so it's found by its artwork. Foils, Hyperspace, Showcase and Prestige cards that TCGplayer sells as their own products print their own number with no total (for example *SEC • EN 721*). OmniCard reads that number to tell them from the regular card, and a card that's only made in foil sets **Foil** on its scan by itself. Tokens aren't in the TCGplayer catalog for every set and may come up as **No match**.
 
 > [!NOTE]
 > Union Arena cards are matched by their artwork only. A parallel (R★, SR★★ and so on) shares its card number with the regular printing and often looks much like it, so check parallels and correct them with **Search catalog**.
@@ -263,7 +263,7 @@ The **Card properties** section of the detail panel sets the details for that co
 - **Language** — the language of this copy. A small language code (for example *JA*) appears on the row for non-English cards; it is filled in solid when the language was read from the card itself.
 - **Quantity** — how many identical copies this scan represents.
 - **Purchase price** — what you paid, if you want to track it.
-- **Foil** — turn on for a foil copy, then optionally choose or type a **Foil type**. When the foil star or dot was read from a Magic card, a note beside the switch says so.
+- **Foil** — turn on for a foil copy, then optionally choose or type a **Foil type**. When the foil star or dot was read from a Magic card, a note beside the switch says so. When the matched printing is only made in foil (a Star Wars: Unlimited *(Foil)* card, for example), **Foil** is turned on for you and the note says so.
 - **Tags** — pick existing tags or type new ones. Tags with a sparkle icon were added by a [tag rule](help:tag-rules). Remove one to keep it off this card. To stop rule tags altogether, turn off **Apply tag rules** in the action bar.
 - **Note** — free text, for example *signed, played, misprint…*
 

@@ -1124,7 +1124,7 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         {
             using var bitmap = ImageOps.Decode(imageData);
             var setVotes = new Dictionary<(string Set, string Language), int>();
-            var numberVotes = new Dictionary<(string Number, string Total), int>();
+            var numberVotes = new Dictionary<(string Number, string? Total), int>();
 
             string Read(Rectangle rect, int textHeight, (double Height, SwuInk Ink) pass, string whitelist)
             {
@@ -1139,9 +1139,13 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
             {
                 if (StarWarsUnlimitedCodeReader.ParseSet(text) is { } set) setVotes[set] = setVotes.GetValueOrDefault(set) + 1;
             }
-            void VoteNumber(string text)
+            void VoteNumber(string text, bool numberRun = false)
             {
-                if (StarWarsUnlimitedCodeReader.ParseNumber(text) is { } n) numberVotes[n] = numberVotes.GetValueOrDefault(n) + 1;
+                (string, string?)? n = StarWarsUnlimitedCodeReader.ParseNumber(text) is { } read ? read : null;
+                // A number printed without a total (a foil's "721"): the number run read alone, or the end of a
+                // whole-line read.
+                n ??= numberRun ? StarWarsUnlimitedCodeReader.ParseBareNumber(text) : StarWarsUnlimitedCodeReader.ParseLineBareNumber(text);
+                if (n is { } key) numberVotes[key] = numberVotes.GetValueOrDefault(key) + 1;
             }
 
             var area = ToPixelRect(StarWarsUnlimitedCodeReader.SearchArea, bitmap.Width, bitmap.Height);
@@ -1168,7 +1172,7 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
                     var text = Read(line, textHeight, pass, StarWarsUnlimitedCodeReader.LineWhitelist);
                     VoteNumber(text);
                     VoteSet(text);
-                    VoteNumber(Read(number, textHeight, pass, StarWarsUnlimitedCodeReader.NumberWhitelist));
+                    VoteNumber(Read(number, textHeight, pass, StarWarsUnlimitedCodeReader.NumberWhitelist), numberRun: true);
                 }
                 foreach (var pass in SwuSetPasses)
                     VoteSet(Read(set, textHeight, pass, StarWarsUnlimitedCodeReader.SetWhitelist));
@@ -1185,11 +1189,13 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
                 }
 
             var bestSet = setVotes.Count == 0 ? ((string, string)?)null : setVotes.OrderByDescending(v => v.Value).First().Key;
-            var numbers = numberVotes.OrderByDescending(v => v.Value).Select(v => v.Key).ToList();
+            // Most votes first; on a tie a read with its total, which says more.
+            var numbers = numberVotes.OrderByDescending(v => v.Value).ThenBy(v => v.Key.Total is null)
+                .Select(v => v.Key).ToList();
             var code = new StarWarsUnlimitedPrintedCode(bestSet?.Item1, bestSet?.Item2,
                 numbers.Count > 0 ? numbers[0].Number : null, numbers.Count > 0 ? numbers[0].Total : null)
             {
-                AlternateNumbers = numbers.Skip(1).Select(n => $"{n.Number}/{n.Total}").ToList(),
+                AlternateNumbers = numbers.Skip(1).Select(n => n.Total is null ? n.Number : $"{n.Number}/{n.Total}").ToList(),
             };
             if (code.Number is null)
                 _logger.LogDebug("Star Wars: Unlimited code line not read (reads: {Reads})", string.Join(" | ", reads));

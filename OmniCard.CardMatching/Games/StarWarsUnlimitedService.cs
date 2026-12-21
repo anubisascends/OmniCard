@@ -117,13 +117,13 @@ public sealed class StarWarsUnlimitedService : TcgCsvGameService<StarWarsUnlimit
     /// and the image settles between the cards they name, so a dropped digit ("1/84" for "17/84") can't win on
     /// its own. Tried in turn, the first that finds rows wins: (1) the read set — or the set codes a letter
     /// away ("TS28" → TS26) — with number and total; (2) the same sets with the total a digit off ("71/282");
-    /// (3) every set with number and total (a promo printing another set's code).</summary>
+    /// (3) every set with number and total (a promo printing another set's code). A number printed alone (a
+    /// variant sold as its own product: "721" for "Faith in Your Friends (Foil)") also names the read sets' numbers
+    /// a digit off it (variants only), since this font reads 6 as 8 ("873" for 673) or adds a digit ("6851" for 651);
+    /// <see cref="NarrowOcrCandidates"/> keeps those only when no exact one looks like the scan.</summary>
     protected override List<TcgCsvCard>? FindOcrNumberCandidates(OcrMatchResult ocr)
     {
-        var reads = new[] { ocr.CollectorNumber }.Concat(ocr.CollectorTexts)
-            .Where(r => !string.IsNullOrWhiteSpace(r))
-            .Select(r => SplitNumber(StarWarsUnlimitedCodeReader.CanonicalNumber(r!)))
-            .Distinct().ToList();
+        var reads = Reads(ocr);
         if (reads.Count == 0) return [];
 
         var index = _numberIndex ??= ReadCards.Where(c => c.CollectorNumber != "")
@@ -150,10 +150,39 @@ public sealed class StarWarsUnlimitedService : TcgCsvGameService<StarWarsUnlimit
             ids = index.Where(e => InSets(e) && reads.Any(r => TotalNear(e, r))).Select(e => e.ProductId).ToList();
         if (ids.Count == 0 && sets is not null)
             ids = index.Where(e => reads.Any(r => r.Total is not null && Exact(e, r))).Select(e => e.ProductId).ToList();
+        var bare = reads.Where(r => r.Total is null && r.Number.Length >= 3).ToList();
+        if (bare.Count > 0 && sets is not null)
+            ids.AddRange(index.Where(e => InSets(e) && IsVariantNumber(e.Number, e.Total)
+                                          && bare.Any(r => DigitOff(e.Number, r.Number))).Select(e => e.ProductId));
         if (ids.Count == 0) return [];
 
         var distinct = ids.Distinct().ToList();
         return ReadCards.Where(c => distinct.Contains(c.ProductId)).ToList();
+    }
+
+    // Every number the OCR passes read, canonical and split ("33/262" → ("33", "262"), "721" → ("721", null)).
+    private static List<(string Number, string? Total)> Reads(OcrMatchResult ocr) =>
+        new[] { ocr.CollectorNumber }.Concat(ocr.CollectorTexts)
+            .Where(r => !string.IsNullOrWhiteSpace(r))
+            .Select(r => SplitNumber(StarWarsUnlimitedCodeReader.CanonicalNumber(r!)))
+            .Distinct().ToList();
+
+    /// <summary>A variant's own number, the only kind printed without a total: none stored ("721"), or past the set's
+    /// cards ("414/194", TCGplayer's IC27 Hyperspace Foils). A set's own card ("181/262") never prints alone.</summary>
+    private static bool IsVariantNumber(string number, string? total) =>
+        total is null || (int.TryParse(number, out var n) && int.TryParse(total, out var t) && n > t);
+
+    /// <summary>Two numbers one digit apart: one digit different ("873" / "673"), or one digit more or less
+    /// ("6851" / "651").</summary>
+    internal static bool DigitOff(string a, string b)
+    {
+        if (a == b) return false;
+        if (a.Length == b.Length) return a.Zip(b).Count(p => p.First != p.Second) == 1;
+        var (longer, shorter) = a.Length > b.Length ? (a, b) : (b, a);
+        if (longer.Length != shorter.Length + 1) return false;
+        for (var i = 0; i < longer.Length; i++)
+            if (longer.Remove(i, 1) == shorter) return true;
+        return false;
     }
 
     private static (string Number, string? Total) SplitNumber(string canonical)
@@ -163,15 +192,43 @@ public sealed class StarWarsUnlimitedService : TcgCsvGameService<StarWarsUnlimit
     }
 
     /// <summary>A read whose rows' art is nothing like the scan (a misread digit naming another card) is dropped
-    /// so the image decides instead. Rows without art can't be judged and keep the read.</summary>
+    /// so the image decides instead. Rows without art can't be judged and keep the read. The rows a digit off a
+    /// bare read (see <see cref="FindOcrNumberCandidates"/>) are a guess: they count only with art as near as the
+    /// same card's (<see cref="NeighbourArtDistance"/>), and beat the rows the read names only when clearly nearer
+    /// (<see cref="NeighbourArtMargin"/>): a misread names another card of the same frame, often 20-22 bits away.</summary>
     protected override List<TcgCsvCard> NarrowOcrCandidates(List<TcgCsvCard> candidates, OcrMatchResult ocr,
         ulong imageHash, int maxDistance)
     {
-        if (imageHash == 0) return candidates;
-        var near = candidates.Where(c => c.ImageHash is not ulong h
-            || OmniCard.Imaging.PerceptualHashService.HammingDistance(imageHash, h) <= UnrelatedArtDistance).ToList();
-        return near;
+        var reads = Reads(ocr);
+        var bareRead = reads.Any(r => r.Total is null && r.Number.Length >= 3);
+        bool Named(TcgCsvCard c)
+        {
+            var (number, total) = SplitNumber(StarWarsUnlimitedCodeReader.CanonicalNumber(c.CollectorNumber));
+            return reads.Any(r => r.Number == number && (r.Total is null || total is null || r.Total == total
+                                                         || r.Total.Length == total.Length));
+        }
+        var named = candidates.Where(c => !bareRead || Named(c)).ToList();
+        var neighbours = candidates.Except(named).ToList();
+        if (imageHash == 0) return named;
+
+        int? Distance(TcgCsvCard c) => c.ImageHash is ulong h
+            ? OmniCard.Imaging.PerceptualHashService.HammingDistance(imageHash, h) : null;
+        var nearNamed = named.Where(c => Distance(c) is not int d || d <= UnrelatedArtDistance).ToList();
+        var nearNeighbours = neighbours.Where(c => Distance(c) is int d && d <= NeighbourArtDistance).ToList();
+        if (nearNeighbours.Count == 0) return nearNamed;
+        var bestNeighbour = nearNeighbours.Min(c => Distance(c)!.Value);
+        var bestNamed = nearNamed.Select(Distance).OfType<int>().DefaultIfEmpty(int.MaxValue).Min();
+        if (nearNamed.Count > 0 && (nearNamed.Any(c => Distance(c) is null) || bestNamed < bestNeighbour + NeighbourArtMargin))
+            return nearNamed;
+        return nearNeighbours;
     }
+
+    // How near a row a digit off a bare read must be: the same card's art (a foil and its plain printing share it)
+    // measured 2-12 bits on fi-8170 scans, other cards of the same frame 20 and more.
+    internal const int NeighbourArtDistance = 16;
+
+    // How much nearer a row a digit off the read must be to beat the row the read names.
+    internal const int NeighbourArtMargin = 8;
 
     // A leader's unit side is TCGplayer's second product image ("{id}_1_400w.jpg"); it prints no code line, so
     // a leader scanned on that side can only be found by its art.

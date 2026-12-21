@@ -18,7 +18,7 @@ public static partial class StarWarsUnlimitedCodeReader
 {
     /// <summary>Where to look for the line (fractions of the upright card): the bottom-right of the frame,
     /// right of the copyright, with room for framing drift.</summary>
-    internal static readonly (double X, double Y, double W, double H) SearchArea = (0.68, 0.915, 0.285, 0.070);
+    internal static readonly (double X, double Y, double W, double H) SearchArea = (0.68, 0.915, 0.285, 0.080);
 
     /// <summary>Whole-line crops used when the line's runs can't be found.</summary>
     internal static readonly (double X, double Y, double W, double H)[] FallbackRegions =
@@ -75,6 +75,46 @@ public static partial class StarWarsUnlimitedCodeReader
         return found;
     }
 
+    // A number printed without a total: the variants TCGplayer sells as their own products (foils "… (Foil)",
+    // Hyperspace, Hyperspace Foil, Showcase, Prestige) print their own number alone ("SEC • EN [rarity] 721").
+    // Those numbers follow the set's own cards, so they always have three or four digits (Showcase 1034); a
+    // shorter read is part of one ("72" of "721").
+    [GeneratedRegex(@"^[0-9][0-9OI]{2,3}$")]
+    private static partial Regex BareNumberPattern();
+
+    /// <summary>A number read on its own from the line's number run ("721" → ("721", null)), or null. Only a read
+    /// of nothing but the number counts: a "211/264" whose slash was lost reads "211264" or "211 264", never a
+    /// bare number.</summary>
+    public static (string Number, string? Total)? ParseBareNumber(string? text) => BareToken(text);
+
+    // The set code + language opening a line, the rarity icon may be read stuck to the language ("SEC-ENG").
+    [GeneratedRegex(@"(?<![A-Z0-9])([A-Z][A-Z0-9]{1,4})[^A-Z0-9]{0,4}(?:EN|FR|DE|IT|ES|JA|JP|ZH|KO|PT)")]
+    private static partial Regex LineStartPattern();
+
+    /// <summary>A number printed without a total in a whole-line read ("SEC-EN 721", "SEC-ENG - 781", "SEC-EN 849 S")
+    /// after its set code + language, or null: the last token of three or four digits, junk around it allowed. A
+    /// number of two or more digits beside it ("SEC-EN 211 264") means a total whose slash was lost.</summary>
+    public static (string Number, string? Total)? ParseLineBareNumber(string? text)
+    {
+        var upper = (text ?? "").ToUpperInvariant();
+        var set = LineStartPattern().Matches(upper).FirstOrDefault(m => SetCode(m.Groups[1].Value) is not null);
+        if (set is null) return null;
+        var tokens = upper[(set.Index + set.Length)..].Split(' ', StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => t.Trim('.', ',', '*', ':', ';', '-', '•', '·')).Where(t => t.Length > 0).ToList();
+        static bool Numeric(string t) => t.Length >= 2 && char.IsDigit(t[0]) && t.All(c => char.IsDigit(c) || c is 'O' or 'I');
+        var at = tokens.FindLastIndex(t => BareToken(t) is not null);
+        if (at < 0) return null;
+        if ((at > 0 && Numeric(tokens[at - 1])) || tokens.Skip(at + 1).Any(Numeric)) return null;
+        return BareToken(tokens[at]);
+    }
+
+    private static (string Number, string? Total)? BareToken(string? text)
+    {
+        var t = (text ?? "").Trim().ToUpperInvariant();
+        if (!BareNumberPattern().IsMatch(t)) return null;
+        return Digits(t) is { } number ? (number, null) : null;
+    }
+
     /// <summary>Parses one whole-line read.</summary>
     public static StarWarsUnlimitedPrintedCode Parse(string? text)
     {
@@ -123,6 +163,7 @@ public static partial class StarWarsUnlimitedCodeReader
     {
         var ink = new bool[width * height];
         var rowCount = new int[height];
+        var darkCount = new int[height];
         for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
             {
@@ -134,17 +175,19 @@ public static partial class StarWarsUnlimitedCodeReader
                     ink[y * width + x] = true;
                     rowCount[y]++;
                 }
+                else if (max < 110) darkCount[y]++;
             }
 
-        // Text rows: some ink, not a frame line running across. The line is the tallest run of such rows
-        // whose height is a text height (~1.2–3.5% of the card width).
-        int minInk = Math.Max(3, width / 60), lineInk = width * 6 / 10;
+        // Text rows: some ink on the dark bar, not a frame line running across. The line is the tallest run of
+        // such rows whose height is a text height (~1.2–3.5% of the card width). The bar's dark background tells
+        // it from bright art just above it (Hyperspace frames), which would otherwise join the line's rows.
+        int minInk = Math.Max(3, width / 60), lineInk = width * 6 / 10, minDark = width * 35 / 100;
         int minH = Math.Max(4, cardWidth * 12 / 1000), maxH = Math.Max(minH + 2, cardWidth * 40 / 1000);
         (int Y0, int Y1)? best = null;
         int start = -1;
         for (int y = 0; y <= height; y++)
         {
-            bool text = y < height && rowCount[y] >= minInk && rowCount[y] < lineInk;
+            bool text = y < height && rowCount[y] >= minInk && rowCount[y] < lineInk && darkCount[y] >= minDark;
             if (text && start < 0) start = y;
             if (!text && start >= 0)
             {
