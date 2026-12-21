@@ -5,6 +5,7 @@ using OmniCard.Collection;
 using OmniCard.Data;
 using OmniCard.Shared.Audit;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Sites;
@@ -31,7 +32,8 @@ public sealed class OrdersController(
     RequestSiteAccess siteAccess,
     SellableStockService stock,
     OrderPaymentService? payments = null,
-    CheckoutService? checkout = null) : ApiControllerBase
+    CheckoutService? checkout = null,
+    IEbaySyncTrigger? ebaySync = null) : ApiControllerBase
 {
     private OrderPaymentService Payments => payments ?? throw new InvalidOperationException("Order payments aren't registered.");
 
@@ -182,7 +184,16 @@ public sealed class OrdersController(
                 return Conflict(new { error = "This ticket was voided before it was sold. Ring it up again at the counter." });
         }
         await orders.SetStatusAsync(id, status, req.StageKey);
+        NudgeEbayTracking(id, status);
         return NoContent();
+    }
+
+    /// <summary>An eBay order that just shipped here: send its tracking to eBay now rather than at the next poll.</summary>
+    private void NudgeEbayTracking(int orderId, OrderStatus status)
+    {
+        if (ebaySync is null || status is not (OrderStatus.Shipped or OrderStatus.Completed)) return;
+        if (orders.GetOrder(orderId) is { Channel: SalesChannel.Ebay })
+            ebaySync.Nudge(EbaySyncParts.Tracking);
     }
 
     // --- Ship by scanning the label ---
@@ -244,7 +255,13 @@ public sealed class OrdersController(
     private Task ShipAsync(int orderId)
     {
         var lane = settings.GetWorkflowLanes().FirstOrDefault(l => l.Behavior == OrderStatus.Shipped);
-        return orders.SetStatusAsync(orderId, OrderStatus.Shipped, lane?.Key);
+        return ShipAndNudgeAsync(orderId, lane?.Key);
+    }
+
+    private async Task ShipAndNudgeAsync(int orderId, string? laneKey)
+    {
+        await orders.SetStatusAsync(orderId, OrderStatus.Shipped, laneKey);
+        NudgeEbayTracking(orderId, OrderStatus.Shipped);
     }
 
     // --- CRUD ---

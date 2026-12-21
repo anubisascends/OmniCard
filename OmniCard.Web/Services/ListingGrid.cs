@@ -2,13 +2,22 @@ using System.Text.RegularExpressions;
 using OmniCard.Api.Contracts;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Sales;
+using OmniCard.Web.Services.Ebay;
 
 namespace OmniCard.Web.Services;
 
 /// <summary>An active listing with the card it sells. The card's <see cref="CollectionCard.Quantity"/> is
 /// the listed quantity and its <see cref="CollectionCard.ListingStatus"/> the listing's status, so the
 /// shared row grouping totals what's on the market.</summary>
-public sealed record ListingGridItem(Listing Listing, CollectionCard Card, string? EbayItemId, string? EbayStatus);
+public sealed record ListingGridItem(Listing Listing, CollectionCard Card, string? EbayItemId, string? EbayStatus,
+    ListingEngagement? Engagement = null);
+
+/// <summary>What eBay reports about a listing: watchers (Trading API) and the last
+/// <see cref="OmniCard.Shared.Ebay.EbayEngagement.WindowDays"/> days of traffic (Analytics API). eBay never says
+/// who watched or viewed.</summary>
+public sealed record ListingEngagement(
+    int? WatchCount, int? ViewCount, int? ImpressionCount, decimal? ConversionRate,
+    string? ViewSourcesJson, bool OfferEligible, DateTime? OfferSentAt, DateTime? SyncedAt);
 
 /// <summary>
 /// The Sales ▸ Listings grid's search, sort, grouping and paging, done in memory over every active
@@ -32,6 +41,19 @@ public static partial class ListingGrid
     {
         public static readonly TokenFilter None = new([], [], [], []);
 
+        /// <summary><c>watchers:N</c>: at least N eBay watchers.</summary>
+        public int? MinWatchers { get; init; }
+        /// <summary><c>views:N</c>: at least N eBay views in the traffic window.</summary>
+        public int? MinViews { get; init; }
+        /// <summary><c>drift:N</c>: listed price more than N % above or below market.</summary>
+        public decimal? DriftPercent { get; init; }
+
+        /// <summary>The tokens that need the market price or eBay's figures, checked after hydration.</summary>
+        public bool Matches(ListingGridItem i) =>
+            (MinWatchers is not int w || (i.Engagement?.WatchCount ?? 0) >= w)
+            && (MinViews is not int v || (i.Engagement?.ViewCount ?? 0) >= v)
+            && (DriftPercent is not decimal d || EbayDrift.IsDrifting(i.Listing.ListedPrice, i.Card.MarketPrice, d));
+
         public bool Matches(Listing l)
         {
             static bool In(IReadOnlyList<string> values, string v) =>
@@ -46,6 +68,9 @@ public static partial class ListingGrid
     [GeneratedRegex(@"(?<=^|\s)(-?)(channel|status):(""[^""]*""|\S+)", RegexOptions.IgnoreCase)]
     private static partial Regex TokenRegex();
 
+    [GeneratedRegex(@"(?<=^|\s)(watchers|views|drift)(?::|>=)(\d+(?:\.\d+)?)(?=\s|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex NumberTokenRegex();
+
     /// <summary>Splits a Listings search into the card search (for <c>CollectionQueryBuilder</c>) and
     /// the listing tokens. Values are matched to <see cref="SalesChannel"/> / <see cref="ListingStatus"/>
     /// names, ignoring case ("tcgplayer", "picked").</summary>
@@ -55,6 +80,19 @@ public static partial class ListingGrid
             return ("", TokenFilter.None);
 
         List<string> channels = [], notChannels = [], statuses = [], notStatuses = [];
+        int? minWatchers = null, minViews = null;
+        decimal? drift = null;
+        q = NumberTokenRegex().Replace(q, m =>
+        {
+            var n = decimal.Parse(m.Groups[2].Value, System.Globalization.CultureInfo.InvariantCulture);
+            switch (m.Groups[1].Value.ToLowerInvariant())
+            {
+                case "watchers": minWatchers = (int)Math.Min(n, int.MaxValue); break;
+                case "views": minViews = (int)Math.Min(n, int.MaxValue); break;
+                default: drift = n; break;
+            }
+            return " ";
+        });
         var rest = TokenRegex().Replace(q, m =>
         {
             var negate = m.Groups[1].Value == "-";
@@ -65,7 +103,10 @@ public static partial class ListingGrid
             (isChannel ? negate ? notChannels : channels : negate ? notStatuses : statuses).Add(value ?? raw);
             return " ";
         });
-        return (Regex.Replace(rest, @"\s+", " ").Trim(), new TokenFilter(channels, notChannels, statuses, notStatuses));
+        return (Regex.Replace(rest, @"\s+", " ").Trim(), new TokenFilter(channels, notChannels, statuses, notStatuses)
+        {
+            MinWatchers = minWatchers, MinViews = minViews, DriftPercent = drift,
+        });
     }
 
     private static string? CanonicalName<T>(string value) where T : struct, Enum =>
@@ -76,7 +117,8 @@ public static partial class ListingGrid
     {
         "game" or "setcode" or "number" or "rarity" or "condition" or "language" or "isfoil" or "containername"
             or "channel" or "status" or "quantity" or "listedprice" or "marketprice" or "difference"
-            or "listedat" or "note" => sort!.Trim().ToLowerInvariant(),
+            or "listedat" or "note" or "watchers" or "views" or "impressions" or "conversion" or "drift"
+            => sort!.Trim().ToLowerInvariant(),
         _ => "name",
     };
 
@@ -106,6 +148,11 @@ public static partial class ListingGrid
             "difference" => i => Difference(i),
             "listedat" => i => i.Listing.ListedAt,
             "note" => i => string.IsNullOrWhiteSpace(i.Listing.Note) ? null : i.Listing.Note,
+            "watchers" => i => i.Engagement?.WatchCount,
+            "views" => i => i.Engagement?.ViewCount,
+            "impressions" => i => i.Engagement?.ImpressionCount,
+            "conversion" => i => i.Engagement?.ConversionRate,
+            "drift" => i => EbayDrift.Off(i.Listing.ListedPrice, i.Card.MarketPrice) is decimal off ? Math.Abs(off) : null,
             _ => i => i.Card.Name,
         };
         var comparer = Comparer<IComparable?>.Create((a, b) => a switch

@@ -396,6 +396,31 @@ public class ListingService(
         ctx.SaveChanges();
     }
 
+    public void MarkSold(int lotId, int orderLineId, int fromListing)
+    {
+        using var ctx = dbContextFactory.CreateDbContext();
+        var listing = ctx.Listings
+            .Where(l => l.LotId == lotId && ActiveStatuses.Contains(l.Status))
+            .OrderByDescending(l => l.Status)
+            .FirstOrDefault();
+        if (listing is null) return;
+
+        var left = ctx.Lots.Where(l => l.Id == lotId).Select(l => (int?)l.Quantity).FirstOrDefault() ?? 0;
+        var stays = Math.Min(left, listing.Quantity - Math.Max(0, fromListing));
+        if (stays > 0)
+        {
+            if (listing.Quantity != stays)
+            {
+                listing.Quantity = stays;
+                ctx.SaveChanges();
+            }
+            return;
+        }
+        listing.Status = ListingStatus.Sold;
+        listing.OrderLineId = orderLineId;
+        ctx.SaveChanges();
+    }
+
     public void MarkSold(int lotId, int orderLineId)
     {
         using var ctx = dbContextFactory.CreateDbContext();

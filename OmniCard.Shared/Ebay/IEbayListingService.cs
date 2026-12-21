@@ -29,5 +29,10 @@ public interface IEbayListingService
     /// reprice): the offer's price, nothing else of the listing. Returns null on success, else why it failed.</summary>
     Task<string?> UpdatePriceAsync(int lotId, decimal price) =>
         Task.FromResult<string?>("Changing eBay prices isn't available here.");
+
+    /// <summary>Changes only how many copies the published listing of lot <paramref name="lotId"/> offers (copies sold
+    /// elsewhere): its inventory item and offer quantity, nothing else. Returns null on success, else why it failed.</summary>
+    Task<string?> SetQuantityAsync(int lotId, int quantity) =>
+        Task.FromResult<string?>("Changing eBay quantities isn't available here.");
     Task<List<EbaySellerPolicy>> GetSellerPoliciesAsync(string policyType);
 }

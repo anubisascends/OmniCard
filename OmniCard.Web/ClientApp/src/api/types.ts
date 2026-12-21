@@ -1103,6 +1103,20 @@ export interface ListingRowDto {
   ebayItemId?: string | null;
   ebayStatus?: string | null;
   ebayViewUrl?: string | null;
+  /** eBay watchers (null until the engagement sync read it). eBay never says who they are. */
+  watchCount?: number | null;
+  /** Views, impressions and sales conversion (a fraction) over eBay's traffic window. */
+  viewCount?: number | null;
+  impressionCount?: number | null;
+  conversionRate?: number | null;
+  /** Where views came from: search, direct, store, offEbay, otherEbay. */
+  viewSources?: Record<string, number> | null;
+  /** eBay lets an offer go to this listing's interested buyers now. */
+  offerEligible?: boolean;
+  offerSentAt?: string | null;
+  engagementSyncedAt?: string | null;
+  /** Listed price's distance from market as a fraction (+0.25 = 25 % above); null without a market price. */
+  marketDrift?: number | null;
 }
 
 /** One row of a Listings grid page: a group header or a listing. */
@@ -1209,6 +1223,11 @@ export interface CustomerDto {
   /** Cards still wanted on their buy list, and copies held for them now. */
   buyListOpen?: number;
   holdsActive?: number;
+  /** The buyer's eBay user name (set by the eBay order sync). */
+  ebayUsername?: string | null;
+  /** eBay orders not cancelled, and what was paid for them less refunds (list reads only). */
+  ebayOrders?: number;
+  ebaySpend?: number;
 }
 
 // --- Reward program (OmniCard Server) ---
@@ -2105,6 +2124,196 @@ export interface EbayListingResultDto {
 export interface EbaySetupResultDto {
   success: boolean;
   message?: string | null;
+}
+
+// --- In-app notifications ---
+
+/** A notification; the SPA words it from `kind` + `args` (`notifications.kinds.*`). */
+export interface NotificationDto {
+  id: number;
+  kind: string;
+  args: Record<string, unknown>;
+  link?: string | null;
+  warning: boolean;
+  createdAt: string;
+}
+
+export interface NotificationListDto {
+  items: NotificationDto[];
+  unseen: number;
+  seenUpTo: number;
+  latestId: number;
+}
+
+// --- eBay order sync (issue #308) ---
+
+export interface EbaySyncSettingsDto {
+  enabled: boolean;
+  pollMinutes: number;
+  pushTracking: boolean;
+  driftAlerts: boolean;
+  driftAlertPercent: number;
+  /** This server's public HTTPS address of /api/ebay/notifications; blank = polling only. */
+  notificationEndpointUrl?: string | null;
+}
+
+export interface EbaySubscriptionDto {
+  topicId: string;
+  subscriptionId?: string | null;
+  error?: string | null;
+}
+
+export interface EbayFundsDto {
+  total: number;
+  available: number;
+  processing: number;
+  onHold: number;
+  currency: string;
+  at: string;
+}
+
+export interface EbaySyncStatusDto {
+  connected: boolean;
+  /** Scopes this version needs that the connection lacks (connect again to grant them). */
+  missingScopes: string[];
+  settings: EbaySyncSettingsDto;
+  suggestedEndpointUrl: string;
+  notificationsReady: boolean;
+  destinationId?: string | null;
+  subscriptions: EbaySubscriptionDto[];
+  lastOrderSyncAt?: string | null;
+  lastFinanceSyncAt?: string | null;
+  lastEngagementSyncAt?: string | null;
+  lastWebhookAt?: string | null;
+  errors: Record<string, string>;
+  funds?: EbayFundsDto | null;
+  ordersToShip: number;
+}
+
+export interface EbaySyncRunResultDto {
+  ordersCreated?: number | null;
+  ordersUpdated?: number | null;
+  ordersCancelled?: number | null;
+  newPayouts?: number | null;
+  newTransactions?: number | null;
+  listingsUpdated?: number | null;
+  trackingPushed?: number | null;
+  drifting?: number | null;
+  errors: Record<string, string>;
+}
+
+export interface EbaySubscribeResultDto {
+  ok: boolean;
+  error?: string | null;
+  subscriptions: EbaySubscriptionDto[];
+}
+
+export interface EbaySyncLogEntryDto {
+  id: number;
+  at: string;
+  kind: string;
+  topic?: string | null;
+  ok: boolean;
+  message?: string | null;
+}
+
+export interface EbayPayoutDto {
+  payoutId: string;
+  payoutDate?: string | null;
+  status: string;
+  amount: number;
+  currency: string;
+  transactionCount: number;
+  bankReference?: string | null;
+  instrument?: string | null;
+  orders: number;
+}
+
+export interface EbayPayoutListDto {
+  payouts: EbayPayoutDto[];
+  funds?: EbayFundsDto | null;
+  pendingNet: number;
+  pendingOrders: number;
+}
+
+export interface EbayPaymentDto {
+  method?: string | null;
+  referenceId?: string | null;
+  date?: string | null;
+  amount: number;
+  status?: string | null;
+}
+
+export interface EbayOrderLineDto {
+  lineItemId: string;
+  itemId?: string | null;
+  sku?: string | null;
+  title: string;
+  quantity: number;
+  lineItemCost: number;
+  tax: number;
+  collectAndRemitTax: number;
+  shipByDate?: string | null;
+  fromBestOffer: boolean;
+  soldViaAdCampaign: boolean;
+  lotId?: number | null;
+  unmatchedQuantity: number;
+}
+
+/** An OmniCard order's eBay side (the order drawer's eBay section). */
+export interface EbayOrderDto {
+  ebayOrderId: string;
+  buyerUsername?: string | null;
+  creationDate: string;
+  fulfillmentStatus?: string | null;
+  paymentStatus?: string | null;
+  cancelState?: string | null;
+  currency: string;
+  priceSubtotal: number;
+  deliveryCost: number;
+  priceDiscount: number;
+  tax: number;
+  collectAndRemitTax: number;
+  total: number;
+  totalFeeBasisAmount: number;
+  totalMarketplaceFee: number;
+  totalDueSeller: number;
+  refundTotal: number;
+  payments: EbayPaymentDto[];
+  fulfillmentInstructionsType?: string | null;
+  shipByDate?: string | null;
+  maxEstimatedDeliveryDate?: string | null;
+  shipToName?: string | null;
+  shipToAddress?: string | null;
+  fromBestOffer: boolean;
+  soldViaAdCampaign: boolean;
+  netProceeds?: number | null;
+  financeFees?: number | null;
+  shippingLabelCost?: number | null;
+  /** pending (no payout yet), initiated, paid or failed. */
+  payoutState: 'pending' | 'initiated' | 'paid' | 'failed';
+  payoutId?: string | null;
+  payoutDate?: string | null;
+  bankReference?: string | null;
+  trackingPushedAt?: string | null;
+  trackingPushedNumber?: string | null;
+  trackingPushError?: string | null;
+  canPushTracking: boolean;
+  lines: EbayOrderLineDto[];
+  viewUrl?: string | null;
+  lastSyncedAt: string;
+}
+
+export interface EbaySendOfferResultDto {
+  offersSent: number;
+}
+
+export interface EbaySendOfferBody {
+  lotId: number;
+  discountPercent: number;
+  quantity: number;
+  message?: string | null;
+  durationDays: number;
 }
 
 export interface EbaySellingSettingsDto {

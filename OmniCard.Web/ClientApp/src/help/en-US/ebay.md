@@ -8,7 +8,10 @@ With eBay connected, you can:
 
 - Publish a card from your collection to eBay from the **List for sale** dialog, with a suggested title, description, condition and category.
 - See which listings are live on eBay, open them, and update their price and details from **Sales ▸ Listings** (see [Sales](help:sales)).
-- End eBay listings automatically when you unlist a card or ship an order that includes it.
+- End eBay listings automatically when you unlist a card or ship an order that includes it, and lower or end them when a copy sells in the store.
+- Bring eBay orders into OmniCard by themselves, with the buyer as a customer, eBay's fees and the copies they bought reserved. See [eBay orders come in by themselves](help:ebay#ebay-orders-come-in-by-themselves).
+- Follow eBay payouts to your bank in **Sales ▸ eBay payouts**. See [eBay payouts](help:ebay#ebay-payouts).
+- See how many people watch and view each listing, and send an offer to interested buyers. See [Watchers, views and offers](help:ebay#watchers-views-and-offers).
 
 OmniCard connects to **one eBay seller account** for your whole OmniCard site. Everyone who lists on eBay publishes under that account.
 
@@ -151,6 +154,8 @@ The change is published to eBay, and the price in OmniCard updates to match. If 
 
 - **Unlist a card**: in **Sales ▸ Listings**, click **Unlist**. If it was the last copy on that eBay listing, the listing is ended on eBay. If other copies of the same card are still listed, the eBay listing's quantity goes down instead.
 - **Sell a card through an order**: when an order containing the card moves to a shipped lane, OmniCard ends the card's eBay listing so it can't sell twice. See [Sales](help:sales#move-an-order-through-the-board).
+- **Sell a copy in the store**: when a copy that's also on eBay sells at the [Counter](help:counter) or [Register](help:register), the eBay listing's quantity goes down to the copies left, or the listing ends when none are left.
+- **Copies that went missing**: if copies are written off, lost in an audit or removed by hand, the next listing refresh lowers or ends the eBay listing so eBay never offers more copies than you have.
 
 > [!WARNING]
 > Ending a listing on eBay can occasionally fail, for example if eBay is unavailable. After shipping an order, check that the item no longer shows as live on eBay, and end it there yourself if it does.
@@ -159,7 +164,115 @@ The change is published to eBay, and the price in OmniCard updates to match. If 
 
 - **Singles only.** You can publish individual cards from your collection. Sealed product on the [Inventory](help:inventory) page can't be listed on eBay from OmniCard.
 - **One card at a time.** Publishing happens only from the **List for sale** dialog for a single card. Listing many cards at once with the **eBay** channel, or switching an existing listing's channel to **eBay** with **Edit**, only marks them for eBay in OmniCard. Nothing is published on eBay.
-- **eBay orders aren't imported automatically.** When something sells on eBay, create the order on the [Sales](help:sales#create-an-order) page with the **eBay** channel and add the sold card. Moving that order to a shipped lane removes the card from your collection.
+- **Listings made on eBay itself aren't brought in.** OmniCard knows the listings it published. An eBay order for something listed straight on eBay still comes in, but its lines can't be matched to copies. See [Items OmniCard couldn't match](help:ebay#items-omnicard-couldn-t-match).
+
+## Order sync
+
+Once eBay is connected, OmniCard checks eBay on its own for new orders, payouts and listing activity. The **Order sync** card in **Administration ▸ eBay** controls it:
+
+- **Sync with eBay**: turn this off to stop checking eBay. Listing and updating cards still work.
+- **Check for orders every (minutes)**: how often OmniCard asks eBay for new and changed orders, from 1 to 240. Payouts are checked about every hour, watchers and views every few hours.
+- **Send tracking numbers to eBay when an order ships**: when an eBay order moves to a shipped lane with a tracking number, OmniCard gives eBay the carrier and number, so the buyer can follow the parcel and eBay marks the order shipped.
+- **Warn when an eBay price drifts from market** and **Drift alert at (%)**: OmniCard warns you when eBay listings are priced further than this from the card's market price, either way.
+
+Click **Save** to keep your changes and **Sync now** to check eBay straight away. The card also shows when orders, payouts and listing activity were last read, how many eBay orders are waiting to ship, and any error from the last check. **Show log** lists what each check did.
+
+> [!WARNING]
+> If the card says to **connect eBay again to allow the newer permissions**, OmniCard was connected before it could read payouts and listing traffic. Click **Disconnect**, then **Connect to eBay** and agree again. Your listings and orders stay as they are.
+
+### eBay notifications
+
+Checking on a schedule always works, even on a server that only your own network can reach. eBay can also tell OmniCard about new orders and payouts the moment they happen, but only when the server has an address eBay can reach over `https://`.
+
+1. Enter the address in **Public notification address**. It's this server's address as the internet sees it, ending in `/api/ebay/notifications`. Leave it blank to keep checking on a schedule only.
+2. Click **Save**.
+3. Click **Turn on notifications**. OmniCard tells eBay where to send notifications and which ones it wants. Each one shows as a chip, green when eBay accepted it.
+4. Click **Send a test** to check that eBay can reach the server. The test shows in the log when it arrives.
+
+OmniCard checks every notification's eBay signature and ignores any that doesn't check out. It still reads the order from eBay itself before changing anything. OmniCard Personal checks on a schedule only.
+
+## eBay orders come in by themselves
+
+When someone buys on eBay, OmniCard adds the order to **Sales ▸ Orders** in the **Created** lane, on the eBay channel:
+
+- The copies they bought are reserved, so they can't sell twice in the store or at the kiosk. A listing whose copies are all sold is marked sold.
+- The buyer becomes a customer, found again by their eBay username next time, so one buyer is never two customers. See [Buyers as customers](help:ebay#buyers-as-customers).
+- The order carries what the buyer paid, eBay's fees and the shipping charged. eBay's fees follow eBay until someone types fees on the order by hand.
+- The bell at the top of the app and a short message tell you about the new order. The **Orders** item in the sidebar shows how many eBay orders are waiting to ship.
+
+Pack and ship the order as usual. Moving it to a shipped lane takes the copies out of your collection and, with **Send tracking numbers to eBay when an order ships** on, sends the tracking number to eBay.
+
+### The eBay section of an order
+
+Open an eBay order to see its **eBay order** section: the buyer, the date to ship by, and whether it came from a best offer or an ad. It also shows the money, line by line:
+
+| Line | Meaning |
+|---|---|
+| **Items**, **Shipping charged**, **Discount**, **Tax** | What the buyer was charged |
+| **Tax eBay collected and paid** | Sales tax eBay collects and pays for you. It isn't yours, so it isn't in the order's tax |
+| **Buyer paid** | The total |
+| **eBay fees**, **Shipping label** | What eBay kept |
+| **Refunded** | Money eBay gave back to the buyer |
+| **Due to you**, **Net** | What reaches you, and what's left after fees and labels |
+
+A chip shows the payout: **Pending payout**, **Payout on its way**, **Paid out** or **Payout failed**. Once paid out, the bank reference shows too.
+
+- **Send tracking to eBay** sends the tracking number again, for example after you fixed a typo.
+- **Refresh from eBay** reads the order from eBay now.
+- **View on eBay** opens the order on eBay.
+
+### Items OmniCard couldn't match
+
+An order line OmniCard can't match to a copy, for example something listed straight on eBay, comes in with a warning on the order and a notification. Add the sold copy to the order yourself, as in [Add cards to an order](help:sales#add-cards-to-an-order).
+
+### Cancellations and returns
+
+- **Cancelled before it shipped**: the order moves to **Cancelled** and its copies are free again.
+- **Cancelled after it shipped**: OmniCard tells you but changes nothing. Copies go back into stock only when you take a return on the order with **Return**, once the parcel is back (OmniCard Server). See [Returns and refunds](help:sales#returns-and-refunds).
+- **Refunds**: OmniCard tells you when eBay refunds a buyer and shows the refund on the order.
+
+## Buyers as customers
+
+Each eBay buyer is one customer, matched by eBay username. Their name, email, phone and address come from the order. eBay hides a buyer's details about 90 days after an order; OmniCard never lets those hidden details (shown by eBay as `****`) or an older order overwrite what it already has. A name typed in OmniCard is kept.
+
+**Sales ▸ Customers** shows an **eBay** column with each buyer's username, how many eBay orders they placed and what they spent, once any customer came from eBay.
+
+## eBay payouts
+
+**Sales ▸ eBay payouts** follows the money from eBay to your bank. You need access to reports to see it.
+
+- **Waiting for payout**: what eBay owes you for orders not yet paid out.
+- **Available**, **Processing**, **On hold** and **eBay funds**: your eBay balance, as of the time shown.
+- **Payouts**: each payout with its date, status, amount, number of transactions and orders, the bank reference and the account it went to.
+
+The bell tells you when a payout is on its way, reaches your bank or fails. **Sync now** reads payouts from eBay straight away. Each order's fees, shipping label and net amount feed the profit on the [Dashboard](help:dashboard) and in [Reports](help:reports).
+
+## Watchers, views and offers
+
+When OmniCard has read listing activity from eBay, **Sales ▸ Listings** adds these columns for eBay listings:
+
+| Column | Meaning |
+|---|---|
+| **Watchers** | How many people watch the listing |
+| **Views** | Views of the listing over the last 30 days. Hover to see where they came from: search results, direct, your eBay store, other eBay pages or off eBay |
+| **Impressions** | How often the listing was shown in search results and on other pages |
+| **Conversion** | The share of views that became a sale |
+
+> [!NOTE]
+> These are counts only. eBay never says who is watching or viewing a listing.
+
+Sort by any of them, or search with `watchers:3` (at least 3 watchers), `views:20` (at least 20 views) or `drift:25` (priced more than 25% away from market).
+
+### Send an offer
+
+eBay lets you send an offer to buyers who watched a listing or left it in their cart. When a listing can take one, its row shows **Send an offer to interested buyers**:
+
+1. Click it. **Send an offer** shows the listing's price and watchers.
+2. Set the **Discount (%)**, from 5 to 90. The offer price shows below it.
+3. Choose how long the **Offer lasts**, from 1 to 7 days, and optionally add a **Message**.
+4. Click **Send offer**. eBay says how many buyers it reached.
+
+eBay chooses who gets the offer, and doesn't say who they are. You need permission to manage eBay to send one.
 
 ## Troubleshooting
 
@@ -170,5 +283,8 @@ The change is published to eBay, and the price in OmniCard updates to match. If 
 - **"Seller setup failed."** Check that the address has **Address line 1**, **City**, **Postal code** and a two-letter **Country**, click **Save seller settings**, then run setup again.
 - **The eBay listing failed.** See [If the eBay listing fails](help:ebay#if-the-ebay-listing-fails).
 - **There's no "Update on eBay" button.** The card isn't live on eBay. It may have failed to publish, or been listed in bulk.
+- **eBay orders don't come in.** Check **Order sync** in **Administration ▸ eBay**: **Sync with eBay** must be on, and the card shows the last error. If it asks you to connect again, do so.
+- **Turn on notifications fails.** The **Public notification address** must be an `https://` address eBay can reach from the internet. Polling keeps working meanwhile.
+- **No watchers or views show.** OmniCard reads them every few hours, and only for listings it published. Connect eBay again if the card asks for the newer permissions.
 
 For more help, see [Troubleshooting](help:troubleshooting).

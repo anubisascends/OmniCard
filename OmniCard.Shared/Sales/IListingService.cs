@@ -24,6 +24,11 @@ public interface IListingService
     /// copies left (the lot's unlisted copies sell first).</summary>
     void MarkSold(int lotId, int orderLineId);
 
+    /// <summary>Like <see cref="MarkSold(int,int)"/>, for a sale made through the listing itself (an eBay order of an
+    /// eBay-listed lot): its listed copies go first, so the listing shrinks by <paramref name="fromListing"/> (and is Sold
+    /// when none are left), never to more than the lot still holds.</summary>
+    void MarkSold(int lotId, int orderLineId, int fromListing) => MarkSold(lotId, orderLineId);
+
     /// <summary>Full detail (including Id and every editable sale property) for every Listed/Picked
     /// listing, for the Manage Listings screen.</summary>
     List<ListingDetail> GetListingDetails(CardGame? game = null, IReadOnlyCollection<int>? siteIds = null);

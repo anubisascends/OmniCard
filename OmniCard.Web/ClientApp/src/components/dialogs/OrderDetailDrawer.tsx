@@ -42,6 +42,7 @@ import { usePermissions } from '../../context/usePermissions';
 import { PaymentHistory } from '../counter/PaymentHistory';
 import { OrderPaymentsSection } from './OrderPaymentsSection';
 import { OrderReturnsSection, ReturnButton } from './OrderReturns';
+import { EbayOrderSection } from '../ebay/EbayOrderSection';
 import { useGame } from '../../context/GameContext';
 import { useFormatters } from '../../i18n/format';
 
@@ -473,6 +474,9 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
             )}
             {save.error && <Alert severity="error">{(save.error as Error).message}</Alert>}
             </>)}
+
+            {/* What eBay says about the order: its money, ship-to, payout and tracking (issue #308). */}
+            {detail.data.order.channel === 'Ebay' && <EbayOrderSection orderId={orderId!} />}
 
             <Divider />
 

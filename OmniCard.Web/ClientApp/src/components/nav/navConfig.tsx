@@ -61,6 +61,7 @@ import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
 import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import BookmarkAddedIcon from '@mui/icons-material/BookmarkAdded';
 import ContactPageIcon from '@mui/icons-material/ContactPage';
+import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import type { ReactNode } from 'react';
 import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
 
@@ -97,6 +98,8 @@ export const SALES_SECTIONS: Section[] = [
   // Copies held for customers who asked for them (flagged when cards come in), and what each customer wants.
   { key: 'holds', labelKey: 'sales.tabs.holds', navLabelKey: 'nav.items.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, perm: ['sales.holds.view'] },
   { key: 'customer-buy-lists', labelKey: 'sales.tabs.customerBuyLists', keywordsKey: 'nav.keywords.customerBuyLists', icon: <ContactPageIcon />, perm: ['sales.holds.view'] },
+  // eBay's money: funds, payouts and what's still to be paid out (issue #308).
+  { key: 'ebay', labelKey: 'sales.tabs.ebay', navLabelKey: 'nav.items.ebayPayouts', keywordsKey: 'nav.keywords.ebayPayouts', icon: <AccountBalanceIcon />, perm: ['reports.read'] },
 ];
 
 export const PREORDER_SECTIONS: Section[] = [
@@ -235,7 +238,13 @@ const GROUPS: NavGroup[] = [
       { id: 'register', to: '/register', labelKey: 'nav.items.register', keywordsKey: 'nav.keywords.register', icon: <CalculateIcon />, perm: COUNTER, requiresStoreEdition: true },
       { id: 'counter', to: '/counter', labelKey: 'nav.counter', keywordsKey: 'nav.keywords.counter', icon: <ShoppingCartCheckoutIcon />, perm: COUNTER, requiresStoreEdition: true },
       ...sectionItems('/sales', SALES_SECTIONS, (s) =>
-        s.key === 'kiosk' ? { badge: 'kioskQueue' } : s.key === 'holds' ? { badge: 'customerHolds' } : {},
+        s.key === 'kiosk'
+          ? { badge: 'kioskQueue' }
+          : s.key === 'holds'
+            ? { badge: 'customerHolds' }
+            : s.key === 'orders'
+              ? { badge: 'ebayToShip' }
+              : {},
       ),
       ...sectionItems('/preorders', PREORDER_SECTIONS, () => ({ perm: PREORDERS })),
       { id: 'ship', to: '/ship', labelKey: 'nav.ship', keywordsKey: 'nav.keywords.ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },

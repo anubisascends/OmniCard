@@ -7,7 +7,8 @@
       "customers": "Customers",
       "kiosk": "Kiosk",
       "holds": "Customer holds",
-      "customerBuyLists": "Customer buy lists"
+      "customerBuyLists": "Customer buy lists",
+      "ebay": "eBay payouts"
     },
     "orders": {
       "newOrder": "New order",
@@ -108,7 +109,21 @@
       "groupSummary_one": "{{count}} copy · market {{value}}",
       "groupSummary_other": "{{count}} copies · market {{value}}",
       "summary_one": "{{count}} listing · {{copies}} copies · listed {{listed}} · market {{market}}",
-      "summary_other": "{{count}} listings · {{copies}} copies · listed {{listed}} · market {{market}}"
+      "summary_other": "{{count}} listings · {{copies}} copies · listed {{listed}} · market {{market}}",
+      "watchers": "Watchers",
+      "views": "Views",
+      "viewsTooltip": "Views of the eBay listing over the last {{days}} days",
+      "impressions": "Impressions",
+      "conversion": "Conversion",
+      "sendOffer": "Send an offer to interested buyers",
+      "engagementPrivacy": "Watchers, views and impressions are counts from eBay. eBay never says who is watching or viewing a listing.",
+      "viewSources": {
+        "search": "Search results",
+        "direct": "Direct",
+        "store": "Your eBay store",
+        "offEbay": "Off eBay",
+        "otherEbay": "Other eBay pages"
+      }
     },
     "ebayRevise": {
       "title": "Update eBay listing",
@@ -144,7 +159,10 @@
       "postalCode": "Postal code",
       "country": "Country",
       "taxExempt": "Tax exempt",
-      "taxExemptHint": "Counter sales to this customer charge no tax."
+      "taxExemptHint": "Counter sales to this customer charge no tax.",
+      "ebay": "eBay",
+      "ebaySpend_one": "{{count}} order · {{spend}}",
+      "ebaySpend_other": "{{count}} orders · {{spend}}"
     },
     "orderDetail": {
       "site": "Site",
@@ -684,6 +702,85 @@
         "free": "Free",
         "hold": "Hold for customer"
       }
+    },
+    "ebay": {
+      "pending": "Waiting for payout",
+      "pendingOrders_one": "{{count}} eBay order not paid out yet",
+      "pendingOrders_other": "{{count}} eBay orders not paid out yet",
+      "available": "Available",
+      "processing": "Processing",
+      "onHold": "On hold",
+      "totalFunds": "eBay funds",
+      "fundsAt": "As of {{at}}",
+      "syncNow": "Sync now",
+      "noPayouts": "No eBay payouts yet. They appear here once eBay is connected with payout access and has paid you out.",
+      "settingsLink": "eBay settings",
+      "payouts": "Payouts",
+      "date": "Date",
+      "status": "Status",
+      "amount": "Amount",
+      "transactions": "Transactions",
+      "orders": "Orders",
+      "bankReference": "Bank reference",
+      "instrument": "Paid to",
+      "payoutStatus": {
+        "INITIATED": "On its way",
+        "SUCCEEDED": "Paid out",
+        "RETRYABLE_FAILED": "Failed, retrying",
+        "TERMINAL_FAILED": "Failed",
+        "REVERSED": "Reversed"
+      }
+    },
+    "ebayOrder": {
+      "title": "eBay order {{id}}",
+      "viewOnEbay": "View on eBay",
+      "buyer": "Buyer: {{name}}",
+      "shipBy": "Ship by {{date}}",
+      "payout": {
+        "pending": "Pending payout",
+        "initiated": "Payout on its way",
+        "paid": "Paid out",
+        "failed": "Payout failed"
+      },
+      "bestOffer": "Best offer",
+      "adCampaign": "Sold through an ad",
+      "cancelled": "Cancelled",
+      "unmatched_one": "{{count}} item couldn't be matched to a copy. Add it to this order by hand.",
+      "unmatched_other": "{{count}} items couldn't be matched to copies. Add them to this order by hand.",
+      "money": "Money",
+      "subtotal": "Items",
+      "delivery": "Shipping charged",
+      "discount": "Discount",
+      "tax": "Tax",
+      "collectAndRemit": "Tax eBay collected and paid",
+      "total": "Buyer paid",
+      "fees": "eBay fees",
+      "label": "Shipping label",
+      "refunded": "Refunded",
+      "dueSeller": "Due to you",
+      "net": "Net",
+      "bankReference": "Paid out {{date}}, bank reference {{ref}}",
+      "shipTo": "Ship to",
+      "trackingSent": "Tracking {{number}} sent to eBay {{at}}",
+      "trackingFailed": "eBay didn't accept the tracking: {{error}}",
+      "pushTracking": "Send tracking to eBay",
+      "refresh": "Refresh from eBay",
+      "synced": "Last read from eBay {{at}}"
+    },
+    "ebayOffer": {
+      "title": "Send an offer",
+      "watchers_one": "{{count}} watcher",
+      "watchers_other": "{{count}} watchers",
+      "discount": "Discount (%)",
+      "offerPrice": "Offer price: {{price}}",
+      "duration": "Offer lasts",
+      "days_one": "{{count}} day",
+      "days_other": "{{count}} days",
+      "message": "Message (optional)",
+      "privacy": "eBay sends the offer to buyers who watched the listing or left it in their cart. It doesn't say who they are.",
+      "sent_one": "Offer sent to {{count}} buyer.",
+      "sent_other": "Offer sent to {{count}} buyers.",
+      "send": "Send offer"
     }
   }
 }

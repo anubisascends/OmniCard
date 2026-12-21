@@ -342,6 +342,60 @@ public class EbayListingService : IEbayListingService
         }
     }
 
+    public async Task<string?> SetQuantityAsync(int lotId, int quantity)
+    {
+        if (quantity < 1) return "A listing needs at least one copy.";
+        var token = await _ebayAuthService.GetAccessTokenAsync();
+        if (token is null)
+            return "Connect to eBay first (Settings ▸ eBay).";
+
+        try
+        {
+            var client = _httpClientFactory.CreateClient();
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            var sku = $"omnicard-{lotId}";
+            var offerId = await FindExistingOfferAsync(client, sku);
+            if (offerId is null)
+                return "eBay has no offer for this listing.";
+
+            // Quantity only: the inventory item's available copies and the offer's, without touching its price.
+            var body = new
+            {
+                requests = new[]
+                {
+                    new
+                    {
+                        sku,
+                        shipToLocationAvailability = new { quantity },
+                        offers = new[] { new { offerId, availableQuantity = quantity } },
+                    },
+                },
+            };
+            var response = await client.PostAsync(
+                $"{_settings.ApiBaseUrl}/sell/inventory/v1/bulk_update_price_quantity",
+                JsonContent(JsonSerializer.Serialize(body)));
+            var json = await response.Content.ReadAsStringAsync();
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("Failed to change the eBay quantity of lot {LotId}: {Status} — {Error}", lotId, response.StatusCode, json);
+                return $"eBay refused the quantity ({(int)response.StatusCode}).";
+            }
+            if (OfferUpdateError(json) is { } offerError)
+            {
+                _logger.LogWarning("eBay refused the quantity of lot {LotId}: {Error}", lotId, offerError);
+                return offerError;
+            }
+            _logger.LogInformation("eBay listing of lot {LotId} now offers {Quantity}", lotId, quantity);
+            return null;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to change the eBay quantity of lot {LotId}", lotId);
+            return "Couldn't reach eBay.";
+        }
+    }
+
     /// <summary>The first error message in a bulkUpdatePriceQuantity response, or null when every offer took it.</summary>
     public static string? OfferUpdateError(string json)
     {

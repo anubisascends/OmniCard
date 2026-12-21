@@ -618,6 +618,39 @@ Until configured, `GET /api/ebay/status` reports what's missing and all listing 
 (so order status changes keep working without a live connection). Tokens are stored encrypted in
 `<DataDirectory>/web-credentials.dat`.
 
+### eBay order sync (orders, payouts, watchers, notifications)
+
+Once connected, `EbaySyncCoordinator` (a `BackgroundService`) polls eBay on its own:
+
+| Part | API | How often |
+|---|---|---|
+| Orders | Fulfillment `getOrders` filtered by `lastmodifieddate` (+ `TAX_BREAKDOWN`) | every `PollMinutes` (default 5; the first run looks back 14 days) |
+| Payouts, funds, transactions | Finances API (`apiz` host) | hourly |
+| Watchers, views, offers | Trading `GetMyeBaySelling` + Analytics `traffic_report` | every 6 hours |
+| Tracking push | Fulfillment `shipping_fulfillment` | after an eBay order ships here |
+
+Settings are in **Settings → eBay → Order sync** (`ebay-sync-settings.json` in the data directory;
+what the last runs did in `ebay-sync-state.json`). Polling is the source of truth, so a LAN-only server
+loses nothing but a few minutes. OmniCard Personal only polls.
+
+**New permissions.** The sync needs the scopes `sell.finances`, `sell.analytics.readonly` and
+`commerce.notification.subscription` on top of the listing ones. A connection made before this version
+lacks them: the Order sync card says so, and **Disconnect** → **Connect to eBay** grants them. A token
+refresh asks only for the scopes the seller granted.
+
+**Webhooks (optional, Server only).** eBay can push `ORDER_CONFIRMATION`, item and payout notifications
+to `POST /api/ebay/notifications` (anonymous). It needs an `https://` address eBay can reach (for
+example the Cloudflare Tunnel's): enter it as **Public notification address**, **Save**, then **Turn on
+notifications** (creates the destination and subscriptions through the Notification API). eBay's
+endpoint challenge (`GET ?challenge_code=`) is answered with `SHA-256(code + token + endpoint)`; every
+POST's `X-EBAY-SIGNATURE` is checked against the public key eBay serves for its `kid` (cached an hour),
+and a bad signature gets 412. A notification only wakes the poller, which reads the order from eBay
+itself. With no address saved, both verbs answer 404.
+
+**Built-in broker.** Checking notification signatures needs an *application* token
+(`grant_type=client_credentials`). Servers on the built-in broker need the broker redeployed with that
+grant ([`tools/ebay-broker`](../tools/ebay-broker/README.md)); servers with their own `CertId` need nothing.
+
 ## Deck URL import (Moxfield / Archidekt)
 
 **Import / Export → Import from Moxfield / Archidekt** takes a *public* deck URL

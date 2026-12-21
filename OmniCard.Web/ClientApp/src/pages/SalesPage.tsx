@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -54,6 +55,7 @@ import { ListingsTab } from '../components/sales/ListingsTab';
 import { HoldsQueue } from '../components/customerHolds/HoldsQueue';
 import { CustomerBuyListsSection } from '../components/customerHolds/CustomerBuyListsSection';
 import { CustomerBuyListDialog } from '../components/customerHolds/CustomerBuyListDialog';
+import { EbayPayoutsSection } from '../components/ebay/EbayPayoutsSection';
 
 import { SelectField } from '../components/SelectField';
 import { useSite } from '../context/SiteContext';
@@ -161,7 +163,19 @@ function OrdersBoard() {
   });
 
   const [dragId, setDragId] = useState<number | null>(null);
-  const [detailOrderId, setDetailOrderId] = useState<number | null>(null);
+  // `?order=<id>` opens that order (a notification's link: an eBay order came in).
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedOrder = Number(searchParams.get('order')) || null;
+  const [openedOrderId, setDetailOrderId] = useState<number | null>(null);
+  const detailOrderId = openedOrderId ?? linkedOrder;
+  const closeDetail = () => {
+    setDetailOrderId(null);
+    if (searchParams.has('order')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('order');
+      setSearchParams(next, { replace: true });
+    }
+  };
   const [createOpen, setCreateOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [importResult, setImportResult] = useState<number | null>(null);
@@ -279,7 +293,7 @@ function OrdersBoard() {
         onClose={() => setImportResult(null)}
         message={t('sales.orders.importResult', { count: importResult ?? 0 })}
       />
-      <OrderDetailDrawer orderId={detailOrderId} onClose={() => setDetailOrderId(null)} />
+      <OrderDetailDrawer orderId={detailOrderId} onClose={closeDetail} />
     </Stack>
   );
 }
@@ -418,6 +432,8 @@ function CustomersTable() {
   });
 
   if (isLoading || !data) return <CircularProgress />;
+  // The eBay column only once the eBay sync made a customer of a buyer.
+  const showEbay = data.some((c) => !!c.ebayUsername);
   return (
     <Stack spacing={1} alignItems="flex-start">
       <Button
@@ -446,6 +462,7 @@ function CustomersTable() {
               <TableCell align="right">{t('sales.customers.storeCredit')}</TableCell>
               {showRewards && <TableCell>{t('rewards.customer.columnLevel')}</TableCell>}
               {showRewards && <TableCell align="right">{t('rewards.customer.columnPoints')}</TableCell>}
+              {showEbay && <TableCell>{t('sales.customers.ebay')}</TableCell>}
               <TableCell align="right"></TableCell>
             </TableRow>
           </TableHead>
@@ -472,6 +489,18 @@ function CustomersTable() {
                     <Link component="button" variant="body2" onClick={() => setRewardsFor(c)}>
                       {fmt.number(c.points ?? 0)}
                     </Link>
+                  </TableCell>
+                )}
+                {showEbay && (
+                  <TableCell>
+                    {c.ebayUsername && (
+                      <>
+                        <Typography variant="body2">{c.ebayUsername}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {t('sales.customers.ebaySpend', { count: c.ebayOrders ?? 0, spend: fmt.money(c.ebaySpend ?? 0) })}
+                        </Typography>
+                      </>
+                    )}
                   </TableCell>
                 )}
                 <TableCell align="right">
@@ -555,6 +584,7 @@ export function SalesPage() {
       {section.key === 'kiosk' && <KioskQueue />}
       {section.key === 'holds' && <HoldsQueue />}
       {section.key === 'customer-buy-lists' && <CustomerBuyListsSection />}
+      {section.key === 'ebay' && <EbayPayoutsSection />}
     </Stack>
   );
 }

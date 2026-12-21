@@ -47,6 +47,19 @@ public sealed class CustomersController(
         return (wants, holds);
     }
 
+    /// <summary>Per customer: eBay orders not cancelled, and what the buyer paid for them less refunds.</summary>
+    private Dictionary<int, (int Orders, decimal Spend)> EbaySpend()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return (from e in ctx.EbayOrders.AsNoTracking()
+                join o in ctx.Orders.AsNoTracking() on e.OrderId equals o.Id
+                where o.Status != OrderStatus.Cancelled
+                select new { o.CustomerId, e.Total, e.RefundTotal })
+            .AsEnumerable()
+            .GroupBy(x => x.CustomerId)
+            .ToDictionary(g => g.Key, g => (g.Count(), g.Sum(x => x.Total - x.RefundTotal)));
+    }
+
     [HttpGet]
     [CounterSurface]
     [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
@@ -55,6 +68,7 @@ public sealed class CustomersController(
         var balances = storeCredit.Balances();
         var levels = RewardLevels();
         var (wants, holds) = BuyListCounts();
+        var ebay = EbaySpend();
         return customers.GetAll()
             .Select(c => DtoMapping.ToDto(c) with
             {

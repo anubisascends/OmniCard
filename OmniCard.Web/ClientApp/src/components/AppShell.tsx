@@ -37,6 +37,7 @@ import { usePermissions } from '../context/usePermissions';
 import { useEdition } from '../context/useEdition';
 import { SelectField } from './SelectField';
 import { GameSelector } from './GameSelector';
+import { NotificationBell } from './notifications/NotificationBell';
 import { SideNav } from './nav/SideNav';
 import { BOTTOM_NAV, NAV_TREE } from './nav/navConfig';
 import {
@@ -158,10 +159,19 @@ export function AppShell({ children }: { children: ReactNode }) {
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
+  // eBay orders waiting to be shipped here — the Orders item's badge.
+  const ebayToShip = useQuery({
+    queryKey: ['ebay-to-ship', siteId ?? null],
+    queryFn: () => api.ebayToShip(siteId),
+    enabled: canAny('sales.orders.view') && !pinSession,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
   const badges = {
     scanBatches: batchCount.data?.unclaimed ?? 0,
     kioskQueue: kioskCount.data?.queued ?? 0,
     customerHolds: (holdCount.data?.pending ?? 0) + (holdCount.data?.expired ?? 0),
+    ebayToShip: ebayToShip.data?.count ?? 0,
   };
 
   const withBadge = (icon: ReactNode, badge?: NavBadge) =>
@@ -231,6 +241,8 @@ export function AppShell({ children }: { children: ReactNode }) {
             ariaLabel={t('common.labels.game')}
             sx={{ ...topBarSelectSx, width: { xs: 150, sm: 220 } }}
           />
+
+          <NotificationBell enabled={!pinSession && (signedIn || isPersonal)} />
 
           {/* On a register: hand the counter to the next cashier. */}
           {register && signedIn && (
