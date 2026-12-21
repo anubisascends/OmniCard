@@ -38,10 +38,6 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // On a register the PIN pad comes first; the password form is one tap away.
   const [usePassword, setUsePassword] = useState(false);
   const signedIn = !!statusQuery.data && (!statusQuery.data.authRequired || statusQuery.data.authenticated);
-  // Signing out (or the idle lock) brings a register back to its PIN pad.
-  useEffect(() => {
-    if (signedIn) setUsePassword(false);
-  }, [signedIn]);
 
   const identify = useMutation({
     mutationFn: () => api.signInStep(login.trim()),
@@ -68,6 +64,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
     signIn.reset();
     completeSetup.reset();
   };
+
+  // Once signed in, nothing typed into the form is kept: signing out (or the idle lock) shows an empty
+  // form, never the last user's password ready for anyone at the PC to press Sign in. A register goes
+  // back to its PIN pad.
+  useEffect(() => {
+    if (!signedIn) return;
+    setUsePassword(false);
+    setLogin('');
+    back();
+    identify.reset();
+  }, [signedIn]);
 
   if (statusQuery.isLoading) {
     return (

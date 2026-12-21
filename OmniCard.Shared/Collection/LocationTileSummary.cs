@@ -28,6 +28,6 @@ public class LocationTileSummary
     /// <summary>The location's lanes in order when it has 2+ (empty otherwise).</summary>
     public IReadOnlyList<StorageLane> Lanes { get; init; } = [];
 
-    /// <summary>Card rows per lane, keyed by <see cref="StorageLane.NameKey"/> (only for locations with lanes).</summary>
+    /// <summary>Copies per lane (like <see cref="CardCount"/>), keyed by <see cref="StorageLane.NameKey"/> (only for locations with lanes).</summary>
     public IReadOnlyDictionary<string, int> LaneCardCounts { get; init; } = new Dictionary<string, int>();
 }

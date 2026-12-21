@@ -40,10 +40,15 @@ function parse<T extends object>(raw: string | null | undefined): Partial<T> | n
 
 /**
  * One remembered settings object for the signed-in user. Returns the stored value merged over
- * {@link defaults}, and a setter that merges a patch, applies it at once and saves it in the background.
+ * {@link defaults}, a setter that merges a patch, applies it at once and saves it in the background, and
+ * whether the server's copy has been read (a new browser has no local copy, so until then the value is the
+ * defaults: wait for it before acting on a value once and for good, like a first-run dialog).
  * Callers should still validate/clamp what they read (stored values may come from an older version).
  */
-export function useUserPreference<T extends object>(key: string, defaults: T): [T, (patch: Partial<T>) => void] {
+export function useUserPreference<T extends object>(
+  key: string,
+  defaults: T,
+): [T, (patch: Partial<T>) => void, boolean] {
   const queryClient = useQueryClient();
   const authQuery = useQuery({ queryKey: ['auth-status'], queryFn: api.authStatus });
   const username = authQuery.data?.username ?? null;
@@ -75,5 +80,8 @@ export function useUserPreference<T extends object>(key: string, defaults: T): [
     [queryClient, key, username, signedIn],
   );
 
-  return [value, set];
+  // Signed out (a site without sign-in) there is no server copy: the local one is all there is.
+  const loaded = signedIn ? prefsQuery.isFetched : authQuery.isFetched;
+
+  return [value, set, loaded];
 }

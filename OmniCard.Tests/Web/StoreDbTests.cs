@@ -64,6 +64,18 @@ public class StoreDbTests
     }
 
     [Fact]
+    public void Server_CatalogDatabasePrefix_RenamesEveryCatalog_ButNotAnExplicitOne()
+    {
+        var db = new StoreDb(new AppEdition(Edition.Server), Config(
+            ("ConnectionStrings:OmniCard", "Server=db1;Database=OmniCardE2E_1;Trusted_Connection=True;"),
+            ("CatalogDatabasePrefix", "OmniCardE2E_1"),
+            ("ConnectionStrings:OmniCard_Pokemon", "Server=db2;Database=Pokes;Trusted_Connection=True;")), "unused");
+
+        Assert.Contains("Initial Catalog=OmniCardE2E_1_Lorcana", db.CatalogConnectionString("Lorcana"));
+        Assert.Contains("Database=Pokes", db.CatalogConnectionString("Pokemon"));
+    }
+
+    [Fact]
     public void PrepareFiles_CreatesEveryDatabaseFileInWalMode()
     {
         var dataDir = Path.Combine(Path.GetTempPath(), $"omnicard-prepare-{Guid.NewGuid():N}");

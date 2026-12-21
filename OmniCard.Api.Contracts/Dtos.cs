@@ -211,7 +211,7 @@ public sealed record LocationLaneDto
     public IReadOnlyList<string> DefaultSets { get; init; } = [];
     /// <summary>Optional collection search that sends matching new cards to this lane automatically.</summary>
     public string? RuleQuery { get; init; }
-    /// <summary>Card rows (lots) in the lane, like <see cref="LocationSummaryDto.CardCount"/>.</summary>
+    /// <summary>Copies in the lane (duplicates included), like <see cref="LocationSummaryDto.CardCount"/>.</summary>
     public int CardCount { get; init; }
 }
 

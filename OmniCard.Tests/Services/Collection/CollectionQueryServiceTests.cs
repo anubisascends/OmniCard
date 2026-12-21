@@ -78,7 +78,7 @@ public class CollectionQueryServiceTests : IDisposable
     /// Returns the Lot, whose Id is the CollectionCard.Id replacement (used e.g. for CoverCardId).</summary>
     private InventoryLot SeedCard(int? containerId, string gameCardId, string name,
         CardGame game = CardGame.Mtg, decimal? purchasePrice = null,
-        bool isFoil = false, string? imageUri = null, bool isTraded = false)
+        bool isFoil = false, string? imageUri = null, bool isTraded = false, int quantity = 1)
     {
         using var ctx = _factory.CreateDbContext();
         var product = new Product
@@ -97,7 +97,10 @@ public class CollectionQueryServiceTests : IDisposable
         ctx.Products.Add(product);
         ctx.SaveChanges();
 
-        var lot = new InventoryLot { ProductId = product.Id, LocationId = containerId, UnitCost = purchasePrice, IsTraded = isTraded };
+        var lot = new InventoryLot
+        {
+            ProductId = product.Id, LocationId = containerId, UnitCost = purchasePrice, IsTraded = isTraded, Quantity = quantity,
+        };
         ctx.Lots.Add(lot);
         ctx.SaveChanges();
         return lot;
@@ -165,6 +168,24 @@ public class CollectionQueryServiceTests : IDisposable
         var summary = Assert.Single(result);
         Assert.Equal(2, summary.CardCount);
         Assert.Equal(8.00m, summary.TotalPurchaseCost);
+    }
+
+    [Fact]
+    public async Task GetLocationOverviews_LotOfSeveralCopies_CountsAndValuesEveryCopy()
+    {
+        // One lot can hold several copies (Add card with a quantity, imports, stacks): the location's totals
+        // are per copy, not per lot.
+        var container = SeedContainer("Box", ContainerType.Box);
+        SeedCard(container.Id, "c1", "Bulbasaur", purchasePrice: 0.10m, quantity: 3);
+        SeedCard(container.Id, "c2", "Ivysaur", purchasePrice: 1.00m);
+
+        var svc = CreateService([container], new Dictionary<string, decimal> { ["c1"] = 0.20m, ["c2"] = 2.00m });
+        var summary = Assert.Single(await svc.GetLocationOverviewsAsync());
+
+        Assert.Equal(4, summary.CardCount);
+        Assert.Equal(2, summary.UniquePrintCount);
+        Assert.Equal(1.30m, summary.TotalPurchaseCost);
+        Assert.Equal(2.60m, summary.TotalMarketValue);
     }
 
     [Fact]

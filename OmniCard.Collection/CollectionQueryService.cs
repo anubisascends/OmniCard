@@ -60,6 +60,7 @@ public sealed class CollectionQueryService(
                     FoilType = p.FoilType,
                     ImageUri = p.ImageUri,
                     PurchasePrice = l.UnitCost,
+                    Quantity = l.Quantity,
                     ContainerId = l.LocationId,
                     Section = l.Section,
                 };
@@ -71,21 +72,22 @@ public sealed class CollectionQueryService(
             // the null-location lots up front also lets the per-container groupings key on a non-null id.
             cardsQuery = cardsQuery.Where(c => c.ContainerId != null);
 
-            // SQL aggregate: count + distinct printings + purchase total per container
+            // SQL aggregate per container: copies (a lot holds Quantity of them) + distinct printings + what
+            // the copies cost.
             var aggregates = cardsQuery
                 .GroupBy(c => c.ContainerId)
                 .Select(g => new
                 {
                     ContainerId = g.Key,
-                    Count = g.Count(),
+                    Count = g.Sum(c => c.Quantity),
                     UniquePrints = g.Select(c => c.GameCardId).Distinct().Count(),
-                    PurchaseTotal = g.Sum(c => c.PurchasePrice ?? 0m)
+                    PurchaseTotal = g.Sum(c => (c.PurchasePrice ?? 0m) * c.Quantity)
                 })
                 .ToDictionary(a => a.ContainerId!.Value);
 
             // Lightweight projection for price data (no full card materialization)
             var priceData = cardsQuery
-                .Select(c => new { c.ContainerId, c.GameCardId, c.IsFoil, c.FoilType, c.Game })
+                .Select(c => new { c.ContainerId, c.GameCardId, c.IsFoil, c.FoilType, c.Game, c.Quantity })
                 .ToList();
 
             // Batch price lookup grouped by (Game, IsFoil)
@@ -110,10 +112,11 @@ public sealed class CollectionQueryService(
                     g => g.Key!.Value,
                     g =>
                     {
-                        var values = g.Select(c => bulkRules.Evaluate(c.Game, c.IsFoil, c.FoilType,
-                            allPrices.GetValueOrDefault((c.GameCardId, c.IsFoil)))).ToList();
-                        return (Market: values.Sum(v => v.UnitValue), BulkCards: values.Count(v => v.IsBulk),
-                            BulkValue: values.Where(v => v.IsBulk).Sum(v => v.UnitValue));
+                        var values = g.Select(c => (c.Quantity, Value: bulkRules.Evaluate(c.Game, c.IsFoil, c.FoilType,
+                            allPrices.GetValueOrDefault((c.GameCardId, c.IsFoil))))).ToList();
+                        return (Market: values.Sum(v => v.Value.UnitValue * v.Quantity),
+                            BulkCards: values.Where(v => v.Value.IsBulk).Sum(v => v.Quantity),
+                            BulkValue: values.Where(v => v.Value.IsBulk).Sum(v => v.Value.UnitValue * v.Quantity));
                     });
 
             // Cover images: only fetch the specific cards needed
@@ -133,14 +136,14 @@ public sealed class CollectionQueryService(
                 .Select(g => new { ContainerId = g.Key, ImageUri = g.Select(c => c.ImageUri).FirstOrDefault() })
                 .ToDictionary(c => c.ContainerId!.Value, c => c.ImageUri);
 
-            // Card rows per lane of each multi-lane box (same scope as the location counts).
+            // Copies per lane of each multi-lane box (same scope as the location counts).
             var laneIds = lanesByContainer.Keys.ToList();
             var laneCounts = laneIds.Count == 0
                 ? []
                 : cardsQuery
                     .Where(c => laneIds.Contains(c.ContainerId!.Value))
                     .GroupBy(x => new { x.ContainerId, x.Section })
-                    .Select(g => new { g.Key.ContainerId, g.Key.Section, Count = g.Count() })
+                    .Select(g => new { g.Key.ContainerId, g.Key.Section, Count = g.Sum(c => c.Quantity) })
                     .AsEnumerable()
                     .GroupBy(x => x.ContainerId!.Value)
                     .ToDictionary(

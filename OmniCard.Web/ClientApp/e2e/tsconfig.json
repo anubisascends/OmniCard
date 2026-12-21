@@ -1,0 +1,19 @@
+{
+  // Type-checks the Playwright suite (npm run typecheck:e2e). Kept apart from the SPA's tsconfig, whose
+  // `tsc --noEmit` is part of `npm run build` and knows nothing of Node or Playwright.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2022", "DOM"],
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "allowImportingTsExtensions": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true
+  },
+  "include": ["./**/*.ts", "../playwright.config.ts"]
+}

@@ -1,0 +1,539 @@
+{
+  "totalItems": 9,
+  "success": true,
+  "errors": [],
+  "results": [
+    {
+      "productId": 502552,
+      "name": "Bulbasaur - 001/165",
+      "cleanName": "Bulbasaur 001 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/502552/pokemon-sv-scarlet-and-violet-151-bulbasaur-001-165",
+      "modifiedOn": "2026-08-11T02:05:01.42",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "001/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Common"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Grass"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "70"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Basic"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[1G] Leech Seed (20)<br>Heal 20 damage from this Pokemon."
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "Rx2"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "None"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "productId": 502555,
+      "name": "Charmander - 004/165",
+      "cleanName": "Charmander 004 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/502555/pokemon-sv-scarlet-and-violet-151-charmander-004-165",
+      "modifiedOn": "2026-08-24T20:04:33.923",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "004/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Common"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Fire"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "70"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Basic"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[R] Blazing Destruction<br>Discard a Stadium in play."
+        },
+        {
+          "name": "Attack 2",
+          "displayName": "Attack 2",
+          "value": "[RR] Steady Firebreathing (30)"
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "Wx2"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "None"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "productId": 502558,
+      "name": "Charizard ex - 006/165",
+      "cleanName": "Charizard ex 006 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/502558/pokemon-sv-scarlet-and-violet-151-charizard-ex-006-165",
+      "modifiedOn": "2026-04-14T00:13:25.33",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "006/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Double Rare"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Fire"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "330"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Stage 2"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[R] Brave Wing (60+)<br> if this Pokemon has any damage counters on it, this attack does 100 more damage."
+        },
+        {
+          "name": "Attack 2",
+          "displayName": "Attack 2",
+          "value": "[RRRR] Explosive Vortex (330)<br>Discard 3 Energy from this Pokemon."
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "Wx2"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "None"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "productId": 516036,
+      "name": "Clefable",
+      "cleanName": "Clefable",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/516036/pokemon-sv-scarlet-and-violet-151-clefable",
+      "modifiedOn": "2026-06-30T20:25:22.413",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "036/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Uncommon"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Psychic"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "100"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Stage 1"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[P] Follow Me\r\n<br>Switch in 1 of your opponent's Benched Pokemon to the Active Spot."
+        },
+        {
+          "name": "Attack 2",
+          "displayName": "Attack 2",
+          "value": "[PPP] More Moon (50)\r\n<br>If your opponent's Pokemon is Knocked Out by damage from this attack, take 1 more Prize card."
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "Mx2"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "None"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "productId": 516566,
+      "name": "Mew ex - 151/165",
+      "cleanName": "Mew ex 151 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/516566/pokemon-sv-scarlet-and-violet-151-mew-ex-151-165",
+      "modifiedOn": "2026-08-08T01:59:23.093",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "151/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Double Rare"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Psychic"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "180"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Basic"
+        },
+        {
+          "name": "CardText",
+          "displayName": "Card Text",
+          "value": "<strong>Ability — Restart</strong>\r\n<br>Once during your turn, you may draw cards until you have 3 cards in your hand."
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[3] Genome Hacking\r\n<br> Choose 1 of your opponent's Active Pokémon's attacks and use it as this attack."
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "Dx2"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "F-30"
+        }
+      ]
+    },
+    {
+      "productId": 516722,
+      "name": "Erika's Invitation - 160/165",
+      "cleanName": "Erikas Invitation 160 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/516722/pokemon-sv-scarlet-and-violet-151-erikas-invitation-160-165",
+      "modifiedOn": "2026-04-13T20:34:58.647",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "160/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Uncommon"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Supporter"
+        },
+        {
+          "name": "CardText",
+          "displayName": "Card Text",
+          "value": "Your opponent reveals their hand, and you put a Basic Pokemon you find there onto your opponent's Bench. If you put a Pokemon onto their Bench in this way, switch in that Pokemon to the Active Spot."
+        }
+      ]
+    },
+    {
+      "productId": 517033,
+      "name": "Pikachu - 025/165",
+      "cleanName": "Pikachu 025 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/517033/pokemon-sv-scarlet-and-violet-151-pikachu-025-165",
+      "modifiedOn": "2026-03-12T17:43:20.77",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "025/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Common"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Lightning"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "60"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Basic"
+        },
+        {
+          "name": "CardText",
+          "displayName": "Card Text",
+          "value": "[L] <strong>Charge </strong> <br>\r\nSearch your deck for a Basic L Energy card and attach it to this Pokémon. Then, shuffle your deck."
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[1LL] Pike Punch (50)"
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "Fx2"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "1"
+        }
+      ]
+    },
+    {
+      "productId": 517045,
+      "name": "Charizard ex - 199/165",
+      "cleanName": "Charizard ex 199 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/517045/pokemon-sv-scarlet-and-violet-151-charizard-ex-199-165",
+      "modifiedOn": "2026-08-19T00:40:26.053",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "199/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Special Illustration Rare"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Fire"
+        },
+        {
+          "name": "HP",
+          "displayName": "HP",
+          "value": "330"
+        },
+        {
+          "name": "Stage",
+          "displayName": "Stage",
+          "value": "Stage 2"
+        },
+        {
+          "name": "Attack 1",
+          "displayName": "Attack 1",
+          "value": "[R] Brave Wing (60+)<br> if this Pokemon has any damage counters on it, this attack does 100 more damage."
+        },
+        {
+          "name": "Attack 2",
+          "displayName": "Attack 2",
+          "value": "[RRRR] Explosive Vortex (330)<br>Discard 3 Energy from this Pokemon."
+        },
+        {
+          "name": "Weakness",
+          "displayName": "Weakness",
+          "value": "Wx2"
+        },
+        {
+          "name": "Resistance",
+          "displayName": "Resistance",
+          "value": "None"
+        },
+        {
+          "name": "RetreatCost",
+          "displayName": "Retreat Cost",
+          "value": "2"
+        }
+      ]
+    },
+    {
+      "productId": 517053,
+      "name": "Basic Psychic Energy - 207/165",
+      "cleanName": "Basic Psychic Energy 207 165",
+      "imageUrl": null,
+      "categoryId": 3,
+      "groupId": 23237,
+      "url": "https://www.tcgplayer.com/product/517053/pokemon-sv-scarlet-and-violet-151-basic-psychic-energy-207-165",
+      "modifiedOn": "2026-06-18T14:59:14.533",
+      "imageCount": 1,
+      "presaleInfo": {
+        "isPresale": false,
+        "releasedOn": null,
+        "note": null
+      },
+      "extendedData": [
+        {
+          "name": "Number",
+          "displayName": "Card Number",
+          "value": "207/165"
+        },
+        {
+          "name": "Rarity",
+          "displayName": "Rarity",
+          "value": "Hyper Rare"
+        },
+        {
+          "name": "Card Type",
+          "displayName": "Card Type",
+          "value": "Basic Energy"
+        }
+      ]
+    }
+  ]
+}
