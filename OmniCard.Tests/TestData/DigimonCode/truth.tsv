@@ -1,0 +1,68 @@
+# scan	printed number	name (start)	source (the user's Digimon_DeckBox batch, 66 fi-8170 scans of 2026-12-20)
+# source: eye = checked on the scan by eye; read+art = the number read decided it and the art is within 20 bits
+0001	ST25-01	Tokomon	eye
+0002	ST25-01	Tokomon	read+art
+0003	ST25-01	Tokomon	read+art
+0004	ST25-01	Tokomon	read+art
+0005	ST25-02	Gemmon	read+art
+0006	ST25-02	Gemmon	read+art
+0007	ST25-02	Gemmon	read+art
+0008	ST25-02	Gemmon	read+art
+0009	ST25-03	Liskmon	read+art
+0010	ST25-03	Liskmon	read+art
+0011	ST25-03	Liskmon	read+art
+0012	ST25-03	Liskmon	read+art
+0013	ST25-04	Reptilimon	read+art
+0014	ST25-04	Reptilimon	read+art
+0015	ST25-04	Reptilimon	read+art
+0016	ST25-04	Reptilimon	read+art
+0017	ST25-05	Rubeusdramon	read+art
+0018	ST25-05	Rubeusdramon	read+art
+0019	ST25-06	Kanata Hondo	read+art
+0020	ST25-06	Kanata Hondo	read+art
+0021	SD01-02	Gemmon	read+art
+0022	SD01-02	Gemmon	read+art
+0023	SD01-02	Gemmon	read+art
+0024	SD01-02	Gemmon	read+art
+0025	SD01-03	Liskmon	eye
+0026	SD01-03	Liskmon	read+art
+0027	SD01-03	Liskmon	read+art
+0028	SD01-03	Liskmon	read+art
+0029	SD01-04	Reptilimon	read+art
+0030	SD01-04	Reptilimon	read+art
+0031	SD01-04	Reptilimon	read+art
+0032	SD01-04	Reptilimon	read+art
+0033	BD01-02	Gemmon	eye
+0034	BD01-02	Gemmon	read+art
+0035	BD01-02	Gemmon	read+art
+0036	BD01-02	Gemmon	read+art
+0037	BD01-03	Liskmon	read+art
+0038	BD01-03	Liskmon	read+art
+0039	BD01-05	Reptilimon	read+art
+0040	BD01-05	Reptilimon	read+art
+0041	ED01-01	Rubeusdramon	eye
+0042	ED01-01	Rubeusdramon	eye
+0043	ED01-01	Rubeusdramon	eye
+0044	ED01-01	Rubeusdramon	read+art
+0045	BD01-10	Kanata Hondo	read+art
+0046	BD01-10	Kanata Hondo	read+art
+0047	BD01-10	Kanata Hondo	read+art
+0048	BD01-10	Kanata Hondo	read+art
+0049	ED01-09	Bond of Rubies	read+art
+0050	ED01-09	Bond of Rubies	read+art
+0051	P-035	Red Memory Boost!	read+art
+0052	P-035	Red Memory Boost!	read+art
+0053	LM-027	Red Scramble	eye
+0054	LM-027	Red Scramble	eye
+0055	BT27-049	Liamon	read+art
+0056	BT27-099	Surtr Brander	read+art
+0057	BT27-059	Clockmon	read+art
+0058	BT27-007	Solarmon	read+art
+0059	BT27-060	Thundermon	read+art
+0060	BT27-047	WezenGammamon	read+art
+0061	BT27-062	Maildramon	read+art
+0062	BT27-090	Spencer Damon	read+art
+0063	BT27-056	Pristimon	read+art
+0064	BT27-091	Tomoro Tenma	read+art
+0065	BT27-021	Dracomon	read+art
+0066	BT27-033	Yukinamon	read+art

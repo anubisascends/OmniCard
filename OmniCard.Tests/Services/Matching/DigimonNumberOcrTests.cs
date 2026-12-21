@@ -89,6 +89,8 @@ public class DigimonNumberReaderTests
     [InlineData("EXI3-005", "EX13-005")]
     [InlineData("8T1-065", "BT1-065")]   // B read as 8
     [InlineData("BT01-065", "BT1-065")]  // no leading zero in the set's number
+    [InlineData("SD01-03", "SD01-03")]   // the newer products print one
+    [InlineData("ED01-01 R 06", "ED01-01")]
     [InlineData("AEX7-073", "EX7-073")]  // a frame glyph read before the prefix (Linux Tesseract)
     [InlineData("ABT1-065", "BT1-065")]
     [InlineData("IP-115", "P-115")]
@@ -100,6 +102,8 @@ public class DigimonNumberReaderTests
     {
         Assert.Equal("BT1-065", DigimonNumberReader.Numbers("BT1-065")[0]);
         Assert.Equal("BT26-039", DigimonNumberReader.Numbers("In-Training BT26-039 C 06")[0]);
+        // A set number read with a leading zero: as read first (SD01-03 Liskmon), then without (a BT1 read as BT01).
+        Assert.Equal(["SD01-03", "SD1-03"], DigimonNumberReader.Numbers("SD01-03").Take(2));
     }
 
     [Fact]

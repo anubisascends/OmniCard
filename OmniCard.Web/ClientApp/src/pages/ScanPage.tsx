@@ -1235,6 +1235,7 @@ function PropertyFields({
   tagOptions,
   ruleTags,
   foilDetected,
+  foilFromPrinting = false,
   disabled = false,
 }: {
   game: string;
@@ -1246,6 +1247,8 @@ function PropertyFields({
   ruleTags?: string[];
   /** The finish the matcher read off the card, if any. */
   foilDetected?: boolean | null;
+  /** The finish came from the matched printing (only made in foil), not from a mark on the card. */
+  foilFromPrinting?: boolean;
   disabled?: boolean;
 }) {
   const { t } = useTranslation();
@@ -1319,7 +1322,7 @@ function PropertyFields({
         )}
         {foilDetected != null && foilDetected === props.isFoil && (
           <Typography variant="caption" color="text.secondary">
-            {t(foilDetected ? 'scan.props.foilDetected' : 'scan.props.nonFoilDetected')}
+            {t(foilFromPrinting ? 'scan.props.foilPrinting' : foilDetected ? 'scan.props.foilDetected' : 'scan.props.nonFoilDetected')}
           </Typography>
         )}
       </Stack>
@@ -1648,6 +1651,7 @@ function DetailPanel({
           tagOptions={tagOptions}
           ruleTags={item.ruleTags}
           foilDetected={item.match?.foilDetected}
+          foilFromPrinting={item.match?.foilFromPrinting}
           disabled={readOnly}
         />
         {lanes && lanes.length >= 2 && (

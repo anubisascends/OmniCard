@@ -53,8 +53,9 @@ public static partial class DigimonNumberReader
     /// <summary>The numbers one read may mean ("BT1-065" as read first): digits read as letters are put back
     /// ("BT1-O65" → "BT1-065", "EXI3-005" → "EX13-005"); a prefix starting with a digit is tried as the letter it
     /// looks like ("8T1-065" → "BT1-065"); a stray glyph before the prefix is dropped ("AEX7-073" → "EX7-073"); a
-    /// number followed by a stray glyph (the rarity mark: "ST1-040") is tried at three and two digits — the catalog
-    /// tells which exists.</summary>
+    /// number followed by a stray glyph (the rarity mark: "ST1-040") is tried at three and two digits; a set number
+    /// with a leading zero is tried as read, then without it ("SD01-03" is printed so, "BT1-065" never "BT01") — the
+    /// catalog tells which exists.</summary>
     public static List<string> Variants(string prefix, string number)
     {
         var result = new List<string>();
@@ -84,17 +85,21 @@ public static partial class DigimonNumberReader
         foreach (var group in new[] { prefixes, trimmed })
             foreach (var n in lengths)
                 foreach (var p in group)
-                    if (Normalize(p) is { } set && $"{set}-{digits[..n]}" is var v && !result.Contains(v))
-                        result.Add(v);
+                    foreach (var set in Normalize(p))
+                        if ($"{set}-{digits[..n]}" is var v && !result.Contains(v))
+                            result.Add(v);
         return result;
     }
 
-    // Letters, then the set's digits (look-alikes mapped once the letters end, no leading zero: BT1, not BT01).
-    private static string? Normalize(string prefix)
+    // Letters, then the set's digits (look-alikes mapped once the letters end): as read, then without a leading
+    // zero. The newer products print one (SD01, ED01, BD01), the boosters and decks before them don't (BT1, ST1).
+    private static IEnumerable<string> Normalize(string prefix)
     {
         var letters = new string(prefix.TakeWhile(char.IsAsciiLetter).ToArray());
         var digits = new string(prefix[letters.Length..].Select(c => DigitLookalikes.GetValueOrDefault(c, c)).ToArray());
-        if (letters.Length == 0 || !digits.All(char.IsAsciiDigit)) return null;
-        return letters + digits.TrimStart('0');
+        if (letters.Length == 0 || !digits.All(char.IsAsciiDigit)) yield break;
+        yield return letters + digits;
+        var trimmed = digits.TrimStart('0');
+        if (trimmed != digits) yield return letters + trimmed;
     }
 }

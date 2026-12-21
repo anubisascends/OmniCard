@@ -15,6 +15,9 @@ public static class PrintingFinish
     {
         // Scryfall lists every finish a printing was made in.
         Card c => FromFinishes(c.Finishes),
+        // Star Wars: Unlimited names its foil products ("… (Foil)", "… (Hyperspace Foil)", "… (Prestige Foil)"),
+        // which also holds before TCGplayer prices a new set.
+        TcgCsvCard { Game: CardGame.StarWarsUnlimited } c when IsStarWarsUnlimitedFoilName(c.Name) => (true, null),
         // TCGCSV lists one price row per subtype a product sells in: a foil row and no normal row means the
         // printing is foil only. (No price at all, or both, says nothing. Yu-Gi-Oh!'s subtypes are editions,
         // not finishes, so it is never read this way.)
@@ -22,6 +25,10 @@ public static class PrintingFinish
         RiftboundCard c => FromPrices(c.MarketPrice ?? c.LowPrice, c.FoilMarketPrice ?? c.FoilLowPrice),
         _ => (null, null),
     };
+
+    /// <summary>A Star Wars: Unlimited product named as a foil printing ("Faith in Your Friends (Foil)").</summary>
+    public static bool IsStarWarsUnlimitedFoilName(string? name) =>
+        name is not null && name.TrimEnd().EndsWith("Foil)", StringComparison.OrdinalIgnoreCase);
 
     private static (bool?, string?) FromFinishes(IReadOnlyCollection<string>? finishes)
     {

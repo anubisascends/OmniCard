@@ -24,7 +24,8 @@
       "notePlaceholder": "e.g. signed, played, misprint…",
       "languageDetected": "Language read from the card",
       "foilDetected": "Foil — star (★) read from the card",
-      "nonFoilDetected": "Non-foil — dot (•) read from the card"
+      "nonFoilDetected": "Non-foil — dot (•) read from the card",
+      "foilPrinting": "Foil — this printing is only made in foil"
     },
     "scanner": {
       "mismatchChip": "Looks like {{name}}",

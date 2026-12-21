@@ -113,6 +113,9 @@ public class StarWarsUnlimitedServiceTests : IDisposable
                 Card(621168, 23956, "Hondo Ohnaka - Superfluous Swindler", "071/262", "Uncommon", "Unit", "Cunning"),
                 Card(624073, 23956, "Mos Eisley // Shield", "030/262 // T04/T04", "Common", "Base", "Cunning"),
                 Card(624074, 23956, "Mos Eisley // Experience", "030/262 // T03/T04", "Common", "Base", "Cunning"),
+                // Foils sold as their own products print their own number alone.
+                Card(621531, 23956, "Onyx Squadron Brute (Foil)", "531", "Common", "Unit", "Command"),
+                Card(621731, 23956, "Sweep the Area (Foil)", "731", "Common", "Event", "Command"),
             ]
             : uri.Contains("/23488/") ?
             [
@@ -296,6 +299,107 @@ public class StarWarsUnlimitedServiceTests : IDisposable
         Assert.Equal("621167", read?.GameSpecificId);
         Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
     }
+
+    [Fact]
+    public async Task FindClosestMatch_BareNumber_NamesTheFoilProduct()
+    {
+        var svc = await DownloadedService();
+
+        Assert.Equal("621531", svc.FindClosestMatch(0UL, ocrResult: Read("531", "JTL"))?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_BareNumberReadADigitOff_TheArtPicksTheNeighbour()
+    {
+        await DownloadedService();
+        const ulong onyx = 0x0123456789ABCDEFUL;
+        using (var ctx = _factory.CreateDbContext())
+        {
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, ~onyx));
+            ctx.Cards.Where(c => c.ProductId == 621531).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, onyx));
+        }
+        var svc = await RehashedService();
+
+        // "731" (6 → 8 style misread) names Sweep the Area, whose art is nothing like the scan: the row a digit
+        // off it whose art is the scan's stands in.
+        var match = svc.FindClosestMatch(onyx ^ 0xFUL, ocrResult: Read("731", "JTL"));
+        Assert.Equal("621531", match?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_BareNumberReadADigitOff_ANearerNeighbourBeatsTheNamedRowsSameFrameArt()
+    {
+        await DownloadedService();
+        const ulong onyx = 0x0123456789ABCDEFUL;
+        using (var ctx = _factory.CreateDbContext())
+        {
+            // Sweep the Area: 20 bits off, as another card of the same frame can be; Onyx: the scan's own art.
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, ~onyx));
+            ctx.Cards.Where(c => c.ProductId == 621731).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, onyx ^ 0xFFFFFUL));
+            ctx.Cards.Where(c => c.ProductId == 621531).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, onyx));
+        }
+        var svc = await RehashedService();
+
+        Assert.Equal("621531", svc.FindClosestMatch(onyx ^ 0x3UL, ocrResult: Read("731", "JTL"))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_BareNumberReadADigitOff_ANeighbourOfOtherArtIsNoMatch()
+    {
+        await DownloadedService();
+        const ulong scan = 0x0123456789ABCDEFUL;
+        using (var ctx = _factory.CreateDbContext())
+        {
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, ~scan));
+            // Onyx (a digit off "731") is 20 bits off: another card of the same frame, not this one.
+            ctx.Cards.Where(c => c.ProductId == 621531).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, scan ^ 0xFFFFFUL));
+        }
+        var svc = await RehashedService();
+
+        svc.FindClosestMatch(scan, ocrResult: Read("731", "JTL"));
+        Assert.NotEqual("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_BareNumberReadADigitOff_NeverNamesASetsOwnCard()
+    {
+        await DownloadedService();
+        const ulong art = 0x0123456789ABCDEFUL;
+        using (var ctx = _factory.CreateDbContext())
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, art));
+        var svc = await RehashedService();
+
+        // "933" is a digit off Onyx Squadron Brute's "033/262", which prints its total: not what the read was.
+        svc.FindClosestMatch(art ^ 0xFUL, ocrResult: Read("933", "JTL"));
+        Assert.NotEqual("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_BareNumber_TheRowItNamesBeatsOneADigitOff()
+    {
+        await DownloadedService();
+        const ulong art = 0x0123456789ABCDEFUL;
+        using (var ctx = _factory.CreateDbContext())
+            ctx.Cards.ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, art));
+        var svc = await RehashedService();
+
+        // Both foils' art is as near (a shared frame); the one the read names wins.
+        Assert.Equal("621731", svc.FindClosestMatch(art ^ 0xFUL, ocrResult: Read("731", "JTL"))?.GameSpecificId);
+        Assert.Equal("621531", svc.FindClosestMatch(art ^ 0xFUL, ocrResult: Read("531", "JTL"))?.GameSpecificId);
+    }
+
+    [Theory]
+    [InlineData("873", "673", true)]
+    [InlineData("6851", "651", true)]
+    [InlineData("651", "6851", true)]
+    [InlineData("721", "721", false)]
+    [InlineData("721", "712", false)]
+    [InlineData("721", "7210", true)]
+    [InlineData("72", "7210", false)]
+    public void DigitOff(string a, string b, bool expected) =>
+        Assert.Equal(expected, StarWarsUnlimitedService.DigitOff(a, b));
 
     [Theory]
     [InlineData("TS28", "TS26")]
