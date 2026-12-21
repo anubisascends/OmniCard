@@ -6,6 +6,7 @@ using OmniCard.Shared.Matching;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.ImportExport;
+using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
@@ -39,7 +40,9 @@ public sealed class CardScanController(
     BuyListService buyList,
     RequestSiteAccess siteAccess,
     ILogger<CardScanController> logger,
-    OmniCard.Web.Services.CustomerHolds.CustomerHoldService? holds = null) : ControllerBase
+    OmniCard.Web.Services.CustomerHolds.CustomerHoldService? holds = null,
+    OmniCard.Web.Services.Inventory.InventoryWriteOffService? writeOffs = null,
+    PermissionService? permissions = null) : ControllerBase
 {
     /// <summary>Upper bound on correction-search results. High enough to show every printing of a
     /// card (the old hard cap of 20 hid later printings); still bounded so a bare common name can't
@@ -435,16 +438,33 @@ public sealed class CardScanController(
     /// <summary>Commit a location audit: the confirmed scans become the source of truth for the
     /// location. Matched cards are kept (condition/foil overwritten from the scan), scanned-but-absent
     /// cards are added, and expected-but-unscanned cards are deleted. Returns a summary of each bucket.
-    /// Destructive (deletes lots), so it requires the collection-delete grant rather than scan-commit.</summary>
+    /// Destructive (deletes lots), so it requires the collection-delete grant rather than scan-commit.
+    /// With <see cref="AuditCommitRequest.MissingReason"/> the copies not found are recorded as shrinkage
+    /// (stolen, lost or damaged), which also needs <c>inventory.writeoff</c>.</summary>
     [HttpPost("audit-commit")]
     [RequirePermission(Permissions.CollectionDelete)]
     [RequireSiteAccess(SiteAccessLevel.Write, Location = "ContainerId")]
-    public ActionResult<AuditCommitResultDto> AuditCommit([FromBody] AuditCommitRequest request)
+    public async Task<ActionResult<AuditCommitResultDto>> AuditCommit([FromBody] AuditCommitRequest request)
     {
         if (request.ContainerId <= 0)
             return BadRequest(new { error = "A target location is required" });
         if (request.Items.Count == 0)
             return BadRequest(new { error = "An audit must include at least one scanned card" });
+
+        WebBinderCardService.AuditMissingAs? missingAs = null;
+        if (!string.IsNullOrWhiteSpace(request.MissingReason))
+        {
+            if (!Enum.TryParse<WriteOffReason>(request.MissingReason, true, out var reason) || !WriteOffReasons.IsShrinkage(reason))
+                return BadRequest(new { error = "Missing copies can be recorded as stolen, lost or damaged." });
+            if (writeOffs is null || permissions is null || AppAuthGate.CurrentUserId(HttpContext) is not { } userId
+                || !await permissions.HasPermissionAsync(userId, Permissions.InventoryWriteOff))
+                return StatusCode(403, new { error = "You can't record shrinkage." });
+            var note = string.IsNullOrWhiteSpace(request.MissingNote) ? null : request.MissingNote.Trim();
+            if (note is { Length: > InventoryWriteOff.MaxNoteLength }) note = note[..InventoryWriteOff.MaxNoteLength];
+            missingAs = new WebBinderCardService.AuditMissingAs(reason, note ?? "Not found in a location audit",
+                new OmniCard.Web.Services.Inventory.InventoryActor(userId, AppAuthGate.CurrentUsername(HttpContext) ?? ""),
+                writeOffs.Market);
+        }
 
         var cards = new List<CollectionCard>(request.Items.Count);
         // Union of tags per identity key, so newly-added lots inherit the tags the user set on the scan.
@@ -464,7 +484,7 @@ public sealed class CardScanController(
         WebBinderCardService.AuditReconcileResult result;
         try
         {
-            result = binderCards.ReconcileLocationAudit(request.ContainerId, cards, request.Lane);
+            result = binderCards.ReconcileLocationAudit(request.ContainerId, cards, request.Lane, missingAs);
         }
         catch (LocationRuleException ex)
         {
@@ -492,6 +512,8 @@ public sealed class CardScanController(
             result.Matched.Select(ToDto).ToList(),
             result.NotFound.Select(ToDto).ToList(),
             result.Added.Select(ToDto).ToList(),
-            result.UpdatedCount));
+            result.UpdatedCount,
+            result.ShrinkageRecords,
+            result.ShrinkageCost));
     }
 }

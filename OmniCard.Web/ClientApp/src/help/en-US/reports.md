@@ -23,7 +23,8 @@ The columns:
 - **Cost**, **Margin** and **Margin %**: what the copies cost you, and net sales − cost.
 - **Gift cards sold**: money loaded onto gift cards. It isn't a sale yet: it counts when the card is spent.
 - **Shipping charged**, **Fees** and **Postage**: from your orders, for online sales.
-- **Profit**: margin + shipping charged − fees − postage.
+- **Shrinkage**: what stolen, lost or damaged copies cost, by when it happened (voided records left out). Split by channel or cashier, it's on the row with no channel or cashier. See [Shrinkage](help:shrinkage).
+- **Profit**: margin + shipping charged − fees − postage − shrinkage.
 
 When is something sold? When its stock leaves: when you complete a counter sale or ship an order. An order that isn't shipped yet isn't in the report. A return counts on the day it came back, so a sale last month returned today lowers today's sales.
 
@@ -102,13 +103,19 @@ An open pick report shows each line with where it was picked from, where its cop
 
 ## Write-offs & gifts
 
-**Write-offs & gifts** lists copies that left without a sale in the dates: gifts, giveaways and prizes, damage, losses, personal use and packs opened but not kept. Each row shows the reason, the product, how many copies, what they cost, what they were worth at market then, who got them and the note. The totals show the cost per reason, the amount these took out of your profit. They are also rows in the [Daily journal](#daily-journal).
+**Write-offs & gifts** lists copies that left without a sale in the dates, by when it happened: gifts, giveaways and prizes, theft, losses, damage, personal use and packs opened but not kept. Each row shows the reason, the product, where it was, how many copies, what they cost, what they were worth at market then, who got them and the note. The totals show the cost per reason, the amount these took out of your profit. They are also rows in the [Daily journal](#daily-journal).
+
+Voided removals are struck through, marked **Voided** and left out of the totals. To void one made by mistake, click the undo button at the start of its row. See [Void a mistake](help:shrinkage#void-a-mistake).
+
+## Shrinkage
+
+**Shrinkage** follows copies recorded as stolen, lost or damaged over time: totals per reason, a chart by day, week or month, the games and locations hit hardest, and every record, with CSV and PDF export. See [Shrinkage](help:shrinkage#reports-shrinkage).
 
 Copies are removed with **Remove from inventory**. See [Open product and remove from inventory](help:open-product#remove-from-inventory).
 
 ## Daily journal
 
-**Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved. Copies removed from inventory show as **Write-off** rows: the reason, product and note under **Reference**, who got them under **Customer**, and what they cost and were worth at market under **Cost** and **Market value**.
+**Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved. Copies removed from inventory show as **Write-off** rows, or **Shrinkage** rows when they were stolen, lost or damaged, on the day it happened (voided ones are left out): the reason, product and note under **Reference**, who got them under **Customer**, and what they cost and were worth at market under **Cost** and **Market value**.
 
 ## Custom SQL reports
 

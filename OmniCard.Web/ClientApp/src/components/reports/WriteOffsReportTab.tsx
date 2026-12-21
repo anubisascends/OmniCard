@@ -1,8 +1,11 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
   Box,
   Button,
+  Chip,
+  IconButton,
   LinearProgress,
   Paper,
   Stack,
@@ -13,22 +16,28 @@ import {
   TableFooter,
   TableHead,
   TableRow,
+  Tooltip,
   Typography,
 } from '@mui/material';
 import DownloadIcon from '@mui/icons-material/Download';
+import UndoIcon from '@mui/icons-material/Undo';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import type { WriteOffReason } from '../../api/types';
+import type { WriteOffDto, WriteOffReason } from '../../api/types';
+import { usePermissions } from '../../context/usePermissions';
+import { VoidWriteOffDialog } from './ShrinkageReportTab';
 import { useFormatters } from '../../i18n/format';
 import { csvMoney, downloadCsv } from '../../lib/csv';
 import { useReportLabels } from './useReportLabels';
 import { WRITE_OFF_REASONS } from '../inventory/WriteOffDialog';
 
-const COLS = ['date', 'reason', 'name', 'game', 'quantity', 'cost', 'market', 'recipient', 'note', 'site', 'by'] as const;
+// The void action / Voided mark leads, so it never scrolls out of sight on a narrow screen.
+const COLS = ['status', 'date', 'reason', 'name', 'game', 'location', 'quantity', 'cost', 'market', 'recipient', 'note', 'site', 'by'] as const;
 const RIGHT = new Set<string>(['quantity', 'cost', 'market']);
 
-/** Reports ▸ Write-offs & gifts: copies that left without a sale, at what they cost (the P&L's expense lines) and
- * were worth then, with totals per reason. */
+/** Reports ▸ Write-offs & gifts: copies that left without a sale (by when it happened), at what they cost (the P&L's
+ * expense lines) and were worth then, with totals per reason. Voided write-offs are listed, struck through, and never
+ * totalled; a write-off made by mistake is voided here (its copies come back). */
 export function WriteOffsReportTab({
   from,
   to,
@@ -48,7 +57,12 @@ export function WriteOffsReportTab({
     queryFn: () => api.reportWriteOffs(from, to, siteId),
     placeholderData: keepPreviousData,
   });
-  const rows = report.data ?? [];
+  const qc = useQueryClient();
+  const { can } = usePermissions();
+  const [voiding, setVoiding] = useState<WriteOffDto | null>(null);
+  const listed = report.data ?? [];
+  /** What counts: everything not voided. */
+  const rows = listed.filter((w) => !w.voidedAt);
   const cols = COLS.filter((c) => multiSite || c !== 'site');
   const col = (c: string) => t(`reports.writeOffs.columns.${c}`);
   const reason = (r: WriteOffReason) => t(`inventory.writeOff.reasons.${r}`);
@@ -68,12 +82,13 @@ export function WriteOffsReportTab({
   const exportCsv = () =>
     downloadCsv(
       `write-offs-${from}-to-${to}.csv`,
-      COLS.map(col),
+      COLS.filter((c) => c !== 'status').map(col),
       rows.map((w) => [
-        w.createdAt.slice(0, 10),
+        w.occurredAt.slice(0, 10),
         reason(w.reason),
         w.productName,
         labels.game(w.game),
+        w.locationName,
         w.quantity,
         csvMoney(w.totalCost),
         csvMoney(w.totalMarket),
@@ -97,7 +112,7 @@ export function WriteOffsReportTab({
       </Stack>
       {report.isFetching && <LinearProgress />}
       {report.error && <Alert severity="error">{(report.error as Error).message}</Alert>}
-      {report.data && rows.length === 0 && <Alert severity="info">{t('reports.writeOffs.empty')}</Alert>}
+      {report.data && listed.length === 0 && <Alert severity="info">{t('reports.writeOffs.empty')}</Alert>}
       {byReason.length > 0 && (
         <TableContainer component={Paper} variant="outlined" sx={{ maxWidth: 560 }}>
           <Table size="small">
@@ -130,38 +145,75 @@ export function WriteOffsReportTab({
           </Table>
         </TableContainer>
       )}
-      {rows.length > 0 && (
+      {listed.length > 0 && (
         <TableContainer component={Paper} variant="outlined">
           <Table size="small">
             <TableHead>
               <TableRow>
                 {cols.map((c) => (
-                  <TableCell key={c} align={RIGHT.has(c) ? 'right' : 'left'} sx={{ whiteSpace: 'nowrap' }}>
+                  <TableCell key={c} align={RIGHT.has(c) ? 'right' : 'left'} padding={c === 'status' ? 'checkbox' : 'normal'} sx={{ whiteSpace: 'nowrap' }}>
                     {col(c)}
                   </TableCell>
                 ))}
               </TableRow>
             </TableHead>
             <TableBody>
-              {rows.map((w) => (
-                <TableRow key={w.id} hover>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{fmt.dateTime(w.createdAt)}</TableCell>
-                  <TableCell>{reason(w.reason)}</TableCell>
-                  <TableCell>{w.productName}</TableCell>
-                  <TableCell sx={{ whiteSpace: 'nowrap' }}>{labels.game(w.game)}</TableCell>
-                  <TableCell align="right">{w.quantity}</TableCell>
-                  <TableCell align="right">{w.unitCost != null ? fmt.money(w.totalCost) : '—'}</TableCell>
-                  <TableCell align="right">{w.unitMarket != null ? fmt.money(w.totalMarket) : '—'}</TableCell>
-                  <TableCell>{w.recipientName}</TableCell>
-                  <TableCell>{w.note}</TableCell>
-                  {multiSite && <TableCell>{w.siteName}</TableCell>}
-                  <TableCell>{w.createdByName}</TableCell>
-                </TableRow>
-              ))}
+              {listed.map((w) => {
+                const struck = w.voidedAt ? { textDecoration: 'line-through', color: 'text.disabled' } : undefined;
+                return (
+                  <TableRow key={w.id} hover>
+                    <TableCell padding="checkbox" sx={{ whiteSpace: 'nowrap', pl: 1 }}>
+                      {w.voidedAt ? (
+                        <Tooltip
+                          title={t('reports.shrinkage.voidedBy', {
+                            name: w.voidedByName ?? '',
+                            reason: w.voidReason ?? '',
+                            date: fmt.dateTime(w.voidedAt),
+                          })}
+                        >
+                          <Chip size="small" label={t('reports.shrinkage.voided')} />
+                        </Tooltip>
+                      ) : (
+                        can('inventory.writeoff') && (
+                          <Tooltip title={t('reports.shrinkage.void')}>
+                            <IconButton size="small" aria-label={t('reports.shrinkage.void')} onClick={() => setVoiding(w)}>
+                              <UndoIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )
+                      )}
+                    </TableCell>
+                    <TableCell sx={{ whiteSpace: 'nowrap', ...struck }}>
+                      <Tooltip title={fmt.dateTime(w.occurredAt)}>
+                        <span>{fmt.date(w.occurredAt)}</span>
+                      </Tooltip>
+                    </TableCell>
+                    <TableCell sx={struck}>{reason(w.reason)}</TableCell>
+                    <TableCell sx={struck}>{w.productName}</TableCell>
+                    <TableCell sx={{ minWidth: 100, ...struck }}>{labels.game(w.game)}</TableCell>
+                    <TableCell sx={struck}>{w.locationName ?? '—'}</TableCell>
+                    <TableCell align="right" sx={struck}>{w.quantity}</TableCell>
+                    <TableCell align="right" sx={struck}>{w.unitCost != null ? fmt.money(w.totalCost) : '—'}</TableCell>
+                    <TableCell align="right" sx={struck}>{w.unitMarket != null ? fmt.money(w.totalMarket) : '—'}</TableCell>
+                    <TableCell sx={struck}>{w.recipientName}</TableCell>
+                    <TableCell sx={struck}>{w.note}</TableCell>
+                    {multiSite && <TableCell sx={struck}>{w.siteName}</TableCell>}
+                    <TableCell sx={struck}>{w.createdByName}</TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </TableContainer>
       )}
+      <VoidWriteOffDialog
+        writeOff={voiding}
+        onClose={() => setVoiding(null)}
+        onDone={() => {
+          qc.invalidateQueries({ queryKey: ['report-write-offs'] });
+          qc.invalidateQueries({ queryKey: ['report-shrinkage'] });
+        }}
+      />
     </Stack>
   );
 }

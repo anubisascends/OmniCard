@@ -98,6 +98,20 @@ public enum WriteOffReason
     PersonalUse,
     OpenedNotKept,
     Other,
+    /// <summary>Taken by someone (shrinkage). Older write-offs filed theft under <see cref="Lost"/>.</summary>
+    Stolen,
+}
+
+/// <summary>
+/// The write-off reasons that are <b>shrinkage</b> (stock gone through theft, loss or damage, as opposed to a gift,
+/// giveaway, personal use or a pack opened and not kept): the Shrinkage report and the realized P&amp;L's Shrinkage
+/// line count only these.
+/// </summary>
+public static class WriteOffReasons
+{
+    public static readonly IReadOnlyList<WriteOffReason> Shrinkage = [WriteOffReason.Stolen, WriteOffReason.Lost, WriteOffReason.Damaged];
+
+    public static bool IsShrinkage(WriteOffReason reason) => reason is WriteOffReason.Stolen or WriteOffReason.Lost or WriteOffReason.Damaged;
 }
 
 /// <summary>
@@ -105,12 +119,15 @@ public enum WriteOffReason
 /// loss, personal use, a pack opened and not kept. Keeps what they cost (the future P&amp;L's expense, by
 /// <see cref="Reason"/>) and what they were worth then. A gift names its recipient: a customer, or a name
 /// ("Walk-in"). The lot leaves with a <see cref="MovementType.WriteOff"/> movement carrying <see cref="InventoryMovement.WriteOffId"/>.
-/// No foreign keys: the product, lot and customer may be gone later, so names are kept.
+/// No foreign keys: the product, lot and customer may be gone later, so names are kept. Theft, loss and damage are
+/// shrinkage (<see cref="WriteOffReasons.Shrinkage"/>), counted by <see cref="OccurredAt"/>. A write-off made by
+/// mistake is voided, never deleted: the copies come back (<see cref="MovementType.Restore"/>) and it stops counting.
 /// </summary>
 public class InventoryWriteOff
 {
     public const int MaxNoteLength = 500;
     public const int MaxRecipientLength = 200;
+    public const int MaxVoidReasonLength = 500;
 
     public int Id { get; set; }
     public int ProductId { get; set; }
@@ -129,7 +146,35 @@ public class InventoryWriteOff
     public string? RecipientName { get; set; }
     public string? Note { get; set; }
     public int SiteId { get; set; }
+    /// <summary>When it was recorded.</summary>
     public DateTime CreatedAt { get; set; }
+    /// <summary>When it happened (UTC): picked by the user, else <see cref="CreatedAt"/>. Reports and the P&amp;L
+    /// count a write-off in the period it occurred.</summary>
+    public DateTime OccurredAt { get; set; }
     public int? CreatedByUserId { get; set; }
     public string CreatedByName { get; set; } = "";
+
+    /// <summary>The product's set code then.</summary>
+    public string? SetCode { get; set; }
+    /// <summary>Where the copies were (no FK: the location may go; merges repoint it). A void puts them back there.</summary>
+    public int? LocationId { get; set; }
+    public string? LocationName { get; set; }
+    public string? Section { get; set; }
+    /// <summary>The lot's copy details when the copies left (<see cref="WriteOffLotSnapshot"/> as JSON), so a void can
+    /// make the lot again when it is gone.</summary>
+    public string? LotSnapshot { get; set; }
+
+    public DateTime? VoidedAt { get; set; }
+    public int? VoidedByUserId { get; set; }
+    public string? VoidedByName { get; set; }
+    public string? VoidReason { get; set; }
+    /// <summary>The lot the copies went back into when voided.</summary>
+    public int? RestoredLotId { get; set; }
+
+    public bool IsVoided => VoidedAt != null;
 }
+
+/// <summary>What a void needs to make a written-off lot again: the copy details the lot had.</summary>
+public sealed record WriteOffLotSnapshot(
+    string? Condition, string? Language, string? Note, string? Source, DateTime AcquisitionDate, int? Page, int? Slot,
+    IReadOnlyList<int>? TagIds = null);

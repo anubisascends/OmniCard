@@ -1761,12 +1761,15 @@ export interface AuditLineDto {
 }
 
 /** Outcome of committing a location audit. `notFound` lots were deleted; `added` lots were created;
- * `updatedCount` counts matched copies whose condition/foil was overwritten from the scan. */
+ * `updatedCount` counts matched copies whose condition/foil was overwritten from the scan;
+ * `shrinkageRecords` write-offs (cost `shrinkageCost`) were recorded for the copies not found when asked. */
 export interface AuditCommitResultDto {
   matched: AuditLineDto[];
   notFound: AuditLineDto[];
   added: AuditLineDto[];
   updatedCount: number;
+  shrinkageRecords?: number;
+  shrinkageCost?: number;
 }
 
 // --- Scan batches (watched scan folders, matched in the background) ---
@@ -3774,6 +3777,7 @@ export interface SalesReportRowDto {
   marginPercent: number | null;
   profit: number;
   giftCardsSold: number;
+  shrinkage: number;
 }
 
 export interface TenderReportRowDto {
@@ -4414,7 +4418,17 @@ export interface OpeningDto {
   contentsSaved: boolean;
 }
 
-export type WriteOffReason = 'Gift' | 'Giveaway' | 'Damaged' | 'Lost' | 'PersonalUse' | 'OpenedNotKept' | 'Other';
+export type WriteOffReason =
+  | 'Gift'
+  | 'Giveaway'
+  | 'Damaged'
+  | 'Lost'
+  | 'Stolen'
+  | 'PersonalUse'
+  | 'OpenedNotKept'
+  | 'Other';
+/** The write-off reasons that are shrinkage (theft, loss, damage). */
+export type ShrinkageReason = 'Stolen' | 'Lost' | 'Damaged';
 
 export interface WriteOffTargetDto {
   lotId: number;
@@ -4438,6 +4452,17 @@ export interface WriteOffRequest {
   customerId?: number | null;
   recipientName?: string | null;
   note?: string | null;
+  /** When it happened (ISO, UTC); null = now. */
+  occurredAt?: string | null;
+}
+
+export interface WriteOffBatchRequest {
+  lines: { lotId: number; quantity: number }[];
+  reason: WriteOffReason;
+  customerId?: number | null;
+  recipientName?: string | null;
+  note?: string | null;
+  occurredAt?: string | null;
 }
 
 /** Reports ▸ Customer purchases: the search (see the server's CustomerPurchaseRequest). */
@@ -4516,6 +4541,63 @@ export interface WriteOffDto {
   siteId: number;
   siteName?: string | null;
   createdByName: string;
+  /** When it happened (reports count it then); createdAt is when it was recorded. */
+  occurredAt: string;
+  setCode?: string | null;
+  locationName?: string | null;
+  isShrinkage: boolean;
+  /** The copies had no cost (or $0), so the loss shows as $0. */
+  missingCost: boolean;
+  voidedAt?: string | null;
+  voidedByName?: string | null;
+  voidReason?: string | null;
+}
+
+export type ShrinkagePeriod = 'day' | 'week' | 'month';
+export type ShrinkageItemType = 'all' | 'card' | 'sealed';
+
+export interface ShrinkageReportQuery {
+  from: string;
+  to: string;
+  siteId?: number;
+  period?: ShrinkagePeriod;
+  reason?: ShrinkageReason | null;
+  game?: string | null;
+  itemType?: ShrinkageItemType;
+  location?: string | null;
+  includeVoided?: boolean;
+}
+
+export interface ShrinkageTotalDto {
+  reason?: ShrinkageReason | null;
+  records: number;
+  units: number;
+  cost: number;
+  market: number;
+  missingCost: number;
+}
+
+export interface ShrinkagePeriodDto {
+  period: string;
+  cost: number;
+  units: number;
+  byReason: ShrinkageTotalDto[];
+}
+
+export interface ShrinkageGroupDto {
+  key: string;
+  units: number;
+  cost: number;
+}
+
+export interface ShrinkageReportDto {
+  totals: ShrinkageTotalDto;
+  byReason: ShrinkageTotalDto[];
+  periods: ShrinkagePeriodDto[];
+  byGame: ShrinkageGroupDto[];
+  byLocation: ShrinkageGroupDto[];
+  rows: WriteOffDto[];
+  locations: string[];
 }
 
 // --- Customer buy lists + holds ---

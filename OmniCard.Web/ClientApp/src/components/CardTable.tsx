@@ -47,6 +47,7 @@ import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import EditIcon from '@mui/icons-material/Edit';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import PrintIcon from '@mui/icons-material/Print';
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import SellIcon from '@mui/icons-material/Sell';
 import ViewWeekIcon from '@mui/icons-material/ViewWeek';
 import { api } from '../api/client';
@@ -60,6 +61,7 @@ import { CardRowList } from './CardRowList';
 import { CardEditDrawer } from './dialogs/CardEditDrawer';
 import { LocationPickerDialog } from './dialogs/LocationPickerDialog';
 import { BulkEditCardsDialog } from './dialogs/BulkEditCardsDialog';
+import { WriteOffDialog } from './inventory/WriteOffDialog';
 import { PrintLabelsDialog } from './dialogs/PrintLabelsDialog';
 import { usePermissions } from '../context/usePermissions';
 import { useFormatters } from '../i18n/format';
@@ -401,6 +403,7 @@ export function CardTable({
   const [bulkListOpen, setBulkListOpen] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
+  const [shrinkageOpen, setShrinkageOpen] = useState(false);
   const { can } = usePermissions();
   const [bulkChannel, setBulkChannel] = useState('Manual');
   const [bulkNote, setBulkNote] = useState('');
@@ -613,6 +616,16 @@ export function CardTable({
     },
     ...(can('labels.print')
       ? [{ key: 'labels', icon: <PrintIcon />, label: t('labels.print'), onClick: () => setLabelsOpen(true) }]
+      : []),
+    ...(can('inventory.writeoff')
+      ? [
+          {
+            key: 'shrinkage',
+            icon: <ReportProblemOutlinedIcon />,
+            label: t('collection.recordShrinkage'),
+            onClick: () => setShrinkageOpen(true),
+          },
+        ]
       : []),
     ...(extraSelectionActions ?? []).map((a) => ({ ...a, onClick: () => a.onClick(selectedLotIds) })),
     {
@@ -879,6 +892,12 @@ export function CardTable({
         request={{ lotIds: selectedLotIds }}
         title={t('labels.printDialog.titleCount', { count: selectedLotIds.length, countText: fmt.number(selectedLotIds.length) })}
         onClose={() => setLabelsOpen(false)}
+      />
+      <WriteOffDialog
+        lotIds={shrinkageOpen ? selectedLotIds : null}
+        mode="shrinkage"
+        onClose={() => setShrinkageOpen(false)}
+        onDone={refresh}
       />
       <BulkEditCardsDialog
         open={bulkEditOpen}

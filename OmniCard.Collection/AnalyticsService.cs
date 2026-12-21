@@ -12,7 +12,8 @@ namespace OmniCard.Collection;
 
 /// <summary>
 /// Read-only reporting over the unified inventory store: current holdings valuation
-/// (cost vs. live/manual market price) and realized P&amp;L from completed sales.
+/// (cost vs. live/manual market price) and realized P&amp;L from completed sales, less shrinkage (stolen, lost and
+/// damaged copies at cost, see <see cref="RealizedSummary.TotalShrinkage"/>).
 /// </summary>
 public class AnalyticsService : IAnalyticsService
 {
@@ -201,8 +202,21 @@ public class AnalyticsService : IAnalyticsService
         var totalShipCost = orders.Sum(o => o.ShippingCost);
         var totalShipCharged = orders.Sum(o => o.ShippingChargedToBuyer);
 
+        // Shrinkage: what stolen, lost and damaged copies cost, in the period they went missing (OccurredAt). A
+        // voided write-off never counts; one with no cost counts as $0.
+        var shrinkage = ctx.InventoryWriteOffs.AsNoTracking()
+            .Where(w => w.VoidedAt == null
+                        && (w.Reason == WriteOffReason.Stolen || w.Reason == WriteOffReason.Lost || w.Reason == WriteOffReason.Damaged)
+                        && (!since.HasValue || w.OccurredAt >= since.Value))
+            .Select(w => new { w.SiteId, w.Quantity, w.UnitCost })
+            .ToList()
+            .Where(w => siteIds is null || siteIds.Contains(w.SiteId))
+            .ToList();
+        var totalShrinkage = shrinkage.Sum(w => Inventory.ShrinkageMath.Loss(w.Quantity, w.UnitCost));
+        var shrinkageUnits = shrinkage.Sum(w => w.Quantity);
+
         return new RealizedSummary(totalSold, totalProceeds, totalCost, byGame,
-            totalFees, totalShipCost, totalShipCharged, bySite);
+            totalFees, totalShipCost, totalShipCharged, bySite, totalShrinkage, shrinkageUnits);
     }
 
     public IReadOnlyList<MovementView> GetMovements(MovementFilter filter)

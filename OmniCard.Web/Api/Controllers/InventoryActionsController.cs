@@ -8,8 +8,8 @@ using OmniCard.Web.Services.Inventory;
 namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
-/// Inventory ▸ Open product (<c>/api/inventory/open</c>, <c>/api/inventory/openings</c>) and Remove from inventory
-/// (<c>/api/inventory/write-offs</c>). Site access is checked by <see cref="ProductOpeningService"/> and
+/// Inventory ▸ Open product (<c>/api/inventory/open</c>, <c>/api/inventory/openings</c>) and Remove from inventory /
+/// Record shrinkage (<c>/api/inventory/write-offs</c>, voids at <c>write-offs/{id}/void</c>). Site access is checked by <see cref="ProductOpeningService"/> and
 /// <see cref="InventoryWriteOffService"/> against the caller's sites.
 /// </summary>
 [Route("api/inventory")]
@@ -59,10 +59,36 @@ public sealed class InventoryActionsController(
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<WriteOffTargetDto> WriteOffTarget(int id) => Run(() => writeOffs.Target(id, siteAccess.Current));
 
+    /// <summary>Several lots at once (Record shrinkage on a selection), in the order asked; gone or unreadable lots are
+    /// left out.</summary>
+    [HttpGet("lots/write-off")]
+    [RequirePermission(Permissions.InventoryWriteOff)]
+    public ActionResult<IReadOnlyList<WriteOffTargetDto>> WriteOffTargets([FromQuery] int[] ids) =>
+        Run(() => writeOffs.Targets(ids, siteAccess.Current));
+
+    /// <summary>Lots to record shrinkage for, found by name, set, collector number, UPC or card label link.</summary>
+    [HttpGet("write-off-targets")]
+    [RequirePermission(Permissions.InventoryWriteOff)]
+    public ActionResult<IReadOnlyList<WriteOffTargetDto>> SearchWriteOffTargets([FromQuery] string? q, [FromQuery] string? game = null,
+        [FromQuery] int? siteId = null) =>
+        Run(() => writeOffs.Search(q, game, siteAccess.Current.ScopeTo(siteId), siteAccess.Current));
+
     [HttpPost("write-offs")]
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<WriteOffDto> WriteOff([FromBody] WriteOffRequest request) =>
         Run(() => writeOffs.WriteOff(request, siteAccess.Current, Who));
+
+    /// <summary>Several lots removed for one reason, all or nothing.</summary>
+    [HttpPost("write-offs/batch")]
+    [RequirePermission(Permissions.InventoryWriteOff)]
+    public ActionResult<IReadOnlyList<WriteOffDto>> WriteOffBatch([FromBody] WriteOffBatchRequest request) =>
+        Run(() => writeOffs.WriteOff(request, siteAccess.Current, Who));
+
+    /// <summary>Voids a write-off made by mistake: its copies come back and it stops counting (it stays on record).</summary>
+    [HttpPost("write-offs/{id:int}/void")]
+    [RequirePermission(Permissions.InventoryWriteOff)]
+    public ActionResult<WriteOffDto> VoidWriteOff(int id, [FromBody] WriteOffVoidRequest request) =>
+        Run(() => writeOffs.Void(id, request.Reason, siteAccess.Current, Who));
 
     /// <summary>What a customer was given (gifts and giveaways to them), newest first.</summary>
     [HttpGet("write-offs")]

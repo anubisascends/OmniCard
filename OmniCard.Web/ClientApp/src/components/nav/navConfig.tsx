@@ -35,6 +35,7 @@ import PaymentsIcon from '@mui/icons-material/Payments';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import RedeemIcon from '@mui/icons-material/Redeem';
 import CodeIcon from '@mui/icons-material/Code';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
@@ -136,6 +137,8 @@ export const REPORT_SECTIONS: Section[] = [
   { key: 'pick-reports', labelKey: 'reports.tabs.pickReports', keywordsKey: 'nav.keywords.pickReports', icon: <FactCheckIcon /> },
   { key: 'sealed', labelKey: 'reports.tabs.sealed', icon: <Inventory2Icon /> },
   { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon /> },
+  // Stolen, lost and damaged copies over time (write-offs whose reason is shrinkage).
+  { key: 'shrinkage', labelKey: 'reports.tabs.shrinkage', keywordsKey: 'nav.keywords.shrinkage', icon: <ReportProblemOutlinedIcon /> },
   // Saved read-only SQL queries: everyone with reports.read runs them, reports.sql writes them.
   { key: 'custom', labelKey: 'reports.tabs.custom', icon: <CodeIcon /> },
 ];

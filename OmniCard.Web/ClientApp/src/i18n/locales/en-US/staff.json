@@ -79,7 +79,8 @@
         "RegisterRevoked": "Register removed",
         "WriteOff": "Removed from inventory",
         "PointsAdjust": "Reward points adjusted",
-        "RewardLevel": "Reward level changed"
+        "RewardLevel": "Reward level changed",
+        "WriteOffVoid": "Write-off voided"
       }
     }
   }

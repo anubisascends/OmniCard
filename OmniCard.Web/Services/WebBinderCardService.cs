@@ -11,7 +11,9 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Matching;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Settings;
+using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
+using OmniCard.Web.Services.Inventory;
 
 namespace OmniCard.Web.Services;
 
@@ -422,17 +424,38 @@ public sealed class WebBinderCardService
         IReadOnlyList<AuditLine> NotFound,
         IReadOnlyList<AuditLine> Added,
         int UpdatedCount,
-        IReadOnlyList<(string IdentityKey, int LotId)> AddedLots);
+        IReadOnlyList<(string IdentityKey, int LotId)> AddedLots,
+        int ShrinkageRecords = 0,
+        decimal ShrinkageCost = 0m);
+
+    /// <summary>Records the copies an audit didn't find as shrinkage (<see cref="WriteOffReasons.Shrinkage"/>: one
+    /// write-off per lot, happening now, at the location's site) instead of only removing them. Missing copies go
+    /// whether or not they were free: the audit is the source of truth, and they aren't there to sell.
+    /// <see cref="Market"/> gives a lot's market price then (read before it is removed).</summary>
+    public sealed record AuditMissingAs(WriteOffReason Reason, string? Note, InventoryActor Who, Func<InventoryLot, decimal?>? Market = null);
 
     /// <summary>Makes the confirmed scan the source of truth for a location: cards present in both are
     /// <b>matched</b> (their stored lots are kept, but condition/foil is overwritten from the scan);
     /// cards scanned but not previously present are <b>added</b> as new lots; cards expected at the
     /// location but not scanned are <b>not found</b> and their lots are deleted. Quantities are
-    /// reconciled per identity. Only single-card lots participate (sealed product is untouched).</summary>
+    /// reconciled per identity. Only single-card lots participate (sealed product is untouched). With
+    /// <paramref name="missingAs"/> the copies not found are recorded as shrinkage, not just removed.</summary>
     public AuditReconcileResult ReconcileLocationAudit(int containerId, IReadOnlyList<CollectionCard> scanned,
-        string? lane = null)
+        string? lane = null, AuditMissingAs? missingAs = null)
     {
+        if (missingAs is not null && !WriteOffReasons.IsShrinkage(missingAs.Reason))
+            throw new ArgumentException("Missing copies can only be recorded as stolen, lost or damaged.", nameof(missingAs));
         using var context = _dbFactory.CreateDbContext();
+        var now = DateTime.UtcNow;
+        var shrinkageSite = missingAs is null ? Site.DefaultSiteId : InventoryActions.SiteOf(context, containerId);
+        var writeOffs = new List<InventoryWriteOff>();
+        // Records the copies of a lot the audit didn't find, before the lot changes (its condition may be overwritten).
+        void Missing(InventoryLot lot, int quantity)
+        {
+            if (missingAs is null || quantity <= 0) return;
+            writeOffs.Add(InventoryWriteOffService.NewRecord(context, lot, quantity, missingAs.Reason, missingAs.Market?.Invoke(lot),
+                null, null, missingAs.Note, shrinkageSite, now, now, missingAs.Who));
+        }
 
         // Same hard block as scanning: a game-locked location (or lane) rejects cards from other games.
         var lanes = new LanePlacer(context);
@@ -500,6 +523,7 @@ public sealed class WebBinderCardService
             {
                 if (toRemove <= 0) break;
                 var q = Math.Max(1, lot.Quantity);
+                Missing(lot, Math.Min(q, toRemove));
                 if (q <= toRemove) { context.Lots.Remove(lot); lot.Quantity = 0; toRemove -= q; }
                 else { lot.Quantity = q - toRemove; toRemove = 0; }
             }
@@ -542,14 +566,29 @@ public sealed class WebBinderCardService
         {
             if (scannedByKey.ContainsKey(key)) continue;
             var cnt = expLots.Sum(l => Math.Max(1, l.Quantity));
-            foreach (var lot in expLots) context.Lots.Remove(lot);
+            foreach (var lot in expLots)
+            {
+                Missing(lot, Math.Max(1, lot.Quantity));
+                context.Lots.Remove(lot);
+            }
             notFound.Add(LineFromLot(expLots[0], cnt));
         }
 
-        context.SaveChanges();
+        using (var tx = writeOffs.Count > 0 ? context.Database.BeginTransaction() : null)
+        {
+            context.InventoryWriteOffs.AddRange(writeOffs);
+            context.SaveChanges();
+            if (tx is not null)
+            {
+                foreach (var writeOff in writeOffs) InventoryWriteOffService.Log(context, writeOff, missingAs!.Who, now);
+                context.SaveChanges();
+                tx.Commit();
+            }
+        }
 
         return new AuditReconcileResult(matched, notFound, added, updated,
-            addedLots.Select(a => (a.Key, a.Lot.Id)).ToList());
+            addedLots.Select(a => (a.Key, a.Lot.Id)).ToList(),
+            writeOffs.Count, writeOffs.Sum(w => ShrinkageMath.Loss(w.Quantity, w.UnitCost)));
 
         static AuditLine Line(CollectionCard c, int qty) =>
             new(c.Name, c.SetCode ?? "", c.Number ?? "", c.Condition, c.IsFoil, qty);

@@ -80,15 +80,19 @@ Use **Remove from inventory** when copies leave without a sale. Click the minus 
 |---|---|
 | **Gift** | Something you gave someone. Pick a customer in **Given to**, type a name, or click **Walk-in**, and say **Why?** |
 | **Giveaway or prize** | Event prizes, promotions, giveaways. **Given to** is optional. |
+| **Stolen** | Copies someone took. |
+| **Lost** | Copies that are gone and you don't know where. |
 | **Damaged** | Product you can't sell any more. |
-| **Lost or stolen** | Copies that are gone. |
 | **Personal use** | Product you kept or played with yourself. |
 | **Opened, not kept** | A pack or box opened and not stored, such as for a draft. |
 | **Other** | Anything else. Say **Why?** |
 
-3. Click **Remove**.
+3. Set **When it happened** (it starts at now). Reports count the removal on this date.
+4. Click **Remove**.
 
 The dialog shows what the copies cost (what the reports count) and what they're worth at market today. Both are kept with the record.
+
+**Stolen**, **Lost** and **Damaged** are shrinkage: their cost comes off your realized profit and they show in **Reports ▸ Shrinkage**. **Record shrinkage** opens the same dialog with only those three reasons, and works on several cards at once from the collection's selection bar. See [Shrinkage](help:shrinkage).
 
 Removed copies are listed:
 
@@ -97,7 +101,7 @@ Removed copies are listed:
 - in the audit log as **Removed from inventory** (OmniCard Server).
 
 > [!NOTE]
-> Removing copies can't be undone. To put copies back, add them again as a lot.
+> A removal made by mistake can be voided from **Reports ▸ Write-offs & gifts** or **Reports ▸ Shrinkage**: the copies go back into stock and the removal stops counting, but stays on record. See [Void a mistake](help:shrinkage#void-a-mistake).
 
 ## Permissions
 

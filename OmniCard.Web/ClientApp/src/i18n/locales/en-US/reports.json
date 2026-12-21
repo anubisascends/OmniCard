@@ -29,7 +29,8 @@
       "sealed": "Sealed stock",
       "writeOffs": "Write-offs & gifts",
       "custom": "Custom SQL reports",
-      "pickReports": "Pick reports"
+      "pickReports": "Pick reports",
+      "shrinkage": "Shrinkage"
     },
     "sales": {
       "period": "Rows",
@@ -78,9 +79,10 @@
         "shipping": "Shipping charged",
         "fees": "Fees",
         "shippingCost": "Postage",
+        "shrinkage": "Shrinkage",
         "profit": "Profit"
       },
-      "help": "Net sales = gross sales − discounts − returns. Margin = net sales − cost. Profit = margin + shipping charged − fees − postage. Gift cards sold aren't sales: they count when they're spent."
+      "help": "Net sales = gross sales − discounts − returns. Margin = net sales − cost. Profit = margin + shipping charged − fees − postage − shrinkage (stolen, lost or damaged copies at cost, by when it happened). Gift cards sold aren't sales: they count when they're spent."
     },
     "payments": {
       "empty": "No payments in these dates.",
@@ -239,7 +241,7 @@
       }
     },
     "writeOffs": {
-      "help": "Copies that left without a sale (gifts, giveaways, damage, losses), at what they cost and were worth then.",
+      "help": "Copies that left without a sale (gifts, giveaways, theft, losses, damage), by when it happened, at what they cost and were worth then. Voided write-offs are struck through and not totalled.",
       "empty": "Nothing was removed from inventory in these dates.",
       "total": "Total",
       "columns": {
@@ -253,7 +255,9 @@
         "recipient": "Given to",
         "note": "Note",
         "site": "Site",
-        "by": "By"
+        "by": "By",
+        "location": "Location",
+        "status": ""
       }
     },
     "departments": {
@@ -384,6 +388,71 @@
         "Shipped": "Shipped",
         "Completed": "Completed",
         "Cancelled": "Cancelled"
+      }
+    },
+    "shrinkage": {
+      "help": "Copies recorded as stolen, lost or damaged, by when they went missing, at what they cost. Their cost comes off the realized P&L. Voided records never count.",
+      "record": "Record shrinkage",
+      "exportPdf": "Export PDF",
+      "reason": "Reason",
+      "allReasons": "Stolen, lost and damaged",
+      "allGames": "All games",
+      "itemType": "Item type",
+      "itemTypes": {
+        "all": "Cards and sealed",
+        "card": "Cards",
+        "sealed": "Sealed"
+      },
+      "location": "Location",
+      "allLocations": "All locations",
+      "includeVoided": "Show voided",
+      "kpi": {
+        "total": "Total shrinkage",
+        "market": "Market value lost",
+        "marketHint": "What they were worth then",
+        "units_one": "{{countText}} copy",
+        "units_other": "{{countText}} copies"
+      },
+      "missingCost_one": "{{count}} record had no cost, so it counts as $0. Add costs to your copies to see the real loss.",
+      "missingCost_other": "{{count}} records had no cost, so they count as $0. Add costs to your copies to see the real loss.",
+      "empty": "Nothing was recorded as stolen, lost or damaged in these dates.",
+      "trend": "Shrinkage over time",
+      "byCost": "Cost",
+      "byUnits": "Copies",
+      "topGames": "Games hit hardest",
+      "topLocations": "Locations hit hardest",
+      "unplaced": "No location",
+      "noCost": "No cost",
+      "noCostHint": "These copies had no cost recorded, so the loss counts as $0.",
+      "voided": "Voided",
+      "voidedBy": "Voided by {{name}} on {{date}}: {{reason}}",
+      "void": "Void (put the copies back)",
+      "voidTitle": "Void this record?",
+      "voidBody_one": "{{count}} copy of {{name}} goes back into inventory and stops counting in reports and the P&L. The record stays, marked voided.",
+      "voidBody_other": "{{count}} copies of {{name}} go back into inventory and stop counting in reports and the P&L. The record stays, marked voided.",
+      "voidReason": "Why is it being voided?",
+      "voidConfirm": "Void",
+      "pickTitle": "Record shrinkage",
+      "pickSearch": "Find the copies",
+      "pickHint": "Name, set, collector number, UPC or a card label. Press Enter to search.",
+      "pickNone": "No copies match.",
+      "pickedCount_one": "{{count}} lot picked",
+      "pickedCount_other": "{{count}} lots picked",
+      "pickContinue": "Continue",
+      "columns": {
+        "period": "Period",
+        "occurred": "Occurred",
+        "reason": "Reason",
+        "item": "Item",
+        "game": "Game",
+        "location": "Location",
+        "quantity": "Copies",
+        "cost": "Cost",
+        "market": "Market",
+        "note": "Note",
+        "site": "Site",
+        "by": "Recorded by",
+        "status": ""
       }
     }
   }

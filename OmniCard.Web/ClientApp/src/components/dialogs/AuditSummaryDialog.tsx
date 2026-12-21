@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { Link as RouterLink } from 'react-router-dom';
+import { useFormatters } from '../../i18n/format';
 import {
   Accordion,
   AccordionDetails,
@@ -36,6 +38,7 @@ export function AuditSummaryDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const fmt = useFormatters();
   if (!result) return null;
 
   const count = (lines: AuditLineDto[]) => lines.reduce((sum, l) => sum + l.quantity, 0);
@@ -55,6 +58,21 @@ export function AuditSummaryDialog({
               notFound: notFoundCount,
             })}
           </Typography>
+          {(result.shrinkageRecords ?? 0) > 0 && (
+            <Alert
+              severity="warning"
+              action={
+                <Button component={RouterLink} to="/reports/shrinkage" color="inherit" size="small" onClick={onClose}>
+                  {t('scan.audit.summary.shrinkageReport')}
+                </Button>
+              }
+            >
+              {t('scan.audit.summary.shrinkage', {
+                count: result.shrinkageRecords ?? 0,
+                cost: fmt.money(result.shrinkageCost ?? 0),
+              })}
+            </Alert>
+          )}
           {result.updatedCount > 0 && (
             <Alert severity="info">
               {t('scan.audit.summary.updated', { count: result.updatedCount })}

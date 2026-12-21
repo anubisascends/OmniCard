@@ -1975,6 +1975,11 @@ public sealed record AuditCommitRequest
     /// <summary>Audit only this lane of a box split into lanes (null = the whole location).</summary>
     public string? Lane { get; init; }
     public IReadOnlyList<ScanCommitItem> Items { get; init; } = [];
+    /// <summary>Record the copies not found as shrinkage: <c>Stolen</c>, <c>Lost</c> or <c>Damaged</c> (needs
+    /// <c>inventory.writeoff</c>). Null = only remove them, as before.</summary>
+    public string? MissingReason { get; init; }
+    /// <summary>A note on each shrinkage record (with <see cref="MissingReason"/>).</summary>
+    public string? MissingNote { get; init; }
 }
 
 /// <summary>One card line in an audit summary (matched / not-found / added bucket).</summary>
@@ -1984,12 +1989,15 @@ public sealed record AuditLineDto(
 /// <summary>Outcome of an audit commit. <paramref name="NotFound"/> lots were deleted (expected at
 /// the location but not scanned); <paramref name="Added"/> lots were created (scanned but not
 /// previously present); <paramref name="UpdatedCount"/> counts matched copies whose condition/foil
-/// was overwritten from the scan.</summary>
+/// was overwritten from the scan. <paramref name="ShrinkageRecords"/> write-offs (cost
+/// <paramref name="ShrinkageCost"/>) were recorded for the copies not found when the audit asked for it.</summary>
 public sealed record AuditCommitResultDto(
     IReadOnlyList<AuditLineDto> Matched,
     IReadOnlyList<AuditLineDto> NotFound,
     IReadOnlyList<AuditLineDto> Added,
-    int UpdatedCount);
+    int UpdatedCount,
+    int ShrinkageRecords = 0,
+    decimal ShrinkageCost = 0m);
 
 // --- Scan batches (watched scan folders, matched in the background) ---
 
@@ -3950,12 +3958,13 @@ public sealed record SalesReportRequest(DateOnly From, DateOnly To, string? Peri
 /// <summary>One row of the sales report. <see cref="Period"/> is the first day of the period (null for the whole
 /// range); <see cref="Key"/> is the breakdown's value (null = none / "—"). Money is before tax:
 /// <see cref="NetSales"/> = <see cref="Gross"/> − <see cref="Discounts"/> − <see cref="Returns"/>;
-/// <see cref="Margin"/> = net sales − cost; <see cref="Profit"/> = margin + shipping − fees − shipping cost.
+/// <see cref="Margin"/> = net sales − cost; <see cref="Profit"/> = margin + shipping − fees − shipping cost −
+/// <see cref="Shrinkage"/> (stolen/lost/damaged copies at cost, by when it happened, voids left out).
 /// <see cref="MarginPercent"/> is a fraction of net sales.</summary>
 public sealed record SalesReportRowDto(
     DateOnly? Period, string? Key, int Orders, int Items, decimal Gross, decimal Discounts, decimal Returns,
     decimal NetSales, decimal Tax, decimal Shipping, decimal Fees, decimal ShippingCost, decimal Cost,
-    decimal Margin, decimal? MarginPercent, decimal Profit, decimal GiftCardsSold);
+    decimal Margin, decimal? MarginPercent, decimal Profit, decimal GiftCardsSold, decimal Shrinkage = 0m);
 
 /// <summary>Money taken by one kind of payment: <see cref="Refunded"/> is a positive amount given back.</summary>
 public sealed record TenderReportRowDto(string Tender, int Payments, decimal Taken, decimal Refunded, decimal Net);
@@ -4372,14 +4381,53 @@ public sealed record WriteOffTargetDto(int LotId, int ProductId, string Name, st
     int Quantity, int Free, decimal? UnitCost, decimal? UnitMarket, int SiteId, string? LocationName);
 
 /// <summary>Remove copies from inventory. <see cref="Reason"/>: <c>Gift</c>, <c>Giveaway</c>, <c>Damaged</c>,
-/// <c>Lost</c>, <c>PersonalUse</c>, <c>OpenedNotKept</c> or <c>Other</c>. A gift needs a recipient (a customer, or a
-/// name such as "Walk-in") and a note saying why; <c>Other</c> needs a note.</summary>
-public sealed record WriteOffRequest(int LotId, int Quantity, string Reason, int? CustomerId, string? RecipientName, string? Note);
+/// <c>Lost</c>, <c>Stolen</c>, <c>PersonalUse</c>, <c>OpenedNotKept</c> or <c>Other</c>. A gift needs a recipient (a
+/// customer, or a name such as "Walk-in") and a note saying why; <c>Other</c> needs a note. <see cref="OccurredAt"/> is
+/// when it happened (null = now; never in the future).</summary>
+public sealed record WriteOffRequest(int LotId, int Quantity, string Reason, int? CustomerId, string? RecipientName, string? Note,
+    DateTime? OccurredAt = null);
 
-/// <summary>Copies removed from inventory, with what they cost and were worth then.</summary>
+/// <summary>One lot's copies in a <see cref="WriteOffBatchRequest"/>.</summary>
+public sealed record WriteOffLineRequest(int LotId, int Quantity);
+
+/// <summary>Several lots removed for one reason in one go (Record shrinkage on a selection): all or nothing.</summary>
+public sealed record WriteOffBatchRequest(IReadOnlyList<WriteOffLineRequest> Lines, string Reason, int? CustomerId, string? RecipientName,
+    string? Note, DateTime? OccurredAt = null);
+
+/// <summary>Void a write-off made by mistake: its copies come back and it stops counting. A reason is required.</summary>
+public sealed record WriteOffVoidRequest(string? Reason);
+
+/// <summary>Copies removed from inventory, with what they cost and were worth then. <see cref="OccurredAt"/> is when
+/// it happened (reports count it then), <see cref="CreatedAt"/> when it was recorded. <see cref="IsShrinkage"/>:
+/// theft, loss or damage. <see cref="MissingCost"/>: the copies had no cost (or $0), so the loss shows as $0.
+/// A voided one (<see cref="VoidedAt"/>) no longer counts anywhere.</summary>
 public sealed record WriteOffDto(int Id, DateTime CreatedAt, string Reason, int ProductId, string ProductName, string Category,
     string Game, int? LotId, int Quantity, decimal? UnitCost, decimal TotalCost, decimal? UnitMarket, decimal TotalMarket,
-    int? CustomerId, string? RecipientName, string? Note, int SiteId, string? SiteName, string CreatedByName);
+    int? CustomerId, string? RecipientName, string? Note, int SiteId, string? SiteName, string CreatedByName,
+    DateTime OccurredAt = default, string? SetCode = null, string? LocationName = null, bool IsShrinkage = false,
+    bool MissingCost = false, DateTime? VoidedAt = null, string? VoidedByName = null, string? VoidReason = null);
+
+/// <summary>Reports ▸ Shrinkage filters. <see cref="Period"/>: <c>day</c>, <c>week</c> (from Monday) or <c>month</c>
+/// (default). <see cref="Reason"/>: Stolen/Lost/Damaged (null = all three); <see cref="ItemType"/>: <c>card</c> or
+/// <c>sealed</c>; <see cref="Location"/> matches the location's name (case ignored).</summary>
+public sealed record ShrinkageReportRequest(DateOnly From, DateOnly To, int? SiteId = null, string? Period = null, string? Reason = null,
+    string? Game = null, string? ItemType = null, string? Location = null, bool IncludeVoided = false);
+
+/// <summary>Shrinkage of one reason (or every reason on the totals): copies, what they cost, what they were worth.</summary>
+public sealed record ShrinkageTotalDto(string? Reason, int Records, int Units, decimal Cost, decimal Market, int MissingCost);
+
+/// <summary>One period of the trend (<see cref="Period"/> = its first day), split by reason.</summary>
+public sealed record ShrinkagePeriodDto(DateOnly Period, decimal Cost, int Units, IReadOnlyList<ShrinkageTotalDto> ByReason);
+
+/// <summary>Shrinkage grouped by game or location, most cost first.</summary>
+public sealed record ShrinkageGroupDto(string Key, int Units, decimal Cost);
+
+/// <summary>Reports ▸ Shrinkage: totals (voided entries never count), by reason, the trend per period, the games and
+/// locations hit hardest and the ledger (voided entries only when asked for).</summary>
+public sealed record ShrinkageReportDto(
+    ShrinkageTotalDto Totals, IReadOnlyList<ShrinkageTotalDto> ByReason, IReadOnlyList<ShrinkagePeriodDto> Periods,
+    IReadOnlyList<ShrinkageGroupDto> ByGame, IReadOnlyList<ShrinkageGroupDto> ByLocation, IReadOnlyList<WriteOffDto> Rows,
+    IReadOnlyList<string> Locations);
 
 // --- Reward program ---
 

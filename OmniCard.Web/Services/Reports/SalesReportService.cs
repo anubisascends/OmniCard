@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection;
+using OmniCard.Collection.Inventory;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -47,7 +48,8 @@ public sealed class SalesReportService(
     internal sealed record Fact(
         DateTime At, bool Sale, int? OrderId, int? ReturnId, int SiteId, string? Channel, string? Game, string? Category,
         string? Cashier, int Items, decimal Gross, decimal Discounts, decimal Returns, decimal Tax, decimal Shipping,
-        decimal Fees, decimal ShippingCost, decimal Cost, decimal GiftCards, decimal Refund = 0m, int? DepartmentId = null);
+        decimal Fees, decimal ShippingCost, decimal Cost, decimal GiftCards, decimal Refund = 0m, int? DepartmentId = null,
+        decimal Shrinkage = 0m);
 
     // ── Sales ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -64,6 +66,7 @@ public sealed class SalesReportService(
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         var departmentNames = ctx.Departments.AsNoTracking().ToDictionary(d => d.Id, d => d.Name);
         var facts = Facts(ctx, fromUtc, toUtc, siteIds);
+        facts.AddRange(ShrinkageFacts(ctx, fromUtc, toUtc, siteIds));
 
         string? KeyOf(Fact f) => breakdown switch
         {
@@ -98,12 +101,40 @@ public sealed class SalesReportService(
         var fees = R(facts.Sum(f => f.Fees));
         var shippingCost = R(facts.Sum(f => f.ShippingCost));
         var margin = net - cost;
+        var shrinkage = R(facts.Sum(f => f.Shrinkage));
         return new SalesReportRowDto(
             period, key,
             facts.Where(f => f.Sale && f.OrderId is not null).Select(f => f.OrderId).Distinct().Count(),
             facts.Sum(f => f.Items), gross, discounts, returns, net, R(facts.Sum(f => f.Tax)), shipping, fees,
-            shippingCost, cost, margin, net == 0m ? null : Math.Round(margin / net, 4), margin + shipping - fees - shippingCost,
-            R(facts.Sum(f => f.GiftCards)));
+            shippingCost, cost, margin, net == 0m ? null : Math.Round(margin / net, 4),
+            margin + shipping - fees - shippingCost - shrinkage, R(facts.Sum(f => f.GiftCards)), shrinkage);
+    }
+
+    /// <summary>
+    /// Non-voided shrinkage (stolen, lost, damaged) that happened in the range, as facts that only carry
+    /// <see cref="Fact.Shrinkage"/> (the loss at cost) — so the sales report's profit is net of it, like the
+    /// Dashboard P&amp;L. Gifts and other write-offs are not shrinkage. Only the sales report adds these:
+    /// department sales and shift reports are about money taken.
+    /// </summary>
+    internal static List<Fact> ShrinkageFacts(OmniCardDbContext ctx, DateTime fromUtc, DateTime toUtc, IReadOnlyCollection<int>? siteIds)
+    {
+        var reasons = WriteOffReasons.Shrinkage.ToList();
+        var rows = ctx.InventoryWriteOffs.AsNoTracking()
+            .Where(w => w.VoidedAt == null && reasons.Contains(w.Reason) && w.OccurredAt >= fromUtc && w.OccurredAt < toUtc)
+            .Select(w => new { w.OccurredAt, w.SiteId, w.ProductId, w.Game, w.Category, w.Quantity, w.UnitCost })
+            .ToList()
+            .Where(w => siteIds is null || siteIds.Contains(w.SiteId))
+            .ToList();
+        if (rows.Count == 0) return [];
+        var productIds = rows.Select(r => r.ProductId).Distinct().ToList();
+        var departments = ctx.Products.AsNoTracking().Where(p => productIds.Contains(p.Id))
+            .Select(p => new { p.Id, p.DepartmentId }).ToList().ToDictionary(p => p.Id, p => p.DepartmentId);
+        return rows.Select(w => new Fact(
+                w.OccurredAt, false, null, null, w.SiteId, null, w.Game.ToString(), w.Category.ToString(), null,
+                0, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m,
+                DepartmentId: departments.GetValueOrDefault(w.ProductId) ?? OmniCard.Shared.Inventory.Departments.DefaultIdFor(w.Category),
+                Shrinkage: ShrinkageMath.Loss(w.Quantity, w.UnitCost)))
+            .ToList();
     }
 
     private static List<TenderReportRowDto> Tenders(OmniCardDbContext ctx, DateTime fromUtc, DateTime toUtc, IReadOnlyCollection<int>? siteIds)
@@ -549,16 +580,7 @@ public sealed class SalesReportService(
     ];
 
     /// <summary>How a write-off's reason reads in the journal (the SPA's labels).</summary>
-    public static string WriteOffReasonLabel(WriteOffReason reason) => reason switch
-    {
-        WriteOffReason.Gift => "Gift",
-        WriteOffReason.Giveaway => "Giveaway or prize",
-        WriteOffReason.Damaged => "Damaged",
-        WriteOffReason.Lost => "Lost or stolen",
-        WriteOffReason.PersonalUse => "Personal use",
-        WriteOffReason.OpenedNotKept => "Opened, not kept",
-        _ => "Other",
-    };
+    public static string WriteOffReasonLabel(WriteOffReason reason) => Inventory.InventoryWriteOffService.ReasonText(reason);
 
     /// <summary>One row per sale (an order's lines sold that day), return, payment, refund, register cash movement and
     /// write-off (copies removed from inventory without a sale, at their cost and market value then), oldest first,
@@ -647,16 +669,17 @@ public sealed class SalesReportService(
                 null, null, null, null, null, "Cash", m.Movement.SignedAmount, m.Movement.Reason)));
         }
 
-        // Copies that left without a sale: gifts, giveaways, damage, losses (an expense at their cost).
+        // Copies that left without a sale: gifts, giveaways, theft, losses, damage (an expense at their cost), on the
+        // day they went (OccurredAt). A voided write-off never happened.
         var writeOffs = ctx.InventoryWriteOffs.AsNoTracking()
-            .Where(w => w.CreatedAt >= fromUtc && w.CreatedAt < toUtc)
+            .Where(w => w.OccurredAt >= fromUtc && w.OccurredAt < toUtc && w.VoidedAt == null)
             .ToList()
             .Where(w => siteIds is null || siteIds.Contains(w.SiteId));
         foreach (var w in writeOffs)
         {
             var what = $"{WriteOffReasonLabel(w.Reason)}: {w.Quantity} × {w.ProductName}";
             if (!string.IsNullOrWhiteSpace(w.Note)) what += $" ({w.Note})";
-            rows.Add((w.CreatedAt, 0, Cells(w.CreatedAt, "Write-off", null, w.SiteId, null, w.CreatedByName, w.Quantity,
+            rows.Add((w.OccurredAt, 0, Cells(w.OccurredAt, WriteOffReasons.IsShrinkage(w.Reason) ? "Shrinkage" : "Write-off", null, w.SiteId, null, w.CreatedByName, w.Quantity,
                 null, null, null, null, "", null, what, (w.UnitCost ?? 0m) * w.Quantity,
                 w.UnitMarket is decimal market ? market * w.Quantity : null, w.RecipientName)));
         }
@@ -700,7 +723,8 @@ public sealed class SalesReportService(
         return TimeZoneInfo.ConvertTimeToUtc(local, zone);
     }
 
-    private DateOnly LocalDate(DateTime utc) =>
+    /// <summary>The server-local day of a UTC instant.</summary>
+    public DateOnly LocalDate(DateTime utc) =>
         DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), _clock.LocalTimeZone));
 
     private DateOnly? PeriodStart(DateTime utc, string period)

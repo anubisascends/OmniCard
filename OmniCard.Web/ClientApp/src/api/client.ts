@@ -200,6 +200,7 @@ import type {
   ScannerProfileSaveRequest,
   ScannerProfilesResponse,
   AuditCommitResultDto,
+  ShrinkageReason,
   ScanMatchDto,
   ScanSearchResultDto,
   ScanTagRuleItem,
@@ -266,7 +267,10 @@ import type {
   OpeningDto,
   WriteOffTargetDto,
   WriteOffRequest,
+  WriteOffBatchRequest,
   WriteOffDto,
+  ShrinkageReportQuery,
+  ShrinkageReportDto,
   CustomerPurchaseQuery,
   CustomerPurchaseReportDto,
   CustomerBuyListBulkRequest,
@@ -1436,13 +1440,24 @@ export const api = {
   opening: (id: number) => request<OpeningDto>(`/api/inventory/openings/${id}`),
   openingUndo: (id: number) => request<OpeningDto>(`/api/inventory/openings/${id}/undo`, { method: 'POST' }),
   writeOffTarget: (lotId: number) => request<WriteOffTargetDto>(`/api/inventory/lots/${lotId}/write-off`),
+  writeOffTargets: (lotIds: number[]) =>
+    request<WriteOffTargetDto[]>(`/api/inventory/lots/write-off?${lotIds.map((id) => `ids=${id}`).join('&')}`),
+  searchWriteOffTargets: (q: string, siteId?: number, game?: string) =>
+    request<WriteOffTargetDto[]>(`/api/inventory/write-off-targets${qs({ q, siteId, game })}`),
   writeOff: (body: WriteOffRequest) =>
     request<WriteOffDto>('/api/inventory/write-offs', { method: 'POST', body: JSON.stringify(body) }),
+  writeOffBatch: (body: WriteOffBatchRequest) =>
+    request<WriteOffDto[]>('/api/inventory/write-offs/batch', { method: 'POST', body: JSON.stringify(body) }),
+  voidWriteOff: (id: number, reason: string) =>
+    request<WriteOffDto>(`/api/inventory/write-offs/${id}/void`, { method: 'POST', body: JSON.stringify({ reason }) }),
   customerGifts: (customerId: number) => request<WriteOffDto[]>(`/api/inventory/write-offs${qs({ customerId })}`),
   reportCustomerPurchases: (query: CustomerPurchaseQuery) =>
     request<CustomerPurchaseReportDto>(`/api/reports/customer-purchases${qs({ ...query })}`),
   reportWriteOffs: (from: string, to: string, siteId?: number) =>
     request<WriteOffDto[]>(`/api/reports/write-offs${qs({ from, to, siteId })}`),
+  reportShrinkage: (q: ShrinkageReportQuery) => request<ShrinkageReportDto>(`/api/reports/shrinkage${qs({ ...q })}`),
+  reportShrinkageCsvUrl: (q: ShrinkageReportQuery) => `/api/reports/shrinkage.csv${qs({ ...q })}`,
+  reportShrinkagePdfUrl: (q: ShrinkageReportQuery) => `/api/reports/shrinkage.pdf${qs({ ...q })}`,
 
   // Import / Export
   exportUrl: (format: string, game?: string, q?: string) =>
@@ -1873,11 +1888,17 @@ export const api = {
     ),
   // Location audit: the confirmed scans become the source of truth for the location (matched cards
   // kept, absent cards deleted, new cards added). Returns the per-bucket summary.
-  /** `lane`: audit only that lane of a box split into lanes. */
-  auditCommit: (containerId: number, items: ScanCommitItem[], lane: string | null = null) =>
+  /** `lane`: audit only that lane of a box split into lanes. `missing`: record the copies not found as
+   * shrinkage (needs inventory.writeoff) instead of only removing them. */
+  auditCommit: (
+    containerId: number,
+    items: ScanCommitItem[],
+    lane: string | null = null,
+    missing: { reason: ShrinkageReason; note?: string | null } | null = null,
+  ) =>
     request<AuditCommitResultDto>('/api/scan/audit-commit', {
       method: 'POST',
-      body: JSON.stringify({ containerId, items, lane }),
+      body: JSON.stringify({ containerId, items, lane, missingReason: missing?.reason ?? null, missingNote: missing?.note ?? null }),
     }),
 
   // Scan batches: images dropped in a watched folder, matched in the background. Changing a batch's

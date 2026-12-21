@@ -169,6 +169,14 @@ public sealed class LocationMergeService(
             opening.SourceLocationId = keep.Id;
             opening.SourceSection = SectionAt(idx);
         }
+        // Written-off copies that a void would put back into one of these locations go back to the merged one (the
+        // write-off keeps the name the location had then).
+        foreach (var writeOff in context.InventoryWriteOffs.Where(w => w.LocationId != null && ids.Contains(w.LocationId.Value)))
+        {
+            var idx = plan.IndexFor(writeOff.LocationId!.Value, writeOff.Section);
+            writeOff.LocationId = keep.Id;
+            writeOff.Section = SectionAt(idx);
+        }
         // Pick reports keep naming where their copies came from and went: the merged location now.
         foreach (var line in context.PickReportLines.Where(l => l.SourceLocationId != null && sourceIds.Contains(l.SourceLocationId.Value)))
         {
@@ -376,6 +384,7 @@ public sealed class LocationMergeService(
         Add("scanBatches", context.ScanBatches.Count(b => b.DefaultContainerId != null && sourceIds.Contains(b.DefaultContainerId.Value)));
         Add("purchaseOrders", context.PurchaseOrders.Count(p => p.ReceivingLocationId != null && sourceIds.Contains(p.ReceivingLocationId.Value)));
         Add("openings", context.ProductOpenings.Count(o => o.SourceLocationId != null && sourceIds.Contains(o.SourceLocationId.Value)));
+        Add("writeOffs", context.InventoryWriteOffs.Count(w => w.LocationId != null && sourceIds.Contains(w.LocationId.Value) && w.VoidedAt == null));
         Add("pickReports", context.PickReportLines.Count(l => (l.SourceLocationId != null && sourceIds.Contains(l.SourceLocationId.Value))
                                                              || (l.DestinationLocationId != null && sourceIds.Contains(l.DestinationLocationId.Value))));
         Add("deckOrigins", context.Lots.Count(l => l.OriginLocationId != null && ids.Contains(l.OriginLocationId.Value)));

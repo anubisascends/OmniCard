@@ -238,7 +238,8 @@ public sealed class ScanBatchProcessorTests : IDisposable
     public async Task ProcessAsync_MatchesUpToTheWorkerCountAtOnce_AndEveryItemOnce()
     {
         var id = SeedBatch(ScanBatchStatus.Matching, "a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg", "f.jpg", "g.jpg");
-        var matcher = new ConcurrencyMatcher();
+        // Held until three run at once: a 4th started early would still push MaxConcurrent past 3.
+        var matcher = new ConcurrencyMatcher { HoldUntil = 3 };
         var processor = new ScanBatchProcessor(_f.Factory, matcher, (_, _) => false, _f.Storage, _f.Clock,
             NullLogger<ScanBatchProcessor>.Instance);
 
@@ -293,6 +294,14 @@ public sealed class ScanBatchProcessorTests : IDisposable
         public List<string> Files { get; } = [];
         public Action? OnMatch { get; init; }
 
+        /// <summary>
+        /// When set, every match waits (up to 10 s) until this many have been running at once, so a
+        /// slow machine starting the pool can't let the first match finish before the last one starts.
+        /// The gate opens for good the first time the pool is full.
+        /// </summary>
+        public int HoldUntil { get; init; }
+        private readonly TaskCompletionSource _full = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
         public async Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil,
             IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default)
         {
@@ -300,7 +309,11 @@ public sealed class ScanBatchProcessorTests : IDisposable
             {
                 Files.Add(Encoding.UTF8.GetString(imageBytes));
                 MaxConcurrent = Math.Max(MaxConcurrent, ++_running);
+                if (HoldUntil > 0 && _running >= HoldUntil)
+                    _full.TrySetResult();
             }
+            if (HoldUntil > 0)
+                await Task.WhenAny(_full.Task, Task.Delay(TimeSpan.FromSeconds(10), ct));
             await Task.Delay(50, ct);
             lock (_lock)
             {

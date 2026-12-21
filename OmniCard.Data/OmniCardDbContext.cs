@@ -664,7 +664,13 @@ public class OmniCardDbContext : DbContext
             e.Property(x => x.RecipientName).HasMaxLength(InventoryWriteOff.MaxRecipientLength);
             e.Property(x => x.Note).HasMaxLength(InventoryWriteOff.MaxNoteLength);
             e.Property(x => x.CreatedByName).HasMaxLength(256);
+            e.Property(x => x.SetCode).HasMaxLength(64);
+            e.Property(x => x.LocationName).HasMaxLength(200);
+            e.Property(x => x.Section).HasMaxLength(100);
+            e.Property(x => x.VoidedByName).HasMaxLength(256);
+            e.Property(x => x.VoidReason).HasMaxLength(InventoryWriteOff.MaxVoidReasonLength);
             e.HasIndex(x => x.CreatedAt);
+            e.HasIndex(x => x.OccurredAt);
             e.HasIndex(x => x.SiteId);
             e.HasIndex(x => x.CustomerId);
         });

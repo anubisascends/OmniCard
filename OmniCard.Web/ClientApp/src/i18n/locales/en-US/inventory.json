@@ -74,7 +74,8 @@
       "listForSale": "List for sale",
       "listedChip": "{{channel}}: {{count}} at {{price}}",
       "openLot": "Open these (record what was inside)",
-      "writeOff": "Remove from inventory"
+      "writeOff": "Remove from inventory",
+      "recordShrinkage": "Record shrinkage (stolen, lost, damaged)"
     },
     "hiddenByFilter": {
       "message": "\"{{name}}\" is saved. It's a {{game}} product, so the game filter is hiding it.",
@@ -217,8 +218,9 @@
       "reasons": {
         "Gift": "Gift",
         "Giveaway": "Giveaway or prize",
+        "Stolen": "Stolen",
+        "Lost": "Lost",
         "Damaged": "Damaged",
-        "Lost": "Lost or stolen",
         "PersonalUse": "Personal use",
         "OpenedNotKept": "Opened, not kept",
         "Other": "Other"
@@ -229,11 +231,24 @@
       "walkIn": "Walk-in",
       "why": "Why?",
       "noteOptional": "Note (optional)",
-      "costLine": "They cost {{cost}} ({{each}} each). That's what the reports count.",
       "noCost": "These copies have no cost recorded, so they count as $0.",
       "marketLine": "Worth {{market}} at market today.",
       "confirm_one": "Remove {{count}} copy",
-      "confirm_other": "Remove {{count}} copies"
+      "confirm_other": "Remove {{count}} copies",
+      "shrinkageTitle": "Record shrinkage",
+      "nothing": "Those copies are gone, or at a site you can't see.",
+      "selection_one": "{{count}} lot selected. Set how many copies of each to remove.",
+      "selection_other": "{{count}} lots selected. Set how many copies of each to remove.",
+      "someNotFree": "Some of these copies can't be removed: they're on orders, held or listed for sale. They're left out.",
+      "occurredAt": "When it happened",
+      "occurredHint": "Reports and the P&L count it on this date.",
+      "occurredInvalid": "Pick a date and time that isn't in the future.",
+      "shrinkageNoteHint": "e.g. Water damage in binder 2, or missing after the weekend event",
+      "pickCopies": "Set how many copies to remove.",
+      "costTotal_one": "{{count}} copy that cost {{cost}}. That's what the reports count.",
+      "costTotal_other": "{{count}} copies that cost {{cost}}. That's what the reports count.",
+      "someNoCost": "Some of these copies have no cost recorded, so they count as $0.",
+      "shrinkageLine": "Theft, loss and damage are shrinkage: their cost comes off the realized P&L and shows in Reports ▸ Shrinkage."
     },
     "gifts": {
       "button": "Gifts",

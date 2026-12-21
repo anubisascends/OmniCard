@@ -43,6 +43,7 @@ const COLUMNS: Column[] = [
   { key: 'shipping', labelKey: 'shipping', kind: 'money' },
   { key: 'fees', labelKey: 'fees', kind: 'money' },
   { key: 'shippingCost', labelKey: 'shippingCost', kind: 'money' },
+  { key: 'shrinkage', labelKey: 'shrinkage', kind: 'money' },
   { key: 'profit', labelKey: 'profit', kind: 'money' },
 ];
 

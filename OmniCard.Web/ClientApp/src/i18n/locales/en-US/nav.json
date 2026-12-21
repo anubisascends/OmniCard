@@ -79,7 +79,8 @@
       "help": "documentation, guide, how to",
       "customerPurchases": "purchase history, who bought, buyers, customer history, sold to",
       "customerHolds": "reserve, set aside, wanted, notify",
-      "customerBuyLists": "want list, wishlist, requests"
+      "customerBuyLists": "want list, wishlist, requests",
+      "shrinkage": "theft, stolen, lost, damaged, loss, missing, write-off, P&L"
     }
   }
 }
