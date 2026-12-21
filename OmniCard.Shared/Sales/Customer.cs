@@ -7,6 +7,11 @@ public class Customer
     public string? Email { get; set; }
     public string? Phone { get; set; }
     public string? TcgPlayerUsername { get; set; }
+    /// <summary>The buyer's eBay user name: eBay orders find their customer by it, so a repeat buyer is one customer.</summary>
+    public string? EbayUsername { get; set; }
+    /// <summary>The date of the eBay order the contact details last came from: an older order (re-synced) never
+    /// overwrites them, and eBay's masked details (orders over 90 days old) never do.</summary>
+    public DateTime? EbayContactAsOf { get; set; }
     public string? AddressLine1 { get; set; }
     public string? AddressLine2 { get; set; }
     public string? City { get; set; }

@@ -61,6 +61,9 @@ import { GroupByMenu } from '../views/GroupByMenu';
 import { SavedViewPicker } from '../views/SavedViewPicker';
 import { useSavedViews } from '../views/useSavedViews';
 import { readSearchToken, writeSearchToken } from './listingSearchTokens';
+import LocalOfferIcon from '@mui/icons-material/LocalOffer';
+import { EbayOfferDialog } from '../ebay/EbayOfferDialog';
+import { viewSourceRows } from '../ebay/ebayModel';
 
 const LISTING_CHANNELS = ['Manual', 'TcgPlayer', 'Ebay'];
 const LISTING_STATUSES = ['Listed', 'Picked'];
@@ -274,6 +277,7 @@ export function ListingsTab() {
     setEditOpen(true);
   };
   const [reviseTarget, setReviseTarget] = useState<EbayReviseTarget | null>(null);
+  const [offerFor, setOfferFor] = useState<ListingRowDto | null>(null);
   // The last bulk/row action's failure; a failed pick usually means no sales location is set.
   const [actionError, setActionError] = useState<{ message: string; pick: boolean } | null>(null);
 
@@ -409,6 +413,7 @@ export function ListingsTab() {
   // --- columns -----------------------------------------------------------------------------------
   const games = useQuery({ queryKey: ['games'], queryFn: api.games, enabled: !game });
   const money = (v: number) => fmt.money(v);
+  const hasEngagement = rows.some((r) => !r.group && (r.watchCount != null || r.viewCount != null));
   const allColumns: GridColDef<Row>[] = [
     {
       field: 'name',
@@ -551,6 +556,64 @@ export function ListingsTab() {
       valueFormatter: (v: string) => (v ? fmt.date(v) : ''),
     },
     { field: 'note', headerName: t('common.labels.note'), flex: 1, minWidth: 140 },
+    // eBay's counts (issue #308): only once a listing on the page has them. eBay never says who watched or viewed.
+    ...(hasEngagement
+      ? ([
+          {
+            field: 'watchers',
+            headerName: t('sales.listings.watchers'),
+            description: t('sales.listings.engagementPrivacy'),
+            width: 90,
+            align: 'right',
+            headerAlign: 'right',
+            valueGetter: (_v, row) => (row.group ? null : row.watchCount ?? null),
+            valueFormatter: (v: number | null) => (v == null ? '' : fmt.number(v)),
+          },
+          {
+            field: 'views',
+            headerName: t('sales.listings.views'),
+            description: t('sales.listings.viewsTooltip', { days: 30 }),
+            width: 90,
+            align: 'right',
+            headerAlign: 'right',
+            valueGetter: (_v, row) => (row.group ? null : row.viewCount ?? null),
+            renderCell: (p) => {
+              if (p.value == null) return null;
+              const sources = viewSourceRows(p.row.viewSources);
+              const text = fmt.number(p.value as number);
+              return sources.length === 0 ? (
+                text
+              ) : (
+                <Tooltip
+                  title={sources.map((s) => `${t(`sales.listings.viewSources.${s.key}`, s.key)}: ${fmt.number(s.views)}`).join(' · ')}
+                >
+                  <Box component="span" sx={{ textDecoration: 'underline dotted' }}>
+                    {text}
+                  </Box>
+                </Tooltip>
+              );
+            },
+          },
+          {
+            field: 'impressions',
+            headerName: t('sales.listings.impressions'),
+            width: 105,
+            align: 'right',
+            headerAlign: 'right',
+            valueGetter: (_v, row) => (row.group ? null : row.impressionCount ?? null),
+            valueFormatter: (v: number | null) => (v == null ? '' : fmt.number(v)),
+          },
+          {
+            field: 'conversion',
+            headerName: t('sales.listings.conversion'),
+            width: 100,
+            align: 'right',
+            headerAlign: 'right',
+            valueGetter: (_v, row) => (row.group ? null : row.conversionRate ?? null),
+            valueFormatter: (v: number | null) => (v == null ? '' : fmt.percent(v, 1)),
+          },
+        ] satisfies GridColDef<Row>[])
+      : []),
   ];
 
   const actionsColumn: GridColDef<Row> = {
@@ -582,6 +645,13 @@ export function ListingsTab() {
             <Tooltip title={t('sales.listings.viewOnEbay')}>
               <IconButton size="small" component="a" href={l.ebayViewUrl} target="_blank" rel="noopener noreferrer">
                 <OpenInNewIcon fontSize="small" />
+              </IconButton>
+            </Tooltip>
+          )}
+          {l.offerEligible && can('ebay.manage') && (
+            <Tooltip title={t('sales.listings.sendOffer')}>
+              <IconButton size="small" onClick={() => setOfferFor(l)}>
+                <LocalOfferIcon fontSize="small" />
               </IconButton>
             </Tooltip>
           )}
@@ -771,6 +841,11 @@ export function ListingsTab() {
             </Button>
           </>
         )}
+        {hasEngagement && (
+          <Typography variant="caption" color="text.secondary">
+            {t('sales.listings.engagementPrivacy')}
+          </Typography>
+        )}
         {data && (
           <Typography variant="body2" color="text.secondary" sx={{ ml: { sm: 'auto' } }}>
             {t('sales.listings.summary', {
@@ -851,6 +926,11 @@ export function ListingsTab() {
       <ListingDialog open={editOpen} initial={editing} onClose={() => setEditOpen(false)} />
       <RepriceDialog open={repriceOpen} onClose={() => setRepriceOpen(false)} mode="listings" game={game} siteId={siteId} />
       <EbayReviseDialog target={reviseTarget} onClose={() => setReviseTarget(null)} />
+      <EbayOfferDialog
+        listing={offerFor}
+        onClose={() => setOfferFor(null)}
+        onSent={() => qc.invalidateQueries({ queryKey: ['listings'] })}
+      />
     </Stack>
   );
 }

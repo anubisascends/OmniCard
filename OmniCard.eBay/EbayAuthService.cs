@@ -16,15 +16,17 @@ public partial class EbayAuthService : ObservableObject, IEbayAuthService
     private const string RefreshTokenKey = CredentialPrefix + "RefreshToken";
     private const string TokenExpiryKey = CredentialPrefix + "TokenExpiry";
     private const string RefreshTokenExpiryKey = CredentialPrefix + "RefreshTokenExpiry";
+    /// <summary>The scopes the seller consented to at connect (space-separated). Missing on connections made before it
+    /// was kept: those have <see cref="EbayScopes.Legacy"/>.</summary>
+    private const string GrantedScopesKey = CredentialPrefix + "GrantedScopes";
 
-    // Scopes always use the production base URL regardless of environment
-    private static readonly string[] OAuthScopes =
-    [
-        "https://api.ebay.com/oauth/api_scope",
-        "https://api.ebay.com/oauth/api_scope/sell.inventory",
-        "https://api.ebay.com/oauth/api_scope/sell.account",
-        "https://api.ebay.com/oauth/api_scope/sell.fulfillment",
-    ];
+    /// <summary>The scopes asked for at connect: the configured list (<see cref="EbaySettings.Scopes"/>), else all.</summary>
+    private string[] OAuthScopes => _settings.Scopes is { Length: > 0 } configured
+        ? configured.Where(s => !string.IsNullOrWhiteSpace(s)).Select(s => s.Trim()).Distinct().ToArray()
+        : EbayScopes.All;
+
+    private readonly Lock _appTokenLock = new();
+    private (string Token, DateTime Expires)? _appToken;
 
     private readonly EbaySettings _settings;
     private readonly IHttpClientFactory _httpClientFactory;
@@ -131,6 +133,8 @@ public partial class EbayAuthService : ObservableObject, IEbayAuthService
             _credentialStore.Set(RefreshTokenKey, refreshToken);
             _credentialStore.Set(TokenExpiryKey, DateTime.UtcNow.AddSeconds(expiresIn).ToString("o"));
             _credentialStore.Set(RefreshTokenExpiryKey, DateTime.UtcNow.AddSeconds(refreshExpiresIn).ToString("o"));
+            // eBay grants what the consent page asked for, which is this build's list.
+            _credentialStore.Set(GrantedScopesKey, string.Join(" ", OAuthScopes));
 
             OnPropertyChanged(nameof(IsConnected));
             _logger.LogInformation("Successfully connected to eBay");
@@ -176,7 +180,8 @@ public partial class EbayAuthService : ObservableObject, IEbayAuthService
             {
                 ["grant_type"] = "refresh_token",
                 ["refresh_token"] = refreshToken,
-                ["scope"] = string.Join(" ", OAuthScopes),
+                // Only what was granted: asking a refresh for more than the consent gave fails it (invalid_scope).
+                ["scope"] = string.Join(" ", GrantedScopes),
             });
 
             if (!response.IsSuccessStatusCode)
@@ -204,6 +209,56 @@ public partial class EbayAuthService : ObservableObject, IEbayAuthService
         }
     }
 
+    public IReadOnlyList<string> GrantedScopes
+    {
+        get
+        {
+            var stored = _credentialStore.Get(GrantedScopesKey);
+            return string.IsNullOrWhiteSpace(stored)
+                ? EbayScopes.Legacy
+                : stored.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        }
+    }
+
+    public IReadOnlyList<string> MissingScopes =>
+        IsConnected ? OAuthScopes.Except(GrantedScopes, StringComparer.Ordinal).ToList() : [];
+
+    public bool HasScope(string scope) => IsConnected && GrantedScopes.Contains(scope, StringComparer.Ordinal);
+
+    /// <summary>An application token (client-credentials grant, base scope), for calls about the app rather than the
+    /// seller, such as reading the key eBay signs notifications with. Through the broker when this server has no CertId.
+    /// Cached until shortly before it expires. Null when eBay (or the broker) won't give one.</summary>
+    public async Task<string?> GetApplicationTokenAsync()
+    {
+        lock (_appTokenLock)
+            if (_appToken is { } cached && cached.Expires > DateTime.UtcNow.AddMinutes(5))
+                return cached.Token;
+        try
+        {
+            using var response = await PostTokenRequestAsync(new Dictionary<string, string>
+            {
+                ["grant_type"] = "client_credentials",
+                ["scope"] = EbayScopes.Base,
+            });
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("eBay application token request failed: {Status}", response.StatusCode);
+                return null;
+            }
+            var json = JsonSerializer.Deserialize<JsonElement>(await response.Content.ReadAsStringAsync());
+            var token = json.GetProperty("access_token").GetString()!;
+            var expires = DateTime.UtcNow.AddSeconds(json.GetProperty("expires_in").GetInt32());
+            lock (_appTokenLock)
+                _appToken = (token, expires);
+            return token;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to get an eBay application token");
+            return null;
+        }
+    }
+
     public void Disconnect()
     {
         _logger.LogInformation("Disconnecting from eBay");
@@ -211,6 +266,7 @@ public partial class EbayAuthService : ObservableObject, IEbayAuthService
         _credentialStore.Delete(RefreshTokenKey);
         _credentialStore.Delete(TokenExpiryKey);
         _credentialStore.Delete(RefreshTokenExpiryKey);
+        _credentialStore.Delete(GrantedScopesKey);
         OnPropertyChanged(nameof(IsConnected));
     }
 }

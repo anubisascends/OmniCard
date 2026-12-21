@@ -45,4 +45,13 @@ test.describe('OmniCard Personal', () => {
     await expect(page).toHaveURL(/\/app\/settings\/backup$/);
     await expect(page.getByRole('heading', { name: 'Backup', level: 1 })).toBeVisible();
   });
+
+  test('eBay order sync polls only: no notification address to fill in', async ({ page }) => {
+    await page.goto('/app/settings/ebay');
+    const card = page.getByTestId('ebay-sync-card');
+    await expect(card.getByRole('heading', { name: 'Order sync' })).toBeVisible();
+    await expect(card.getByRole('spinbutton', { name: 'Check for orders every (minutes)' })).toBeVisible();
+    await expect(card.getByRole('textbox', { name: 'Public notification address' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Notifications/ })).toBeVisible();
+  });
 });

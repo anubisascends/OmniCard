@@ -86,6 +86,7 @@ A card that's already listed shows **Already listed for sale** in its details. U
 | **vs Market** | The listed price minus the market price, per copy, with the percentage. Orange means you're asking less than market, green means more. |
 | **Listed** | The date the card was listed |
 | **Note** | The listing's note |
+| **Watchers**, **Views**, **Impressions**, **Conversion** | eBay's figures for the listing. Shown only once OmniCard has read them from eBay. See [Watchers, views and offers](help:ebay#watchers-views-and-offers). |
 
 **No.**, **Rarity**, **Lang**, **Listed** and **Note** are hidden at first. Click **Columns** to show, hide or reorder columns.
 
@@ -95,6 +96,7 @@ Above the grid, a summary shows how many listings and copies match, what they're
 
 - Type in the search box and press **Enter**. It uses the same [search syntax](help:search-syntax) as the Collection page, for example `set:lea` or `cond:nm`.
 - Use **Channel** and **Status** to show only one channel or status. They add `channel:` and `status:` to the search, so you can also type them. For example, `channel:ebay status:listed` shows eBay listings that haven't been pulled yet. Put `-` in front to exclude one, as in `-channel:manual`.
+- For eBay listings, `watchers:3` and `views:20` show listings with at least that many watchers or views, and `drift:25` shows listings priced more than 25% above or below market.
 
 ### Sort, group and save the layout
 
@@ -116,6 +118,7 @@ Click a row to edit the listing. Right-click a row and choose **View on TCGplaye
 - **Edit**: change the listing's price, channel, quantity or note.
 - **View on eBay**: opens the live eBay listing in a new tab. Shown only for cards published on eBay.
 - **Update on eBay**: changes the live eBay listing. Shown only for cards published on eBay. See [eBay](help:ebay).
+- **Send an offer to interested buyers**: sends an eBay offer to the listing's watchers. Shown only when eBay allows one. See [Send an offer](help:ebay#send-an-offer).
 - **Unlist**: takes the card off the market. The card stays in your collection.
 
 ### Edit a listing

@@ -44,11 +44,15 @@ public static class DataDirectoryFiles
             ["scan-folder-settings.json"] = TransferRule.MachineLocal,
             ["catalog-schedule.json"] = TransferRule.MachineLocal,
             ["catalog-schedule-state.json"] = TransferRule.MachineLocal,
+            // The eBay sync's run state is this server's (the server connects eBay again).
+            ["ebay-sync-state.json"] = TransferRule.MachineLocal,
             // This install's own configuration (connection strings, edition, port) and restore state.
             ["appsettings.json"] = TransferRule.Never,
             ["launcher.json"] = TransferRule.Never,
             ["datapath.json"] = TransferRule.Never,
             ["restore-pending.json"] = TransferRule.Never,
+            // eBay notifications are tied to this install's public address and verification token.
+            ["ebay-sync-settings.json"] = TransferRule.Never,
         };
 
     /// <summary>Folders of pictures carried as they are: scan images (lots point at <c>scans/…</c>), scan

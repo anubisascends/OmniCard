@@ -18,6 +18,7 @@ using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Helpers;
 using OmniCard.Web.Services;
+using OmniCard.Web.Services.Ebay;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -100,6 +101,10 @@ public sealed class ListingsController(
                  Listing = listing,
                  EbayItemId = ebay != null && ebay.EbayItemId != "" ? ebay.EbayItemId : null,
                  EbayStatus = ebay != null ? (EbayListingStatus?)ebay.Status : null,
+                 Engagement = ebay != null && listing.Channel == SalesChannel.Ebay
+                     ? new ListingEngagement(ebay.WatchCount, ebay.ViewCount, ebay.ImpressionCount, ebay.ConversionRate,
+                         ebay.ViewSourcesJson, ebay.OfferEligible, ebay.OfferSentAt, ebay.EngagementSyncedAt)
+                     : null,
              })
             .AsEnumerable()
             .Where(a => tokens.Matches(a.Listing))
@@ -131,10 +136,12 @@ public sealed class ListingsController(
             card.Quantity = a.Listing.Quantity;
             card.ListingStatus = a.Listing.Status;
             card.StackedIds = [card.Id];
-            items.Add(new ListingGridItem(a.Listing, card, a.EbayItemId, a.EbayStatus?.ToString()));
+            items.Add(new ListingGridItem(a.Listing, card, a.EbayItemId, a.EbayStatus?.ToString(), a.Engagement));
         }
         // Singles take the catalog's market price; sealed product keeps its own (set by the sealed catalog).
         MarketPriceHydrator.Populate(cards, items.Select(i => i.Card).Where(c => !sealedIds.Contains(c.Id)).ToList());
+        // watchers: / views: / drift: need eBay's figures and the market price.
+        items = items.Where(tokens.Matches).ToList();
 
         var (total, rows) = ListingGrid.Page(items, groupBy, sort, desc, req.CollapsedByDefault,
             req.Toggled.ToHashSet(), skip, take);
@@ -181,6 +188,15 @@ public sealed class ListingsController(
                 EbayViewUrl = string.IsNullOrEmpty(i.EbayItemId) || string.IsNullOrEmpty(webBase)
                     ? null
                     : $"{webBase}/itm/{i.EbayItemId}",
+                WatchCount = i.Engagement?.WatchCount,
+                ViewCount = i.Engagement?.ViewCount,
+                ImpressionCount = i.Engagement?.ImpressionCount,
+                ConversionRate = i.Engagement?.ConversionRate,
+                ViewSources = ViewSources(i.Engagement?.ViewSourcesJson),
+                OfferEligible = i.Engagement?.OfferEligible ?? false,
+                OfferSentAt = i.Engagement?.OfferSentAt is DateTime sent ? DateTime.SpecifyKind(sent, DateTimeKind.Utc) : null,
+                EngagementSyncedAt = i.Engagement?.SyncedAt is DateTime synced ? DateTime.SpecifyKind(synced, DateTimeKind.Utc) : null,
+                MarketDrift = EbayDrift.Off(i.Listing.ListedPrice, c.MarketPrice),
             };
         }
 
@@ -193,6 +209,15 @@ public sealed class ListingsController(
             // Bulk singles count at the bulk rate (a total, like every holdings total).
             MarketValue: items.Sum(i => i.Card.ValueUnit * i.Listing.Quantity),
             ListedLotIds: items.Where(i => i.Listing.Status == ListingStatus.Listed).Select(i => i.Listing.LotId).ToList());
+    }
+
+    /// <summary>The traffic sources the Analytics sync stored (<c>{search, direct, store, offEbay, otherEbay}</c>);
+    /// null when there are none or the JSON can't be read.</summary>
+    internal static Dictionary<string, int>? ViewSources(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try { return System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, int>>(json); }
+        catch (System.Text.Json.JsonException) { return null; }
     }
 
     /// <summary>Edit an active listing's sale properties (price, channel, quantity, note) in place.</summary>

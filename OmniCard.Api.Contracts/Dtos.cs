@@ -1052,6 +1052,20 @@ public sealed record ListingRowDto
     public string? EbayItemId { get; init; }
     public string? EbayStatus { get; init; }
     public string? EbayViewUrl { get; init; }
+    /// <summary>eBay watchers (null until the engagement sync has read it). eBay never says who they are.</summary>
+    public int? WatchCount { get; init; }
+    /// <summary>Views, impressions and sales conversion (a fraction) over eBay's traffic window.</summary>
+    public int? ViewCount { get; init; }
+    public int? ImpressionCount { get; init; }
+    public decimal? ConversionRate { get; init; }
+    /// <summary>Where views came from: <c>search</c>, <c>direct</c>, <c>store</c>, <c>offEbay</c>, <c>otherEbay</c>.</summary>
+    public Dictionary<string, int>? ViewSources { get; init; }
+    /// <summary>eBay lets an offer go to this listing's interested buyers now.</summary>
+    public bool OfferEligible { get; init; }
+    public DateTime? OfferSentAt { get; init; }
+    public DateTime? EngagementSyncedAt { get; init; }
+    /// <summary>Listed price's distance from market as a fraction (+0.25 = 25 % above); null without a market price.</summary>
+    public decimal? MarketDrift { get; init; }
 }
 
 /// <summary>One row of a Listings grid page: exactly one of <see cref="Group"/> / <see cref="Listing"/>.
@@ -1263,6 +1277,11 @@ public sealed record CustomerDto
     /// <summary>Cards on the customer's buy list still wanted, and copies held for them now (list reads only).</summary>
     public int BuyListOpen { get; init; }
     public int HoldsActive { get; init; }
+    /// <summary>The buyer's eBay user name (set by the eBay order sync; the customer's key there).</summary>
+    public string? EbayUsername { get; init; }
+    /// <summary>eBay orders not cancelled and what was paid for them less refunds (list reads only).</summary>
+    public int EbayOrders { get; init; }
+    public decimal EbaySpend { get; init; }
 }
 
 public sealed record ProductDto

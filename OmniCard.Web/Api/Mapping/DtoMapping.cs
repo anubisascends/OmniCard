@@ -249,6 +249,7 @@ public static class DtoMapping
         Country = c.Country,
         TaxExempt = c.TaxExempt,
         Points = c.PointsBalance,
+        EbayUsername = c.EbayUsername,
     };
 
     public static ProductDto ToDto(Product p, int totalQuantity) => new()

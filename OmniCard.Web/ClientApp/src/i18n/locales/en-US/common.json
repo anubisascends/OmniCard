@@ -137,5 +137,28 @@
       "removeFavorite": "Remove {{name}} from favorites",
       "resize": "Drag to resize (double-click to reset)"
     }
+  },
+  "notifications": {
+    "title": "Notifications",
+    "titleUnseen_one": "Notifications ({{count}} new)",
+    "titleUnseen_other": "Notifications ({{count}} new)",
+    "empty": "Nothing new.",
+    "view": "Open",
+    "unknown": "Something happened that this version can't describe.",
+    "kinds": {
+      "ebay": {
+        "orderReceived": "New eBay order {{orderNumber}} from {{buyer}}: {{items}} item(s), {{total}}. Ship by {{shipBy}}.",
+        "orderCancelled": "eBay order {{orderNumber}} was cancelled before it shipped. Its copies are free again.",
+        "orderCancelledAfterShip": "eBay order {{orderNumber}} was cancelled after it shipped. Check whether the buyer is returning it.",
+        "refund": "eBay refunded {{amount}} on order {{orderNumber}}.",
+        "unmatched": "eBay order {{orderNumber}} has {{count}} item(s) OmniCard couldn't match to a copy. Add them to the order by hand.",
+        "payoutInitiated": "An eBay payout of {{amount}} is on its way to your bank.",
+        "payoutSucceeded": "An eBay payout of {{amount}} reached your bank (reference {{bankReference}}).",
+        "payoutFailed": "An eBay payout of {{amount}} failed ({{status}}). Check your payout account on eBay.",
+        "trackingFailed": "Tracking for eBay order {{orderNumber}} wasn't accepted: {{error}}",
+        "priceDrift": "{{count}} eBay listing(s) are priced more than {{percent}}% away from market.",
+        "reconnect": "Connect eBay again to allow {{count}} new permission(s) (payouts, listing traffic, notifications)."
+      }
+    }
   }
 }

@@ -140,6 +140,38 @@ public class ListingServiceTests : IDisposable
         public void SaveWorkflowLanes(System.Collections.Generic.IEnumerable<WorkflowLane> lanes) { }
     }
 
+    [Theory]
+    // An eBay sale comes out of the listing itself: 3 listed, 1 sold there, 4 copies left in the lot → 2 still listed.
+    [InlineData(5, 3, 1, 4, ListingStatus.Listed, 2)]
+    // The last listed copies went: Sold, even with unlisted copies left in the lot.
+    [InlineData(5, 2, 2, 3, ListingStatus.Sold, 2)]
+    // Fewer copies left than listed: the listing never covers more than the lot.
+    [InlineData(3, 3, 1, 1, ListingStatus.Listed, 1)]
+    public void MarkSold_FromTheListing_ShrinksItBySoldCopies(
+        int lotQuantity, int listed, int sold, int left, ListingStatus status, int stays)
+    {
+        var (lotId, _) = SeedLot(_opts, locationId: null);
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Lots.Single(l => l.Id == lotId).Quantity = lotQuantity;
+            ctx.Listings.Add(new Listing
+            {
+                LotId = lotId, Channel = SalesChannel.Ebay, Status = ListingStatus.Listed, ListedPrice = 1m, Quantity = listed,
+                ListedAt = new DateTime(2026, 1, 1),
+            });
+            ctx.SaveChanges();
+            ctx.Lots.Single(l => l.Id == lotId).Quantity = left; // the sale took its copies out
+            ctx.SaveChanges();
+        }
+
+        CreateService().MarkSold(lotId, orderLineId: 9, fromListing: sold);
+
+        using var check = new OmniCardDbContext(_opts);
+        var listing = check.Listings.Single();
+        Assert.Equal(status, listing.Status);
+        Assert.Equal(stays, listing.Quantity);
+    }
+
     [Fact]
     public void ListForSale_CreatesListedListing_WithLocationSnapshot()
     {

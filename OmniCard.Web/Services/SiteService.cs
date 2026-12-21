@@ -140,6 +140,8 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         access.InvalidateAll();
         // Its audit log lines are kept, under the target site (no foreign key: moved once the site is gone).
         db.AuditEvents.Where(a => a.SiteId == id).ExecuteUpdate(u => u.SetProperty(a => a.SiteId, (int?)targetId));
+        // So are its in-app notifications (an eBay order at the site is now the target's).
+        db.Notifications.Where(n => n.SiteId == id).ExecuteUpdate(u => u.SetProperty(n => n.SiteId, (int?)targetId));
         // Its openings and write-offs are kept for the record (and the P&L), under the target site.
         db.ProductOpenings.Where(o => o.SiteId == id).ExecuteUpdate(u => u.SetProperty(o => o.SiteId, targetId));
         db.InventoryWriteOffs.Where(w => w.SiteId == id).ExecuteUpdate(u => u.SetProperty(w => w.SiteId, targetId));

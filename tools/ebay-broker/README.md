@@ -9,8 +9,9 @@ OmniCard server ──POST /token (code or refresh token)──▶ broker ──
 ```
 
 - **`POST /token`**: OmniCard sends the sign-in code (or, about every 2 hours, the refresh token). The
-  broker adds the keyset's credentials and passes the request on to eBay. Only those two kinds of
-  request are allowed.
+  broker adds the keyset's credentials and passes the request on to eBay. It also gives out an
+  application token (`grant_type=client_credentials`, base scope only), which OmniCard needs to check the
+  signature on eBay's order notifications. Only those three kinds of request are allowed.
 - **`GET /callback`**: your RuName's accepted URL. OmniCard puts its own callback address in the OAuth
   `state`, so the broker sends each user's browser back to *their* server, even one that's only on a
   home network. If `state` is missing or isn't an OmniCard callback address, the broker shows the
@@ -125,7 +126,8 @@ flow.
 - The `CertId` lives only in Cloudflare's encrypted secrets.
 - `/token` is public, but it only accepts a sign-in code or a refresh token, and those can only be
   obtained by an eBay seller agreeing to *your* app on eBay. A caller gets nothing more than that seller
-  would get by using OmniCard. Every call does count toward your keyset's eBay API limits. To cap abuse,
+  would get by using OmniCard. The application token it hands out has only eBay's base scope (public data,
+  notification keys) and can't act for any seller. Every call does count toward your keyset's eBay API limits. To cap abuse,
   add a Cloudflare **Rate limiting rule** for the path `/token`. One rule is free: **Security ▸ WAF ▸
   Rate limiting rules**, which needs the Worker on a custom domain.
 - `/callback` only redirects to `http(s)` addresses whose path ends in `/api/ebay/callback`, so it

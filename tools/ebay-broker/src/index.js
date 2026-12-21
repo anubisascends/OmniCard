@@ -4,6 +4,8 @@
 //
 //   POST /token     OmniCard → eBay token endpoint, with this keyset's credentials added.
 //                   Form fields: grant_type=authorization_code&code=…  or  grant_type=refresh_token&refresh_token=…&scope=…
+//                   or grant_type=client_credentials (an application token with the base scope only: OmniCard reads the
+//                   key eBay signs its notifications with).
 //   GET  /callback  The RuName's accepted (and declined) URL. Redirects the browser to the OmniCard
 //                   callback named in `state`; without a usable `state`, shows the address to paste.
 //
@@ -46,7 +48,7 @@ async function token(request, env) {
     return oauthError(400, 'invalid_request', 'Expected a form-encoded body.');
   }
 
-  // Only the two grants OmniCard uses, and only their own fields: the broker never forwards
+  // Only the grants OmniCard uses, and only their own fields: the broker never forwards
   // anything else to eBay under this keyset's credentials.
   const grant = form.get('grant_type');
   const body = new URLSearchParams({ grant_type: grant ?? '' });
@@ -61,8 +63,11 @@ async function token(request, env) {
     body.set('refresh_token', refreshToken);
     const scope = form.get('scope');
     if (scope) body.set('scope', scope);
+  } else if (grant === 'client_credentials') {
+    // The base scope only: an application token can't act for any seller.
+    body.set('scope', 'https://api.ebay.com/oauth/api_scope');
   } else {
-    return oauthError(400, 'unsupported_grant_type', 'Only authorization_code and refresh_token are supported.');
+    return oauthError(400, 'unsupported_grant_type', 'Only authorization_code, refresh_token and client_credentials are supported.');
   }
 
   const res = await fetch(apiBase(env) + TOKEN_PATH, {

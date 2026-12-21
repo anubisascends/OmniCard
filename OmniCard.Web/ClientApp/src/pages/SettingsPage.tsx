@@ -55,6 +55,7 @@ import { ScannerProfilesCard } from '../components/settings/ScannerProfilesCard'
 import { CatalogScheduleCard } from '../components/settings/CatalogScheduleCard';
 import { SetCodesCard } from '../components/settings/SetCodesCard';
 import { EbayConnectDialog } from '../components/settings/EbayConnectDialog';
+import { EbaySyncCard } from '../components/ebay/EbaySyncCard';
 import { PermissionChecklist } from '../components/settings/PermissionChecklist';
 import { usePermissions } from '../context/usePermissions';
 import { BackupCard } from '../components/settings/BackupCard';
@@ -1868,6 +1869,7 @@ const SECTION_CONTENT: Record<string, () => JSX.Element> = {
   ebay: () => (
     <Stack spacing={2}>
       <EbayCard />
+      <EbaySyncCard />
       <EbaySellingCard />
     </Stack>
   ),

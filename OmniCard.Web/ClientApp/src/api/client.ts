@@ -136,6 +136,16 @@ import type {
   EbaySellingSettingsDto,
   EbaySetupResultDto,
   EbayStatusDto,
+  EbayOrderDto,
+  EbayPayoutListDto,
+  EbaySendOfferBody,
+  EbaySendOfferResultDto,
+  EbaySubscribeResultDto,
+  EbaySyncLogEntryDto,
+  EbaySyncRunResultDto,
+  EbaySyncSettingsDto,
+  EbaySyncStatusDto,
+  NotificationListDto,
   InventoryLotDto,
   DecklistCheckDto,
   DecklistCheckRequest,
@@ -1750,6 +1760,35 @@ export const api = {
   ebaySelling: () => request<EbaySellingSettingsDto>('/api/ebay/selling'),
   ebaySellingSave: (body: EbaySellingSettingsDto) =>
     request<EbaySellingSettingsDto>('/api/ebay/selling', { method: 'PUT', body: JSON.stringify(body) }),
+
+  // eBay order sync (issue #308): orders, money, watchers, notifications
+  ebaySyncStatus: () => request<EbaySyncStatusDto>('/api/ebay/sync/status'),
+  ebaySyncSave: (body: EbaySyncSettingsDto) =>
+    request<EbaySyncStatusDto>('/api/ebay/sync/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  /** Runs the named parts now (orders, finances, engagement, tracking, drift; none = all). */
+  ebaySyncRun: (parts: string[] = []) =>
+    request<EbaySyncRunResultDto>('/api/ebay/sync/run', { method: 'POST', body: JSON.stringify({ parts }) }),
+  ebaySyncNotificationsOn: () =>
+    request<EbaySubscribeResultDto>('/api/ebay/sync/notifications', { method: 'POST' }),
+  ebaySyncNotificationsTest: () => request<void>('/api/ebay/sync/notifications/test', { method: 'POST' }),
+  ebaySyncLog: (take = 100) => request<EbaySyncLogEntryDto[]>(`/api/ebay/sync/log${qs({ take })}`),
+  ebayPayouts: (take = 50) => request<EbayPayoutListDto>(`/api/ebay/sync/payouts${qs({ take })}`),
+  ebayToShip: (siteId?: number | null) =>
+    request<{ count: number }>(`/api/ebay/sync/to-ship${qs({ siteId: siteId ?? undefined })}`),
+  ebayOrder: (orderId: number) => request<EbayOrderDto>(`/api/ebay/sync/orders/${orderId}`),
+  ebayOrderPushTracking: (orderId: number) =>
+    request<EbayOrderDto>(`/api/ebay/sync/orders/${orderId}/tracking`, { method: 'POST' }),
+  ebayOrderRefresh: (orderId: number) =>
+    request<EbayOrderDto>(`/api/ebay/sync/orders/${orderId}/refresh`, { method: 'POST' }),
+  /** Offer a discount to a listing's interested buyers; eBay picks them and never names them. */
+  ebaySendOffer: (body: EbaySendOfferBody) =>
+    request<EbaySendOfferResultDto>('/api/ebay/sync/offers', { method: 'POST', body: JSON.stringify(body) }),
+
+  // In-app notifications
+  notifications: (after?: number) =>
+    request<NotificationListDto>(`/api/notifications${qs({ take: 30, after })}`),
+  notificationsSeen: (upToId: number) =>
+    request<void>('/api/notifications/seen', { method: 'POST', body: JSON.stringify({ upToId }) }),
 
   // Scan (server-side image matching)
   /** `language` is the scan session's card language (blank = auto: read off the card / taken from

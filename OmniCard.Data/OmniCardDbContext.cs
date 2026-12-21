@@ -4,6 +4,7 @@ using OmniCard.Shared.BuyList;
 using OmniCard.Shared.CustomerHolds;
 using OmniCard.Shared.Dashboard;
 using OmniCard.Shared.Ebay;
+using OmniCard.Shared.Notifications;
 using OmniCard.Shared.Intake;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Kiosk;
@@ -42,6 +43,12 @@ public class OmniCardDbContext : DbContext
     public DbSet<StorageLane> StorageLanes => Set<StorageLane>();
     public DbSet<DeckReturnReport> DeckReturnReports => Set<DeckReturnReport>();
     public DbSet<EbayListing> EbayListings => Set<EbayListing>();
+    public DbSet<EbayOrder> EbayOrders => Set<EbayOrder>();
+    public DbSet<EbayOrderLine> EbayOrderLines => Set<EbayOrderLine>();
+    public DbSet<EbayPayout> EbayPayouts => Set<EbayPayout>();
+    public DbSet<EbayFinanceTransaction> EbayFinanceTransactions => Set<EbayFinanceTransaction>();
+    public DbSet<EbaySyncLogEntry> EbaySyncLog => Set<EbaySyncLogEntry>();
+    public DbSet<AppNotification> Notifications => Set<AppNotification>();
     public DbSet<Listing> Listings => Set<Listing>();
     public DbSet<Customer> Customers => Set<Customer>();
     public DbSet<Order> Orders => Set<Order>();
@@ -419,12 +426,118 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(l => l.LotId).IsUnique();
             e.HasIndex(l => l.Status);
             e.HasIndex(l => l.EbayItemId);
+            e.Property(l => l.ConversionRate).HasPrecision(9, 6);
+            e.Property(l => l.ViewSourcesJson).HasMaxLength(500);
+            e.Property(l => l.OfferEligible).HasDefaultValue(false);
 
             // A lot can have at most one eBay listing at a time (unique index above);
             // deleting the lot removes its listing too.
             e.HasOne(l => l.Lot).WithMany()
                 .HasForeignKey(l => l.LotId)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // eBay order sync (issue #308). Unique eBay ids keep webhook retries and overlapping polls from adding rows.
+        modelBuilder.Entity<EbayOrder>(e =>
+        {
+            e.HasKey(o => o.Id);
+            e.Property(o => o.Id).ValueGeneratedOnAdd();
+            e.Property(o => o.EbayOrderId).IsRequired().HasMaxLength(EbayOrder.MaxIdLength);
+            e.HasIndex(o => o.EbayOrderId).IsUnique();
+            // No FK to Orders: deleting the OmniCard order keeps this row, so the order isn't made again.
+            e.HasIndex(o => o.OrderId);
+            e.HasIndex(o => o.PayoutId);
+            e.Property(o => o.BuyerUsername).HasMaxLength(256);
+            e.Property(o => o.FulfillmentStatus).HasMaxLength(32);
+            e.Property(o => o.PaymentStatus).HasMaxLength(32);
+            e.Property(o => o.CancelState).HasMaxLength(32);
+            e.Property(o => o.Currency).HasMaxLength(8);
+            e.Property(o => o.FulfillmentInstructionsType).HasMaxLength(64);
+            e.Property(o => o.ShipToName).HasMaxLength(256);
+            e.Property(o => o.ShipToAddress).HasMaxLength(1000);
+            e.Property(o => o.PayoutId).HasMaxLength(EbayOrder.MaxIdLength);
+            e.Property(o => o.TrackingPushedNumber).HasMaxLength(128);
+            e.Property(o => o.TrackingPushError).HasMaxLength(1000);
+            foreach (var money in new[] { nameof(EbayOrder.PriceSubtotal), nameof(EbayOrder.DeliveryCost), nameof(EbayOrder.PriceDiscount),
+                         nameof(EbayOrder.Tax), nameof(EbayOrder.Total), nameof(EbayOrder.CollectAndRemitTax), nameof(EbayOrder.TotalFeeBasisAmount),
+                         nameof(EbayOrder.TotalMarketplaceFee), nameof(EbayOrder.TotalDueSeller), nameof(EbayOrder.RefundTotal),
+                         nameof(EbayOrder.NetProceeds), nameof(EbayOrder.FinanceFees), nameof(EbayOrder.ShippingLabelCost),
+                         nameof(EbayOrder.FeesApplied), nameof(EbayOrder.ShippingCostApplied), nameof(EbayOrder.RefundNotified) })
+                e.Property(money).HasPrecision(18, 2);
+            e.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.EbayOrderRowId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<EbayOrderLine>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.LineItemId).IsRequired().HasMaxLength(EbayOrder.MaxIdLength);
+            e.HasIndex(l => l.LineItemId).IsUnique();
+            e.Property(l => l.LegacyItemId).HasMaxLength(EbayOrder.MaxIdLength);
+            e.Property(l => l.Sku).HasMaxLength(128);
+            e.Property(l => l.Title).HasMaxLength(256);
+            e.Property(l => l.LineItemCost).HasPrecision(18, 2);
+            e.Property(l => l.Total).HasPrecision(18, 2);
+            e.Property(l => l.Tax).HasPrecision(18, 2);
+            e.Property(l => l.CollectAndRemitTax).HasPrecision(18, 2);
+            e.HasIndex(l => l.LotId);
+        });
+
+        modelBuilder.Entity<EbayPayout>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).ValueGeneratedOnAdd();
+            e.Property(p => p.PayoutId).IsRequired().HasMaxLength(EbayOrder.MaxIdLength);
+            e.HasIndex(p => p.PayoutId).IsUnique();
+            e.Property(p => p.Status).IsRequired().HasMaxLength(32);
+            e.Property(p => p.NotifiedStatus).HasMaxLength(32);
+            e.Property(p => p.Currency).HasMaxLength(8);
+            e.Property(p => p.BankReference).HasMaxLength(128);
+            e.Property(p => p.Instrument).HasMaxLength(256);
+            e.Property(p => p.Amount).HasPrecision(18, 2);
+            e.HasIndex(p => p.PayoutDate);
+        });
+
+        modelBuilder.Entity<EbayFinanceTransaction>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).ValueGeneratedOnAdd();
+            e.Property(t => t.TransactionId).IsRequired().HasMaxLength(EbayOrder.MaxIdLength);
+            e.Property(t => t.TransactionType).IsRequired().HasMaxLength(32);
+            e.HasIndex(t => new { t.TransactionId, t.TransactionType }).IsUnique();
+            e.Property(t => t.TransactionStatus).HasMaxLength(32);
+            e.Property(t => t.Currency).HasMaxLength(8);
+            e.Property(t => t.EbayOrderId).HasMaxLength(EbayOrder.MaxIdLength);
+            e.Property(t => t.PayoutId).HasMaxLength(EbayOrder.MaxIdLength);
+            e.Property(t => t.Memo).HasMaxLength(256);
+            e.Property(t => t.Amount).HasPrecision(18, 2);
+            e.Property(t => t.FeeAmount).HasPrecision(18, 2);
+            e.HasIndex(t => t.EbayOrderId);
+            e.HasIndex(t => t.PayoutId);
+        });
+
+        modelBuilder.Entity<EbaySyncLogEntry>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.Kind).IsRequired().HasMaxLength(32);
+            e.Property(l => l.Topic).HasMaxLength(64);
+            e.Property(l => l.NotificationId).HasMaxLength(128);
+            e.Property(l => l.Message).HasMaxLength(EbaySyncLogEntry.MaxMessageLength);
+            e.HasIndex(l => l.At);
+            e.HasIndex(l => l.NotificationId);
+        });
+
+        modelBuilder.Entity<AppNotification>(e =>
+        {
+            e.HasKey(n => n.Id);
+            e.Property(n => n.Id).ValueGeneratedOnAdd();
+            e.Property(n => n.Kind).IsRequired().HasMaxLength(AppNotification.MaxKindLength);
+            e.Property(n => n.ArgsJson).IsRequired().HasMaxLength(AppNotification.MaxArgsLength);
+            e.Property(n => n.Link).HasMaxLength(AppNotification.MaxLinkLength);
+            e.Property(n => n.Permission).HasMaxLength(64);
+            // No FK to Sites: site delete moves them (SiteService.Delete).
+            e.HasIndex(n => n.CreatedAt);
         });
 
         modelBuilder.Entity<Listing>(e =>
@@ -442,6 +555,8 @@ public class OmniCardDbContext : DbContext
             e.HasKey(c => c.Id);
             e.Property(c => c.Id).ValueGeneratedOnAdd();
             e.HasIndex(c => c.Name);
+            e.Property(c => c.EbayUsername).HasMaxLength(256);
+            e.HasIndex(c => c.EbayUsername);
             e.Property(c => c.TaxExempt).HasDefaultValue(false);
             e.Property(c => c.RewardLevelLocked).HasDefaultValue(false);
             e.Property(c => c.PointsBalance).HasDefaultValue(0);

@@ -263,6 +263,23 @@ builder.Services.AddSingleton<IEbayCatalogService, OmniCard.eBay.EbayCatalogServ
 builder.Services.AddSingleton<IEbaySellerSetupService, OmniCard.eBay.EbaySellerSetupService>();
 builder.Services.AddSingleton<IEbaySyncService, OmniCard.eBay.EbaySyncService>();
 builder.Services.AddSingleton<IEbayListingService, OmniCard.eBay.EbayListingService>();
+// eBay order sync (issue #308): orders, buyers, payouts, watchers/views, tracking push, offers. Polling is the source of
+// truth (EbaySyncCoordinator, a hosted service); eBay's notifications (EbayNotificationsController) only wake it.
+builder.Services.AddSingleton<IEbaySyncSettingsService, OmniCard.Collection.Sales.Ebay.EbaySyncSettingsService>();
+builder.Services.AddSingleton<OmniCard.eBay.EbayApi>();
+builder.Services.AddSingleton<IEbayFulfillmentClient, OmniCard.eBay.EbayFulfillmentClient>();
+builder.Services.AddSingleton<IEbayFinancesClient, OmniCard.eBay.EbayFinancesClient>();
+builder.Services.AddSingleton<IEbayEngagementClient, OmniCard.eBay.EbayEngagementClient>();
+builder.Services.AddSingleton<IEbayNegotiationClient, OmniCard.eBay.EbayNegotiationClient>();
+builder.Services.AddSingleton<IEbayNotificationClient, OmniCard.eBay.EbayNotificationClient>();
+builder.Services.AddSingleton<OmniCard.eBay.EbayNotificationVerifier>();
+builder.Services.AddSingleton<OmniCard.Collection.Sales.Ebay.EbayOrderImporter>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Ebay.EbayNotificationSetup>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Ebay.EbaySyncCoordinator>();
+builder.Services.AddSingleton<IEbaySyncTrigger>(sp => sp.GetRequiredService<OmniCard.Web.Services.Ebay.EbaySyncCoordinator>());
+builder.Services.AddHostedService(sp => sp.GetRequiredService<OmniCard.Web.Services.Ebay.EbaySyncCoordinator>());
+// In-app notifications (the top bar's bell).
+builder.Services.AddSingleton<NotificationService>();
 builder.Services.AddSingleton<IInventoryService, InventoryService>();
 builder.Services.AddSingleton<ICustomerService, CustomerService>();
 builder.Services.AddSingleton<IOrderService, OrderService>();
