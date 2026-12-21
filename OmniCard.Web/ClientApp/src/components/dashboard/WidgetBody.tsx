@@ -23,6 +23,7 @@ import {
   columnLabel,
   dataKey,
   formatOf,
+  keyedCellText,
   isNumericColumn,
   labelColumn,
   statColumn,
@@ -161,7 +162,10 @@ function TableView({ widget, data }: { widget: DashboardWidgetDto; data: Dashboa
             {shown.map((i) => {
               const column = data.columns[i];
               const value = row[i];
-              const text = value == null && column.key === 'group' ? t('dashboard.data.none') : format(value, formatOf(widget, column));
+              const text =
+                value == null && column.key === 'group'
+                  ? t('dashboard.data.none')
+                  : (keyedCellText(column.key, value, t) ?? format(value, formatOf(widget, column)));
               return (
                 <TableCell key={column.key} align={isNumericColumn(widget, column) ? 'right' : 'left'}>
                   {text}
@@ -189,7 +193,7 @@ function ChartView({ widget, data }: { widget: DashboardWidgetDto; data: Dashboa
       data.rows.map((row) => {
         const v = row[labelIndex];
         if (v == null) return t('dashboard.data.none');
-        return format(v, formatOf(widget, data.columns[labelIndex]));
+        return keyedCellText(data.columns[labelIndex].key, v, t) ?? format(v, formatOf(widget, data.columns[labelIndex]));
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [data, labelIndex, widget.formats],

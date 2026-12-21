@@ -63,6 +63,8 @@ public static class AuditKinds
     public const string RegisterRevoked = "RegisterRevoked";
     /// <summary>Copies taken out of inventory without a sale: a gift, giveaway, damage, loss (Remove from inventory).</summary>
     public const string WriteOff = "WriteOff";
+    /// <summary>A write-off voided: its copies came back into inventory.</summary>
+    public const string WriteOffVoid = "WriteOffVoid";
     /// <summary>A customer's reward points changed by hand.</summary>
     public const string PointsAdjust = "PointsAdjust";
     /// <summary>A customer's reward level set (or locked) by hand.</summary>
@@ -71,6 +73,6 @@ public static class AuditKinds
     public static readonly IReadOnlyList<string> All =
     [
         PriceOverride, Discount, Void, Refund, StoreCreditAdjust, GiftCardAdjust, RegisterClose, CashMovement, Reprice,
-        PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff, PointsAdjust, RewardLevel,
+        PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff, WriteOffVoid, PointsAdjust, RewardLevel,
     ];
 }

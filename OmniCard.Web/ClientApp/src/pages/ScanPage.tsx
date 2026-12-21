@@ -94,6 +94,7 @@ import { BuyListHitChip, buyListFrameSx } from '../components/BuyListBadge';
 import type {
   BuyListHitDto,
   AuditCommitResultDto,
+  ShrinkageReason,
   ScanBadgeSettingsDto,
   ScanBatchCommitResultDto,
   ScanBatchDto,
@@ -124,6 +125,7 @@ import {
 } from '../components/ScannerSelect';
 
 import { SelectField } from '../components/SelectField';
+import { SHRINKAGE_REASONS } from '../components/inventory/WriteOffDialog';
 import { GameSelector } from '../components/GameSelector';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 
@@ -2429,6 +2431,8 @@ export function ScanPage({
   );
   /** Cards already added when a chunked commit failed part way (shown with the error). */
   const [commitPartial, setCommitPartial] = useState(0);
+  /** Audit mode: what happens to the cards the audit didn't find (removed, or also recorded as shrinkage). */
+  const [auditMissing, setAuditMissing] = useState<'remove' | ShrinkageReason>('remove');
   /** Cards the running (or last) commit has saved so far. */
   const commitSaved = useRef(0);
   const commit = useMutation<ScanCommitResultDto | AuditCommitResultDto | ScanBatchCommitResultDto>({
@@ -2441,7 +2445,12 @@ export function ScanPage({
       try {
         // Audit mode reconciles the whole location against the scan in one step: it can't be split.
         if (auditMode) {
-          const res = await api.auditCommit(cid, toCommit.map((it) => toCommitItem(it, game)), auditLane);
+          const res = await api.auditCommit(
+            cid,
+            toCommit.map((it) => toCommitItem(it, game)),
+            auditLane,
+            auditMissing === 'remove' ? null : { reason: auditMissing },
+          );
           const keys = new Set(toCommit.map((it) => it.key));
           dropItems((it) => keys.has(it.key));
           return res;
@@ -3924,6 +3933,23 @@ export function ScanPage({
                     {t('intake.scan.complete', { count: committableCount })}
                   </Button>
                 ) : (
+                <>
+                {auditMode && can('inventory.writeoff') && (
+                  <Tooltip title={t('scan.audit.missing.hint')}>
+                    <SelectField
+                      size="small"
+                      label={t('scan.audit.missing.label')}
+                      value={auditMissing}
+                      onChange={(e) => setAuditMissing(e.target.value as 'remove' | ShrinkageReason)}
+                      sx={{ minWidth: 200 }}
+                    >
+                      <MenuItem value="remove">{t('scan.audit.missing.remove')}</MenuItem>
+                      {SHRINKAGE_REASONS.map((r) => (
+                        <MenuItem key={r} value={r}>{t(`scan.audit.missing.as${r}`)}</MenuItem>
+                      ))}
+                    </SelectField>
+                  </Tooltip>
+                )}
                 <Button
                   variant="contained"
                   color={auditMode ? 'warning' : 'primary'}
@@ -3944,6 +3970,7 @@ export function ScanPage({
                       ? t('scan.audit.commit', { count: committableCount })
                       : t('scan.commit.addConfirmed', { count: committableCount })}
                 </Button>
+                </>
                 )}
                 <Tooltip title={t('scan.tagRules.switchHint')}>
                   <FormControlLabel

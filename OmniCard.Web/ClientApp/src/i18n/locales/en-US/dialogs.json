@@ -92,7 +92,9 @@
       "splitSinglesToast_other": "Split into {{count}} single cards — the new copies are in the binder's Unplaced pool.",
       "readOnlySite": "This card is in {{site}}, which you can only view. Ask an administrator for write access to change it.",
       "writeOff": "Remove from inventory",
-      "writeOffListedTooltip": "End the listing before removing this card."
+      "writeOffListedTooltip": "End the listing before removing this card.",
+      "recordShrinkage": "Record shrinkage",
+      "recordShrinkageTooltip": "Stolen, lost or damaged: comes off the realized P&L"
     },
     "locationPicker": {
       "defaultTitle": "Move to location",

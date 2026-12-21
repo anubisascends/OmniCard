@@ -667,6 +667,46 @@ public class WebBinderCardServiceTests : IDisposable
     }
 
     [Fact]
+    public void ReconcileLocationAudit_MissingAsShrinkage_RecordsAWriteOffPerLot_BeforeTheScanOverwritesIt()
+    {
+        var goneId = AddLot("Snorlax", condition: "LP");                     // not scanned at all
+        var trimmedId = AddLotIn(_binderId, "Bulk Common", quantity: 3);     // 1 of 3 scanned, in another condition
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            ctx.Lots.Single(l => l.Id == goneId).UnitCost = 4m;
+            ctx.Lots.Single(l => l.Id == trimmedId).UnitCost = 0.5m;
+            ctx.SaveChanges();
+        }
+        var who = new OmniCard.Web.Services.Inventory.InventoryActor(7, "auditor");
+
+        var result = _service.ReconcileLocationAudit(_binderId, [ScanCard("Bulk Common", condition: "MP", quantity: 1)],
+            missingAs: new WebBinderCardService.AuditMissingAs(WriteOffReason.Stolen, "Not found in a location audit", who, _ => 9m));
+
+        Assert.Equal((2, 5m), (result.ShrinkageRecords, result.ShrinkageCost));   // 1 × 4 + 2 × 0.50
+        using var check = new OmniCardDbContext(_opts);
+        var rows = check.InventoryWriteOffs.OrderBy(w => w.Id).ToList();
+        Assert.All(rows, w => Assert.Equal((WriteOffReason.Stolen, "auditor", 7, 9m), (w.Reason, w.CreatedByName, w.CreatedByUserId, w.UnitMarket)));
+        Assert.Equal(1, rows.Single(w => w.LotId == goneId).Quantity);
+        var trimmed = rows.Single(w => w.LotId == trimmedId);
+        Assert.Equal(2, trimmed.Quantity);
+        Assert.Contains("\"condition\":\"NM\"", trimmed.LotSnapshot);                // the copies as they were, not as scanned
+        Assert.False(check.Lots.Any(l => l.Id == goneId));
+        Assert.Equal(1, check.Lots.Single(l => l.Id == trimmedId).Quantity);
+        Assert.Equal(2, check.Movements.Count(m => m.Type == MovementType.WriteOff && m.WriteOffId != null));
+        Assert.Equal(2, check.AuditEvents.Count(e => e.Kind == OmniCard.Shared.Security.AuditKinds.WriteOff));
+    }
+
+    [Fact]
+    public void ReconcileLocationAudit_WithoutMissingAs_RecordsNothing()
+    {
+        AddLot("Snorlax");
+        var result = _service.ReconcileLocationAudit(_binderId, [ScanCard("Pikachu")]);
+        Assert.Equal(0, result.ShrinkageRecords);
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Empty(ctx.InventoryWriteOffs);
+    }
+
+    [Fact]
     public void ReconcileLocationAudit_ScannedButAbsent_AddsLot()
     {
         var result = _service.ReconcileLocationAudit(_binderId, [ScanCard("Charizard")]);

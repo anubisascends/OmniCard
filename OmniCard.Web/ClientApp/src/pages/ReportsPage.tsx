@@ -14,6 +14,7 @@ import { AgingReportTab } from '../components/reports/AgingReportTab';
 import { SealedStockTab } from '../components/reports/SealedStockTab';
 import { ShiftsReportTab } from '../components/reports/ShiftsReportTab';
 import { WriteOffsReportTab } from '../components/reports/WriteOffsReportTab';
+import { ShrinkageReportTab } from '../components/reports/ShrinkageReportTab';
 import { DepartmentsReportTab } from '../components/reports/DepartmentsReportTab';
 import { CustomReportsTab } from '../components/reports/CustomReportsTab';
 import { PickReportsTab } from '../components/reports/PickReportsTab';
@@ -22,7 +23,7 @@ import { REPORT_LEGACY, REPORT_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
 /** Reports whose numbers are for the picked date range. */
-const DATED = ['sales', 'departments', 'payments', 'shifts', 'write-offs'];
+const DATED = ['sales', 'departments', 'payments', 'shifts', 'write-offs', 'shrinkage'];
 
 /** Reports: sales, payments, stock aging and sealed stock for the site picked in the top bar, the daily
  * journal CSV for the accountant, and custom SQL reports. Each report is a sidebar item (`/reports/<report>`); one route serves them
@@ -126,6 +127,8 @@ export function ReportsPage() {
         <ShiftsReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
       ) : tab === 'write-offs' ? (
         <WriteOffsReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
+      ) : tab === 'shrinkage' ? (
+        <ShrinkageReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
       ) : tab === 'aging' ? (
         <AgingReportTab siteId={siteId} game={game} />
       ) : (

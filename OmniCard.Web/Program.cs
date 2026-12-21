@@ -316,6 +316,7 @@ builder.Services.AddSingleton<LocationMergeService>();
 builder.Services.AddSingleton<IDeckReturnPdfExporter, DeckReturnPdfExporter>();
 // Pick reports (Reports ▸ Stock aging ▸ Generate pick report, Reports ▸ Pick reports): printed with a barcode, checked off later.
 builder.Services.AddSingleton<IPickReportPdfExporter, PickReportPdfExporter>();
+builder.Services.AddSingleton<IShrinkageReportPdfExporter, ShrinkageReportPdfExporter>();
 // Buy Lists: per-game cards the owner wants (flagged in scan + intake, shown on the kiosk). Singleton so
 // its count-down lock is shared.
 builder.Services.AddSingleton<OmniCard.Shared.BuyList.IBuyListSettingsService, OmniCard.Web.Services.BuyList.BuyListSettingsService>();
@@ -491,6 +492,7 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.ProductOpeningService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.DepartmentService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.InventoryWriteOffService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Reports.ShrinkageReportService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.GiftCardService>();
 // Reward program (Settings ▸ Reward program): department rates, levels and the customers' points ledger.
 builder.Services.AddSingleton<OmniCard.Web.Services.Rewards.RewardProgramService>();

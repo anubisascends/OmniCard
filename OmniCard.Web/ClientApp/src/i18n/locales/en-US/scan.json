@@ -159,6 +159,14 @@
       "commit_other": "Commit audit ({{count}} cards)",
       "committing": "Committing audit…",
       "commitHint": "Only confirmed & checked scans count toward the audit.",
+      "missing": {
+        "label": "Cards not found",
+        "hint": "What happens to cards that were here but weren't scanned. Recording them as shrinkage keeps a write-off at cost for each, which the P&L subtracts and Reports ▸ Shrinkage lists.",
+        "remove": "Just remove them",
+        "asStolen": "Record as stolen",
+        "asLost": "Record as lost",
+        "asDamaged": "Record as damaged"
+      },
       "summary": {
         "title": "Audit complete: {{location}}",
         "intro": "{{matched}} matched, {{added}} added, {{notFound}} not found (removed).",
@@ -168,7 +176,10 @@
         "notFound": "Not found — removed ({{count}})",
         "notFoundEmpty": "Every card previously here was found.",
         "added": "Added ({{count}})",
-        "addedEmpty": "No new cards were added."
+        "addedEmpty": "No new cards were added.",
+        "shrinkage_one": "Recorded {{count}} write-off as shrinkage ({{cost}} at cost).",
+        "shrinkage_other": "Recorded {{count}} write-offs as shrinkage ({{cost}} at cost).",
+        "shrinkageReport": "Shrinkage report"
       }
     },
     "filter": {

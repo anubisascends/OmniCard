@@ -25,12 +25,14 @@ export const SALES_METRICS = [
   'totalSold',
   'shippingCost',
   'shippingCharged',
+  'shrinkageLoss',
+  'shrinkageUnits',
 ] as const;
 /** The site a widget's data is fetched for: the top bar's site, except for SQL widgets (their query is
  *  their own, so the site doesn't change them). */
 export const widgetSite = (w: DashboardWidgetDto, siteId: number | undefined) =>
   w.type === 'sql' ? undefined : siteId;
-export const BREAKDOWNS = ['game', 'category', 'site', 'salesGame', 'salesSite'] as const;
+export const BREAKDOWNS = ['game', 'category', 'site', 'salesGame', 'salesSite', 'pnl'] as const;
 /** Breakdowns that only make sense with more than one site. */
 export const SITE_BREAKDOWNS: readonly string[] = ['site', 'salesSite'];
 export const SEARCH_OUTPUTS = ['summary', 'cards', 'groups'] as const;
@@ -67,6 +69,7 @@ const BREAKDOWN_TITLE_KEYS: Record<string, string> = {
   salesGame: 'dashboard.breakdowns.salesGame',
   site: 'dashboard.breakdowns.site',
   salesSite: 'dashboard.breakdowns.salesSite',
+  pnl: 'dashboard.breakdowns.pnl',
 };
 
 /** The widget's own title, or one worked out from its settings in the reader's language. */
@@ -174,6 +177,12 @@ export function statColumn(w: DashboardWidgetDto, data: DashboardDataDto): numbe
   if (chosen >= 0) return chosen;
   const numeric = data.columns.findIndex((c) => isNumericColumn(w, c));
   return numeric >= 0 ? numeric : 0;
+}
+
+/** A cell's text for columns whose values are keys the page translates (the P&L breakdown's `line`); else null. */
+export function keyedCellText(columnKey: string, value: unknown, t: TFunction): string | null {
+  if (columnKey === 'line' && typeof value === 'string') return t(`dashboard.data.lines.${value}`, { defaultValue: value });
+  return null;
 }
 
 /** A column's header: built-in keys are translated, a SQL column keeps its own name. */

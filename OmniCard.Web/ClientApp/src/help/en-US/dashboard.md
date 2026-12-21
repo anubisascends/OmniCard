@@ -6,9 +6,9 @@ The Dashboard shows what your whole collection cost, what it's worth today, and 
 
 Click **Dashboard** at the top of the sidebar, or go to [the Dashboard](/). If you don't see **Dashboard** in the sidebar, ask an administrator for access.
 
-![The Dashboard with the five totals and the By Game and By Category tables](dashboard-overview.png)
+![The Dashboard with the five totals, the By Game and By Category tables and the Realized P&L table](dashboard-overview.png)
 
-Until you or an administrator change it, the Dashboard shows five totals over two breakdown tables. The chip beside the title says which layout you're looking at: **Your own layout** once you've saved your own, otherwise the administrator's **Default layout** or the **Built-in layout**. Click the refresh button at the top right to reload every widget.
+Until you or an administrator change it, the Dashboard shows five totals over two breakdown tables and the realized P&L. The chip beside the title says which layout you're looking at: **Your own layout** once you've saved your own, otherwise the administrator's **Default layout** or the **Built-in layout**. Click the refresh button at the top right to reload every widget.
 
 > [!NOTE]
 > Widgets never follow the game picked in the top bar. A card search widget picks its own game, or **All games**.
@@ -25,7 +25,7 @@ The row of tiles at the top sums up everything you own.
 | **Cost** | What you paid, based on the purchase price recorded for each card or item |
 | **Market** | What everything is worth at today's market prices, with bulk cards at the [bulk rate](help:pricing-rules#bulk-pricing) |
 | **Unrealized** | **Market** minus **Cost**: the gain or loss you'd have if you sold everything today |
-| **Realized Profit** | Profit from items you've actually sold: what buyers paid, minus what those items cost you, minus marketplace fees |
+| **Realized Profit** | Profit from items you've actually sold: what buyers paid, minus what those items cost you, minus marketplace fees, minus [shrinkage](help:shrinkage) (what stolen, lost and damaged copies cost) |
 
 **Unrealized** and **Realized Profit** are green when they're positive and red when they're negative.
 
@@ -35,6 +35,8 @@ Below the totals, two tables split the same numbers into groups. Each row shows 
 
 - **By Game** has one row per game you own cards or product for.
 - **By Category** splits your holdings by kind of product: single cards, and sealed product such as cases, boxes, packs, decks and bundles.
+
+Under them, **Realized P&L** lists how **Realized Profit** adds up: **Sales proceeds**, then **Cost of sold items**, **Marketplace fees** and **Shrinkage (stolen, lost, damaged)** as negative amounts, and **Net realized profit** at the bottom. See [Shrinkage in your profit](help:shrinkage#shrinkage-in-your-profit).
 
 ## Customize your dashboard
 
@@ -62,8 +64,8 @@ To go back to the dashboard everyone else sees, click **Customize**, then **Use 
 
 | Widget | What it shows |
 |---|---|
-| **Total** | One number. Pick it from **Holdings** (**Total Units**, **Cost**, **Market**, **Unrealized**) or **Sales** (**Realized Profit**, **Sales Proceeds**, **Cost of Sold Items**, **Marketplace Fees**, **Items Sold**, **Shipping Cost**, **Shipping Charged**). |
-| **Breakdown table** / **Breakdown chart** | **Holdings by game**, **Holdings by category** or **Sales by game**. With more than one site you can also pick **Holdings by site** or **Sales by site**. |
+| **Total** | One number. Pick it from **Holdings** (**Total Units**, **Cost**, **Market**, **Unrealized**) or **Sales** (**Realized Profit**, **Sales Proceeds**, **Cost of Sold Items**, **Marketplace Fees**, **Items Sold**, **Shipping Cost**, **Shipping Charged**, **Shrinkage Loss**, **Copies Lost (Shrinkage)**). |
+| **Breakdown table** / **Breakdown chart** | **Holdings by game**, **Holdings by category**, **Sales by game** or **Realized P&L**. With more than one site you can also pick **Holdings by site** or **Sales by site**. |
 | **Search totals** | How many of your cards match a search, and what they cost and are worth. |
 | **Most valuable cards** | The top cards matching a search. |
 | **Cards by set** | Cards matching a search, totaled per group. |
@@ -145,7 +147,7 @@ Administrators set the dashboard that everyone without their own sees. Click **C
 
 ## How the numbers are worked out
 
-- **Totals and breakdowns count everything you can see**: all games and every location in the sites you have access to, or only the site chosen in the site selector at the top. Choosing a game in the top bar doesn't change them. Sales count by the site the card was kept at, and marketplace fees and shipping by the order's site.
+- **Totals and breakdowns count everything you can see**: all games and every location in the sites you have access to, or only the site chosen in the site selector at the top. Choosing a game in the top bar doesn't change them. Sales count by the site the card was kept at, marketplace fees and shipping by the order's site, and shrinkage by the site the copies were at.
 - **Traded-away cards are left out** once a trade is finalized. See [Trades](help:trades).
 - **Single cards** are valued at their current market price times their quantity. Foil and non-foil copies use their own prices. Cards that count as bulk are valued at the bulk rate instead (see [Bulk pricing](help:pricing-rules#bulk-pricing)). The **Bulk Cards** and **Bulk Value** totals show how many bulk cards you hold and what they add up to.
 - **Sealed product** is valued at the **Market** price shown for it on the Inventory page. Product with no market price counts as zero. See [Inventory](help:inventory).

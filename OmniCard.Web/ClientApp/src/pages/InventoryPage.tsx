@@ -40,6 +40,7 @@ import SellIcon from '@mui/icons-material/Sell';
 import PriceChangeIcon from '@mui/icons-material/PriceChange';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import { useNavigate } from 'react-router-dom';
 import { WriteOffDialog } from '../components/inventory/WriteOffDialog';
 import { RepriceDialog } from '../components/pricing/RepriceDialog';
@@ -570,7 +571,7 @@ function ProductDrawer({
     queryFn: () => api.inventoryLots(product.id, siteId),
   });
   const [listing, setListing] = useState<ListForSaleTarget | null>(null);
-  const [writeOffLot, setWriteOffLot] = useState<number | null>(null);
+  const [writeOffLot, setWriteOffLot] = useState<{ id: number; mode: 'all' | 'shrinkage' } | null>(null);
   const navigate = useNavigate();
   const [editingProduct, setEditingProduct] = useState(false);
   const [lotDialog, setLotDialog] = useState<{ open: boolean; lot: InventoryLotDto | null }>({
@@ -756,9 +757,20 @@ function ProductDrawer({
                         <IconButton
                           size="small"
                           aria-label={t('inventory.drawer.writeOff')}
-                          onClick={() => setWriteOffLot(lot.id)}
+                          onClick={() => setWriteOffLot({ id: lot.id, mode: 'all' })}
                         >
                           <RemoveCircleOutlineIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {can('inventory.writeoff') && (
+                      <Tooltip title={t('inventory.drawer.recordShrinkage')}>
+                        <IconButton
+                          size="small"
+                          aria-label={t('inventory.drawer.recordShrinkage')}
+                          onClick={() => setWriteOffLot({ id: lot.id, mode: 'shrinkage' })}
+                        >
+                          <ReportProblemOutlinedIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
                     )}
@@ -797,7 +809,8 @@ function ProductDrawer({
       />
       <ListForSaleDialog target={listing} onClose={() => setListing(null)} />
       <WriteOffDialog
-        lotId={writeOffLot}
+        lotId={writeOffLot?.id ?? null}
+        mode={writeOffLot?.mode ?? 'all'}
         onClose={() => setWriteOffLot(null)}
         onDone={() => {
           qc.invalidateQueries({ queryKey: ['inventory-lots', product.id] });

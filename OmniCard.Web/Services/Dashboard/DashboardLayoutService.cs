@@ -45,10 +45,10 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
     [
         "totalUnits", "totalCost", "totalMarket", "unrealized", "bulkUnits", "bulkValue",
         "realizedProfit", "realizedProceeds", "realizedCost", "realizedFees", "totalSold",
-        "shippingCost", "shippingCharged",
+        "shippingCost", "shippingCharged", "shrinkageLoss", "shrinkageUnits",
     ];
 
-    public static readonly IReadOnlyList<string> Breakdowns = ["game", "category", "site", "salesGame", "salesSite"];
+    public static readonly IReadOnlyList<string> Breakdowns = ["game", "category", "site", "salesGame", "salesSite", "pnl"];
     public static readonly IReadOnlyList<string> SearchOutputs = ["summary", "cards", "groups"];
     public static readonly IReadOnlyList<string> CardSorts = ["value", "price", "quantity", "name", "added"];
     public static readonly IReadOnlyList<string> GroupSorts = ["value", "units", "cards", "group"];
@@ -58,7 +58,8 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    /// <summary>The Dashboard as it looked before widgets: five totals over two breakdown tables.
+    /// <summary>The Dashboard as it looked before widgets: five totals over two breakdown tables, then the realized P&amp;L
+    /// (sales − cost − fees − shrinkage).
     /// Titles are left blank so the page shows them in the reader's language.</summary>
     public static DashboardLayoutDto BuiltIn { get; } = Sanitize(new()
     {
@@ -71,6 +72,7 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
             Metric("realized-profit", "realizedProfit", 48, colorBySign: true),
             new() { Id = "by-game", Type = "breakdown", GroupBy = "game", Display = "table", X = 0, Y = 3, W = 30, H = 8 },
             new() { Id = "by-category", Type = "breakdown", GroupBy = "category", Display = "table", X = 30, Y = 3, W = 30, H = 8 },
+            new() { Id = "realized-pnl", Type = "breakdown", GroupBy = "pnl", Display = "table", X = 0, Y = 11, W = 30, H = 8 },
         ],
     });
 

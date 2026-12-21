@@ -20,7 +20,8 @@ namespace OmniCard.Web.Services.Dashboard;
 /// drawn as. Widgets never follow the game picked in the top bar: a card search names its own game (or
 /// none, for every game). They do follow the site picked there: the caller passes it as <c>siteIds</c>.
 /// <list type="bullet">
-/// <item><c>metric</c> / <c>breakdown</c> — the holdings valuation and realized sales already behind the
+/// <item><c>metric</c> / <c>breakdown</c> — the holdings valuation and realized sales (net of shrinkage; the
+/// <c>pnl</c> breakdown lists the P&amp;L's lines) already behind the
 /// classic Dashboard over <c>siteIds</c> (the sites the user can read; <c>site</c> / <c>salesSite</c>
 /// break them down per site), cached per set of sites for <see cref="AnalyticsTtl"/> so a page of
 /// widgets computes them once.</item>
@@ -128,13 +129,15 @@ public sealed class DashboardDataService(
             "unrealized" => (Holdings(h => h.TotalMarket - h.TotalCost), "money"),
             "bulkUnits" => (Holdings(h => h.BulkUnits), "number"),
             "bulkValue" => (Holdings(h => h.BulkValue), "money"),
-            "realizedProfit" => (Realized(r => r.TotalProceeds - r.TotalCost - r.TotalFees), "money"),
+            "realizedProfit" => (Realized(r => r.NetProfit), "money"),
             "realizedProceeds" => (Realized(r => r.TotalProceeds), "money"),
             "realizedCost" => (Realized(r => r.TotalCost), "money"),
             "realizedFees" => (Realized(r => r.TotalFees), "money"),
             "totalSold" => (Realized(r => r.TotalSold), "number"),
             "shippingCost" => (Realized(r => r.TotalShippingCost), "money"),
             "shippingCharged" => (Realized(r => r.TotalShippingCharged), "money"),
+            "shrinkageLoss" => (Realized(r => r.TotalShrinkage), "money"),
+            "shrinkageUnits" => (Realized(r => r.ShrinkageUnits), "number"),
             _ => throw new DashboardException(DashboardErrorKind.BadRequest, $"Unknown total '{metric}'."),
         };
         return new DashboardDataDto { Columns = [new(key, kind)], Rows = [[value]] };
@@ -142,6 +145,25 @@ public sealed class DashboardDataService(
 
     private DashboardDataDto Breakdown(string? groupBy, IReadOnlyCollection<int>? siteIds)
     {
+        if (groupBy == "pnl")
+        {
+            // The realized P&L as lines: sales − cost of goods − fees − shrinkage = net. Line keys are stable names the
+            // page translates; costs are negative so the column adds up.
+            var r = GetRealized(siteIds);
+            return new DashboardDataDto
+            {
+                Columns = [new("line", "text"), new("amount", "money")],
+                Rows =
+                [
+                    ["proceeds", r.TotalProceeds],
+                    ["cost", -r.TotalCost],
+                    ["fees", -r.TotalFees],
+                    ["shrinkage", -r.TotalShrinkage],
+                    ["netProfit", r.NetProfit],
+                ],
+            };
+        }
+
         if (groupBy is "salesGame" or "salesSite")
         {
             var realized = GetRealized(siteIds);

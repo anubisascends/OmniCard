@@ -58,7 +58,7 @@ public class DashboardLayoutServiceTests : IDisposable
         Assert.Equal(
             ["totalUnits", "totalCost", "totalMarket", "unrealized", "realizedProfit"],
             layout.Widgets.Where(w => w.Type == "metric").Select(w => w.Metric));
-        Assert.Equal(["game", "category"], layout.Widgets.Where(w => w.Type == "breakdown").Select(w => w.GroupBy));
+        Assert.Equal(["game", "category", "pnl"], layout.Widgets.Where(w => w.Type == "breakdown").Select(w => w.GroupBy));
         Assert.All(layout.Widgets, w => Assert.Null(w.Title)); // titles come from the page, translated
         Assert.Equal([false, false, false, true, true], layout.Widgets.Where(w => w.Type == "metric").Select(w => w.ColorBySign));
         // The five totals share one row across the full grid width.

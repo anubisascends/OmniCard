@@ -1155,6 +1155,15 @@ holds can be neither opened nor removed. Grant both permissions to existing role
 Staff preset gets `inventory.open`). API: `/api/inventory/open/find`, `open/products/{id}`, `open`,
 `openings` (+ `{id}`, `{id}/undo`), `lots/{id}/write-off`, `write-offs`; `/api/reports/write-offs`.
 
+**Shrinkage** (both editions) is a removal whose reason is Stolen, Lost or Damaged: it records when it
+happened and where the copies were, its cost comes off the Dashboard's realized profit (the **Realized
+P&L** table lists sales − cost − fees − shrinkage), and **Reports ▸ Shrinkage** follows it by day, week or
+month with CSV and PDF export. **Record shrinkage** works on a collection selection, a card, an Inventory
+lot or from the report. A removal made by mistake is voided (`write-offs/{id}/void`): the copies come back
+and it stops counting, but stays on record. The `AddShrinkageTracking` migration sets existing
+write-offs' date to when they were recorded. API: `lots/write-off?ids=`, `write-off-targets?q=`,
+`write-offs/batch`, `write-offs/{id}/void`; `/api/reports/shrinkage` (+ `.csv`, `.pdf`).
+
 ## Pre-orders
 
 **Pre-orders** (`/preorders`, OmniCard Server only; permissions `sales.preorders.view`,
@@ -1334,7 +1343,7 @@ the browser's `localStorage` (`omnicard.nav.expandedGroups`, `omnicard.nav.miniM
 always show the rail, with the full sidebar sliding over the page.
 
 Pages that used to have a row of tabs now have one address per section, shown as sidebar items:
-`/app/sales/{orders|listings|customers|kiosk}`, `/app/reports/{sales|departments|payments|shifts|aging|sealed|write-offs}`,
+`/app/sales/{orders|listings|customers|kiosk}`, `/app/reports/{sales|departments|payments|shifts|aging|sealed|write-offs|shrinkage}`,
 `/app/purchasing/{orders|low-stock|suppliers}`, `/app/preorders/{list|products}`,
 `/app/open-product/{open|history}` and `/app/settings/<section>` (e.g. `/app/settings/catalog`). The bare
 page and old `?tab=` links (bookmarks, links in emails or notes) redirect to the matching section, keeping

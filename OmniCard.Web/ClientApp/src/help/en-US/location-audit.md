@@ -34,7 +34,8 @@ The audit page works just like the [Scan](help:scanning) page, except that the t
 2. Add a picture of every card in the location with **Take photo**, **Use webcam** or **Add images**.
 3. Review each match. **Confirm match** the correct ones and use **Search catalog** to fix the wrong ones. See [Review the list](help:scanning#review-the-list) and [Correct a wrong match](help:scanning#correct-a-wrong-match).
 4. Set each card's **Condition** and **Foil** to what you see. These overwrite the stored values for matching cards (see below).
-5. When every card is confirmed and checked, click **Commit audit (N cards)**.
+5. If you are allowed to record shrinkage, choose what happens to cards that weren't scanned in **Cards not found**: **Just remove them** (the default), or **Record as stolen**, **Record as lost** or **Record as damaged**. See [Record missing cards as shrinkage](#record-missing-cards-as-shrinkage).
+6. When every card is confirmed and checked, click **Commit audit (N cards)**.
 
 ![The audit page locked to a location, with the Commit audit button in the action bar](location-audit-page.webp)
 
@@ -50,7 +51,7 @@ When you commit, OmniCard compares the scan with the location card by card:
 | Result | What happens |
 |---|---|
 | **Matched** | The card was in the location and you scanned it. It stays, and its condition and foil are updated from the scan. |
-| **Not found** | The card was in the location but you didn't scan it. It is deleted from your collection. |
+| **Not found** | The card was in the location but you didn't scan it. It is deleted from your collection, and recorded as shrinkage if you chose that in **Cards not found**. |
 | **Added** | You scanned a card that wasn't recorded in the location. It is added as a new card. |
 
 A few details:
@@ -60,9 +61,18 @@ A few details:
 - Sealed products stored in the location are not touched by an audit.
 - A deck box set to one game won't accept cards from another game; the commit is refused if you scanned any.
 
+## Record missing cards as shrinkage
+
+By default, cards the audit didn't find are simply removed, and nothing records what they cost. If they were stolen, lost or damaged, pick **Record as stolen**, **Record as lost** or **Record as damaged** in **Cards not found** before you commit. Each lot that loses copies then gets a [shrinkage](help:shrinkage) record at what the copies cost, dated when you committed, with the note *Not found in a location audit*. Their cost comes off your realized profit and shows on [Reports ▸ Shrinkage](help:shrinkage#reports-shrinkage).
+
+Missing copies are recorded even if they were listed for sale or reserved: the audit says they aren't there. If a record turns out to be wrong (the card turns up), [void it](help:shrinkage#void-a-mistake) and the copies come back to where they were.
+
+> [!NOTE]
+> **Cards not found** only appears if you are allowed to remove stock from inventory.
+
 ## The audit summary
 
-After the commit, you return to the location's page and the **Audit complete** window opens. It starts with a one-line count, for example *12 matched, 2 added, 3 not found (removed)*, and notes how many matched cards had their condition or foil overwritten.
+After the commit, you return to the location's page and the **Audit complete** window opens. It starts with a one-line count, for example *12 matched, 2 added, 3 not found (removed)*, and notes how many matched cards had their condition or foil overwritten. If you recorded the missing cards as shrinkage, it also says how many records were made and what they cost, with a **Shrinkage report** button.
 
 Below that are three sections you can expand:
 

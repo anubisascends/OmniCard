@@ -335,13 +335,20 @@ public class SalesReportServiceTests : IDisposable
                 {
                     ProductId = box, ProductName = "Play Booster Display", Category = ProductCategory.Box, Quantity = 2,
                     Reason = WriteOffReason.Gift, UnitCost = 100.125m, UnitMarket = 140m, RecipientName = "Walk-in",
-                    Note = "birthday, staff", SiteId = Site.DefaultSiteId, CreatedAt = DateTime.UtcNow, CreatedByName = "manager",
+                    Note = "birthday, staff", SiteId = Site.DefaultSiteId, CreatedAt = DateTime.UtcNow, OccurredAt = DateTime.UtcNow,
+                    CreatedByName = "manager",
                 },
                 new InventoryWriteOff
                 {
                     ProductId = box, ProductName = "Play Booster Display", Category = ProductCategory.Box, Quantity = 1,
                     Reason = WriteOffReason.Damaged, UnitCost = null, SiteId = other.Id, CreatedAt = DateTime.UtcNow,
-                    CreatedByName = "clerk",
+                    OccurredAt = DateTime.UtcNow, CreatedByName = "clerk",
+                },
+                new InventoryWriteOff // voided: it never happened
+                {
+                    ProductId = box, ProductName = "Play Booster Display", Category = ProductCategory.Box, Quantity = 1,
+                    Reason = WriteOffReason.Stolen, UnitCost = 100m, SiteId = Site.DefaultSiteId, CreatedAt = DateTime.UtcNow,
+                    OccurredAt = DateTime.UtcNow, CreatedByName = "clerk", VoidedAt = DateTime.UtcNow, VoidReason = "found",
                 });
             ctx.SaveChanges();
         }
@@ -349,7 +356,8 @@ public class SalesReportServiceTests : IDisposable
         var all = Rows(Reports().JournalCsv(Today.AddDays(-1), Today.AddDays(1), null));
         Assert.Equal("Date,Time,Type,Order,Site,Channel,Customer,Cashier,Items,Net sales,Tax,Shipping,Total,Tender,Amount,Reference,Cost,Market value",
             all[0]);
-        Assert.Equal(2, all.Count(l => l.Contains(",Write-off,")));
+        Assert.Equal(1, all.Count(l => l.Contains(",Write-off,")));
+        Assert.Equal(1, all.Count(l => l.Contains(",Shrinkage,"))); // damage is shrinkage
 
         var mine = Rows(Reports().JournalCsv(Today.AddDays(-1), Today.AddDays(1), [Site.DefaultSiteId]));
         var gift = Assert.Single(mine.Skip(1));
@@ -359,6 +367,35 @@ public class SalesReportServiceTests : IDisposable
 
         static List<string> Rows(string csv) =>
             csv.Split('\n', StringSplitOptions.RemoveEmptyEntries).Select(l => l.TrimEnd('\r')).ToList();
+    }
+
+    [Fact]
+    public void SalesProfit_IsNetOfShrinkage_ByWhenItHappened_VoidsAndGiftsLeftOut()
+    {
+        var box = SeedProduct("Play Booster Display", ProductCategory.Box);
+        var now = DateTime.UtcNow;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            InventoryWriteOff W(WriteOffReason reason, decimal? cost, DateTime occurred, bool voided = false) => new()
+            {
+                ProductId = box, ProductName = "Play Booster Display", Category = ProductCategory.Box, Game = CardGame.Mtg,
+                Quantity = 2, Reason = reason, UnitCost = cost, SiteId = Site.DefaultSiteId, CreatedAt = now,
+                OccurredAt = occurred, VoidedAt = voided ? now : null,
+            };
+            ctx.InventoryWriteOffs.AddRange(
+                W(WriteOffReason.Stolen, 30m, now),                     // 60
+                W(WriteOffReason.Damaged, null, now),                   // no cost: 0
+                W(WriteOffReason.Lost, 10m, now, voided: true),         // voided
+                W(WriteOffReason.Gift, 50m, now),                       // not shrinkage
+                W(WriteOffReason.Stolen, 30m, now.AddDays(-30)));       // happened before the range
+            ctx.SaveChanges();
+        }
+
+        var report = Report(breakdown: "category");
+        Assert.Equal(60m, report.Totals.Shrinkage);
+        Assert.Equal(-60m, report.Totals.Profit);
+        var row = Assert.Single(report.Rows);
+        Assert.Equal(("Box", 0, 0, 60m), (row.Key, row.Orders, row.Items, row.Shrinkage));
     }
 
     [Theory]

@@ -29,6 +29,7 @@ import SellIcon from '@mui/icons-material/Sell';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
+import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import { WriteOffDialog } from '../inventory/WriteOffDialog';
 import { usePermissions } from '../../context/usePermissions';
 import { Snackbar } from '@mui/material';
@@ -142,7 +143,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
   const [listOpen, setListOpen] = useState(false);
   const [listToast, setListToast] = useState(false);
   const { can } = usePermissions();
-  const [writeOffOpen, setWriteOffOpen] = useState(false);
+  const [writeOffMode, setWriteOffMode] = useState<'all' | 'shrinkage' | null>(null);
 
   // Split-stack: move some copies of a stacked lot into a new loose lot (e.g. to place each in its
   // own binder slot). Only offered when the lot holds more than one copy.
@@ -360,11 +361,27 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
                     variant="outlined"
                     color="warning"
                     startIcon={<RemoveCircleOutlineIcon />}
-                    onClick={() => setWriteOffOpen(true)}
+                    onClick={() => setWriteOffMode('all')}
                     disabled={!!card.listingStatus || readOnly}
                     fullWidth
                   >
                     {t('dialogs.cardEdit.writeOff')}
+                  </Button>
+                </span>
+              </Tooltip>
+            )}
+            {can('inventory.writeoff') && (
+              <Tooltip title={card.listingStatus ? t('dialogs.cardEdit.writeOffListedTooltip') : t('dialogs.cardEdit.recordShrinkageTooltip')}>
+                <span>
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    startIcon={<ReportProblemOutlinedIcon />}
+                    onClick={() => setWriteOffMode('shrinkage')}
+                    disabled={!!card.listingStatus || readOnly}
+                    fullWidth
+                  >
+                    {t('dialogs.cardEdit.recordShrinkage')}
                   </Button>
                 </span>
               </Tooltip>
@@ -472,8 +489,9 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
       />
 
       <WriteOffDialog
-        lotId={writeOffOpen && card ? card.id : null}
-        onClose={() => setWriteOffOpen(false)}
+        lotId={writeOffMode && card ? card.id : null}
+        mode={writeOffMode ?? 'all'}
+        onClose={() => setWriteOffMode(null)}
         onDone={() => {
           invalidate();
           onClose();

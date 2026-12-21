@@ -80,14 +80,17 @@
       "shippingCost": "Shipping Cost",
       "shippingCharged": "Shipping Charged",
       "bulkUnits": "Bulk Cards",
-      "bulkValue": "Bulk Value"
+      "bulkValue": "Bulk Value",
+      "shrinkageLoss": "Shrinkage Loss",
+      "shrinkageUnits": "Copies Lost (Shrinkage)"
     },
     "breakdowns": {
       "game": "Holdings by game",
       "category": "Holdings by category",
       "salesGame": "Sales by game",
       "site": "Holdings by site",
-      "salesSite": "Sales by site"
+      "salesSite": "Sales by site",
+      "pnl": "Realized P&L"
     },
     "outputs": {
       "summary": "Totals",
@@ -163,7 +166,16 @@
         "onOrder": "On order",
         "reorderAt": "Reorder at",
         "suggested": "Suggested",
-        "supplier": "Supplier"
+        "supplier": "Supplier",
+        "line": "Line",
+        "amount": "Amount"
+      },
+      "lines": {
+        "proceeds": "Sales proceeds",
+        "cost": "Cost of sold items",
+        "fees": "Marketplace fees",
+        "shrinkage": "Shrinkage (stolen, lost, damaged)",
+        "netProfit": "Net realized profit"
       }
     },
     "titles": {
