@@ -135,24 +135,63 @@
       "capturedCount": "Captured: {{count}}",
       "captureAlt": "Capture {{number}}",
       "captureNow": "Capture now",
+      "captureNowHint": "Capture what's in view now (Space)",
+      "auto": "Auto-capture",
+      "autoHint": "Capture by itself once a card holds still, in focus and free of glare. Off: capture with Capture now or the Space bar.",
+      "findEdges": "Find card edges",
+      "findEdgesHint": "Find each card's edges, then straighten and crop to them. Off: put the card in the on-screen guide, which is what gets cropped.",
       "multiple": "Multiple cards",
       "multipleHint": "Lay the cards flat with a finger-width gap between them. Each card becomes its own scan.",
+      "stills": "Full-resolution photos",
+      "stillsHint": "Take each capture as a full-resolution photo instead of a video frame, for sharper set codes and collector numbers. Turn off if captures are slow.",
+      "feedback": "Sound and vibration",
+      "torch": "Torch",
+      "torchOn": "Turn the torch on",
+      "torchOff": "Turn the torch off",
+      "zoom": "Zoom",
+      "focus": "Focus",
+      "autofocus": "Autofocus",
       "tooSmall": "The cards look small to the camera. Move it closer for sharper scans.",
+      "repeatTap": "Same card as the last one. To scan it again, tap the screen.",
+      "repeatClick": "Same card as the last one. To scan it again, click the picture.",
       "status": {
         "starting": "Starting camera…",
         "searching": "Point a card at the camera",
         "searchingMulti": "Point the camera at the cards",
+        "learningGuide": "Keep the guide empty for a moment…",
+        "emptyGuide": "Put a card in the guide",
         "stabilizing": "Hold steady…",
+        "ready": "Ready",
+        "readyManual": "Ready: press Capture now",
         "captured": "Captured ✓  —  present the next card",
         "capturedMulti": "Captured ✓  —  swap in the next cards",
+        "repeat": "Not captured: same card as the last one",
         "error": "Camera unavailable"
+      },
+      "quality": {
+        "blurry": "Focusing…",
+        "glare": "Glare detected: tilt the card slightly or move the light",
+        "glareTorch": "Glare detected: tilt the card slightly or turn off the torch"
+      },
+      "progress": {
+        "matching": "{{count}} matching",
+        "matched": "{{count}} matched",
+        "unmatched": "{{count}} not matched"
+      },
+      "state": {
+        "matching": "Matching",
+        "matched": "Matched",
+        "unmatched": "No match",
+        "error": "Matching failed"
       },
       "errors": {
         "permissionDenied": "Camera permission was denied. Allow camera access in your browser and try again.",
         "notFound": "No camera was found. Connect a webcam and try again.",
         "startFailed": "Could not start the camera: {{message}}",
         "engineLoadFailed": "Failed to load the image-processing engine (opencv.js).",
-        "canvasUnavailable": "Canvas 2D context unavailable"
+        "canvasUnavailable": "Canvas 2D context unavailable",
+        "insecure": "The camera needs a secure connection. Open OmniCard over https (or on the computer that runs it) to scan with a camera, or use Take photo or Add images instead.",
+        "unsupported": "This browser can't use a camera here. Use Take photo or Add images instead."
       }
     }
   }

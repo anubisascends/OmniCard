@@ -69,7 +69,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useFormatters } from '../i18n/format';
 import { useGame } from '../context/GameContext';
 import { LocationPickerDialog } from '../components/dialogs/LocationPickerDialog';
-import { WebcamScanDialog } from '../components/dialogs/WebcamScanDialog';
+import { WebcamScanDialog, type CaptureState } from '../components/dialogs/WebcamScanDialog';
 import { splitPhotoIntoCards } from '../utils/cardCapture';
 import { ensureCvReady } from '../utils/cvWorker';
 import { ScanValueBadges, ListReprintChip } from '../lib/scanBadges';
@@ -2204,6 +2204,8 @@ export function ScanPage({
   const [lane, setLane] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
   const [webcamOpen, setWebcamOpen] = useState(false);
+  /** Keys of the scans captured since the webcam scanner was last opened, for its progress strip. */
+  const [webcamKeys, setWebcamKeys] = useState<string[]>([]);
   const [findingCards, setFindingCards] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [items, setItems] = useState<ScanItem[]>([]);
@@ -2614,8 +2616,15 @@ export function ScanPage({
   // Stage a set of images and match them with bounded concurrency. Shared by the file-input paths and
   // the webcam capture dialog (each captured card arrives here as a one-element File[]).
   async function stageFiles(chosen: File[], captured = false) {
+    const staged = stage(chosen, captured);
+    if (staged.length > 0) await matchItems(staged);
+  }
+
+  /** Add images to the list as scans waiting to be matched. `captured` = cut by the SPA into the
+   *  reference layout already (webcam / photo captures), so the server reads them as they are. */
+  function stage(chosen: File[], captured = false): ScanItem[] {
     const scanner = captured ? SCANNER_REFERENCE : scannerId || undefined;
-    if (chosen.length === 0) return;
+    if (chosen.length === 0) return [];
     // Seed each new scan's per-copy properties from the current batch defaults. A TIFF gets no local
     // blob preview (browsers can't render it) — the server preview arrives with the match.
     const staged: ScanItem[] = chosen.map((file) => ({
@@ -2638,8 +2647,27 @@ export function ScanPage({
     setItems((prev) => [...staged, ...prev]);
     // Auto-select the first newly-added card so the detail panel has something to show.
     setSelectedKey((cur) => cur ?? staged[0]?.key ?? null);
-    await matchItems(staged);
+    return staged;
   }
+
+  // How the webcam scanner's captures are getting on, for its "3 matching · 12 matched" strip.
+  const webcamCaptures = useMemo(() => {
+    if (webcamKeys.length === 0) return {};
+    const wanted = new Set(webcamKeys);
+    const out: Record<string, CaptureState> = {};
+    for (const it of items) {
+      if (!wanted.has(it.key)) continue;
+      out[it.key] =
+        it.status === 'matching'
+          ? { status: 'matching' }
+          : it.status === 'error'
+            ? { status: 'error' }
+            : it.match?.matched
+              ? { status: 'matched', name: it.match.name }
+              : { status: 'unmatched' };
+    }
+    return out;
+  }, [items, webcamKeys]);
 
   async function matchItems(staged: ScanItem[], matchGame = game) {
     // Match with BOUNDED concurrency. Firing an entire batch at once overwhelmed the server
@@ -3661,7 +3689,10 @@ export function ScanPage({
             <Button
               variant="outlined"
               startIcon={<VideocamIcon />}
-              onClick={() => setWebcamOpen(true)}
+              onClick={() => {
+                setWebcamKeys([]);
+                setWebcamOpen(true);
+              }}
             >
               {t('scan.controls.useWebcam')}
             </Button>
@@ -4474,7 +4505,14 @@ export function ScanPage({
       <WebcamScanDialog
         open={webcamOpen}
         game={game}
-        onCapture={(file) => void stageFiles([file], true)}
+        onCapture={(file) => {
+          const staged = stage([file], true);
+          if (staged.length === 0) return;
+          setWebcamKeys((keys) => [...keys, ...staged.map((it) => it.key)]);
+          void matchItems(staged);
+          return staged[0].key;
+        }}
+        captures={webcamCaptures}
         onClose={() => setWebcamOpen(false)}
       />
     </Stack>

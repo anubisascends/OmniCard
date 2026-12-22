@@ -69,6 +69,64 @@ public class ScanNormalizerTests
         Assert.Null(ScanNormalizer.Reframe(image, CardGame.Lorcana));
     }
 
+    /// <summary>A capture as the SPA's camera scanner cuts it (ClientApp/src/utils/cardDetect.ts ▸ scanLayoutFor):
+    /// the card body deskewed onto exactly the reference layout, flat bed down both sides. That flat bed is what
+    /// <see cref="ScanFill"/> takes for scanner padding, so this pins that a capture is never cut down again,
+    /// even read under a reference-layout profile instead of the <c>reference</c> pass-through.</summary>
+    [Theory]
+    [InlineData(CardGame.Mtg)]
+    [InlineData(CardGame.Gundam)]
+    [InlineData(CardGame.YuGiOh)]
+    public void SpaCameraCapture_IsNeverCroppedAgain(CardGame game)
+    {
+        var layout = ScanLayout.For(game);
+        using var capture = ImageOps.Create(layout.Width, layout.Height,
+            new SKColor(ScanLayout.BedGrey, ScanLayout.BedGrey, ScanLayout.BedGrey));
+        // A white-bordered card (the risky kind: its border is flat too) with some art inside.
+        using var card = ImageOps.Create(layout.CardWidthPx, layout.CardHeightPx, new SKColor(250, 250, 250));
+        using var art = ImageOps.Create(layout.CardWidthPx - 80, layout.CardHeightPx / 2, new SKColor(60, 90, 140));
+        ImageOps.DrawOver(card, art, 40, 60);
+        ImageOps.DrawOver(capture, card, ScanLayout.PadLeft, ScanLayout.PadTop);
+        var image = ImageOps.EncodePng(capture);
+
+        Assert.Null(ScanNormalizer.Reframe(image, game));
+        var result = ScanNormalizer.Normalize(image, game, ScannerCalibration.Reference);
+        Assert.False(result.Applied, result.Reason);
+        Assert.Same(image, result.Image);
+    }
+
+    /// <summary>Webcam / phone captures pass through untouched, so the SPA must cut them into this exact layout:
+    /// its constants (ClientApp/src/utils/cardDetect.ts) are read back here and must match.</summary>
+    [Fact]
+    public void SpaCaptureLayout_MatchesTheReferenceLayout()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "OmniCard.slnx"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var source = File.ReadAllText(Path.Combine(dir!.FullName, "OmniCard.Web", "ClientApp", "src", "utils", "cardDetect.ts"));
+
+        double Ratio(string name)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(source, $@"const {name} = (\d+) / (\d+);");
+            Assert.True(m.Success, name);
+            return double.Parse(m.Groups[1].Value) / double.Parse(m.Groups[2].Value);
+        }
+        int Field(string name)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(source, $@"\b{name}: (\d+),");
+            Assert.True(m.Success, name);
+            return int.Parse(m.Groups[1].Value);
+        }
+
+        Assert.Equal(ScanLayout.PxPerMmX, Ratio("PX_PER_MM_X"), 9);
+        Assert.Equal(ScanLayout.PxPerMmY, Ratio("PX_PER_MM_Y"), 9);
+        Assert.Equal(ScanLayout.PadLeft, Field("padL"));
+        Assert.Equal(ScanLayout.PadTop, Field("padT"));
+        Assert.Equal(ScanLayout.PadRight, Field("padR"));
+        Assert.Equal(ScanLayout.PadBottom, Field("padB"));
+        Assert.Equal(ScanLayout.BedGrey, Field("bed"));
+    }
+
     [Fact]
     public void BlankPage_IsNotAPaddedCard()
     {
