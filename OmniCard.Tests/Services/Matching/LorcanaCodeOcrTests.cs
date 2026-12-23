@@ -55,6 +55,24 @@ public class LorcanaCodeOcrTests(ITestOutputHelper output)
         Assert.Equal("1", code.SetCode);
     }
 
+    /// <summary>A Location is a landscape card fed sideways; turned the right way up (wider than tall) its line is
+    /// read in the landscape crops. Fixtures are the bottom tenth of fi-8170 scans turned 90°.</summary>
+    [Theory]
+    [InlineData("34-atlantica-location", "34/204", "9")]
+    [InlineData("67-casa-madrigal-location", "67/204", "4")]
+    [InlineData("204-the-bayou-location", "204/204", "3")]
+    public void Location_TurnedUpright_ReadsInTheLandscapeCrops(string fixture, string number, string set)
+    {
+        using var scan = ScanFromFixture(fixture);
+        Assert.True(scan.Width > scan.Height);
+        using var service = CreateService();
+
+        var (code, reads) = service.ReadLorcanaCodeWithReads(ImageOps.EncodePng(scan));
+        output.WriteLine($"reads: {string.Join(" | ", reads)}");
+
+        Assert.Equal((number, "EN", set), (code.Number, code.Language, code.SetCode));
+    }
+
     [Fact]
     public void BlankCard_ReadsNothing()
     {

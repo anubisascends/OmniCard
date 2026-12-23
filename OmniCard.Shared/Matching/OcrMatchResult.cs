@@ -29,10 +29,16 @@ public class OcrMatchResult
     /// ScryfallService.FindClosestMatch Phase 0. Null for games that look up by collector number alone.</summary>
     public string? SetCode { get; init; }
 
-    /// <summary>MTG only: other (set, collector) reads the OCR passes disagreed on, besides
-    /// <see cref="SetCode"/>/<see cref="CollectorNumber"/>. ScryfallService Phase 0 resolves each and lets the
-    /// scan's image hash pick between them, so one misread digit can't pin the wrong printing.</summary>
+    /// <summary>MTG and Disney Lorcana: other (set, collector) reads the OCR passes disagreed on, besides
+    /// <see cref="SetCode"/>/<see cref="CollectorNumber"/>. ScryfallService Phase 0 / LorcanaService resolve each
+    /// and let the scan's image hash pick between them, so one misread digit can't pin the wrong printing.</summary>
     public IReadOnlyList<MtgPrintedIdentity> AlternateSetNumbers { get; init; } = [];
+
+    /// <summary>The scan's perceptual hashes as a landscape card — turned upright either way — computed when first
+    /// asked for. A game whose landscape cards are fed sideways (Disney Lorcana Locations: TCGplayer's art is
+    /// landscape, a scanner feeds them portrait) compares those rows' art with these instead of the image hash.
+    /// Null when the caller didn't provide them.</summary>
+    public Func<IReadOnlyList<ulong>>? LandscapeImageHashes { get; init; }
 
     /// <summary>The card language read from the print (MTG's "• JP" marker), as a canonical
     /// <see cref="OmniCard.Shared.Games.CardLanguages"/> code. When several catalog rows share the read

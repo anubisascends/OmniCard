@@ -828,7 +828,10 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
     /// <summary>Reads a Disney Lorcana card's collector line ("54/204 • EN • 1", see
     /// <see cref="LorcanaCodeReader"/>). Each crop is binarized (the white-on-black text becomes black on
     /// white) and read as one line; the parsed reads vote on (number, set) and, separately, on the
-    /// language. Also returns the raw reads, for diagnostics and tests.</summary>
+    /// language. A landscape image (a Location turned upright) is read in <see cref="LorcanaCodeReader.LandscapeRegions"/>.
+    /// The winner comes back with the other parsed reads as <see cref="LorcanaPrintedCode.Alternates"/> (a digit
+    /// often reads differently on one crop, and the image settles it). Also returns the raw reads, for
+    /// diagnostics and tests.</summary>
     internal (LorcanaPrintedCode Code, List<string> Reads) ReadLorcanaCodeWithReads(byte[] imageData)
     {
         var reads = new List<string>();
@@ -836,29 +839,39 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         try
         {
             using var bitmap = ImageOps.Decode(imageData);
+            // Insertion order breaks vote ties: the tight crop reads most reliably.
             var votes = new Dictionary<(string Number, string Set), int>();
             var languageVotes = new Dictionary<string, int>();
-            foreach (var region in LorcanaCodeReader.Regions)
+
+            void ReadRegions((double X, double Y, double W, double H)[] regions)
             {
-                var rect = ToPixelRect(region, bitmap.Width, bitmap.Height);
-                if (rect.Width < 10 || rect.Height < 5) continue;
-                using var crop = ImageOps.Crop(bitmap, rect);
-                using var binary = BinarizeOtsu(crop, CollectorBinarizeTargetWidth);
-                var (text, _) = RunOcr(binary, PageSegMode.SingleLine, LorcanaCodeReader.Whitelist);
-                reads.Add(text);
-                if (LorcanaCodeReader.Parse(text) is not { Number: { } number, SetCode: { } set } parsed) continue;
-                votes[(number, set)] = votes.GetValueOrDefault((number, set)) + 1;
-                if (parsed.Language is { } lang) languageVotes[lang] = languageVotes.GetValueOrDefault(lang) + 1;
+                foreach (var region in regions)
+                {
+                    var rect = ToPixelRect(region, bitmap.Width, bitmap.Height);
+                    if (rect.Width < 10 || rect.Height < 5) continue;
+                    using var crop = ImageOps.Crop(bitmap, rect);
+                    using var binary = BinarizeOtsu(crop, CollectorBinarizeTargetWidth);
+                    var (text, _) = RunOcr(binary, PageSegMode.SingleLine, LorcanaCodeReader.Whitelist);
+                    reads.Add(text);
+                    if (LorcanaCodeReader.Parse(text) is not { Number: { } number, SetCode: { } set } parsed) continue;
+                    votes[(number, set)] = votes.GetValueOrDefault((number, set)) + 1;
+                    if (parsed.Language is { } lang) languageVotes[lang] = languageVotes.GetValueOrDefault(lang) + 1;
+                }
             }
+
+            ReadRegions(LorcanaCodeReader.RegionsFor(bitmap.Width, bitmap.Height));
 
             if (votes.Count == 0)
             {
                 _logger.LogDebug("Lorcana collector line not read (reads: {Reads})", string.Join(" | ", reads));
                 return (LorcanaPrintedCode.Empty, reads);
             }
-            var best = votes.OrderByDescending(v => v.Value).First().Key;
+            var ranked = votes.OrderByDescending(v => v.Value).Select(v => v.Key).ToList();
             var language = languageVotes.Count == 0 ? null : languageVotes.OrderByDescending(v => v.Value).First().Key;
-            var code = new LorcanaPrintedCode(best.Number, language, best.Set);
+            var code = new LorcanaPrintedCode(ranked[0].Number, language, ranked[0].Set)
+            {
+                Alternates = ranked.Skip(1).Select(r => new LorcanaPrintedCode(r.Number, language, r.Set)).ToList(),
+            };
             _logger.LogInformation("Lorcana collector line read: {Number} {Language} set {Set} (reads: {Reads})",
                 code.Number, code.Language, code.SetCode, string.Join(" | ", reads));
             return (code, reads);
