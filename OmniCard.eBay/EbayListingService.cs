@@ -699,11 +699,9 @@ public class EbayListingService : IEbayListingService
     // picks (EbayCategoryId), the same way singles get theirs.
     private static object BuildSealedInventoryItem(Product product, EbayListingOptions options)
     {
-        var aspects = new Dictionary<string, string[]>
-        {
-            ["Game"] = [EbayGameAspect(product.Game)],
-            ["Type"] = [product.Category.ToString()],
-        };
+        var aspects = new Dictionary<string, string[]> { ["Type"] = [product.Category.ToString()] };
+        // A general retail product (sleeves, board games…) has no card game to name.
+        if (product.Game is { } game) aspects["Game"] = [EbayGameAspect(game)];
 
         string[]? imageUrls =
             options.IncludeStockImage

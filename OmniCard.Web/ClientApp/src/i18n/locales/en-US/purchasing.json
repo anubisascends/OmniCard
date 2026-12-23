@@ -139,7 +139,7 @@
       }
     },
     "lowStock": {
-      "intro": "Sealed products at or below the reorder level set on them (Inventory ▸ a product ▸ Reorder levels). Copies promised to customers' pre-orders don't count as on hand.",
+      "intro": "Products at or below the reorder level set on them (Inventory ▸ a product ▸ Reorder levels). Copies promised to customers' pre-orders don't count as on hand.",
       "empty": "Nothing is low. Set reorder levels on products in Inventory to watch them here.",
       "reorder": "Reorder",
       "reorderSelected": "Reorder selected ({{count}})",

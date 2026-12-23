@@ -78,8 +78,8 @@ public sealed class PriceHistoryService(
     /// <summary>The key a store product's price lives under: a single by card id + finish, a sealed product by its
     /// TCGplayer link. Null for an unlinked sealed product or a single without a catalog id.</summary>
     public static PriceItemKey? KeyOf(Product product) => product.Category == ProductCategory.Single
-        ? string.IsNullOrEmpty(product.GameCardId) ? null : new PriceItemKey(PriceItemKind.Single, product.Game, product.GameCardId, product.Foil)
-        : product.TcgplayerProductId is int id ? SealedKey(product.Game, id) : null;
+        ? string.IsNullOrEmpty(product.GameCardId) ? null : new PriceItemKey(PriceItemKind.Single, product.RequiredGame(), product.GameCardId, product.Foil)
+        : product.TcgplayerProductId is int id && product.Game is { } game ? SealedKey(game, id) : null;
 
     public PriceItemKey? KeyOfProduct(int productId)
     {

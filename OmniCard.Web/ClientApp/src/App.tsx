@@ -61,7 +61,7 @@ export function App() {
         <Route path="/audit/:locationId" element={<RequirePermission anyOf={['collection.delete']}><AuditPage /></RequirePermission>} />
         <Route path="/binder/:id" element={<RequirePermission anyOf={['binder.view', 'binder.edit']}><BinderPage /></RequirePermission>} />
         <Route path="/sets" element={<RequirePermission anyOf={['sets.view']}><SetsPage /></RequirePermission>} />
-        <Route path="/inventory" element={<RequirePermission anyOf={['inventory.view']}><InventoryPage /></RequirePermission>} />
+        <Route path="/inventory/:section?" element={<RequirePermission anyOf={['inventory.view']}><InventoryPage /></RequirePermission>} />
         <Route path="/open-product/:section?" element={<RequirePermission anyOf={['inventory.open']}><Suspense fallback={<LinearProgress />}><OpenProductPage /></Suspense></RequirePermission>} />
         <Route path="/purchasing/:section?" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
         <Route path="/purchasing/orders/:id" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchaseOrderPage /></Suspense></RequirePermission>} />

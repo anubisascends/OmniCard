@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -9,14 +9,11 @@ import {
   CardContent,
   Chip,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
   Divider,
   Drawer,
   FormControlLabel,
   IconButton,
+  InputAdornment,
   MenuItem,
   Stack,
   Switch,
@@ -34,62 +31,78 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
 import LinkIcon from '@mui/icons-material/Link';
-import LinkOffIcon from '@mui/icons-material/LinkOff';
-import TravelExploreIcon from '@mui/icons-material/TravelExplore';
 import SellIcon from '@mui/icons-material/Sell';
+import SearchIcon from '@mui/icons-material/Search';
 import PriceChangeIcon from '@mui/icons-material/PriceChange';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
+import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import { useNavigate } from 'react-router-dom';
+import type { TFunction } from 'i18next';
 import { WriteOffDialog } from '../components/inventory/WriteOffDialog';
 import { RepriceDialog } from '../components/pricing/RepriceDialog';
 import { ListForSaleDialog, type ListForSaleTarget } from '../components/dialogs/ListForSaleDialog';
-import { api, ApiError, type LotFields, type ProductFields } from '../api/client';
-import type { InventoryLotDto, ProductDto, SealedCatalogProductDto } from '../api/types';
-import { SealedCatalogPicker, SealedCatalogRow } from '../components/inventory/SealedCatalogPicker';
+import { api } from '../api/client';
+import type { InventoryLotDto, ProductDto } from '../api/types';
 import { LinkToCatalogDialog } from '../components/inventory/LinkToCatalogDialog';
+import { ProductDialog, type SavedProduct } from '../components/inventory/ProductDialog';
+import { LotDialog } from '../components/inventory/LotDialog';
+import { ReceivePanel } from '../components/inventory/ReceivePanel';
 import { usePermissions } from '../context/usePermissions';
-import { LocationPickerField } from '../components/LocationPickerField';
 import { useGame } from '../context/GameContext';
 import { useSite } from '../context/SiteContext';
 import { useFormatters } from '../i18n/format';
 import { useIsPhone } from '../lib/responsive';
-import type { TFunction } from 'i18next';
-
 import { SelectField } from '../components/SelectField';
 import { GameSelector } from '../components/GameSelector';
 import { PriceHistoryChart } from '../components/prices/PriceHistoryChart';
 import { ReorderPointsSection } from '../components/purchasing/ReorderPointsSection';
-// Sealed categories (Single is managed in the Collection). Server identifiers — not translated.
-const CATEGORIES = ['Case', 'Box', 'Pack', 'Deck', 'Bundle', 'Other'];
+import { INVENTORY_SECTIONS } from '../components/nav/navConfig';
+import { useSectionRoute } from '../components/nav/useSectionRoute';
+import { CATEGORIES, NO_GAME, RETAIL_CATEGORIES, isSealedTcg } from '../lib/inventoryModel';
 
-function buildColumns(
-  t: TFunction,
-  fmt: ReturnType<typeof useFormatters>,
-): GridColDef<ProductDto>[] {
+// Kept for the pages that import the product editor from here.
+export { ProductDialog } from '../components/inventory/ProductDialog';
+
+type GameNames = Map<string, string>;
+
+function buildColumns(t: TFunction, fmt: ReturnType<typeof useFormatters>, games: GameNames): GridColDef<ProductDto>[] {
   return [
     { field: 'name', headerName: t('inventory.columns.product'), flex: 2, minWidth: 160 },
     {
+      field: 'retailCategory',
+      headerName: t('inventory.columns.category'),
+      width: 150,
+      valueFormatter: (v: string) => (v ? t(`inventory.retailCategories.${v}`, { defaultValue: v }) : ''),
+    },
+    {
+      field: 'game',
+      headerName: t('common.labels.game'),
+      width: 130,
+      valueGetter: (v: string | null) => (v ? (games.get(v) ?? v) : t('inventory.noGameShort')),
+    },
+    {
       field: 'category',
       headerName: t('inventory.columns.type'),
-      width: 110,
-      valueFormatter: (v: string) =>
-        v && CATEGORIES.includes(v) ? t(`inventory.categories.${v}`) : v,
+      width: 100,
+      valueGetter: (v: string, row) =>
+        isSealedTcg(row.retailCategory) && v && CATEGORIES.includes(v as (typeof CATEGORIES)[number])
+          ? t(`inventory.categories.${v}`)
+          : '',
     },
-    { field: 'setCode', headerName: t('inventory.columns.set'), width: 90 },
+    { field: 'brand', headerName: t('inventory.columns.brand'), width: 130 },
+    { field: 'setCode', headerName: t('inventory.columns.set'), width: 80 },
     { field: 'totalQuantity', headerName: t('inventory.columns.qty'), width: 80, type: 'number' },
     {
       field: 'lastMarketPrice',
       headerName: t('inventory.columns.market'),
-      width: 130,
+      width: 120,
       align: 'right',
       headerAlign: 'right',
       renderCell: (p) => (
         <Stack direction="row" spacing={0.5} alignItems="center" justifyContent="flex-end" sx={{ height: '100%' }}>
-          {p.row.tcgplayerProductId != null && (
-            <LinkIcon fontSize="inherit" color="action" titleAccess={t('inventory.linked')} />
-          )}
+          {p.row.tcgplayerProductId != null && <LinkIcon fontSize="inherit" color="action" titleAccess={t('inventory.linked')} />}
           <span>{fmt.money(p.row.lastMarketPrice)}</span>
         </Stack>
       ),
@@ -97,12 +110,13 @@ function buildColumns(
     {
       field: 'sellPrice',
       headerName: t('inventory.columns.shelfPrice'),
-      width: 120,
+      width: 110,
       align: 'right',
       headerAlign: 'right',
       valueFormatter: (v: number | null) => fmt.money(v),
     },
     { field: 'upc', headerName: t('inventory.columns.upc'), width: 140 },
+    { field: 'sku', headerName: t('inventory.columns.sku'), width: 110 },
   ];
 }
 
@@ -119,446 +133,17 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-/** The product that already is an item (same catalog product or barcode), from a 409 on save. */
-interface DuplicateProduct {
-  duplicateProductId: number;
-  duplicateName: string;
-  duplicateGame: string;
-}
-
-export function ProductDialog({
-  open,
-  initial,
-  defaultGame,
-  onClose,
-  onSaved,
-  onOpenExisting,
-}: {
-  open: boolean;
-  initial: ProductDto | null;
-  defaultGame: string;
-  onClose: () => void;
-  /** After a save: the product as saved (so the page can show it, even when a filter hides it). */
-  onSaved?: (product: { id: number; name: string; game: string }) => void;
-  /** The user chose to open the product that already is this item. */
-  onOpenExisting?: (product: { id: number; name: string; game: string }) => void;
-}) {
-  const { t } = useTranslation();
-  const fmt = useFormatters();
-  const qc = useQueryClient();
-  const departments = useQuery({ queryKey: ['departments'], queryFn: () => api.departments(), enabled: open });
-  const [fields, setFields] = useState<ProductFields>({
-    game: defaultGame,
-    category: 'Box',
-    name: '',
-    departmentId: null,
-  });
-  const [picking, setPicking] = useState(false);
-  // The catalog product picked in this dialog (for its picture and price); an already linked product
-  // shows its own stored picture and price until another is picked.
-  const [picked, setPicked] = useState<SealedCatalogProductDto | null>(null);
-
-  // Start fresh each time the dialog opens (a new one starts empty, not with the last one's fields).
-  const [wasOpen, setWasOpen] = useState(false);
-  if (open !== wasOpen) setWasOpen(open);
-  if (open && !wasOpen) {
-    setFields(
-      initial
-        ? {
-            game: initial.game,
-            category: CATEGORIES.includes(initial.category) ? initial.category : 'Other',
-            name: initial.name,
-            setName: initial.setName ?? '',
-            setCode: initial.setCode ?? '',
-            upc: initial.upc ?? '',
-            lastMarketPrice: initial.lastMarketPrice ?? null,
-            tcgplayerProductId: initial.tcgplayerProductId ?? null,
-            sellPrice: initial.sellPrice ?? null,
-            sellPriceLocked: initial.sellPriceLocked ?? false,
-            departmentId: initial.departmentId ?? null,
-          }
-        : { game: defaultGame, category: 'Box', name: '', departmentId: null },
-    );
-    setPicked(null);
-  }
-
-  // Picking a catalog product links it: a new product takes its name and type too; set details and
-  // barcode fill only what's blank (the server does the same).
-  // A scanned barcode is the one on the box in hand, so it beats the catalog's (TCGplayer may list another
-  // printing's barcode, or none).
-  const applyPick = (p: SealedCatalogProductDto, scannedUpc?: string) => {
-    setPicked(p);
-    setFields((f) => ({
-      ...f,
-      game: p.game,
-      tcgplayerProductId: p.productId,
-      name: initial && f.name.trim() ? f.name : p.name,
-      category: initial ? f.category : CATEGORIES.includes(p.category) ? p.category : 'Other',
-      setName: f.setName?.trim() ? f.setName : p.setName,
-      setCode: f.setCode?.trim() ? f.setCode : p.setCode,
-      upc: scannedUpc ?? (f.upc?.trim() ? f.upc : (p.upc ?? '')),
-      lastMarketPrice: p.marketPrice ?? f.lastMarketPrice,
-    }));
-  };
-  const linked = fields.tcgplayerProductId != null;
-  // A product without a department sells under its category's (sealed product: TCG Sealed).
-  const defaultDepartment = departments.data?.find((d) => d.systemKey === (fields.category === 'Single' ? 'tcg_singles' : 'tcg_sealed'));
-  const linkedPrice = picked ? picked.marketPrice : initial?.lastMarketPrice;
-  const linkedUpdated = picked ? picked.priceUpdatedAt : initial?.priceUpdatedAt;
-
-  const save = useMutation({
-    mutationFn: async () => {
-      if (initial) {
-        await api.inventoryProductUpdate(initial.id, fields);
-        return { id: initial.id, name: fields.name.trim(), game: fields.game };
-      }
-      const created = await api.inventoryProductCreate(fields);
-      return { id: created.id, name: created.name, game: created.game };
-    },
-    onSuccess: (saved) => {
-      qc.invalidateQueries({ queryKey: ['inventory-products'] });
-      qc.invalidateQueries({ queryKey: ['inventory-valuation'] });
-      onClose();
-      onSaved?.(saved);
-    },
-  });
-  const duplicate =
-    save.error instanceof ApiError && save.error.status === 409
-      ? ((save.error.body as DuplicateProduct | undefined) ?? null)
-      : null;
-
-  return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>
-        {initial ? t('inventory.productDialog.editTitle') : t('inventory.productDialog.newTitle')}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          {linked ? (
-            <Alert
-              severity="success"
-              icon={<LinkIcon />}
-              action={
-                <Stack direction="row" spacing={0.5}>
-                  <Button size="small" color="inherit" onClick={() => setPicking(true)}>
-                    {t('inventory.productDialog.change')}
-                  </Button>
-                  <Button
-                    size="small"
-                    color="inherit"
-                    startIcon={<LinkOffIcon />}
-                    onClick={() => {
-                      setPicked(null);
-                      setFields((f) => ({ ...f, tcgplayerProductId: null }));
-                    }}
-                  >
-                    {t('inventory.productDialog.unlink')}
-                  </Button>
-                </Stack>
-              }
-            >
-              {picked ? (
-                <SealedCatalogRow product={picked} />
-              ) : (
-                <Typography variant="body2">{t('inventory.productDialog.linkedToCatalog')}</Typography>
-              )}
-            </Alert>
-          ) : (
-            <Button
-              variant="outlined"
-              startIcon={<TravelExploreIcon />}
-              onClick={() => setPicking(true)}
-              sx={{ alignSelf: 'flex-start' }}
-            >
-              {t('inventory.productDialog.findInCatalog')}
-            </Button>
-          )}
-          <TextField
-            label={t('common.labels.name')}
-            required
-            value={fields.name}
-            onChange={(e) => setFields((f) => ({ ...f, name: e.target.value }))}
-            autoFocus
-          />
-          <Stack direction="row" spacing={2}>
-            <GameSelector
-              label={t('common.labels.game')}
-              value={fields.game}
-              onChange={(v) => setFields((f) => ({ ...f, game: v }))}
-              fullWidth
-            />
-            <SelectField
-              label={t('common.labels.type')}
-              value={fields.category}
-              onChange={(e) => setFields((f) => ({ ...f, category: e.target.value }))}
-              sx={{ minWidth: 120 }}
-            >
-              {CATEGORIES.map((c) => (
-                <MenuItem key={c} value={c}>
-                  {t(`inventory.categories.${c}`)}
-                </MenuItem>
-              ))}
-            </SelectField>
-          </Stack>
-          <SelectField
-            label={t('inventory.productDialog.department')}
-            value={fields.departmentId ?? ''}
-            onChange={(e) =>
-              setFields((f) => ({ ...f, departmentId: e.target.value === '' || e.target.value == null ? null : Number(e.target.value) }))
-            }
-            helperText={t('inventory.productDialog.departmentHelp')}
-            fullWidth
-          >
-            <MenuItem value="">
-              {t('inventory.productDialog.departmentDefault', { name: defaultDepartment?.name ?? '' })}
-            </MenuItem>
-            {(departments.data ?? [])
-              .filter((d) => d.isActive || d.id === fields.departmentId)
-              .map((d) => (
-                <MenuItem key={d.id} value={d.id}>
-                  {d.isActive ? d.name : t('inventory.productDialog.departmentArchived', { name: d.name })}
-                </MenuItem>
-              ))}
-          </SelectField>
-          <Stack direction="row" spacing={2}>
-            <TextField
-              label={t('inventory.productDialog.setName')}
-              value={fields.setName ?? ''}
-              onChange={(e) => setFields((f) => ({ ...f, setName: e.target.value }))}
-              fullWidth
-            />
-            <TextField
-              label={t('inventory.productDialog.setCode')}
-              value={fields.setCode ?? ''}
-              onChange={(e) => setFields((f) => ({ ...f, setCode: e.target.value }))}
-              sx={{ width: 120 }}
-            />
-          </Stack>
-          <Stack direction="row" spacing={2}>
-            <TextField
-              label={t('inventory.productDialog.upc')}
-              value={fields.upc ?? ''}
-              onChange={(e) => setFields((f) => ({ ...f, upc: e.target.value }))}
-              fullWidth
-            />
-            {linked ? (
-              <TextField
-                label={t('common.labels.marketPrice')}
-                value={linkedPrice != null ? fmt.money(linkedPrice) : ''}
-                helperText={
-                  linkedUpdated
-                    ? t('inventory.productDialog.fromCatalogOn', { date: fmt.date(linkedUpdated) })
-                    : t('inventory.productDialog.fromCatalog')
-                }
-                slotProps={{ input: { readOnly: true } }}
-                sx={{ width: 160 }}
-              />
-            ) : (
-              <TextField
-                label={t('common.labels.marketPrice')}
-                type="number"
-                value={fields.lastMarketPrice ?? ''}
-                onChange={(e) =>
-                  setFields((f) => ({
-                    ...f,
-                    lastMarketPrice: e.target.value === '' ? null : Number(e.target.value),
-                  }))
-                }
-                sx={{ width: 160 }}
-              />
-            )}
-          </Stack>
-          <TextField
-            label={t('inventory.productDialog.shelfPrice')}
-            type="number"
-            value={fields.sellPrice ?? ''}
-            onChange={(e) =>
-              // A shelf price typed in is kept by reprices.
-              setFields((f) => ({
-                ...f,
-                sellPrice: e.target.value === '' ? null : Number(e.target.value),
-                sellPriceLocked: e.target.value !== '',
-              }))
-            }
-            helperText={t('inventory.productDialog.shelfPriceHelp')}
-            slotProps={{ htmlInput: { min: 0, step: 0.01 } }}
-          />
-          {fields.sellPrice != null && (
-            <Tooltip describeChild title={t('sales.pricing.lockHint')}>
-              <FormControlLabel
-                control={
-                  <Switch
-                    checked={!!fields.sellPriceLocked}
-                    onChange={(e) => setFields((f) => ({ ...f, sellPriceLocked: e.target.checked }))}
-                  />
-                }
-                label={t('sales.pricing.lockShelfPrice')}
-              />
-            </Tooltip>
-          )}
-          {duplicate?.duplicateProductId ? (
-            <Alert
-              severity="warning"
-              action={
-                onOpenExisting && (
-                  <Button
-                    color="inherit"
-                    size="small"
-                    onClick={() => {
-                      onClose();
-                      onOpenExisting({
-                        id: duplicate.duplicateProductId,
-                        name: duplicate.duplicateName,
-                        game: duplicate.duplicateGame,
-                      });
-                    }}
-                  >
-                    {t('inventory.productDialog.openExisting')}
-                  </Button>
-                )
-              }
-            >
-              {(save.error as Error).message}
-            </Alert>
-          ) : (
-            save.error && (
-              <Typography color="error" variant="body2">
-                {(save.error as Error).message}
-              </Typography>
-            )
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t('common.actions.cancel')}</Button>
-        <Button
-          variant="contained"
-          disabled={!fields.name.trim() || save.isPending}
-          onClick={() => save.mutate()}
-        >
-          {save.isPending ? t('common.states.saving') : t('common.actions.save')}
-        </Button>
-      </DialogActions>
-      <SealedCatalogPicker
-        open={picking}
-        game={fields.game}
-        initialQuery={fields.upc?.trim() || (initial ? fields.name : '')}
-        onClose={() => setPicking(false)}
-        onPick={applyPick}
-      />
-    </Dialog>
-  );
-}
-
-function LotDialog({
-  open,
-  productId,
-  initial,
-  onClose,
-}: {
-  open: boolean;
-  productId: number;
-  initial: InventoryLotDto | null;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const qc = useQueryClient();
-  const [fields, setFields] = useState<LotFields>({ quantity: 1 });
-
-  // Start fresh each time the dialog opens (a new one starts empty, not with the last one's fields).
-  const [wasOpen, setWasOpen] = useState(false);
-  if (open !== wasOpen) setWasOpen(open);
-  if (open && !wasOpen) {
-    setFields(
-      initial
-        ? {
-            quantity: initial.quantity,
-            unitCost: initial.unitCost ?? null,
-            locationId: initial.locationId ?? null,
-            source: initial.source ?? '',
-          }
-        : { quantity: 1 },
-    );
-  }
-
-  const save = useMutation({
-    mutationFn: async () => {
-      if (initial) await api.inventoryUpdateLot(initial.id, fields);
-      else await api.inventoryAddLot(productId, fields);
-    },
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ['inventory-lots', productId] });
-      qc.invalidateQueries({ queryKey: ['inventory-products'] });
-      qc.invalidateQueries({ queryKey: ['inventory-valuation'] });
-      onClose();
-    },
-  });
-
-  return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>
-        {initial ? t('inventory.lotDialog.editTitle') : t('inventory.lotDialog.addTitle')}
-      </DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} sx={{ mt: 1 }}>
-          <TextField
-            label={t('common.labels.quantity')}
-            type="number"
-            value={fields.quantity}
-            onChange={(e) => setFields((f) => ({ ...f, quantity: Number(e.target.value) }))}
-            autoFocus
-          />
-          <TextField
-            label={t('inventory.lotDialog.unitCost')}
-            type="number"
-            value={fields.unitCost ?? ''}
-            onChange={(e) =>
-              setFields((f) => ({ ...f, unitCost: e.target.value === '' ? null : Number(e.target.value) }))
-            }
-          />
-          <LocationPickerField
-            label={t('inventory.lotDialog.locationOptional')}
-            value={fields.locationId ?? null}
-            onChange={(locationId) => setFields((f) => ({ ...f, locationId }))}
-            clearable
-            emptyText={t('inventory.lotDialog.none')}
-            includeReadOnly
-          />
-          <TextField
-            label={t('inventory.lotDialog.sourceOptional')}
-            value={fields.source ?? ''}
-            onChange={(e) => setFields((f) => ({ ...f, source: e.target.value }))}
-          />
-          {save.error && (
-            <Typography color="error" variant="body2">
-              {(save.error as Error).message}
-            </Typography>
-          )}
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>{t('common.actions.cancel')}</Button>
-        <Button
-          variant="contained"
-          disabled={fields.quantity < 1 || save.isPending}
-          onClick={() => save.mutate()}
-        >
-          {save.isPending ? t('common.states.saving') : t('common.actions.save')}
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
 function ProductDrawer({
   product,
+  games,
   onClose,
   onReveal,
 }: {
   product: ProductDto;
+  games: GameNames;
   onClose: () => void;
-  /** Show a product (after an edit moves it to another game, or to open a duplicate). */
-  onReveal: (product: { id: number; name: string; game: string }) => void;
+  /** Show a product (after an edit moves it out of the filter, or to open a duplicate). */
+  onReveal: (product: SavedProduct) => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
@@ -574,10 +159,8 @@ function ProductDrawer({
   const [writeOffLot, setWriteOffLot] = useState<{ id: number; mode: 'all' | 'shrinkage' } | null>(null);
   const navigate = useNavigate();
   const [editingProduct, setEditingProduct] = useState(false);
-  const [lotDialog, setLotDialog] = useState<{ open: boolean; lot: InventoryLotDto | null }>({
-    open: false,
-    lot: null,
-  });
+  const [lotDialog, setLotDialog] = useState<{ open: boolean; lot: InventoryLotDto | null }>({ open: false, lot: null });
+  const sealed = isSealedTcg(product.retailCategory);
 
   const delProduct = useMutation({
     mutationFn: () => api.inventoryProductDelete(product.id),
@@ -596,9 +179,22 @@ function ProductDrawer({
     },
   });
 
+  const facts = [
+    product.game ? (games.get(product.game) ?? product.game) : t('inventory.noGameShort'),
+    t(`inventory.retailCategories.${product.retailCategory}`, { defaultValue: product.retailCategory }),
+    sealed ? t(`inventory.categories.${product.category}`, { defaultValue: product.category }) : null,
+    product.setCode,
+    product.brand,
+  ].filter(Boolean);
+  const codes = [
+    product.upc ? t('inventory.drawer.upc', { code: product.upc }) : null,
+    ...product.alternateBarcodes.map((c) => t('inventory.drawer.alternate', { code: c })),
+    product.sku ? t('inventory.drawer.sku', { code: product.sku }) : null,
+  ].filter(Boolean);
+
   return (
     <Drawer anchor="right" open onClose={onClose}>
-      <Box sx={{ width: { xs: '100vw', sm: 400 }, maxWidth: '100vw', p: 2, boxSizing: 'border-box' }}>
+      <Box sx={{ width: { xs: '100vw', sm: 420 }, maxWidth: '100vw', p: 2, boxSizing: 'border-box' }}>
         <Stack direction="row" alignItems="center" spacing={1}>
           <Typography variant="h6" sx={{ flexGrow: 1 }}>
             {product.name}
@@ -608,8 +204,7 @@ function ProductDrawer({
           </IconButton>
           <IconButton
             onClick={() => {
-              if (confirm(t('inventory.drawer.confirmDeleteProduct', { name: product.name })))
-                delProduct.mutate();
+              if (confirm(t('inventory.drawer.confirmDeleteProduct', { name: product.name }))) delProduct.mutate();
             }}
             title={t('inventory.drawer.deleteProduct')}
           >
@@ -632,24 +227,29 @@ function ProductDrawer({
           )}
           <Box sx={{ minWidth: 0 }}>
             <Typography variant="body2" color="text.secondary">
-              {product.game} · {t(`inventory.categories.${product.category}`, { defaultValue: product.category })}
-              {product.setCode ? ` · ${product.setCode}` : ''}
+              {facts.join(' · ')}
             </Typography>
-            <Typography variant="body2">
-              {t('inventory.drawer.market', { price: fmt.money(product.lastMarketPrice) })}
-            </Typography>
-            {product.sellPrice != null && (
-              <Typography variant="body2">
-                {t('inventory.drawer.shelfPrice', { price: fmt.money(product.sellPrice) })}
+            {codes.length > 0 && (
+              <Typography variant="body2" color="text.secondary" sx={{ wordBreak: 'break-all' }}>
+                {codes.join(' · ')}
               </Typography>
             )}
-            <Typography variant="caption" color="text.secondary" component="div">
-              {product.tcgplayerProductId != null
-                ? product.priceUpdatedAt
-                  ? t('inventory.drawer.linkedUpdated', { date: fmt.date(product.priceUpdatedAt) })
-                  : t('inventory.drawer.linked')
-                : t('inventory.drawer.notLinked')}
-            </Typography>
+            {product.lastMarketPrice != null && (
+              <Typography variant="body2">{t('inventory.drawer.market', { price: fmt.money(product.lastMarketPrice) })}</Typography>
+            )}
+            {product.sellPrice != null && (
+              <Typography variant="body2">{t('inventory.drawer.shelfPrice', { price: fmt.money(product.sellPrice) })}</Typography>
+            )}
+            {!product.isTaxable && <Chip size="small" sx={{ mt: 0.5 }} label={t('inventory.drawer.notTaxable')} />}
+            {sealed && (
+              <Typography variant="caption" color="text.secondary" component="div">
+                {product.tcgplayerProductId != null
+                  ? product.priceUpdatedAt
+                    ? t('inventory.drawer.linkedUpdated', { date: fmt.date(product.priceUpdatedAt) })
+                    : t('inventory.drawer.linked')
+                  : t('inventory.drawer.notLinked')}
+              </Typography>
+            )}
           </Box>
         </Stack>
         {product.tcgplayerProductId != null && (
@@ -708,6 +308,16 @@ function ProductDrawer({
                   </TableCell>
                   <TableCell>
                     {lot.source}
+                    {lot.acquisitionDate && (
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {t('inventory.drawer.received', { date: fmt.date(lot.acquisitionDate) })}
+                      </Typography>
+                    )}
+                    {lot.note && (
+                      <Typography variant="caption" color="text.secondary" display="block">
+                        {lot.note}
+                      </Typography>
+                    )}
                     {lot.listingStatus && (
                       <Chip
                         size="small"
@@ -774,11 +384,12 @@ function ProductDrawer({
                         </IconButton>
                       </Tooltip>
                     )}
-                    <IconButton size="small" onClick={() => setLotDialog({ open: true, lot })}>
+                    <IconButton size="small" aria-label={t('inventory.lotDialog.editTitle')} onClick={() => setLotDialog({ open: true, lot })}>
                       <EditIcon fontSize="small" />
                     </IconButton>
                     <IconButton
                       size="small"
+                      aria-label={t('inventory.drawer.deleteLot')}
                       onClick={() => {
                         if (confirm(t('inventory.drawer.confirmDeleteLot'))) delLot.mutate(lot.id);
                       }}
@@ -803,7 +414,7 @@ function ProductDrawer({
       />
       <LotDialog
         open={lotDialog.open}
-        productId={product.id}
+        product={product}
         initial={lotDialog.lot}
         onClose={() => setLotDialog({ open: false, lot: null })}
       />
@@ -822,43 +433,72 @@ function ProductDrawer({
   );
 }
 
-export function InventoryPage() {
+/** Inventory ▸ Products: every store product (TCG sealed product and general retail), filtered and with value totals. */
+function ProductsSection() {
   const { t } = useTranslation();
   const fmt = useFormatters();
-  const { game, setGame } = useGame();
+  const { game: appGame } = useGame();
   const { siteId } = useSite();
-  const games = useQuery({ queryKey: ['games'], queryFn: api.games });
+  const games = useQuery({ queryKey: ['games'], queryFn: api.games, staleTime: Infinity });
+  const gameNames: GameNames = new Map((games.data ?? []).map((g) => [g.id, g.displayName]));
+  // The list's own filters (the app's game picker is where it starts).
+  const [gameFilter, setGameFilter] = useState<string>(appGame ?? '');
+  const [retailCategory, setRetailCategory] = useState('');
+  const [lowStock, setLowStock] = useState(false);
+  const [search, setSearch] = useState('');
+  const q = useDeferredValue(search.trim());
+  const filters = { game: gameFilter || undefined, retailCategory: retailCategory || undefined, q: q || undefined, lowStock, siteId };
   const products = useQuery({
-    queryKey: ['inventory-products', game, siteId ?? null],
-    queryFn: () => api.inventoryProducts(game, undefined, siteId),
+    queryKey: ['inventory-products', filters],
+    queryFn: () => api.inventoryProducts(filters),
+    placeholderData: (previous) => previous,
   });
   const valuation = useQuery({
     queryKey: ['inventory-valuation', siteId ?? null],
     queryFn: () => api.inventoryValuation(siteId),
   });
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<ProductDto | null>(null);
   const [creating, setCreating] = useState(false);
   const [linking, setLinking] = useState(false);
   const [repricing, setRepricing] = useState(false);
   const isPhone = useIsPhone();
   const { can } = usePermissions();
   const navigatePage = useNavigate();
-  // The drawer follows the list, so a save or link shows at once.
-  const selected = products.data?.find((p) => p.id === selectedId) ?? null;
-  // A product just saved (or opened as a duplicate) that the game filter hides: say so and offer to show it.
-  const [hidden, setHidden] = useState<{ id: number; name: string; game: string } | null>(null);
-  const reveal = (p: { id: number; name: string; game: string }) => {
-    setSelectedId(p.id);
-    setHidden(game && p.game !== game ? p : null);
+  // The drawer follows the list, so a save or link shows at once (a product a filter now hides keeps its last row).
+  const shown = selected ? (products.data?.find((p) => p.id === selected.id) ?? selected) : null;
+  // A product just saved (or opened as a duplicate) that the filters hide: say so and offer to show it.
+  const [hidden, setHidden] = useState<SavedProduct | null>(null);
+  const reveal = (p: SavedProduct) => {
+    void api.inventoryProducts({ siteId }).then((all) => {
+      const product = all.find((x) => x.id === p.id);
+      if (product) setSelected(product);
+      const visible = products.data?.some((x) => x.id === p.id);
+      setHidden(visible ? null : p);
+    });
   };
-  const hiddenStillHidden = hidden != null && game != null && hidden.game !== game;
+  const showAll = () => {
+    setGameFilter('');
+    setRetailCategory('');
+    setLowStock(false);
+    setSearch('');
+    setHidden(null);
+  };
+  const gameLabel = (g: string | null) => (g ? (gameNames.get(g) ?? g) : t('inventory.noGameShort'));
 
   return (
     <Stack spacing={2} sx={{ height: { xs: 'auto', sm: 'calc(100vh - 120px)' } }}>
       <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
-        <Typography variant="h4" sx={{ flexGrow: 1 }}>
-          {t('inventory.title')}
-        </Typography>
+        <Box sx={{ flexGrow: 1 }}>
+          <Typography variant="h4">{t('inventory.title')}</Typography>
+          <Typography variant="body2" color="text.secondary">
+            {t('inventory.subtitle')}
+          </Typography>
+        </Box>
+        {can('inventory.create') && (
+          <Button variant="outlined" startIcon={<QrCodeScannerIcon />} onClick={() => navigatePage('/inventory/receive')}>
+            {t('inventory.receive.button')}
+          </Button>
+        )}
         {can('inventory.open') && (
           <Button variant="outlined" startIcon={<UnarchiveIcon />} onClick={() => navigatePage('/open-product/open')}>
             {t('inventory.openProduct')}
@@ -879,69 +519,141 @@ export function InventoryPage() {
         </Button>
       </Stack>
       <Stack direction="row" spacing={2} flexWrap="wrap" useFlexGap>
-        <Stat
-          label={t('inventory.stats.totalUnits')}
-          value={valuation.data ? fmt.number(valuation.data.totalUnits) : '…'}
+        <Stat label={t('inventory.stats.totalUnits')} value={valuation.data ? fmt.number(valuation.data.totalUnits) : '…'} />
+        <Stat label={t('inventory.stats.cost')} value={valuation.data ? fmt.money(valuation.data.totalCost) : '…'} />
+        <Stat label={t('inventory.stats.market')} value={valuation.data ? fmt.money(valuation.data.totalMarket) : '…'} />
+      </Stack>
+      <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
+        <TextField
+          size="small"
+          label={t('inventory.filters.search')}
+          placeholder={t('inventory.filters.searchPlaceholder')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          sx={{ minWidth: 260, flexGrow: 1 }}
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            },
+          }}
         />
-        <Stat
-          label={t('inventory.stats.cost')}
-          value={valuation.data ? fmt.money(valuation.data.totalCost) : '…'}
+        <SelectField
+          size="small"
+          label={t('inventory.filters.category')}
+          value={retailCategory}
+          onChange={(e) => setRetailCategory(String(e.target.value ?? ''))}
+          sx={{ minWidth: 200 }}
+        >
+          <MenuItem value="">{t('inventory.filters.allCategories')}</MenuItem>
+          {RETAIL_CATEGORIES.map((c) => (
+            <MenuItem key={c} value={c}>
+              {t(`inventory.retailCategories.${c}`)}
+            </MenuItem>
+          ))}
+        </SelectField>
+        <GameSelector
+          size="small"
+          label={t('common.labels.game')}
+          value={gameFilter}
+          onChange={setGameFilter}
+          options={[
+            { value: '', label: t('inventory.filters.allGames'), italic: true },
+            { value: NO_GAME, label: t('inventory.filters.noGame'), italic: true },
+          ]}
+          sx={{ minWidth: 200 }}
         />
-        <Stat
-          label={t('inventory.stats.market')}
-          value={valuation.data ? fmt.money(valuation.data.totalMarket) : '…'}
+        <FormControlLabel
+          control={<Switch checked={lowStock} onChange={(e) => setLowStock(e.target.checked)} />}
+          label={t('inventory.filters.lowStock')}
         />
       </Stack>
-      {hiddenStillHidden && (
+      {hidden && (
         <Alert
           severity="info"
           onClose={() => setHidden(null)}
           action={
-            <Button color="inherit" size="small" onClick={() => setGame(hidden.game)}>
-              {t('inventory.hiddenByFilter.show', {
-                game: games.data?.find((g) => g.id === hidden.game)?.displayName ?? hidden.game,
-              })}
+            <Button color="inherit" size="small" onClick={showAll}>
+              {t('inventory.hiddenByFilter.show')}
             </Button>
           }
         >
-          {t('inventory.hiddenByFilter.message', {
-            name: hidden.name,
-            game: games.data?.find((g) => g.id === hidden.game)?.displayName ?? hidden.game,
-          })}
+          {t('inventory.hiddenByFilter.message', { name: hidden.name, game: gameLabel(hidden.game) })}
         </Alert>
       )}
-      <Box sx={{ flexGrow: 1 }}>
+      <Box sx={{ flexGrow: 1, minHeight: 0 }}>
         {products.isLoading || !products.data ? (
           <CircularProgress />
         ) : (
           <DataGrid
             rows={products.data}
-            columns={buildColumns(t, fmt)}
+            columns={buildColumns(t, fmt, gameNames)}
             density="compact"
-            // Phone: the page scrolls, so the grid takes its rows' height; type, set and UPC make room for the name.
+            // Phone: the page scrolls, so the grid takes its rows' height; the extra columns make room for the name.
             autoHeight={isPhone}
             disableColumnMenu={isPhone}
+            initialState={{ columns: { columnVisibilityModel: { sku: false } } }}
             columnVisibilityModel={
-              isPhone ? { category: false, setCode: false, upc: false, sellPrice: false } : undefined
+              isPhone
+                ? { retailCategory: false, game: false, category: false, brand: false, setCode: false, upc: false, sku: false, sellPrice: false }
+                : undefined
             }
             disableRowSelectionOnClick
-            onRowClick={(p: GridRowParams<ProductDto>) => setSelectedId(p.row.id)}
+            onRowClick={(p: GridRowParams<ProductDto>) => setSelected(p.row)}
+            localeText={{ noRowsLabel: t('inventory.empty') }}
             sx={{ '& .MuiDataGrid-row': { cursor: 'pointer' } }}
           />
         )}
       </Box>
 
-      {selected && <ProductDrawer product={selected} onClose={() => setSelectedId(null)} onReveal={reveal} />}
-      <LinkToCatalogDialog open={linking} game={game} onClose={() => setLinking(false)} />
-      <RepriceDialog open={repricing} onClose={() => setRepricing(false)} mode="products" game={game} siteId={siteId} />
+      {shown && <ProductDrawer product={shown} games={gameNames} onClose={() => setSelected(null)} onReveal={reveal} />}
+      <LinkToCatalogDialog open={linking} game={gameFilter && gameFilter !== NO_GAME ? gameFilter : undefined} onClose={() => setLinking(false)} />
+      <RepriceDialog
+        open={repricing}
+        onClose={() => setRepricing(false)}
+        mode="products"
+        game={gameFilter && gameFilter !== NO_GAME ? gameFilter : undefined}
+        siteId={siteId}
+      />
       <ProductDialog
         open={creating}
         initial={null}
-        defaultGame={game ?? 'Mtg'}
+        defaultGame={gameFilter === NO_GAME ? null : gameFilter || appGame || 'Mtg'}
         onClose={() => setCreating(false)}
         onSaved={reveal}
         onOpenExisting={reveal}
       />
     </Stack>
   );
+}
+
+/** Inventory ▸ Receive: the reverse-register intake (scan → Add lot, or New product → Add lot). */
+function ReceiveSection() {
+  const { t } = useTranslation();
+  return (
+    <Stack spacing={2}>
+      <Box>
+        <Typography variant="h4">{t('inventory.receive.title')}</Typography>
+        <Typography variant="body2" color="text.secondary">
+          {t('inventory.receive.intro')}
+        </Typography>
+      </Box>
+      <ReceivePanel />
+    </Stack>
+  );
+}
+
+/**
+ * The store's inventory (`/inventory/:section?`): Products lists TCG sealed product and general retail products
+ * (sleeves, board games, snacks…) with their lots; Receive takes in a delivery by scanning barcodes. Plain
+ * `/inventory` (old links) opens Products.
+ */
+export function InventoryPage() {
+  const { section, redirect } = useSectionRoute('/inventory', INVENTORY_SECTIONS);
+  if (redirect) return redirect;
+  if (!section) return null;
+  return section.key === 'receive' ? <ReceiveSection /> : <ProductsSection />;
 }

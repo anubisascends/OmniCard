@@ -114,6 +114,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - Every `OrderPayment` is stamped `ShiftId = RegisterShiftService.Stamp(...)` inside `RegisterShiftService.Locked`. Payments are append-only (a void is a negative payment); net them only through `PaymentLedger`.
 - A completed sale calls `RewardService.Earn`; a refund/void calls `AfterReturn`/`Reverse` (+ `GiveBack` for a points tender).
 - Removing copies without a sale goes through `InventoryWriteOffService` (write-off + movement + audit event).
+- Finding a product by a scanned/typed code (barcode, other barcode, SKU) goes through `ProductCodes`; one product per code (`FindClash` → 409). `Product.Game` null = general retail: a singles-only path reads `RequiredGame()`, a game-lock check lets a null game in, a search narrowed to a game also offers products of no game.
 - Price overrides, discounts, voids, refunds, credit/gift-card/points adjusts, register close, reprices → `AuditLog.Add(...)` with `AuditActor.Of(...)`. A hand-set price locks it.
 - A cart mutation takes `revision` through `OpenCart`. An endpoint a register's PIN session needs gets `[CounterSurface]` (and nothing else does). Compare the walk-in through `CounterSettingsService.WalkInCustomerId(ctx)`.
 - A new value total counts singles through `BulkRules`; a new P&L view subtracts shrinkage; a new reader of Sell movements accounts for Return/Refund; one totalling Acquire/Open spend skips movements with an `OpeningId`.
@@ -155,7 +156,7 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 | `scan-batches.md` | Watched folders, batch review, Save as batch, zip upload, diagnostics |
 | `locations.md` | Location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins |
 | `buying-and-holds.md` | Intake, Buy List, customer buy lists + holds, purchasing |
-| `inventory.md` | Sealed catalog, open product, write-offs, shrinkage, pick reports |
+| `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, pick reports |
 | `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk |
 | `counter.md` | Counter checkout + gift cards, customer tabs, register POS, departments + tax, staff controls, rewards |
 | `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, custom SQL, register shifts |

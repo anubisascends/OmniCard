@@ -3,7 +3,7 @@
 OmniCard is a React/TypeScript single-page app (Vite + MUI) served by the ASP.NET Core backend in
 this project. It is LAN-accessible and IIS-hostable, and a full **read/write** app: browse and edit
 the collection, manage locations and binders, scan cards with a phone camera (matching runs
-server-side), track sealed inventory, run the sales/orders workflow, and list on eBay. This is the
+server-side), track store inventory (sealed product and general retail such as sleeves, board games and snacks, received by scanning barcodes), run the sales/orders workflow, and list on eBay. This is the
 whole app — the original WPF desktop app has been retired.
 
 ## Which download do I want?
@@ -931,7 +931,7 @@ House, and Partner's account doesn't see the children's own site.
 - **Site selector (top bar):** next to the game selector once a user can see more than one site —
   *All Sites* (every site you can read, the default), then *Default*, then the other sites. Remembered
   per user (user preference `site`). The Collection (list, grouping, Site column), Sets (owned counts),
-  Locations, Inventory (sealed products, valuation, lots), Buy List and Sales (Orders, Listings, Kiosk
+  Locations, Inventory (store products, valuation, lots, Receive), Buy List and Sales (Orders, Listings, Kiosk
   queue, pick list), Intake, Lists and the Dashboard (totals, breakdowns and card-search widgets; SQL widgets
   run their own query) follow it. The search language has `site:` (site name;
   `site="…"` exact) too. View-only locations show a lock and their actions are hidden. Locations can be created in, or moved to (*⋮ ▸ Move to site…*), any site you can
@@ -1229,7 +1229,7 @@ follow the site picked there (`POST /api/dashboard/data?siteId=`); SQL widgets d
 | **Breakdown** | Holdings by game or category, or sales by game. |
 | **Card search** | Owned singles (not traded away) matching a Scryfall-style search in one game or all, as totals, top cards, or totals grouped by set / rarity / condition / language / foil / game / location / listing status. Needs `collection.view`; only the user's readable sites. |
 | **SQL query** | One read-only `SELECT` over the main store or one game's catalog. |
-| **Low stock** | Sealed products at or below their reorder level (Purchasing). Needs `purchasing.view` or `purchasing.manage`; follows the top-bar site. |
+| **Low stock** | Products at or below their reorder level (Purchasing). Needs `purchasing.view` or `purchasing.manage`; follows the top-bar site. |
 | **Note** | Markdown text (the Help center's subset). |
 
 Every data widget can be drawn as a number, a table or a chart (columns, bars, line, area, pie; MUI X

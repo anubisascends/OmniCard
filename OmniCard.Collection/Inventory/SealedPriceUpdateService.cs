@@ -52,7 +52,7 @@ public class SealedPriceUpdateService : ISealedPriceUpdateService
             ct.ThrowIfCancellationRequested();
             var product = sealedProducts[i];
 
-            progress?.Report(new PriceUpdateProgress(product.Game, product.SetCode, i, total, $"Pricing {product.Name}..."));
+            progress?.Report(new PriceUpdateProgress(product.Game ?? default, product.SetCode, i, total, $"Pricing {product.Name}..."));
 
             try
             {

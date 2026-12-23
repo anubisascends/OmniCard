@@ -15,7 +15,7 @@ public sealed class PriceSheetService(
         using var context = dbContextFactory.CreateDbContext();
         return context.Lots.AsNoTracking()
             .Where(l => l.LocationId == containerId && l.Product.Category == ProductCategory.Single)
-            .Select(l => l.Product.Game)
+            .Select(l => l.Product.Game!.Value)
             .Distinct()
             .ToList();
     }
@@ -55,7 +55,7 @@ public sealed class PriceSheetService(
             {
                 price = string.IsNullOrEmpty(product.GameCardId)
                     ? 0m
-                    : cardService.GetGameService(product.Game).GetCurrentPrice(product.GameCardId, product.Foil) ?? 0m;
+                    : cardService.GetGameService(product.RequiredGame()).GetCurrentPrice(product.GameCardId, product.Foil) ?? 0m;
 
                 if (product.Foil)
                     name += " (Foil)";
@@ -68,7 +68,7 @@ public sealed class PriceSheetService(
             var line = new PriceSheetLine
             {
                 Name = name,
-                GameDisplayName = GameDisplayName(product.Game),
+                GameDisplayName = product.Game is { } sheetGame ? GameDisplayName(sheetGame) : "",
                 SetCode = product.SetCode ?? product.SetName,
                 CollectorNumber = isSingle ? product.CollectorNumber : null,
                 Price = price,

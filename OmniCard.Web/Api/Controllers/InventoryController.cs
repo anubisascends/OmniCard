@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection.Inventory;
 using OmniCard.Data;
+using OmniCard.Shared.Cards;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
@@ -15,28 +16,111 @@ using OmniCard.Web.Services.Inventory;
 
 namespace OmniCard.Web.Api.Controllers;
 
-/// <summary>Sealed-product inventory: products (non-single), their lots, and total valuation; and the
-/// sealed catalog (TCGplayer's sealed products) products are linked to for their market price.</summary>
+/// <summary>The store's inventory: products (TCG sealed product and general retail — never singles), their lots,
+/// and total valuation; receiving by barcode; and the sealed catalog (TCGplayer's sealed products) TCG products are
+/// linked to for their market price.</summary>
 public sealed class InventoryController(
     IInventoryService inventory,
     IDbContextFactory<OmniCardDbContext> dbFactory,
     RequestSiteAccess siteAccess,
     ISealedCatalogService sealedCatalog,
     SealedCatalogLinkService sealedLinks,
-    IUpcLookupService upcLookup) : ApiControllerBase
+    IUpcLookupService upcLookup,
+    OmniCard.Web.Services.Purchasing.PurchasingService? purchasing = null,
+    OmniCard.Web.Services.Sales.PreOrderService? preOrders = null) : ApiControllerBase
 {
-    /// <summary>Products, optionally filtered by game/category. Singles are excluded by default
-    /// (they live in the Collection); pass <c>category=Single</c> to include them. Quantities count lots in
-    /// sites the user can read (<paramref name="siteId"/> narrows to one); a product whose lots are all in
-    /// other sites is left out.</summary>
+    /// <summary>The <c>game</c> filter value for products with no game (general retail).</summary>
+    public const string NoGame = "none";
+
+    /// <summary>Products, optionally filtered by <paramref name="game"/> (a game id, or <c>none</c> for products with
+    /// no game), packaging <paramref name="category"/>, <paramref name="retailCategory"/>, text <paramref name="q"/>
+    /// (every word in the name, set, brand, SKU or a barcode) and <paramref name="lowStock"/> (at or below a reorder
+    /// level in the sites in view). Singles are excluded by default (they live in the Collection); pass
+    /// <c>category=Single</c> to include them. Quantities count lots in sites the user can read
+    /// (<paramref name="siteId"/> narrows to one); a product whose lots are all in other sites is left out.</summary>
     [HttpGet("products")]
     [RequirePermission(Permissions.InventoryView)]
     public ActionResult<IReadOnlyList<ProductDto>> Products(
-        [FromQuery] string? game, [FromQuery] string? category, [FromQuery] int? siteId = null) =>
-        inventory.GetProductsWithQuantity(LocationsController.ParseGame(game), ParseCategory(category),
-                siteAccess.Current.ScopeTo(siteId))
-            .Select(x => DtoMapping.ToDto(x.Product, x.Quantity))
-            .ToList();
+        [FromQuery] string? game, [FromQuery] string? category, [FromQuery] int? siteId = null,
+        [FromQuery] string? retailCategory = null, [FromQuery] string? q = null, [FromQuery] bool lowStock = false)
+    {
+        var scope = siteAccess.Current.ScopeTo(siteId);
+        var noGame = string.Equals(game?.Trim(), NoGame, StringComparison.OrdinalIgnoreCase);
+        IEnumerable<(Product Product, int Quantity)> rows = inventory.GetProductsWithQuantity(
+            noGame ? null : LocationsController.ParseGame(game), ParseCategory(category), scope);
+        if (noGame)
+            rows = rows.Where(x => x.Product.Game is null);
+        if (!string.IsNullOrWhiteSpace(retailCategory))
+        {
+            if (ParseRetail(retailCategory) is not { } retail)
+                return BadRequest(new { error = $"Unknown category '{retailCategory}'" });
+            rows = rows.Where(x => x.Product.Category != ProductCategory.Single && x.Product.RetailCategory == retail);
+        }
+        if (lowStock)
+        {
+            var low = (purchasing ?? new OmniCard.Web.Services.Purchasing.PurchasingService(dbFactory))
+                .LowStock(scope).Select(r => r.ProductId).ToHashSet();
+            rows = rows.Where(x => low.Contains(x.Product.Id));
+        }
+
+        var list = rows.ToList();
+        Dictionary<int, List<string>> alternates;
+        using (var ctx = dbFactory.CreateDbContext())
+            alternates = ProductCodes.AlternatesOf(ctx, list.Select(x => x.Product.Id).ToList());
+        if (!string.IsNullOrWhiteSpace(q))
+            list = list.Where(x => MatchesText(x.Product, alternates.GetValueOrDefault(x.Product.Id), q)).ToList();
+        return list.Select(x => DtoMapping.ToDto(x.Product, x.Quantity, alternates.GetValueOrDefault(x.Product.Id))).ToList();
+    }
+
+    /// <summary>Whether every word of <paramref name="q"/> is in the product's name, set, brand or SKU, or is one of
+    /// its barcodes (leading zeros ignored).</summary>
+    internal static bool MatchesText(Product product, IReadOnlyList<string>? alternates, string q)
+    {
+        foreach (var term in q.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            bool Has(string? field) => field?.Contains(term, StringComparison.OrdinalIgnoreCase) == true;
+            var key = ProductCodes.KeyOf(term);
+            bool IsCode(string? code) => !string.IsNullOrWhiteSpace(code) && key.Length > 0 && ProductCodes.KeyOf(code) == key;
+            if (Has(product.Name) || Has(product.SetName) || Has(product.SetCode) || Has(product.Brand) || Has(product.Sku)
+                || Has(product.Upc) || IsCode(product.Upc) || (alternates ?? []).Any(a => Has(a) || IsCode(a)))
+                continue;
+            return false;
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// What a code scanned or typed at Inventory ▸ Receive names (main barcode, other barcode or SKU, leading zeros
+    /// ignored): the product, with its quantity in the sites in view, so the page opens Add lot; or none, so it opens
+    /// New product with the barcode filled in. Only the store's own products are searched (fast: no catalog or
+    /// barcode-database call; the New product dialog asks <c>catalog/upc/{code}</c> for details itself).
+    /// </summary>
+    [HttpGet("lookup")]
+    [RequirePermission(Permissions.InventoryView)]
+    public ActionResult<InventoryCodeLookupDto> LookupCode([FromQuery] string? code, [FromQuery] int? siteId = null)
+    {
+        var text = (code ?? "").Trim();
+        if (text.Length == 0 || text.Length > ProductBarcode.MaxCodeLength)
+            return BadRequest(new { error = "Scan or type a barcode or SKU." });
+        var isBarcode = Barcodes.IsNumeric(text);
+        var cleaned = isBarcode ? Barcodes.Digits(text)! : text;
+        using var ctx = dbFactory.CreateDbContext();
+        var matches = ProductCodes.Find(ctx, cleaned).Where(m => !IsHidden(m.Product.Id)).ToList();
+        if (matches.Count == 0)
+            return new InventoryCodeLookupDto(cleaned, isBarcode, null, null, []);
+
+        var ids = matches.Select(m => m.Product.Id).ToList();
+        var scope = siteAccess.Current.ScopeTo(siteId);
+        var quantities = OmniCard.Collection.LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, scope)
+            .Where(l => ids.Contains(l.ProductId))
+            .GroupBy(l => l.ProductId)
+            .Select(g => new { g.Key, Quantity = g.Sum(l => l.Quantity) })
+            .ToDictionary(x => x.Key, x => x.Quantity);
+        var alternates = ProductCodes.AlternatesOf(ctx, ids);
+        ProductDto Dto(Product p) => DtoMapping.ToDto(p, quantities.GetValueOrDefault(p.Id), alternates.GetValueOrDefault(p.Id));
+        return new InventoryCodeLookupDto(cleaned, isBarcode, Dto(matches[0].Product), matches[0].Kind.ToString(),
+            matches.Skip(1).Select(m => Dto(m.Product)).ToList());
+    }
 
     /// <summary>A product's lots in readable sites (<paramref name="siteId"/> narrows to one), each with its
     /// location and site name.</summary>
@@ -107,18 +191,16 @@ public sealed class InventoryController(
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest(new { error = "Name is required" });
-        if (LocationsController.ParseGame(request.Game) is not { } game)
-            return BadRequest(new { error = $"Unknown game '{request.Game}'" });
-        var category = ParseCategory(request.Category) ?? ProductCategory.Box;
-        if (category == ProductCategory.Single)
-            return BadRequest(new { error = "Singles are managed in the Collection, not Inventory" });
-
         SealedCatalogProduct? source = null;
         if (request.TcgplayerProductId is int linkId && (source = sealedCatalog.Get(linkId)) is null)
             return BadRequest(new { error = "That catalog product no longer exists. Search the catalog again." });
+        if (ReadFields(request, source) is not { } fields)
+            return BadRequest(new { error = _fieldError });
+        if (fields.Category == ProductCategory.Single)
+            return BadRequest(new { error = "Singles are managed in the Collection, not Inventory" });
         if (request.SellPrice is < 0)
             return BadRequest(new { error = "The shelf price can't be negative." });
-        if (Duplicate(request.TcgplayerProductId, request.Upc, exceptId: null) is { } duplicate)
+        if (Duplicate(request.TcgplayerProductId, [fields.Upc, .. fields.Alternates], fields.Sku, exceptId: null) is { } duplicate)
             return duplicate;
         using (var check = dbFactory.CreateDbContext())
             if (DepartmentService.CheckForProduct(check, request.DepartmentId, currentId: null) is string departmentError)
@@ -126,12 +208,16 @@ public sealed class InventoryController(
 
         var product = new Product
         {
-            Game = game,
-            Category = category,
+            Game = fields.Game,
+            Category = fields.Category,
+            RetailCategory = fields.Retail,
             Name = request.Name.Trim(),
             SetName = Blank(request.SetName),
             SetCode = Blank(request.SetCode),
-            Upc = Blank(request.Upc),
+            Upc = fields.Upc,
+            Sku = fields.Sku,
+            Brand = fields.Brand,
+            IsTaxable = request.IsTaxable ?? true,
             LastMarketPrice = request.LastMarketPrice,
             SellPrice = request.SellPrice,
             // A shelf price typed in by hand is kept by reprices unless the user says otherwise.
@@ -141,7 +227,67 @@ public sealed class InventoryController(
         if (source is not null)
             SealedCatalogLinkService.Apply(product, source, fillBlanks: true);
         var created = inventory.CreateProduct(product);
-        return CreatedAtAction(nameof(Lots), new { id = created.Id }, DtoMapping.ToDto(created, 0));
+        if (fields.Alternates.Count > 0)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            ProductCodes.ReplaceAlternates(ctx, created.Id, fields.Alternates);
+            ctx.SaveChanges();
+        }
+        return CreatedAtAction(nameof(Lots), new { id = created.Id }, DtoMapping.ToDto(created, 0, fields.Alternates));
+    }
+
+    /// <summary>The fields of a product save once read and checked: game (none allowed outside TCG sealed product;
+    /// a catalog link brings its game), packaging type, retail category and cleaned codes.</summary>
+    private sealed record ProductFields(CardGame? Game, ProductCategory Category, RetailCategory Retail, string? Upc,
+        IReadOnlyList<string> Alternates, string? Sku, string? Brand);
+
+    private string _fieldError = "";
+
+    private ProductFields? ReadFields(ProductUpsertRequest request, SealedCatalogProduct? source,
+        IReadOnlyList<string>? currentAlternates = null)
+    {
+        RetailCategory retail = RetailCategory.SealedTcg;
+        if (!string.IsNullOrWhiteSpace(request.RetailCategory))
+        {
+            if (ParseRetail(request.RetailCategory) is not { } parsed)
+                return Fail($"Unknown category '{request.RetailCategory}'");
+            retail = parsed;
+        }
+        CardGame? game = null;
+        if (!string.IsNullOrWhiteSpace(request.Game))
+        {
+            if (LocationsController.ParseGame(request.Game) is not { } parsedGame)
+                return Fail($"Unknown game '{request.Game}'");
+            game = parsedGame;
+        }
+        // The sealed catalog is per game: a linked product is that game's.
+        game ??= source?.Game;
+        if (game is null && RetailCategories.NeedsGame(retail))
+            return Fail("Pick the game of a TCG sealed product, or choose another category (Supplies, Board games…) for a product of no game.");
+        // The packaging type (box, pack, deck…) is TCG sealed product's: any other product is Other.
+        var category = retail == RetailCategory.SealedTcg
+            ? ParseCategory(request.Category) ?? ProductCategory.Box
+            : ProductCategory.Other;
+
+        var upc = Barcodes.Clean(request.Upc);
+        if (upc is { Length: > ProductBarcode.MaxCodeLength })
+            return Fail($"A barcode is at most {ProductBarcode.MaxCodeLength} characters.");
+        var alternates = ProductCodes.CleanAlternates(request.AlternateBarcodes ?? currentAlternates, upc);
+        if (alternates.Any(a => a.Length > ProductBarcode.MaxCodeLength))
+            return Fail($"A barcode is at most {ProductBarcode.MaxCodeLength} characters.");
+        var sku = Blank(request.Sku);
+        if (sku is { Length: > Product.MaxSkuLength })
+            return Fail($"A SKU is at most {Product.MaxSkuLength} characters.");
+        var brand = Blank(request.Brand);
+        if (brand is { Length: > Product.MaxBrandLength })
+            return Fail($"A brand is at most {Product.MaxBrandLength} characters.");
+        return new ProductFields(game, category, retail, upc, alternates, sku, brand);
+
+        ProductFields? Fail(string error)
+        {
+            _fieldError = error;
+            return null;
+        }
     }
 
     [HttpPut("products/{id:int}")]
@@ -150,9 +296,6 @@ public sealed class InventoryController(
     {
         if (string.IsNullOrWhiteSpace(request.Name))
             return BadRequest(new { error = "Name is required" });
-        if (LocationsController.ParseGame(request.Game) is not { } game)
-            return BadRequest(new { error = $"Unknown game '{request.Game}'" });
-        var category = ParseCategory(request.Category) ?? ProductCategory.Box;
 
         if (IsHidden(id))
             return NotFound();
@@ -169,22 +312,34 @@ public sealed class InventoryController(
         if (request.TcgplayerProductId is int linkId && linkId != existing.TcgplayerProductId
             && (source = sealedCatalog.Get(linkId)) is null)
             return BadRequest(new { error = "That catalog product no longer exists. Search the catalog again." });
+        var currentAlternates = ProductCodes.AlternatesOf(ctx, [id]).GetValueOrDefault(id) ?? [];
+        if (ReadFields(request, source, currentAlternates) is not { } fields)
+            return BadRequest(new { error = _fieldError });
         if (request.SellPrice is < 0)
             return BadRequest(new { error = "The shelf price can't be negative." });
-        // Only a new link or barcode is checked, so a product saved before this rule can still be edited.
+        // Only a new link or code is checked, so a product saved before this rule can still be edited.
         var newLink = request.TcgplayerProductId != existing.TcgplayerProductId ? request.TcgplayerProductId : null;
-        var newUpc = UpcChanged(existing.Upc, request.Upc) ? request.Upc : null;
-        if (Duplicate(newLink, newUpc, exceptId: id) is { } duplicate)
+        var newUpc = UpcChanged(existing.Upc, fields.Upc) ? fields.Upc : null;
+        var currentKeys = currentAlternates.Select(ProductCodes.KeyOf).ToHashSet();
+        var newAlternates = fields.Alternates.Where(a => !currentKeys.Contains(ProductCodes.KeyOf(a)));
+        var newSku = !string.Equals(existing.Sku, fields.Sku, StringComparison.OrdinalIgnoreCase) ? fields.Sku : null;
+        if (Duplicate(newLink, [newUpc, .. newAlternates], newSku, exceptId: id) is { } duplicate)
             return duplicate;
         if (DepartmentService.CheckForProduct(ctx, request.DepartmentId, existing.DepartmentId) is string departmentError)
             return BadRequest(new { error = departmentError });
 
-        existing.Game = game;
-        existing.Category = category;
+        existing.Game = fields.Game;
+        existing.Category = fields.Category;
+        existing.RetailCategory = fields.Retail;
         existing.Name = request.Name.Trim();
         existing.SetName = Blank(request.SetName);
         existing.SetCode = Blank(request.SetCode);
-        existing.Upc = Blank(request.Upc);
+        existing.Upc = fields.Upc;
+        existing.Sku = fields.Sku;
+        existing.Brand = fields.Brand;
+        if (request.IsTaxable is bool taxable)
+            existing.IsTaxable = taxable;
+        ProductCodes.ReplaceAlternates(ctx, id, fields.Alternates);
         if (request.SellPriceLocked is bool locked)
             existing.SellPriceLocked = locked && request.SellPrice is not null;
         else if (request.SellPrice != existing.SellPrice)
@@ -224,19 +379,57 @@ public sealed class InventoryController(
     [RequireSiteAccess(SiteAccessLevel.Write, Location = "LocationId")]
     public ActionResult<InventoryLotDto> AddLot(int id, [FromBody] LotUpsertRequest request)
     {
-        if (request.Quantity <= 0)
-            return BadRequest(new { error = "Quantity must be at least 1" });
+        if (CheckLot(request) is { } invalid)
+            return invalid;
         if (IsHidden(id))
             return NotFound();
 
+        int siteId;
         using (var ctx = dbFactory.CreateDbContext())
         {
             if (!ctx.Products.Any(p => p.Id == id))
                 return NotFound();
+            siteId = InventoryActions.SiteOf(ctx, request.LocationId);
         }
 
-        var lot = inventory.AddLot(id, request.Quantity, request.UnitCost, request.LocationId, request.Source);
-        return DtoMapping.ToDto(lot);
+        var lot = inventory.AddLot(id, request.Quantity, request.UnitCost, request.LocationId, Blank(request.Source),
+            ParseDate(request.AcquisitionDate), request.Note);
+        // New stock: copies customers pre-ordered are set aside for them first (as when a purchase order is received).
+        var allocated = preOrders?.AllocateReceived(id, siteId, lot.Id) ?? [];
+        return DtoMapping.ToDto(lot) with { PreOrders = allocated };
+    }
+
+    /// <summary>A 400 for a lot that can't be saved: no copies, a negative cost or an unreadable or future date.</summary>
+    private BadRequestObjectResult? CheckLot(LotUpsertRequest request)
+    {
+        if (request.Quantity <= 0)
+            return BadRequest(new { error = "Quantity must be at least 1" });
+        if (request.UnitCost is < 0)
+            return BadRequest(new { error = "The unit cost can't be negative (enter 0 for a free copy)." });
+        if (!string.IsNullOrWhiteSpace(request.AcquisitionDate))
+        {
+            if (ParseDate(request.AcquisitionDate) is not { } date)
+                return BadRequest(new { error = "Enter the received date as a date." });
+            if (date > DateTime.UtcNow.AddDays(1))
+                return BadRequest(new { error = "The received date can't be in the future." });
+        }
+        if (request.Note is { Length: > 2000 })
+            return BadRequest(new { error = "The note is at most 2000 characters." });
+        return null;
+    }
+
+    /// <summary>A received date sent as <c>yyyy-MM-dd</c> (noon UTC, so it shows as that day in every time zone) or
+    /// a full ISO date-time (as UTC). Null when blank or unreadable.</summary>
+    internal static DateTime? ParseDate(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value)) return null;
+        var text = value.Trim();
+        if (DateOnly.TryParseExact(text, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None, out var day))
+            return day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc);
+        return DateTime.TryParse(text, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
+            out var at) ? at : null;
     }
 
     [HttpPut("lots/{id:int}")]
@@ -244,8 +437,8 @@ public sealed class InventoryController(
     [RequireSiteAccess(SiteAccessLevel.Write, Lots = "id", Location = "LocationId")]
     public IActionResult UpdateLot(int id, [FromBody] LotUpsertRequest request)
     {
-        if (request.Quantity <= 0)
-            return BadRequest(new { error = "Quantity must be at least 1" });
+        if (CheckLot(request) is { } invalid)
+            return invalid;
 
         using var ctx = dbFactory.CreateDbContext();
         var lot = ctx.Lots.FirstOrDefault(l => l.Id == id);
@@ -256,6 +449,10 @@ public sealed class InventoryController(
         lot.UnitCost = request.UnitCost;
         lot.LocationId = request.LocationId;
         lot.Source = request.Source;
+        if (ParseDate(request.AcquisitionDate) is { } received)
+            lot.AcquisitionDate = received;
+        if (request.Note is not null)
+            lot.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
         ctx.SaveChanges();
         return NoContent();
     }
@@ -280,7 +477,9 @@ public sealed class InventoryController(
         sealedCatalog.Search(LocationsController.ParseGame(game), q ?? "", take).Select(DtoMapping.ToDto).ToList();
 
     /// <summary>A scanned or typed barcode: the catalog products carrying it; when none does, the product
-    /// title from a public barcode database and catalog products whose names match it.</summary>
+    /// title (with brand and picture) from a public barcode database and catalog products whose names match it.
+    /// The barcode database knows supplies, board games and snacks too, so it's how a general retail product's
+    /// details are filled in.</summary>
     [HttpGet("catalog/upc/{code}")]
     [RequirePermission(Permissions.InventoryView)]
     public async Task<ActionResult<UpcLookupDto>> LookupUpc(string code, [FromQuery] string? game, CancellationToken ct)
@@ -297,7 +496,7 @@ public sealed class InventoryController(
         var similar = found?.Title is { } title
             ? SimilarByTitle(title, gameFilter)
             : [];
-        return new UpcLookupDto(upc, [], found?.Title, similar);
+        return new UpcLookupDto(upc, [], found?.Title, similar) { Brand = found?.Brand, ImageUrl = found?.ImageUrl };
     }
 
     // The barcode database's title rarely matches TCGplayer's word for word: rank the game's catalog by
@@ -341,12 +540,25 @@ public sealed class InventoryController(
 
     /// <summary>A 409 naming the product that already is this item (same catalog product or barcode), else
     /// null. The body carries its id, name and game so the page can open it.</summary>
-    private ActionResult? Duplicate(int? tcgplayerProductId, string? upc, int? exceptId)
+    private ActionResult? Duplicate(int? tcgplayerProductId, IReadOnlyList<string?> barcodes, string? sku, int? exceptId)
     {
-        if (sealedLinks.FindDuplicate(tcgplayerProductId, upc, exceptId) is not { } existing)
+        if (tcgplayerProductId is not null
+            && sealedLinks.FindDuplicate(tcgplayerProductId, null, exceptId) is { } linked)
+            return DuplicateConflict(new DuplicateProductException(linked, byBarcode: false));
+        using var ctx = dbFactory.CreateDbContext();
+        if (ProductCodes.FindClash(ctx, barcodes, sku, exceptId) is not { } clash)
             return null;
-        var byBarcode = tcgplayerProductId is not int id || existing.TcgplayerProductId != id;
-        return DuplicateConflict(new DuplicateProductException(existing, byBarcode));
+        var message = clash.Kind == ProductCodeKind.Sku
+            ? $"\"{clash.Existing.Name}\" already has the SKU {clash.Code}. Each product needs its own SKU."
+            : $"\"{clash.Existing.Name}\" already has the barcode {clash.Code}. Add a lot to it instead of making a second product.";
+        return Conflict(new
+        {
+            error = message,
+            duplicateProductId = clash.Existing.Id,
+            duplicateName = clash.Existing.Name,
+            duplicateGame = DtoMapping.GameId(clash.Existing.Game),
+            duplicateField = clash.Kind == ProductCodeKind.Sku ? "sku" : "barcode",
+        });
     }
 
     private ConflictObjectResult DuplicateConflict(DuplicateProductException ex) => Conflict(new
@@ -417,5 +629,9 @@ public sealed class InventoryController(
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
     private static ProductCategory? ParseCategory(string? c) =>
-        Enum.TryParse<ProductCategory>(c, ignoreCase: true, out var cat) ? cat : null;
+        Enum.TryParse<ProductCategory>(c, ignoreCase: true, out var cat) && Enum.IsDefined(cat) ? cat : null;
+
+    private static RetailCategory? ParseRetail(string? c) =>
+        !string.IsNullOrWhiteSpace(c) && !c.Trim().All(char.IsAsciiDigit)
+        && Enum.TryParse<RetailCategory>(c, ignoreCase: true, out var cat) && Enum.IsDefined(cat) ? cat : null;
 }

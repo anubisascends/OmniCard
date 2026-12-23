@@ -47,7 +47,7 @@ public class AnalyticsService : IAnalyticsService
 
         // Singles: batch live prices by (Game, IsFoil) via GetCurrentPrices, keyed by GameCardId. A bulk single
         // counts at the bulk rate (BulkRules), not its own price.
-        foreach (var gameGroup in lots.Where(l => l.Product.Category == ProductCategory.Single).GroupBy(l => l.Product.Game))
+        foreach (var gameGroup in lots.Where(l => l.Product.Category == ProductCategory.Single).GroupBy(l => l.Product.RequiredGame()))
         {
             _gameServices.TryGetValue(gameGroup.Key, out var gameService);
             foreach (var foilGroup in gameGroup.GroupBy(l => l.Product.Foil))
@@ -95,7 +95,7 @@ public class AnalyticsService : IAnalyticsService
                 .Select(g => new ValuationLine(keyName(g.Key), g.Sum(l => l.Quantity), g.Sum(CostOf), g.Sum(MarketOf)))
                 .ToList();
 
-        var byGame = Breakdown(l => l.Product.Game, g => g.ToString());
+        var byGame = Breakdown(l => l.Product.Game, g => g?.ToString() ?? "");
         var byCategory = Breakdown(l => l.Product.Category, c => c.ToString());
         var byLocation = Breakdown(
             l => l.LocationId,

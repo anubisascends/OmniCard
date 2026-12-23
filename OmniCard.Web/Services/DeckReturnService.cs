@@ -334,7 +334,7 @@ public sealed class DeckReturnService(
                 OriginPage = lot.OriginPage, OriginSlot = lot.OriginSlot, OriginSection = lot.OriginSection,
             };
             steps.Add(step);
-            var game = lot.Product.Game;
+            var game = lot.Product.RequiredGame();
 
             StorageContainer? origin = null;
             if (lot.OriginLocationId is int originId)

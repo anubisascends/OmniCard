@@ -18,7 +18,8 @@ public static class CollectionCardMapper
             Id = lot.Id,
 
             // Identity fields come from the Product (shared across all lots of the same printing/foil).
-            Game = product.Game,
+            // A card-shaped view; a general retail product (listed, labelled…) has no game and shows as the default.
+            Game = product.Game ?? default,
             GameCardId = product.GameCardId ?? "",
             Name = product.Name,
             SetName = product.SetName ?? "",

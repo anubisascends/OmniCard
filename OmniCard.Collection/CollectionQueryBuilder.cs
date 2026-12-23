@@ -49,7 +49,7 @@ public static class CollectionQueryBuilder
             select new CollectionCard
             {
                 Id = l.Id,
-                Game = p.Game,
+                Game = p.Game!.Value,
                 GameCardId = p.GameCardId ?? "",
                 Name = p.Name,
                 Quantity = l.Quantity,

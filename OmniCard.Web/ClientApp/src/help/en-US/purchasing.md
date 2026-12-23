@@ -65,7 +65,7 @@ Click **Set** to save, or **Stop watching** to remove the levels for that site. 
 
 ## Low stock and Reorder
 
-**Buying ▸ Low stock** lists every sealed product at or below its **Reorder at** level, fewest on hand first. **Suggested** is **Order up to** − **On hand** − **On order**, so copies already on an open order (draft included) aren't ordered twice. Copies customers have [pre-ordered](help:preorders) don't count as on hand: the **Pre-ordered** column shows them, and Suggested orders enough for them too.
+**Buying ▸ Low stock** lists every product at or below its **Reorder at** level, fewest on hand first. **Suggested** is **Order up to** − **On hand** − **On order**, so copies already on an open order (draft included) aren't ordered twice. Copies customers have [pre-ordered](help:preorders) don't count as on hand: the **Pre-ordered** column shows them, and Suggested orders enough for them too.
 
 ![Low stock](purchasing-low-stock.png)
 

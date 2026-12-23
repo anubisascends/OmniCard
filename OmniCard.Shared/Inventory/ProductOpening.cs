@@ -133,7 +133,8 @@ public class InventoryWriteOff
     public int ProductId { get; set; }
     public string ProductName { get; set; } = "";
     public ProductCategory Category { get; set; }
-    public Shared.Cards.CardGame Game { get; set; }
+    /// <summary>The product's game; null for a general retail product (no game).</summary>
+    public Shared.Cards.CardGame? Game { get; set; }
     public int? LotId { get; set; }
     public int Quantity { get; set; }
     public WriteOffReason Reason { get; set; }

@@ -71,7 +71,7 @@ public sealed class InventoryWriteOffService(
                 ? 0
                 : InventoryActions.Free(lot.Quantity, reserved.GetValueOrDefault(lot.Id), listed.GetValueOrDefault(lot.Id));
             result.Add(new WriteOffTargetDto(lot.Id, lot.ProductId, lot.Product.Name, lot.Product.SetCode, lot.Product.Category.ToString(),
-                DtoMapping.GameId(lot.Product.Game), lot.Quantity, free, lot.UnitCost, Market(lot), siteId,
+                DtoMapping.GameId(lot.Product.Game) ?? "", lot.Quantity, free, lot.UnitCost, Market(lot), siteId,
                 location is null ? null : lot.Section is { Length: > 0 } section ? $"{location} ▸ {section}" : location));
         }
         return result;
@@ -441,7 +441,7 @@ public sealed class InventoryWriteOffService(
 
     internal static WriteOffDto ToDto(InventoryWriteOff w, string? siteName) =>
         new(w.Id, DateTime.SpecifyKind(w.CreatedAt, DateTimeKind.Utc), w.Reason.ToString(),
-            w.ProductId, w.ProductName, w.Category.ToString(), DtoMapping.GameId(w.Game), w.LotId, w.Quantity, w.UnitCost,
+            w.ProductId, w.ProductName, w.Category.ToString(), DtoMapping.GameId(w.Game) ?? "", w.LotId, w.Quantity, w.UnitCost,
             ShrinkageMath.Loss(w.Quantity, w.UnitCost), w.UnitMarket,
             Math.Round((w.UnitMarket ?? 0m) * w.Quantity, 2, MidpointRounding.AwayFromZero), w.CustomerId, w.RecipientName, w.Note,
             w.SiteId, siteName, w.CreatedByName, DateTime.SpecifyKind(w.OccurredAt, DateTimeKind.Utc), w.SetCode,

@@ -15,7 +15,7 @@ test.describe('app shell', () => {
     const nav = sideNav(page);
     const pages: [string, RegExp, string][] = [
       ['Cards', /\/app\/collection$/, 'Collection'],
-      ['Sealed & Lots', /\/app\/inventory$/, 'Sealed Inventory'],
+      ['Inventory', /\/app\/inventory\/products$/, 'Inventory'],
       ['Locations & Binders', /\/app\/locations$/, 'Locations'],
       ['Sets & Want Lists', /\/app\/sets$/, 'Sets'],
       ['Lists', /\/app\/lists$/, 'Lists'],

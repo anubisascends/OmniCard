@@ -1695,7 +1695,7 @@ public sealed class CardService : ICardService
             .Where(l => ids.Contains(l.Id) && l.Product.Category == ProductCategory.Single).ToList();
 
         // Hard block: a game-locked deck box rejects cards from other games (shared with the web path).
-        LocationGameGuard.ValidateIncoming(context, containerId, lots.Select(l => l.Product.Game).Distinct());
+        LocationGameGuard.ValidateIncoming(context, containerId, lots.Select(l => l.Product.RequiredGame()).Distinct());
 
         foreach (var lot in lots)
         {
@@ -1726,7 +1726,7 @@ public sealed class CardService : ICardService
         if (lot is null) return 0;
 
         // Hard block: a game-locked deck box rejects cards from other games (shared with the web path).
-        LocationGameGuard.ValidateIncoming(context, containerId, [lot.Product.Game]);
+        LocationGameGuard.ValidateIncoming(context, containerId, [lot.Product.RequiredGame()]);
 
         // Whole-lot move: no split needed.
         if (quantity >= lot.Quantity)

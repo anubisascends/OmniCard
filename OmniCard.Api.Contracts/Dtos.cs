@@ -1287,12 +1287,22 @@ public sealed record CustomerDto
 public sealed record ProductDto
 {
     public int Id { get; init; }
-    public string Game { get; init; } = "";
+    /// <summary>The game id; null for a general retail product (no game).</summary>
+    public string? Game { get; init; }
+    /// <summary>A sealed product's packaging type (Box, Pack…; Other for general retail).</summary>
     public string Category { get; init; } = "";
+    /// <summary>What kind of store product it is (<c>RetailCategory</c>: SealedTcg, Supplies, BoardGames…).</summary>
+    public string RetailCategory { get; init; } = "SealedTcg";
     public string Name { get; init; } = "";
     public string? SetName { get; init; }
     public string? SetCode { get; init; }
     public string? Upc { get; init; }
+    /// <summary>Other barcodes the product is found by (new packaging, case codes).</summary>
+    public IReadOnlyList<string> AlternateBarcodes { get; init; } = [];
+    public string? Sku { get; init; }
+    public string? Brand { get; init; }
+    /// <summary>False = its sale lines start untaxed.</summary>
+    public bool IsTaxable { get; init; } = true;
     public decimal? LastMarketPrice { get; init; }
     public int TotalQuantity { get; init; }
     /// <summary>The sealed catalog product this product is linked to; its market price then comes from
@@ -1353,7 +1363,24 @@ public sealed record UpcLookupDto(
     string Upc,
     IReadOnlyList<SealedCatalogProductDto> Exact,
     string? Title,
-    IReadOnlyList<SealedCatalogProductDto> Similar);
+    IReadOnlyList<SealedCatalogProductDto> Similar)
+{
+    /// <summary>The maker, from the barcode database (with <see cref="Title"/>).</summary>
+    public string? Brand { get; init; }
+    /// <summary>A product picture from the barcode database.</summary>
+    public string? ImageUrl { get; init; }
+}
+
+/// <summary>What a code scanned or typed at Inventory ▸ Receive names: the normalized code, and the store product
+/// carrying it (with its quantity in readable sites) or null when none does, so the page opens Add lot or New
+/// product. <see cref="MatchedBy"/> = Barcode, AlternateBarcode or Sku. <see cref="Others"/> = more products
+/// sharing the code (should be none: codes are unique).</summary>
+public sealed record InventoryCodeLookupDto(
+    string Code,
+    bool IsBarcode,
+    ProductDto? Product,
+    string? MatchedBy,
+    IReadOnlyList<ProductDto> Others);
 
 /// <summary>Link a product to a sealed catalog product (null unlinks).</summary>
 public sealed record LinkProductRequest(int? TcgplayerProductId);
@@ -1381,6 +1408,9 @@ public sealed record InventoryLotDto
     public string? SiteName { get; init; }
     public string? Source { get; init; }
     public string? AcquisitionDate { get; init; }
+    public string? Note { get; init; }
+    /// <summary>Pre-orders the new copies were set aside for. Filled only by Add lot.</summary>
+    public IReadOnlyList<PreOrderAllocationDto>? PreOrders { get; init; }
     /// <summary>The lot's active listing (channel, status, price, copies), else null. Filled by the Inventory
     /// lots read.</summary>
     public string? ListingChannel { get; init; }
@@ -1413,12 +1443,22 @@ public sealed record CustomerUpsertRequest
 /// <summary>Create or edit a sealed-product catalog entry.</summary>
 public sealed record ProductUpsertRequest
 {
-    public string Game { get; init; } = "";
+    /// <summary>The game id; blank/null = no game (allowed for every retail category but SealedTcg).</summary>
+    public string? Game { get; init; } = "";
     public string Category { get; init; } = "Box";
+    /// <summary>SealedTcg (the default), Supplies, BoardGames, MiniaturesAndRpg, SnacksAndBeverages,
+    /// ApparelAndMerch or Other.</summary>
+    public string? RetailCategory { get; init; }
     public string Name { get; init; } = "";
     public string? SetName { get; init; }
     public string? SetCode { get; init; }
     public string? Upc { get; init; }
+    /// <summary>Other barcodes; null = leave them as they are (an edit), else the full list.</summary>
+    public IReadOnlyList<string>? AlternateBarcodes { get; init; }
+    public string? Sku { get; init; }
+    public string? Brand { get; init; }
+    /// <summary>Null = taxable (a new product) or unchanged (an edit).</summary>
+    public bool? IsTaxable { get; init; }
     /// <summary>Ignored while the product is linked to the catalog (the catalog's price wins).</summary>
     public decimal? LastMarketPrice { get; init; }
     /// <summary>The sealed catalog product to link to; null = not linked (unlinks an edited product).</summary>
@@ -1436,7 +1476,12 @@ public sealed record LotUpsertRequest
     public int Quantity { get; init; } = 1;
     public decimal? UnitCost { get; init; }
     public int? LocationId { get; init; }
+    /// <summary>Who it came from (supplier, distributor, customer).</summary>
     public string? Source { get; init; }
+    /// <summary>When it was received (ISO date or date-time); null = now (a new lot) or unchanged (an edit).</summary>
+    public string? AcquisitionDate { get; init; }
+    /// <summary>A note on the lot; null = none (a new lot) or unchanged (an edit).</summary>
+    public string? Note { get; init; }
 }
 
 // --- Trades ---

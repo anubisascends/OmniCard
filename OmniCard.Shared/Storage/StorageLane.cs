@@ -46,6 +46,7 @@ public class StorageLane
     /// <summary>The comparison key for lane names (trimmed, case-insensitive).</summary>
     public static string NameKey(string? name) => (name ?? "").Trim().ToUpperInvariant();
 
-    /// <summary>Whether this lane accepts cards of <paramref name="game"/>.</summary>
-    public bool Accepts(CardGame game) => Game is null || Game == game;
+    /// <summary>Whether this lane accepts cards of <paramref name="game"/>. A product with no game (general
+    /// retail: sleeves, board games…) isn't a card of any game, so every lane takes it.</summary>
+    public bool Accepts(CardGame? game) => Game is null || game is null || Game == game;
 }

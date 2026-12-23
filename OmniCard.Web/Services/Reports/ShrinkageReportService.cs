@@ -100,7 +100,7 @@ public sealed class ShrinkageReportService(
             .Select(w => InventoryWriteOffService.ToDto(w, sites.GetValueOrDefault(w.SiteId))).ToList();
 
         return new ShrinkageReportDto(Total(null, counted), byReason, periods,
-            Groups(counted, w => DtoMapping.GameId(w.Game)), Groups(counted, w => w.LocationName ?? ""), ledger, locations);
+            Groups(counted, w => DtoMapping.GameId(w.Game) ?? ""), Groups(counted, w => w.LocationName ?? ""), ledger, locations);
     }
 
     private static ShrinkageTotalDto Total(string? reason, IReadOnlyCollection<InventoryWriteOff> rows) =>
@@ -140,7 +140,7 @@ public sealed class ShrinkageReportService(
             string[] cells =
             [
                 Local(w.OccurredAt), Local(w.CreatedAt), InventoryWriteOffService.ReasonText(w.Reason), w.ProductName, w.SetCode ?? "",
-                w.Category == ProductCategory.Single ? "Card" : "Sealed", w.Game.DisplayName(), sites.GetValueOrDefault(w.SiteId) ?? "",
+                w.Category == ProductCategory.Single ? "Card" : "Sealed", w.Game?.DisplayName() ?? "", sites.GetValueOrDefault(w.SiteId) ?? "",
                 w.LocationName is null ? "" : w.Section is { Length: > 0 } s ? $"{w.LocationName} ▸ {s}" : w.LocationName,
                 w.Quantity.ToString(CultureInfo.InvariantCulture), Money(w.UnitCost), Money(ShrinkageMath.Loss(w.Quantity, w.UnitCost)),
                 ShrinkageMath.MissingCost(w.UnitCost) ? "Yes" : "", Money(w.UnitMarket),

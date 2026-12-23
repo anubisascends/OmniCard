@@ -155,19 +155,20 @@ public sealed class PreOrderService(
         using var ctx = dbFactory.CreateDbContext();
         var q = ctx.Products.AsNoTracking().Where(p => p.Category != ProductCategory.Single);
         if (!string.IsNullOrWhiteSpace(game) && Enum.TryParse<CardGame>(game, true, out var g))
-            q = q.Where(p => p.Game == g);
+            q = q.Where(p => p.Game == g || p.Game == null);   // products of no game (supplies…) fit every game
         var text = query?.Trim() ?? "";
         var upc = text.Length >= 8 && text.All(c => char.IsDigit(c) || c is ' ' or '-') ? SealedCatalogService.UpcKey(text) : "";
         if (upc.Length > 0)
         {
-            var withUpc = q.Where(p => p.Upc != null).Select(p => new { p.Id, p.Upc }).ToList()
-                .Where(p => SealedCatalogService.UpcKey(p.Upc!) == upc).Select(p => p.Id).ToList();
+            // A barcode, main or other (leading zeros ignored): ProductCodes.
+            var withUpc = ProductCodes.FindIds(ctx, text);
             q = q.Where(p => withUpc.Contains(p.Id));
         }
         else if (text.Length > 0)
-            q = q.Where(p => p.Name.Contains(text) || (p.SetCode != null && p.SetCode.Contains(text)));
+            q = q.Where(p => p.Name.Contains(text) || (p.SetCode != null && p.SetCode.Contains(text))
+                || p.Sku == text || (p.Brand != null && p.Brand.Contains(text)));
         return q.OrderBy(p => p.Name).Take(Math.Clamp(take, 1, 100)).ToList()
-            .Select(p => new PreOrderableProductDto(p.Id, p.Name, p.SetCode, p.Game.ToString(), p.Category.ToString(), p.Upc,
+            .Select(p => new PreOrderableProductDto(p.Id, p.Name, p.SetCode, p.Game?.ToString() ?? "", p.Category.ToString(), p.Upc,
                 p.ImageUri, ShelfPrice(p)))
             .ToList();
     }
@@ -291,7 +292,7 @@ public sealed class PreOrderService(
             IsFoilSnapshot = product.Foil, FoilTypeSnapshot = product.FoilType, Quantity = quantity,
             UnitSalePrice = CheckoutMath.Round(unit), ShelfPrice = shelf,
             PriceOverriddenByUserId = unit != shelf ? clerk.UserId : null,
-            Taxable = settings.Get().TaxFor(order.SiteId).TaxSealed,
+            Taxable = CheckoutService.TaxableByDefault(settings.Get().TaxFor(order.SiteId), product),
         });
     }
 
@@ -567,7 +568,8 @@ public sealed class PreOrderService(
             throw new CheckoutException(409, "Open the register before taking payment.");
 
         var tax = counter.TaxFor(order.SiteId);
-        foreach (var line in ready) line.Taxable = tax.TaxSealed;
+        var untaxed = CheckoutService.UntaxedProducts(ctx, ready);
+        foreach (var line in ready) line.Taxable = tax.TaxSealed && !(line.ProductId is int pid && untaxed.Contains(pid));
         var taxRule = new TaxRule(tax.RatePercent, tax.PricesIncludeTax, order.TaxExempt);
         var departments = CheckoutService.DepartmentsOf(ctx, ready);
         var totals = Totals(ready, taxRule, departments);
@@ -828,6 +830,10 @@ public sealed class PreOrderService(
             }).ToList();
 
         var tax = settings.Get().TaxFor(order.SiteId);
+        // An open pre-order is estimated at today's settings: sealed product is taxed by the site, except products
+        // marked not taxable.
+        var untaxedProducts = open ? CheckoutService.UntaxedProducts(ctx, lines) : [];
+        bool TaxedSealed(OrderLine l) => tax.TaxSealed && !(l.ProductId is int pid && untaxedProducts.Contains(pid));
         var taxRule = open ? new TaxRule(tax.RatePercent, tax.PricesIncludeTax, order.TaxExempt)
             : new TaxRule(order.TaxRate, order.PricesIncludeTax, order.TaxExempt);
         var subtotal = CheckoutMath.Round(lines.Sum(l => l.NetTotal));
@@ -835,7 +841,7 @@ public sealed class PreOrderService(
         decimal taxTotal, total;
         if (open)
         {
-            var estimate = Totals(lines.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = tax.TaxSealed; return copy; }).ToList(), taxRule, departments);
+            var estimate = Totals(lines.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = TaxedSealed(l); return copy; }).ToList(), taxRule, departments);
             (taxTotal, total) = (estimate.Tax, estimate.Total);
         }
         else
@@ -848,7 +854,7 @@ public sealed class PreOrderService(
         var ready = lines.Where(l => l.LotId != null).ToList();
         if (open && ready.Count > 0)
         {
-            var readyTotals = Totals(ready.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = tax.TaxSealed; return copy; }).ToList(), taxRule, departments);
+            var readyTotals = Totals(ready.Select(l => { var copy = CopyOf(l, l.Quantity); copy.Taxable = TaxedSealed(l); return copy; }).ToList(), taxRule, departments);
             var partial = ready.Count < lines.Count;
             var beyond = Math.Max(0m, paid - readyTotals.Total);
             pickUp = new PreOrderPickUpDto(ready.Sum(l => l.Quantity), readyTotals.Subtotal, readyTotals.Tax, readyTotals.Total,

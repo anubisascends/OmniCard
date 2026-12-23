@@ -504,7 +504,7 @@ public sealed class PickReportService(
             var state = gone ? "gone" : lot!.LocationId == line.SourceLocationId ? "atSource" : "moved";
             var siteNow = gone ? line.SourceSiteId : location?.SiteId ?? Site.DefaultSiteId;
             return new PickReportLineDto(
-                line.Id, line.Position, line.LotId, line.ProductId, line.Category.ToString(), line.Game.ToString(), line.ProductName,
+                line.Id, line.Position, line.LotId, line.ProductId, line.Category.ToString(), line.Game?.ToString() ?? "", line.ProductName,
                 line.SetCode, line.CollectorNumber, line.Condition, line.Foil, line.Quantity, line.DaysAging,
                 line.SourceLocationId, line.SourceLocationName, line.SourceSection, line.SourcePage, line.SourceSlot,
                 sites.GetValueOrDefault(line.SourceSiteId),

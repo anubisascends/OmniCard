@@ -77,7 +77,7 @@ public sealed class LocationMergeService(
         foreach (var lot in singles)
         {
             var idx = plan.IndexFor(lot.LocationId!.Value, lot.Section);
-            CheckGame(plan, idx, lot.Product.Game);
+            CheckGame(plan, idx, lot.Product.RequiredGame());
             counts[idx]++;
         }
         CheckNameFree(context, plan);
@@ -117,7 +117,7 @@ public sealed class LocationMergeService(
         foreach (var lot in LoadSingles(context, ids, track: true))
         {
             var idx = plan.IndexFor(lot.LocationId!.Value, lot.Section);
-            CheckGame(plan, idx, lot.Product.Game);
+            CheckGame(plan, idx, lot.Product.RequiredGame());
             if (lot.LocationId != keep.Id)
             {
                 DeckOrigin.BeforeMove(context, lot, keep.Id);
