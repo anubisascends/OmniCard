@@ -7,6 +7,7 @@ using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.ImportExport;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
@@ -116,7 +117,8 @@ public sealed class CardScanController(
             .Select(s => s.Trim())
             .ToArray();
         var normalized = normalizer.Normalize(bytes, parsedGame, scanner, locationId);
-        var result = await matcher.MatchAsync(normalized.Image, parsedGame, isFoil, setCodes, CardLanguages.Normalize(language), ct);
+        var result = await matcher.MatchAsync(normalized.Image, parsedGame, isFoil, setCodes, CardLanguages.Normalize(language), ct,
+            photo: string.Equals(scanner, ScannerCalibrationProfiles.ReferenceId, StringComparison.OrdinalIgnoreCase));
         result = result with { Scanner = normalized.ToDto() };
 
         // Flag whether this is a card the collection doesn't already hold (drives the "new card"
@@ -289,6 +291,43 @@ public sealed class CardScanController(
             .Take(limit)
             .ToList();
     }
+
+    /// <summary>Current market prices from the game's catalog for scanned cards in a given finish: the Scan page
+    /// asks when a reviewer corrects a card or changes its finish, so the value badges follow the card in hand
+    /// (the match's own <see cref="ScanMatchDto.MarketPrice"/> is for the matched card in the scan's finish).</summary>
+    [HttpPost("prices")]
+    [RequirePermission(Permissions.ScanView, Permissions.IntakeQuote)]
+    public async Task<ActionResult<IReadOnlyList<ScanPriceDto>>> Prices([FromBody] ScanPriceRequest request)
+    {
+        if (LocationsController.ParseGame(request.Game) is not { } parsedGame)
+            return BadRequest(new { error = $"Unknown game '{request.Game}'" });
+        if (request.Cards is not { Count: > 0 })
+            return Ok(Array.Empty<ScanPriceDto>());
+        if (request.Cards.Count > MaxPriceCards)
+            return BadRequest(new { error = $"At most {MaxPriceCards} cards per request" });
+
+        var results = new List<ScanPriceDto>(request.Cards.Count);
+        foreach (var finish in request.Cards.Where(c => !string.IsNullOrEmpty(c.GameCardId)).GroupBy(c => c.Foil))
+        {
+            var ids = finish.Select(c => c.GameCardId).Distinct().ToList();
+            IReadOnlyDictionary<string, decimal> prices;
+            try
+            {
+                prices = await matcher.GetPricesAsync(parsedGame, ids, finish.Key);
+            }
+            catch (Exception ex)
+            {
+                // Catalog missing/locked: the badges just show no value tier.
+                logger.LogDebug(ex, "Pricing scanned {Game} cards failed", parsedGame);
+                prices = new Dictionary<string, decimal>();
+            }
+            results.AddRange(ids.Select(id => new ScanPriceDto(id, finish.Key, prices.TryGetValue(id, out var p) ? p : null)));
+        }
+        return Ok(results);
+    }
+
+    /// <summary>Most cards one <see cref="Prices"/> call takes (a review batch is priced in chunks).</summary>
+    internal const int MaxPriceCards = 500;
 
     /// <summary>Curated foil-finish presets for a game, for the scan bulk/per-item foil-type picker.</summary>
     [HttpGet("foil-types")]

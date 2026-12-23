@@ -125,7 +125,7 @@ The top panel controls apply to every scan you add **after** you set them:
 - **Condition** — NM, LP, MP, HP or DMG.
 - **Card language** — **Auto (detect)** reads the language printed on Magic: The Gathering and Yu-Gi-Oh! cards. When no language can be read, the card is matched as English, even if the art matched another language's printing. A printing that only exists in another language keeps that language. For other games, or to scan a stack of non-English cards, pick the language of the cards you are scanning.
 - **Scanner** — the scanner your image files come from (see [Using a different scanner](#using-a-different-scanner)). OmniCard remembers your choice for next time.
-- **Foil** — tick this before scanning foil cards. It marks the new scans as foil, helps matching cope with foil shine, and shows the foil market value. Magic: The Gathering cards from Magic 2015 on print their finish themselves: a star (★) between the set code and the language means foil, a dot (•) means non-foil. OmniCard reads that mark and sets **Foil** on each scan to match, whatever this switch says, so you can scan foils and non-foils together.
+- **Foil** — tick this before scanning foil cards. It marks the new scans as foil, helps matching cope with foil shine, and shows the foil market value. Magic: The Gathering cards from Magic 2015 on print their finish themselves: a star (★) between the set code and the language means foil, a dot (•) means non-foil. OmniCard reads that mark and sets **Foil** on each scan to match, whatever this switch says, so you can scan foils and non-foils together. Final Fantasy TCG Premium foils are spotted the same way from a scanner's picture (see the note under [Correct a wrong match](#correct-a-wrong-match)).
 
 Changing these later does not change cards already in the list. To change existing cards, edit them individually or in bulk (see [Card properties](#card-properties)).
 
@@ -279,7 +279,10 @@ Press **Ctrl+Z** to undo a correction, including these changes.
 The search looks only in the sets chosen in **Sets (art fallback)**; the line under the search box says which. If the right card isn't listed, clear that set selection at the top of the page and search again.
 
 > [!TIP]
-> Corrected cards don't show a confidence percentage or value badges, because those come from the automatic match.
+> Corrected cards don't show a confidence percentage or the new-card star, because those come from the automatic match. Their value badge shows the corrected card's market value. Turning **Foil** on or off updates the value too, to the foil or non-foil price.
+
+> [!NOTE]
+> On Final Fantasy TCG cards scanned with a scanner, OmniCard compares the scan with the matched card's catalog picture to tell a Premium foil from a regular card: a foil scans darker and sparkles. When it's sure, it sets **Foil** (with the foil type *Premium*) or clears it, whatever the **Foil** switch says, and a note beside the switch says so. When it isn't sure, the switch's setting stays. Photos from a phone or webcam aren't checked, because room lighting changes how they look. A foil with very dark art can be missed, so glance at those.
 
 ## Card properties
 
@@ -289,7 +292,7 @@ The **Card properties** section of the detail panel sets the details for that co
 - **Language** — the language of this copy. A small language code (for example *JA*) appears on the row for non-English cards; it is filled in solid when the language was read from the card itself.
 - **Quantity** — how many identical copies this scan represents.
 - **Purchase price** — what you paid, if you want to track it.
-- **Foil** — turn on for a foil copy, then optionally choose or type a **Foil type**. When the foil star or dot was read from a Magic card, a note beside the switch says so. When the matched printing is only made in foil (a Star Wars: Unlimited *(Foil)* card, for example), **Foil** is turned on for you and the note says so.
+- **Foil** — turn on for a foil copy, then optionally choose or type a **Foil type**. When the foil star or dot was read from a Magic card, or a Final Fantasy TCG Premium foil was spotted, a note beside the switch says so. When the matched printing is only made in foil (a Star Wars: Unlimited *(Foil)* card, for example), **Foil** is turned on for you and the note says so.
 - **Tags** — pick existing tags or type new ones. Tags with a sparkle icon were added by a [tag rule](help:tag-rules). Remove one to keep it off this card. To stop rule tags altogether, turn off **Apply tag rules** in the action bar.
 - **Note** — free text, for example *signed, played, misprint…*
 

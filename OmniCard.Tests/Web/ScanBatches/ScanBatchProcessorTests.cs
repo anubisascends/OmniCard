@@ -88,6 +88,32 @@ public sealed class ScanBatchProcessorTests : IDisposable
             normalizer.Calls.Select(c => (c.Profile!, c.Location!.Value)));
     }
 
+    [Fact]
+    public async Task ADetectedFoil_TakesTheMatchFinish_ACaptureIsMatchedAsAPhoto()
+    {
+        var id = SeedBatch(ScanBatchStatus.Matching, "a.jpg", "b.jpg");
+        using (var db = _f.Db())
+        {
+            db.ScanBatchItems.Single(i => i.ScanBatchId == id && i.Sequence == 2).ScannerProfileId =
+                ScannerCalibrationProfiles.ReferenceId;
+            db.SaveChanges();
+        }
+        _matcher.Result = new ScanMatchDto
+        {
+            Matched = true, Game = "FinalFantasy", GameCardId = "732435", FoilDetected = true, FoilType = "Premium",
+        };
+        var processor = NewProcessor();
+
+        while (await processor.ProcessNextAsync()) { }
+
+        Assert.All(Items(id), i =>
+        {
+            Assert.True(i.IsFoil);
+            Assert.Equal("Premium", i.FoilType);
+        });
+        Assert.Equal([false, true], _matcher.Calls.Select(c => c.Photo));
+    }
+
     private sealed class RecordingNormalizer : IScanNormalizer
     {
         public List<(string? Profile, int? Location)> Calls { get; } = [];
@@ -303,7 +329,8 @@ public sealed class ScanBatchProcessorTests : IDisposable
         private readonly TaskCompletionSource _full = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
         public async Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil,
-            IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default)
+            IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default,
+            bool photo = false)
         {
             lock (_lock)
             {
@@ -326,15 +353,16 @@ public sealed class ScanBatchProcessorTests : IDisposable
 
     private sealed class FakeMatcher : IScanMatcher
     {
-        public List<(string File, CardGame Game, IReadOnlyCollection<string>? Sets, string? Language)> Calls { get; } = [];
+        public List<(string File, CardGame Game, IReadOnlyCollection<string>? Sets, string? Language, bool Photo)> Calls { get; } = [];
         public ScanMatchDto Result { get; set; } = new() { Matched = false, Game = "Mtg" };
         public bool Throw { get; set; }
 
         public Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil,
-            IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default)
+            IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default,
+            bool photo = false)
         {
             if (Throw) throw new InvalidOperationException("boom");
-            Calls.Add((Encoding.UTF8.GetString(imageBytes), game, setCodes, language));
+            Calls.Add((Encoding.UTF8.GetString(imageBytes), game, setCodes, language, photo));
             return Task.FromResult(Result);
         }
     }

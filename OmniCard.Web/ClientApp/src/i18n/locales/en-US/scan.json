@@ -25,7 +25,9 @@
       "languageDetected": "Language read from the card",
       "foilDetected": "Foil — star (★) read from the card",
       "nonFoilDetected": "Non-foil — dot (•) read from the card",
-      "foilPrinting": "Foil — this printing is only made in foil"
+      "foilPrinting": "Foil — this printing is only made in foil",
+      "foilSeen": "Foil — Premium foil sparkle seen on the scan",
+      "nonFoilSeen": "Non-foil — no foil sparkle on the scan"
     },
     "scanner": {
       "mismatchChip": "Looks like {{name}}",

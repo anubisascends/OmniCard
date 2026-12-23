@@ -8,6 +8,8 @@ namespace OmniCard.Web.Services;
 /// without the imaging/OCR stack.</summary>
 public interface IScanMatcher
 {
+    /// <summary>Matches one scan; <paramref name="photo"/> marks a webcam / phone capture (no scanner lighting).</summary>
     Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil,
-        IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default);
+        IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default,
+        bool photo = false);
 }

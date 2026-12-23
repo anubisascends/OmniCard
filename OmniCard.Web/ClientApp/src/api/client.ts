@@ -62,6 +62,8 @@ import type {
   BuyListEntryUpdateRequest,
   BuyListPageDto,
   ScanBuyListResultDto,
+  ScanPriceDto,
+  ScanPriceKey,
   CollectionResetCountsDto,
   AccountDto,
   ActiveListingDto,
@@ -1884,6 +1886,13 @@ export const api = {
     request<ScanBuyListResultDto[]>('/api/scan/buy-list', {
       method: 'POST',
       body: JSON.stringify({ game, items, locationId }),
+    }),
+  /** Current market prices for scanned cards of one game in the given finishes (after a correction or a
+   * finish change; at most 500 per call). */
+  scanPrices: (game: string, cards: ScanPriceKey[]) =>
+    request<ScanPriceDto[]>('/api/scan/prices', {
+      method: 'POST',
+      body: JSON.stringify({ game, cards }),
     }),
   /** The enabled tag rules' tags for scanned, not-yet-saved cards of one game. */
   scanTagRules: (game: string, items: ScanTagRuleItem[]) =>

@@ -184,6 +184,11 @@ interface ScanItem extends ItemProps {
   buyList?: BuyListHitDto;
   /** The {@link buyListSignature} {@link buyList} was last worked out for. */
   buyListSig?: string;
+  /** The card's market price in the copy's finish, looked up after a correction or a finish change (the
+   * match's own price is for the matched card in the scan's finish). */
+  price?: number | null;
+  /** The {@link priceSignature} {@link price} was looked up for. */
+  priceSig?: string;
 }
 
 let seq = 0;
@@ -291,6 +296,21 @@ function ruleSignature(it: ScanItem, game: string): string | null {
 function buyListSignature(it: ScanItem, game: string): string | null {
   const id = identityOf(it);
   return id ? [game, id.gameCardId, id.name, it.isFoil ? 'foil' : ''].join('|') : null;
+}
+
+/** The card + finish an item's price is for. Null while the item has no identity. */
+function priceSignature(it: ScanItem): string | null {
+  const id = identityOf(it);
+  return id ? `${id.gameCardId}|${it.isFoil ? 'foil' : ''}` : null;
+}
+
+/** The card + finish the auto-match's market price is for (the scan's finish, or the one read off the card),
+ * or null for a correction. A match stored before the server recorded its finish is taken to be priced in the
+ * copy's finish. */
+function matchPriceSignature(it: ScanItem): string | null {
+  const m = it.match;
+  if (it.override || !m?.matched || !m.gameCardId) return null;
+  return `${m.gameCardId}|${(m.marketPriceFoil ?? it.isFoil) ? 'foil' : ''}`;
 }
 
 /** Fold freshly computed rule tags into an item: rule tags that no longer apply come off, new ones go
@@ -479,10 +499,14 @@ function itemConfidence(item: ScanItem): number | null {
   return m.confidence ?? 0;
 }
 
-/** Matched-card market value, or null when unknown (unmatched, corrected, or no price). */
+/** The market value of the card in hand in the copy's finish, or null when unknown (unmatched, no price, or
+ * still being looked up after a correction / finish change). */
 function itemPrice(item: ScanItem): number | null {
-  if (item.override) return null;
-  return item.match?.marketPrice ?? null;
+  const sig = priceSignature(item);
+  if (sig === null) return null;
+  if (item.priceSig === sig) return item.price ?? null;
+  if (matchPriceSignature(item) === sig) return item.match?.marketPrice ?? null;
+  return null;
 }
 
 type SortKey = 'none' | 'name' | 'confidence' | 'value';
@@ -1114,8 +1138,8 @@ const MasterRow = memo(function MasterRow({
 }) {
   const { t } = useTranslation();
   const id = identityOf(item);
-  // Badges reflect the auto-match; once the user hand-corrects a card we no longer have its price /
-  // ownership status, so they're suppressed for overrides.
+  // Ownership and printed-language badges reflect the auto-match, so they're dropped for a hand-corrected card;
+  // its value follows the card in hand (itemPrice).
   const badgeMatch = item.override ? undefined : item.match;
   // Whether Shift was held for the interaction that is about to fire onChange. Set from the mouse
   // (onClick) and keyboard (onKeyDown, for Space-toggle) so range-select works either way, and never
@@ -1211,9 +1235,9 @@ const MasterRow = memo(function MasterRow({
           <TagChips tags={item.tags} ruleTags={item.ruleTags} />
           <ScanValueBadges
             isNew={badgeMatch?.isNew}
-            price={badgeMatch?.marketPrice}
+            price={itemPrice(item)}
             settings={badgeSettings}
-            game={badgeMatch?.game}
+            game={item.match?.game}
             isFoil={item.isFoil}
             foilType={item.foilType}
           />
@@ -1324,7 +1348,17 @@ function PropertyFields({
         )}
         {foilDetected != null && foilDetected === props.isFoil && (
           <Typography variant="caption" color="text.secondary">
-            {t(foilFromPrinting ? 'scan.props.foilPrinting' : foilDetected ? 'scan.props.foilDetected' : 'scan.props.nonFoilDetected')}
+            {t(
+              foilFromPrinting
+                ? 'scan.props.foilPrinting'
+                : game === 'FinalFantasy'
+                  ? foilDetected
+                    ? 'scan.props.foilSeen'
+                    : 'scan.props.nonFoilSeen'
+                  : foilDetected
+                    ? 'scan.props.foilDetected'
+                    : 'scan.props.nonFoilDetected',
+            )}
           </Typography>
         )}
       </Stack>
@@ -1491,17 +1525,15 @@ function DetailPanel({
 
         <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
           <ConfidenceChip item={item} />
-          {!item.override && (
-            <ScanValueBadges
-              isNew={item.match?.isNew}
-              price={item.match?.marketPrice}
-              settings={badgeSettings}
-              game={item.match?.game}
-              isFoil={item.isFoil}
-              foilType={item.foilType}
-              size="medium"
-            />
-          )}
+          <ScanValueBadges
+            isNew={item.override ? undefined : item.match?.isNew}
+            price={itemPrice(item)}
+            settings={badgeSettings}
+            game={item.match?.game}
+            isFoil={item.isFoil}
+            foilType={item.foilType}
+            size="medium"
+          />
           {item.verified && <Chip size="small" color="success" label={t('scan.status.verified')} />}
           {item.match?.edition && (
             <Chip size="small" variant="outlined" color="info" label={item.match.edition} />
@@ -2697,10 +2729,12 @@ export function ScanPage({
           const patch: Partial<ScanItem> = { status: 'done', match, include: match.matched };
           // The server's language (printed marker > session choice > matched printing) seeds the copy.
           if (match.language) patch.language = match.language;
-          // So does a finish read off the card (MTG star = foil, bullet = non-foil).
+          // So does a finish read off the card (MTG star = foil, bullet = non-foil; FFTCG Premium sparkle). A
+          // detected foil with no finish chosen takes the game's basic one.
           if (match.foilDetected != null) {
             patch.isFoil = match.foilDetected;
             if (!match.foilDetected) patch.foilType = null;
+            else if (!staging.foilType && match.foilType) patch.foilType = match.foilType;
           }
           if (match.scanPreviewDataUri) patch.previewUrl = match.scanPreviewDataUri;
           updateItem(staging.key, patch);
@@ -2953,6 +2987,51 @@ export function ScanPage({
     }, 300);
     return () => window.clearTimeout(handle);
   }, [items, game, auditMode, buyListSig, buyListLocation]);
+  // --- Prices: a corrected card, or a copy whose finish changed, is priced again from the catalog so the value
+  // badges and the Value sort follow the card in hand. ---
+  const priceInFlight = useRef(new Set<string>());
+  useEffect(() => {
+    if (auditMode) return;
+    const pending = items.flatMap((it) => {
+      const sig = priceSignature(it);
+      return sig !== null &&
+        sig !== it.priceSig &&
+        sig !== matchPriceSignature(it) &&
+        !priceInFlight.current.has(`${it.key}|${sig}`)
+        ? [{ it, sig }]
+        : [];
+    });
+    if (pending.length === 0) return;
+    const handle = window.setTimeout(() => {
+      for (let i = 0; i < pending.length; i += 200) {
+        const chunk = pending.slice(i, i + 200);
+        const sigs = new Map(chunk.map(({ it, sig }) => [it.key, sig]));
+        chunk.forEach(({ it, sig }) => priceInFlight.current.add(`${it.key}|${sig}`));
+        // Apply only to items still showing the card + finish that was priced. A failed lookup marks the item
+        // as priced (no value), so it isn't retried in a loop.
+        const settle = (prices: Map<string, number | null>) =>
+          setItems((prev) =>
+            prev.map((it) => {
+              const sig = sigs.get(it.key);
+              if (sig === undefined || priceSignature(it) !== sig) return it;
+              return { ...it, price: prices.get(sig) ?? null, priceSig: sig };
+            }),
+          );
+        const keys = chunk.map(({ it }) => ({ gameCardId: identityOf(it)!.gameCardId, foil: it.isFoil }));
+        api
+          .scanPrices(game, keys)
+          .then((res) =>
+            settle(new Map(res.map((r) => [`${r.gameCardId}|${r.foil ? 'foil' : ''}`, r.marketPrice ?? null]))),
+          )
+          .catch((e) => {
+            console.warn('Pricing scanned cards failed', e);
+            settle(new Map());
+          })
+          .finally(() => chunk.forEach(({ it, sig }) => priceInFlight.current.delete(`${it.key}|${sig}`)));
+      }
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [items, game, auditMode]);
   const buyListCount = useMemo(() => items.filter((it) => it.buyList).length, [items]);
   // Nothing left to show: don't leave the list filtered down to nothing.
   useEffect(() => {

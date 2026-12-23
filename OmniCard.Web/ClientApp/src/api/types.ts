@@ -1680,6 +1680,8 @@ export interface ScanMatchDto {
   /** Current market price of the matched card (catalog currency, USD), or null if unknown. Drives the
    * value-tier "currency sign" badge. */
   marketPrice?: number | null;
+  /** The finish `marketPrice` is for (true = foil); null on matches stored before it was recorded. */
+  marketPriceFoil?: boolean | null;
   /** True when the collection holds no copy of this card yet — drives the "new card" gold-star badge. */
   isNew?: boolean;
   scanHash: string;
@@ -1705,15 +1707,31 @@ export interface ScanMatchDto {
   language?: string | null;
   /** True when `language` was read from the card rather than assumed. */
   languageDetected?: boolean;
-  /** The finish read off the card (MTG: star between set code and language = foil, bullet = non-foil);
-   * null when not read. Matching and `marketPrice` already used it. */
+  /** The finish read off the card (MTG: star between set code and language = foil, bullet = non-foil; Final
+   * Fantasy TCG: a Premium foil's sparkle against the catalog art); null when not read. Matching and
+   * `marketPrice` already used it. */
   foilDetected?: boolean | null;
+  /** The finish a detected foil takes (the game's basic one, FFTCG "Premium"); null otherwise. */
+  foilType?: string | null;
   /** True when `foilDetected` comes from the matched printing, which is only made in foil (a Star Wars:
    * Unlimited "(Foil)" product), not from a mark read off the card. */
   foilFromPrinting?: boolean;
   /** Other printings that matched about as well (Sorcery: Alpha/Beta prints share their art). Set only
    * when the match was flagged for review; one click picks one instead. */
   alternatives?: ScanSearchResultDto[] | null;
+}
+
+/** One card + finish to price (`POST /api/scan/prices`). */
+export interface ScanPriceKey {
+  gameCardId: string;
+  foil: boolean;
+}
+
+/** A card's current market price in one finish from the game's catalog; null when it has none. */
+export interface ScanPriceDto {
+  gameCardId: string;
+  foil: boolean;
+  marketPrice?: number | null;
 }
 
 export interface ScanSearchResultDto {

@@ -25,6 +25,8 @@ public sealed class WebScanMatchingService : IScanMatcher
     private readonly IOcrMatchingService _ocrService;
     private readonly Dictionary<CardGame, ICardGameService> _gameServices;
     private readonly ILogger<WebScanMatchingService> _logger;
+    // The catalog art the Final Fantasy foil check compares a scan with (null: no check).
+    private readonly CardImageCacheService? _cardImages;
     private readonly object _symbolLock = new();
     private bool _symbolsLoaded;
 
@@ -82,13 +84,18 @@ public sealed class WebScanMatchingService : IScanMatcher
         PerceptualHashService hashService,
         IOcrMatchingService ocrService,
         IEnumerable<ICardGameService> gameServices,
-        ILogger<WebScanMatchingService> logger)
+        ILogger<WebScanMatchingService> logger,
+        CardImageCacheService? cardImages = null)
     {
         _hashService = hashService;
         _ocrService = ocrService;
         _gameServices = gameServices.ToDictionary(s => s.Game);
         _logger = logger;
+        _cardImages = cardImages;
     }
+
+    // How long the Final Fantasy foil check waits for catalog art that isn't cached yet.
+    private static readonly TimeSpan FoilArtTimeout = TimeSpan.FromSeconds(10);
 
     /// <summary>Match a single uploaded card image against <paramref name="game"/>'s catalog.</summary>
     /// <param name="setCodes">Optional set(s) to constrain matching to — the user tells us which set(s)
@@ -97,7 +104,9 @@ public sealed class WebScanMatchingService : IScanMatcher
     /// <param name="language">The scan session's card language (CardLanguages code), or null for auto.
     /// A language printed on the card (MTG "• JP", Yu-Gi-Oh! "-DE") always wins; otherwise this is the
     /// copy's language, and the match is remapped to that language's printing when the catalog has it.</param>
-    public async Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil, IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default)
+    /// <param name="photo">The image is a webcam / phone photo rather than a scanner's: checks that need the
+    /// scanner's lighting (the Final Fantasy foil check) are skipped.</param>
+    public async Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil, IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default, bool photo = false)
     {
         if (!_gameServices.TryGetValue(game, out var gameService))
             return new ScanMatchDto { Matched = false, Game = game.ToString(), Error = $"Game {game} is not available" };
@@ -210,6 +219,15 @@ public sealed class WebScanMatchingService : IScanMatcher
             foilDetected = isFoil = foilFromPrinting = true;
         }
 
+        // 8c. Final Fantasy TCG Premium foils scan darker than their catalog art and sparkle where it is flat
+        //     (FinalFantasyFoilDetector). A clear verdict replaces the scan's foil setting; an unclear one keeps it.
+        //     A photo's brightness depends on the room, so captures keep their setting.
+        if (foilDetected is null && match is not null && game == CardGame.FinalFantasy && !photo)
+        {
+            foilDetected = await DetectFinalFantasyFoilAsync(imageBytes, game, match, ct);
+            isFoil = foilDetected ?? isFoil;
+        }
+
         _logger.LogInformation(
             match is null ? "Scan produced no match for {Game} (pHash {Hash:X16})"
                           : "Scan matched \"{Name}\" ({Set} #{Num}) for {Game}",
@@ -221,11 +239,13 @@ public sealed class WebScanMatchingService : IScanMatcher
             LanguageDetected = match is not null && languageEvidence.Detected is not null,
             FoilDetected = foilDetected,
             FoilFromPrinting = foilFromPrinting,
+            // A detected foil of a game with one finish (FFTCG: Premium) takes that finish.
+            FoilType = foilDetected == true && !foilFromPrinting ? FoilTypes.BasicFoilType(game) : null,
         };
         // Attach the current market price so the client can render the value-tier badge. The lookup
         // hits the game service's shared read context, so it goes through the same gate as matching.
         if (match is not null)
-            dto = dto with { MarketPrice = await LookupPriceAsync(gameService, match, isFoil) };
+            dto = dto with { MarketPrice = await LookupPriceAsync(gameService, match, isFoil), MarketPriceFoil = isFoil };
 
         // Yu-Gi-Oh! edition (1st Edition / Limited / Unlimited) is printed on the card, not in the
         // catalog, so read it from the scan. Informational at review time. Pure OCR — no shared context,
@@ -254,6 +274,47 @@ public sealed class WebScanMatchingService : IScanMatcher
 
     /// <summary>Current market price of the matched printing (finish-aware), or null if unavailable.
     /// Serialized behind <see cref="_matchGate"/> because it reads the game service's shared context.</summary>
+    /// <summary>The Final Fantasy foil verdict for a matched scan (see <see cref="FinalFantasyFoilDetector"/>), or
+    /// null when it can't tell or the card's catalog art isn't available.</summary>
+    private async Task<bool?> DetectFinalFantasyFoilAsync(byte[] imageBytes, CardGame game, CardMatch match, CancellationToken ct)
+    {
+        if (_cardImages is null || string.IsNullOrEmpty(match.GameSpecificId))
+            return null;
+        try
+        {
+            var artPath = await _cardImages.LocalFileAsync(game, match.GameSpecificId, match.ImageUri, FoilArtTimeout, ct);
+            if (artPath is null)
+                return null;
+            var artBytes = await File.ReadAllBytesAsync(artPath, ct);
+            using var scan = ImageOps.Decode(imageBytes);
+            using var art = ImageOps.Decode(artBytes);
+            var evidence = FinalFantasyFoilDetector.Measure(scan, art);
+            var verdict = FinalFantasyFoilDetector.Decide(evidence);
+            _logger.LogDebug("FFTCG foil check {Card}: brightness {Brightness:F1}, sparkle {Sparkle:F2}, score {Score:F2} → {Verdict}",
+                match.CollectorNumber, evidence.Brightness, evidence.Sparkle, evidence.Score, verdict?.ToString() ?? "unsure");
+            return verdict;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "FFTCG foil check skipped for {Card}", match.CollectorNumber);
+            return null;
+        }
+    }
+
+    /// <summary>Market prices of <paramref name="cardIds"/> in one finish from <paramref name="game"/>'s catalog,
+    /// by card id (cards without a price are left out). Read under the shared-context gate.</summary>
+    public async Task<IReadOnlyDictionary<string, decimal>> GetPricesAsync(CardGame game, IReadOnlyCollection<string> cardIds, bool foil)
+    {
+        if (cardIds.Count == 0 || !_gameServices.TryGetValue(game, out var gameService))
+            return new Dictionary<string, decimal>();
+        await _matchGate.WaitAsync();
+        try
+        {
+            return gameService.GetCurrentPrices([.. cardIds], foil);
+        }
+        finally { _matchGate.Release(); }
+    }
+
     private async Task<decimal?> LookupPriceAsync(ICardGameService gameService, CardMatch match, bool isFoil)
     {
         if (string.IsNullOrEmpty(match.GameSpecificId)) return null;

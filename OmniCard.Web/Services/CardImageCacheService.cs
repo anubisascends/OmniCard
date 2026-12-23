@@ -83,6 +83,31 @@ public sealed class CardImageCacheService
         }
     }
 
+    /// <summary>The card's art as a file in the cache, downloading it there first when needed (within
+    /// <paramref name="timeout"/>). <paramref name="imageUri"/> is the card's stored art URL: a CDN URL, or one of
+    /// this cache's own <see cref="RequestPath"/> URLs. Null when there is no art or it can't be fetched.</summary>
+    public async Task<string?> LocalFileAsync(CardGame game, string cardId, string? imageUri, TimeSpan timeout,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(imageUri) || string.IsNullOrEmpty(cardId))
+            return null;
+        if (imageUri.StartsWith(RequestPath + "/", StringComparison.OrdinalIgnoreCase))
+        {
+            var rel = imageUri[(RequestPath.Length + 1)..].Split('?')[0];
+            var local = Path.GetFullPath(Path.Combine(_root, rel));
+            return local.StartsWith(Path.GetFullPath(_root), StringComparison.OrdinalIgnoreCase) && File.Exists(local)
+                ? local
+                : null;
+        }
+        if (!imageUri.StartsWith("http", StringComparison.OrdinalIgnoreCase))
+            return null;
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout);
+        return await EnsureCachedAsync(game, cardId, imageUri, limit.Token)
+            ? Path.Combine(_root, RelativePath(game, cardId, imageUri))
+            : null;
+    }
+
     /// <summary>Rewrites each card's <see cref="CollectionCard.ImageUri"/> to the locally-cached URL
     /// when the image has been downloaded, so the SPA serves art from this server instead of the CDN.
     /// Cards not yet cached keep their existing (CDN) URL. Call after art hydration, before mapping.</summary>
