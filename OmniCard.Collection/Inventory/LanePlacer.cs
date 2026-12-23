@@ -73,16 +73,17 @@ public sealed class LanePlacer(OmniCardDbContext context)
     /// <summary>The section a copy of <paramref name="game"/> gets in <paramref name="containerId"/>, given the
     /// <paramref name="requested"/> lane (null/blank = Auto). Throws a <see cref="LocationRuleException"/> when
     /// the location or the lane can't take the card. <paramref name="ruleMatches"/> says whether a lane's
-    /// <see cref="StorageLane.RuleQuery"/> matches this card (null = rules aren't evaluated).</summary>
-    public string? SectionFor(int? containerId, CardGame game, string? requested,
+    /// <see cref="StorageLane.RuleQuery"/> matches this card (null = rules aren't evaluated). A product with no
+    /// game (general retail) breaks no game rule: it goes wherever it's put, in an Auto lane by the lane rules.</summary>
+    public string? SectionFor(int? containerId, CardGame? game, string? requested,
         LaneChoice choice = LaneChoice.Strict, Func<StorageLane, bool>? ruleMatches = null)
     {
         var trimmed = string.IsNullOrWhiteSpace(requested) ? null : requested.Trim();
         if (containerId is not int id || Load(id) is not { } target)
             return trimmed;
 
-        if (target.Game is CardGame locationGame && locationGame != game)
-            throw new LocationGameMismatchException(target.Name, locationGame, game);
+        if (game is CardGame cardGame && target.Game is CardGame locationGame && locationGame != cardGame)
+            throw new LocationGameMismatchException(target.Name, locationGame, cardGame);
         if (!target.HasLanes)
             return trimmed;
 
@@ -91,7 +92,7 @@ public sealed class LanePlacer(OmniCardDbContext context)
             if (lane.Accepts(game))
                 return lane.Name;
             if (choice == LaneChoice.Strict)
-                throw new LocationGameMismatchException(LaneLabel(target, lane), lane.Game!.Value, game);
+                throw new LocationGameMismatchException(LaneLabel(target, lane), lane.Game!.Value, game!.Value);
         }
         else if (trimmed is not null && choice == LaneChoice.Strict)
         {
@@ -103,11 +104,16 @@ public sealed class LanePlacer(OmniCardDbContext context)
 
     /// <summary>Throws when some game in <paramref name="games"/> can't go into <paramref name="containerId"/> at
     /// all — lets a multi-step write check a target before it changes anything.</summary>
-    public void ValidateGames(int? containerId, IEnumerable<CardGame> games)
+    public void ValidateGames(int? containerId, IEnumerable<CardGame> games) =>
+        ValidateGames(containerId, games.Select(g => (CardGame?)g));
+
+    /// <inheritdoc cref="ValidateGames(int?, IEnumerable{CardGame})"/>
+    public void ValidateGames(int? containerId, IEnumerable<CardGame?> games)
     {
         if (containerId is not int id || Load(id) is not { } target)
             return;
-        foreach (var game in games.Distinct())
+        // A product with no game (general retail) breaks no game rule.
+        foreach (var game in games.OfType<CardGame>().Distinct())
         {
             if (target.Game is CardGame locationGame && locationGame != game)
                 throw new LocationGameMismatchException(target.Name, locationGame, game);
@@ -116,7 +122,7 @@ public sealed class LanePlacer(OmniCardDbContext context)
         }
     }
 
-    private static StorageLane AutoLane(Target target, CardGame game, Func<StorageLane, bool>? ruleMatches)
+    private static StorageLane AutoLane(Target target, CardGame? game, Func<StorageLane, bool>? ruleMatches)
     {
         var open = target.Lanes.Where(l => l.Accepts(game)).ToList();
         if (open.Count == 0)
@@ -127,8 +133,8 @@ public sealed class LanePlacer(OmniCardDbContext context)
         return open.FirstOrDefault(l => string.IsNullOrWhiteSpace(l.RuleQuery)) ?? open[0];
     }
 
-    private static LaneNotFoundException NoLaneFor(Target target, CardGame game) =>
-        new($"No lane of \"{target.Name}\" takes {game.DisplayName()} cards.");
+    private static LaneNotFoundException NoLaneFor(Target target, CardGame? game) =>
+        new($"No lane of \"{target.Name}\" takes {game?.DisplayName() ?? "these"} cards.");
 
     /// <summary>How a lane is named in messages: <c>Red Box ▸ 2</c>.</summary>
     public static string LaneLabel(Target target, StorageLane lane) => $"{target.Name} ▸ {lane.Name}";

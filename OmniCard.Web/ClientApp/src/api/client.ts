@@ -148,6 +148,7 @@ import type {
   EbaySyncSettingsDto,
   EbaySyncStatusDto,
   NotificationListDto,
+  InventoryCodeLookupDto,
   InventoryLotDto,
   DecklistCheckDto,
   DecklistCheckRequest,
@@ -357,12 +358,21 @@ export interface ReviseEbayListingBody {
   categoryId?: string | null;
 }
 export interface ProductFields {
-  game: string;
+  /** Game id; null/'' = no game (allowed for every retail category but SealedTcg). */
+  game: string | null;
+  /** Packaging type (Box, Pack…; Other for general retail). */
   category: string;
+  /** What kind of store product (SealedTcg, Supplies, BoardGames…). */
+  retailCategory?: string;
   name: string;
   setName?: string | null;
   setCode?: string | null;
   upc?: string | null;
+  /** Other barcodes; left out = unchanged (an edit). */
+  alternateBarcodes?: string[];
+  sku?: string | null;
+  brand?: string | null;
+  isTaxable?: boolean;
   lastMarketPrice?: number | null;
   tcgplayerProductId?: number | null;
   sellPrice?: number | null;
@@ -375,7 +385,21 @@ export interface LotFields {
   quantity: number;
   unitCost?: number | null;
   locationId?: number | null;
+  /** Supplier / where it came from. */
   source?: string | null;
+  /** Received date, yyyy-MM-dd; left out = today (a new lot) or unchanged. */
+  acquisitionDate?: string | null;
+  note?: string | null;
+}
+
+/** Filters of the Inventory product list. `game` is a game id or 'none' (products of no game). */
+export interface InventoryProductFilters {
+  game?: string;
+  category?: string;
+  retailCategory?: string;
+  q?: string;
+  lowStock?: boolean;
+  siteId?: number;
 }
 
 /** Thrown for non-2xx responses; carries the HTTP status so callers can special-case 401, and the
@@ -1407,8 +1431,13 @@ export const api = {
 
   // Inventory (sealed)
   // Reads count only sites the user can read; `siteId` narrows to one (a product held only elsewhere is left out).
-  inventoryProducts: (game?: string, category?: string, siteId?: number) =>
-    request<ProductDto[]>(`/api/inventory/products${qs({ game, category, siteId })}`),
+  inventoryProducts: (filters: InventoryProductFilters = {}) =>
+    request<ProductDto[]>(
+      `/api/inventory/products${qs({ ...filters, lowStock: filters.lowStock ? 'true' : undefined })}`,
+    ),
+  /** What a scanned/typed barcode or SKU names among the store's products (Inventory ▸ Receive). */
+  inventoryLookup: (code: string, siteId?: number) =>
+    request<InventoryCodeLookupDto>(`/api/inventory/lookup${qs({ code, siteId })}`),
   inventoryValuation: (siteId?: number) =>
     request<InventoryValuationDto>(`/api/inventory/valuation${qs({ siteId })}`),
   inventoryLots: (productId: number, siteId?: number) =>

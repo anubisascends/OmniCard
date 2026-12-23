@@ -454,7 +454,7 @@ public sealed class SalesReportService(
         // Bucket totals count bulk singles at the bulk rate; the oldest-copies list keeps each card's own price.
         var bulkRules = bulk?.Rules ?? BulkRules.None;
         var valueUnit = lots.ToDictionary(l => l.Id, l => l.Product.Category == ProductCategory.Single
-            ? bulkRules.UnitValue(l.Product.Game, l.Product.Foil, l.Product.FoilType, market.GetValueOrDefault(l.Id))
+            ? bulkRules.UnitValue(l.Product.RequiredGame(), l.Product.Foil, l.Product.FoilType, market.GetValueOrDefault(l.Id))
             : market.GetValueOrDefault(l.Id));
         var today = LocalDate(_clock.GetUtcNow().UtcDateTime);
 
@@ -466,7 +466,7 @@ public sealed class SalesReportService(
                 var days = Math.Max(0, today.DayNumber - LocalDate(x.Lot.AcquisitionDate).DayNumber);
                 var found = x.Lot.LocationId is int id && containers.TryGetValue(id, out var c);
                 var container = found ? containers[x.Lot.LocationId!.Value] : (Name: (string?)null, SiteId: Site.DefaultSiteId);
-                return new AgingItemDto(x.Lot.Id, x.Lot.Product.Game.ToString(), x.Lot.Product.Category.ToString(),
+                return new AgingItemDto(x.Lot.Id, x.Lot.Product.Game?.ToString() ?? "", x.Lot.Product.Category.ToString(),
                     x.Lot.Product.Name, x.Lot.Product.SetCode, x.Lot.Product.CollectorNumber, x.Lot.Condition, x.Lot.Product.Foil,
                     container.Name, siteNames.GetValueOrDefault(container.SiteId),
                     DateTime.SpecifyKind(x.Lot.AcquisitionDate, DateTimeKind.Utc), days, x.Copies, x.Lot.UnitCost,
@@ -500,7 +500,7 @@ public sealed class SalesReportService(
     private Dictionary<int, decimal> UnitMarkets(IReadOnlyList<InventoryLot> lots)
     {
         var result = new Dictionary<int, decimal>();
-        foreach (var byGame in lots.Where(l => l.Product.Category == ProductCategory.Single).GroupBy(l => l.Product.Game))
+        foreach (var byGame in lots.Where(l => l.Product.Category == ProductCategory.Single).GroupBy(l => l.Product.RequiredGame()))
         {
             if (!_games.TryGetValue(byGame.Key, out var service)) continue;
             foreach (var byFoil in byGame.GroupBy(l => l.Product.Foil))
@@ -562,7 +562,7 @@ public sealed class SalesReportService(
                 var p = products[k.ProductId];
                 var held = stock.GetValueOrDefault(k) ?? [];
                 var sold = salesByKey.TryGetValue(k, out var s) ? s : (Sold30: 0, Last: (DateTime?)null);
-                return new SealedStockRowDto(p.Id, p.Game.ToString(), p.Name, p.SetCode, p.Category.ToString(),
+                return new SealedStockRowDto(p.Id, p.Game?.ToString() ?? "", p.Name, p.SetCode, p.Category.ToString(),
                     siteNames.GetValueOrDefault(k.Item2), held.Sum(l => l.Quantity),
                     CheckoutMath.Round(held.Sum(l => l.Quantity * (l.UnitCost ?? 0m))), p.SellPrice, p.LastMarketPrice,
                     sold.Sold30, sold.Last is DateTime last ? DateTime.SpecifyKind(last, DateTimeKind.Utc) : null);

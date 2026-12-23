@@ -6,12 +6,31 @@ namespace OmniCard.Shared.Inventory;
 
 public class Product
 {
+    public const int MaxSkuLength = 64;
+    public const int MaxBrandLength = 200;
+
     public int Id { get; set; }
-    public CardGame Game { get; set; }
+    /// <summary>The card game. Every single and TCG sealed product has one; a general retail product (sleeves,
+    /// board games, snacks — see <see cref="RetailCategory"/>) may have none. Read it with
+    /// <see cref="ProductGames.RequiredGame"/> on a path that only sees singles.</summary>
+    public CardGame? Game { get; set; }
+    /// <summary>A sealed product's packaging type (box, pack…); <see cref="ProductCategory.Single"/> for a single.
+    /// General retail products are <see cref="ProductCategory.Other"/>.</summary>
     public ProductCategory Category { get; set; }
+    /// <summary>What kind of store product this is (TCG sealed, supplies, board games…).</summary>
+    public RetailCategory RetailCategory { get; set; } = RetailCategory.SealedTcg;
     public string Name { get; set; } = "";
     public string? SetCode { get; set; }
+    /// <summary>The main barcode (UPC-A, EAN-13, EAN-8…), saved as its digits; scans compare it without leading
+    /// zeros (<see cref="Barcodes.Key"/>). More barcodes for the same product are <see cref="ProductBarcode"/>s.</summary>
     public string? Upc { get; set; }
+    /// <summary>The store's own stock code, unique among products (case ignored); a scan or search finds it too.</summary>
+    public string? Sku { get; set; }
+    /// <summary>The maker (Dragon Shield, Ultra PRO, Games Workshop…).</summary>
+    public string? Brand { get; set; }
+    /// <summary>False for a product sales tax never applies to (some snacks, services): its sale lines start
+    /// untaxed whatever the site's taxable categories say.</summary>
+    public bool IsTaxable { get; set; } = true;
     // Single-oriented fields (unused in Phase 1; present so Phase 2 needs no schema change).
     public string? GameCardId { get; set; }
     public string? CollectorNumber { get; set; }

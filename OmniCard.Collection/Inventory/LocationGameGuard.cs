@@ -15,7 +15,13 @@ public static class LocationGameGuard
     /// <summary>Validates that every game in <paramref name="incomingGames"/> is allowed into the
     /// target location. Throws <see cref="Shared.Storage.LocationGameMismatchException"/> (or, for a
     /// multi-lane location no lane of which takes the game, <see cref="Shared.Storage.LaneNotFoundException"/>)
-    /// on the first mismatch. A null <paramref name="targetContainerId"/> (unplaced) is always allowed.</summary>
+    /// on the first mismatch. A null <paramref name="targetContainerId"/> (unplaced) is always allowed, and so is a
+    /// null game (a general retail product, which belongs to no game).</summary>
+    public static void ValidateIncoming(OmniCardDbContext context, int? targetContainerId,
+        IEnumerable<CardGame?> incomingGames) =>
+        new LanePlacer(context).ValidateGames(targetContainerId, incomingGames);
+
+    /// <inheritdoc cref="ValidateIncoming(OmniCardDbContext, int?, IEnumerable{CardGame?})"/>
     public static void ValidateIncoming(OmniCardDbContext context, int? targetContainerId,
         IEnumerable<CardGame> incomingGames) =>
         new LanePlacer(context).ValidateGames(targetContainerId, incomingGames);

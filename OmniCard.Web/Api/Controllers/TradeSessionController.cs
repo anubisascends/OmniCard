@@ -281,7 +281,8 @@ public sealed class TradeSessionController : ControllerBase
                     var etched = l.Foil && (l.FoilType?.Contains("Etched", StringComparison.OrdinalIgnoreCase) ?? false);
                     productId = resolved.GetValueOrDefault(l.GameCardId ?? "").Pick(etched);
                 }
-                tcgByLot[l.LotId] = TcgPlayerLink.Build(l.Game, l.GameCardId, l.Name, l.SetName, productId);
+                if (l.Game is { } linkGame)
+                    tcgByLot[l.LotId] = TcgPlayerLink.Build(linkGame, l.GameCardId, l.Name, l.SetName, productId);
             }
         }
 

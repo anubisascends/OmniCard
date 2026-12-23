@@ -229,7 +229,7 @@
         "sqlAdded": { "name": "Cards added per month", "description": "An example SQL widget: a column chart of cards added by month." },
         "movers": { "name": "Price movers", "description": "Cards and sealed products you hold whose market price moved most lately." },
         "leftBulk": { "name": "Left bulk", "description": "Cards you hold that were bulk a week ago and are worth pulling out now." },
-        "lowStock": { "name": "Low stock", "description": "Sealed products at or below their reorder level, with how many to order." },
+        "lowStock": { "name": "Low stock", "description": "Products at or below their reorder level, with how many to order." },
         "note": { "name": "Note", "description": "Text for headings, reminders or links (Markdown)." }
       }
     },

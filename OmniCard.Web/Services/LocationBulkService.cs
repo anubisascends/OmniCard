@@ -233,7 +233,8 @@ public sealed class LocationBulkService(
                 l.Quantity,
                 l.ProductId,
                 Single = l.Product.Category == ProductCategory.Single,
-                l.Product.Game,
+                // Singles always have a game; a general retail product (no game) is only counted as a sealed lot.
+                Game = l.Product.Game ?? default,
                 GameCardId = l.Product.GameCardId ?? "",
                 l.Product.Foil,
                 l.Product.FoilType,

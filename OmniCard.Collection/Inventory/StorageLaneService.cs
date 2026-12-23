@@ -230,7 +230,7 @@ public sealed class StorageLaneService(IDbContextFactory<OmniCardDbContext> dbCo
                     $"Lane \"{oldLane.Name}\" still holds cards — choose the lane they move to.");
             if (!newLanes[idx].Accepts(lot.Product.Game))
                 throw new LocationGameMismatchException($"{container.Name} ▸ {specs[idx].Name}",
-                    specs[idx].Game!.Value, lot.Product.Game);
+                    specs[idx].Game!.Value, lot.Product.Game!.Value);
             if (multi)
                 lot.Section = specs[idx].Name;
             else if (hadLanes)

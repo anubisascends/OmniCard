@@ -223,8 +223,8 @@ public class ListingService(
             {
                 // A multi-lane for-sale location files the copy in a lane (its old one when the location has a
                 // lane of that name); elsewhere the section is kept as before.
-                if (lanes.Load(forSaleLocationId!.Value)?.HasLanes == true)
-                    lot.Section = lanes.SectionFor(forSaleLocationId, lot.Product.Game, lot.Section, LaneChoice.Lenient);
+                if (lot.Product.Game is { } laneGame && lanes.Load(forSaleLocationId!.Value)?.HasLanes == true)
+                    lot.Section = lanes.SectionFor(forSaleLocationId, laneGame, lot.Section, LaneChoice.Lenient);
                 lot.LocationId = forSaleLocationId;
                 ctx.Movements.Add(new InventoryMovement
                 {

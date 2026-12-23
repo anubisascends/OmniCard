@@ -343,7 +343,7 @@ public sealed class PricingRuleService(
     private static CollectionCard SealedCard(Product product, InventoryLot? lot)
     {
         var card = lot is null
-            ? new CollectionCard { Game = product.Game, Name = product.Name, SetCode = product.SetCode ?? "", SetName = product.SetName ?? "" }
+            ? new CollectionCard { Game = product.Game ?? default, Name = product.Name, SetCode = product.SetCode ?? "", SetName = product.SetName ?? "" }
             : CollectionCardMapper.ToDto(lot, product, product.LastMarketPrice ?? 0m);
         card.Condition = "";
         card.Language = "";

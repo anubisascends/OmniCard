@@ -537,7 +537,7 @@ public sealed class KioskService(
         var cards = lines.Select(x => new CollectionCard
         {
             Id = x.Lot.Id,
-            Game = x.Product.Game,
+            Game = x.Product.RequiredGame(),
             GameCardId = x.Product.GameCardId ?? "",
             Name = x.Product.Name,
             ImageUri = x.Product.ImageUri,
@@ -784,7 +784,7 @@ public sealed class KioskService(
                    SiteId = c.SiteId,
                    LotId = l.Id,
                    ProductId = p.Id,
-                   Game = p.Game,
+                   Game = p.Game!.Value,
                    GameCardId = p.GameCardId ?? "",
                    Name = p.Name,
                    SetName = p.SetName ?? "",
@@ -939,7 +939,7 @@ public sealed class KioskService(
                 var card = new CollectionCard
                 {
                     Id = first.Lot.Id,
-                    Game = first.Product.Game,
+                    Game = first.Product.RequiredGame(),
                     GameCardId = first.Product.GameCardId ?? "",
                     Name = first.Product.Name,
                     ImageUri = first.Product.ImageUri,

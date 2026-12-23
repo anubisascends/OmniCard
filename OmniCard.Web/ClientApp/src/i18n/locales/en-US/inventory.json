@@ -1,7 +1,15 @@
 {
   "inventory": {
-    "title": "Sealed Inventory",
+    "title": "Inventory",
+    "subtitle": "Manage booster boxes, sleeves, board games, snacks and other retail products.",
+    "empty": "No products match. Scan a barcode on Receive, or add one with New product.",
     "newProduct": "New product",
+    "tabs": {
+      "products": "Products",
+      "receive": "Receive"
+    },
+    "noGame": "No game (general retail)",
+    "noGameShort": "General",
     "categories": {
       "Case": "Case",
       "Box": "Box",
@@ -10,14 +18,35 @@
       "Bundle": "Bundle",
       "Other": "Other"
     },
+    "retailCategories": {
+      "SealedTcg": "TCG sealed",
+      "Supplies": "Supplies & accessories",
+      "BoardGames": "Board games",
+      "MiniaturesAndRpg": "Miniatures & RPG",
+      "SnacksAndBeverages": "Snacks & drinks",
+      "ApparelAndMerch": "Apparel & merch",
+      "Other": "Other"
+    },
     "columns": {
       "product": "Product",
+      "category": "Category",
       "type": "Type",
+      "brand": "Brand",
       "set": "Set",
       "qty": "Qty",
       "market": "Market",
       "upc": "UPC",
+      "sku": "SKU",
       "shelfPrice": "Shelf price"
+    },
+    "filters": {
+      "search": "Search",
+      "searchPlaceholder": "Name, brand, UPC or SKU",
+      "category": "Category",
+      "allCategories": "All categories",
+      "allGames": "All games",
+      "noGame": "General (no game)",
+      "lowStock": "Low stock"
     },
     "stats": {
       "totalUnits": "Total Units",
@@ -26,10 +55,18 @@
     },
     "productDialog": {
       "editTitle": "Edit product",
-      "newTitle": "New sealed product",
+      "newTitle": "New product",
+      "retailCategory": "Category",
+      "gameOptional": "Game (optional)",
+      "brand": "Brand (optional)",
       "setName": "Set name",
       "setCode": "Set code",
       "upc": "UPC",
+      "upcHelp": "The UPC or EAN on the package. Scanning it on Receive finds this product.",
+      "sku": "SKU (optional)",
+      "skuHelp": "Your own code. It can be typed or scanned like a barcode.",
+      "alternateBarcodes": "Other barcodes (optional)",
+      "alternateBarcodesHelp": "More barcodes for the same product, such as a case or a different printing, one per line or separated by commas.",
       "openExisting": "Open it",
       "findInCatalog": "Find in catalog",
       "linkedToCatalog": "Linked to the sealed catalog. The market price comes from TCGplayer.",
@@ -42,14 +79,25 @@
       "department": "Department",
       "departmentHelp": "Groups the product in reports and can set its tax rate at the counter.",
       "departmentDefault": "By type ({{name}})",
-      "departmentArchived": "{{name}} (archived)"
+      "departmentArchived": "{{name}} (archived)",
+      "taxable": "Taxable",
+      "taxableHelp": "Turn off for a product you never charge tax on, such as some food. Sales tax still follows the department rate when it is on.",
+      "saveAndAddLot": "Save & add lot",
+      "lookingUp": "Looking up the barcode…",
+      "barcodeKnownAs": "A barcode database calls this \"{{title}}\". Check the details, then save.",
+      "barcodeUnknown": "This barcode isn't known yet. Enter the product's details."
     },
     "lotDialog": {
       "editTitle": "Edit lot",
       "addTitle": "Add lot",
+      "add": "Add lot",
       "unitCost": "Unit cost",
+      "unitCostHelp": "What you paid for one. Enter 0 for a free copy.",
       "locationOptional": "Location (optional)",
-      "sourceOptional": "Source (optional)",
+      "sourceOptional": "Supplier or source (optional)",
+      "receivedDate": "Received",
+      "noteOptional": "Note (optional)",
+      "summary": "{{count}} in stock · sells for {{price}}",
       "none": "— none —"
     },
     "drawer": {
@@ -57,6 +105,7 @@
       "deleteProduct": "Delete product",
       "confirmDeleteProduct": "Delete \"{{name}}\" and all its lots?",
       "confirmDeleteLot": "Delete this lot?",
+      "deleteLot": "Delete lot",
       "lots": "Lots",
       "addLot": "Add lot",
       "noLots": "No lots yet.",
@@ -68,6 +117,11 @@
       },
       "market": "Market: {{price}}",
       "shelfPrice": "Shelf price: {{price}}",
+      "upc": "UPC: {{code}}",
+      "alternate": "Also: {{code}}",
+      "sku": "SKU: {{code}}",
+      "notTaxable": "Not taxable",
+      "received": "Received {{date}}",
       "linked": "Price from the sealed catalog",
       "linkedUpdated": "Price from the sealed catalog, updated {{date}}",
       "notLinked": "Not linked to the sealed catalog: the market price is the one you entered.",
@@ -78,8 +132,32 @@
       "recordShrinkage": "Record shrinkage (stolen, lost, damaged)"
     },
     "hiddenByFilter": {
-      "message": "\"{{name}}\" is saved. It's a {{game}} product, so the game filter is hiding it.",
-      "show": "Show {{game}}"
+      "message": "\"{{name}}\" is saved ({{game}}), but the filters are hiding it.",
+      "show": "Show all"
+    },
+    "receive": {
+      "button": "Receive",
+      "title": "Receive inventory",
+      "intro": "Scan each product's barcode as you unpack a delivery. A product you already have opens Add lot; a new barcode opens New product with the code filled in.",
+      "scanLabel": "Scan or type a barcode or SKU",
+      "scanHint": "Press Enter after typing. A barcode scanner works anywhere on this page.",
+      "stickySource": "Supplier: {{source}}",
+      "stickyDate": "Received {{date}}",
+      "sound": "Sound",
+      "sessionTitle": "Received this session",
+      "sessionEmpty": "Nothing received yet. Scan a barcode to start.",
+      "clear": "Clear",
+      "confirmClear": "Clear the list of what you received? The lots stay in inventory.",
+      "total": "Total",
+      "totals_one": "{{count}} line",
+      "totals_other": "{{count}} lines",
+      "newChip": "New",
+      "received_one": "Received {{count}} × {{name}}.",
+      "received_other": "Received {{count}} × {{name}}.",
+      "receivedWithPreOrders_one": "Received {{count}} × {{name}}. {{preOrdered}} went to pre-orders.",
+      "receivedWithPreOrders_other": "Received {{count}} × {{name}}. {{preOrdered}} went to pre-orders.",
+      "sharedCode_one": "{{count}} product has the code {{code}}.",
+      "sharedCode_other": "{{count}} products share the code {{code}}. The first one opened; check it's the right one."
     },
     "linkToCatalog": "Link to catalog",
     "linked": "Linked to the sealed catalog",

@@ -47,11 +47,11 @@ public sealed class ProductOpeningService(
         using var ctx = dbFactory.CreateDbContext();
         var products = ctx.Products.AsNoTracking().Where(p => p.Category != ProductCategory.Single);
         List<Product> found;
-        if (text.Length >= 6 && text.All(char.IsAsciiDigit))
+        var byCode = ProductCodes.Find(ctx, text).Select(m => m.Product).ToList();
+        if (byCode.Count > 0 || (text.Length >= 6 && text.All(char.IsAsciiDigit)))
         {
-            var key = SealedCatalogService.UpcKey(text);
-            found = products.Where(p => p.Upc != null).ToList()
-                .Where(p => SealedCatalogService.UpcKey(p.Upc!) == key).ToList();
+            // A barcode (main or other, leading zeros ignored) or SKU; a number that's no product's code finds nothing.
+            found = byCode;
         }
         else
         {

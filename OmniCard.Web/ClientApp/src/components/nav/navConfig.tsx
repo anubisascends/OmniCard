@@ -55,6 +55,7 @@ import ManageSearchIcon from '@mui/icons-material/ManageSearch';
 import BackupIcon from '@mui/icons-material/Backup';
 import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import MoveToInboxIcon from '@mui/icons-material/MoveToInbox';
+import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
@@ -121,6 +122,12 @@ export const PURCHASING_SECTIONS: Section[] = [
 ];
 /** `?tab=` values of the old tabbed page that aren't the new URL segment. */
 export const PURCHASING_LEGACY: Record<string, string> = { lowStock: 'low-stock' };
+
+// The store's inventory (issue #314): its products, and receiving a delivery by scanning barcodes.
+export const INVENTORY_SECTIONS: Section[] = [
+  { key: 'products', labelKey: 'inventory.tabs.products', navLabelKey: 'nav.items.inventory', keywordsKey: 'nav.keywords.inventory', icon: <Inventory2Icon />, perm: ['inventory.view'] },
+  { key: 'receive', labelKey: 'inventory.tabs.receive', navLabelKey: 'nav.items.receiveInventory', keywordsKey: 'nav.keywords.receiveInventory', icon: <QrCodeScannerIcon />, perm: ['inventory.create'] },
+];
 
 export const OPEN_PRODUCT_SECTIONS: Section[] = [
   { key: 'open', labelKey: 'inventory.open.tabs.open', navLabelKey: 'nav.items.openProduct', icon: <UnarchiveIcon /> },
@@ -203,7 +210,7 @@ const GROUPS: NavGroup[] = [
     icon: <LibraryBooksIcon />,
     items: [
       { id: 'collection', to: '/collection', labelKey: 'nav.items.cards', keywordsKey: 'nav.keywords.cards', icon: <CollectionsBookmarkIcon />, perm: ['collection.view'], owns: ['/card/'] },
-      { id: 'inventory', to: '/inventory', labelKey: 'nav.items.sealed', keywordsKey: 'nav.keywords.sealed', icon: <Inventory2Icon />, perm: ['inventory.view'] },
+      ...sectionItems('/inventory', INVENTORY_SECTIONS),
       ...sectionItems('/open-product', OPEN_PRODUCT_SECTIONS, () => ({ perm: ['inventory.open'] })),
       {
         id: 'locations',

@@ -136,15 +136,17 @@ public sealed partial class SealedCatalogLinkService(
         var pools = new Dictionary<CardGame, List<(SealedCatalogProduct Row, HashSet<string> Words)>>();
         foreach (var product in unlinked)
         {
+            // The sealed catalog is per game: a general retail product (no game) has nothing to link to.
+            if (product.Game is not { } productGame) continue;
             if (!string.IsNullOrWhiteSpace(product.Upc)
-                && catalog.FindByUpc(product.Upc).FirstOrDefault(c => c.Game == product.Game && !taken.Contains(c.ProductId)) is { } byUpc)
+                && catalog.FindByUpc(product.Upc).FirstOrDefault(c => c.Game == productGame && !taken.Contains(c.ProductId)) is { } byUpc)
             {
                 result.Add(new SealedLinkSuggestion(product.Id, byUpc, 1.0, ByUpc: true));
                 continue;
             }
 
-            if (!pools.TryGetValue(product.Game, out var pool))
-                pools[product.Game] = pool = catalog.All(product.Game)
+            if (!pools.TryGetValue(productGame, out var pool))
+                pools[productGame] = pool = catalog.All(productGame)
                     .Where(r => !taken.Contains(r.ProductId))   // already some product's: linking would duplicate it
                     .Select(r => (r, Words(r.Name))).ToList();
 

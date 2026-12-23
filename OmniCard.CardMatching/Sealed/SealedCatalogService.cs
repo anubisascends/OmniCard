@@ -132,16 +132,11 @@ public sealed class SealedCatalogService(
             .Split(' ', StringSplitOptions.RemoveEmptyEntries));
 
     /// <summary>Digits only; null when there are none.</summary>
-    public static string? NormalizeUpc(string? upc)
-    {
-        if (string.IsNullOrWhiteSpace(upc)) return null;
-        var digits = new string(upc.Where(char.IsAsciiDigit).ToArray());
-        return digits.Length == 0 ? null : digits;
-    }
+    public static string? NormalizeUpc(string? upc) => Barcodes.Digits(upc);
 
     /// <summary>A barcode without its leading zeros, so a 12-digit UPC-A and its 13-digit EAN form compare
     /// equal.</summary>
-    public static string UpcKey(string upc) => NormalizeUpc(upc)?.TrimStart('0') ?? "";
+    public static string UpcKey(string upc) => Barcodes.Key(upc);
 
     private sealed record SetCodes(Dictionary<string, string> ByName, Dictionary<string, string> ByCode);
 

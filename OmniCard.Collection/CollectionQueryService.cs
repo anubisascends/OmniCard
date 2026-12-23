@@ -54,7 +54,7 @@ public sealed class CollectionQueryService(
                 select new CollectionCard
                 {
                     Id = l.Id,
-                    Game = p.Game,
+                    Game = p.Game!.Value,
                     GameCardId = p.GameCardId ?? "",
                     IsFoil = p.Foil,
                     FoilType = p.FoilType,
@@ -209,7 +209,7 @@ public sealed class CollectionQueryService(
         var containers = containerService.GetAll().ToDictionary(c => c.Id);
 
         var cards = new List<CollectionCard>(unlisted.Count);
-        foreach (var gameGroup in unlisted.GroupBy(l => l.Product.Game))
+        foreach (var gameGroup in unlisted.GroupBy(l => l.Product.RequiredGame()))
         {
             var gameService = cardService.GetGameService(gameGroup.Key);
             foreach (var foilGroup in gameGroup.GroupBy(l => l.Product.Foil))

@@ -1350,12 +1350,23 @@ export interface CustomerRewardsDto {
 
 export interface ProductDto {
   id: number;
-  game: string;
+  /** Game id; null for a general retail product (no game). */
+  game: string | null;
+  /** Packaging type (Box, Pack…; Other for general retail). */
   category: string;
+  /** What kind of store product (SealedTcg, Supplies, BoardGames, MiniaturesAndRpg, SnacksAndBeverages,
+   *  ApparelAndMerch, Other). */
+  retailCategory: string;
   name: string;
   setName?: string | null;
   setCode?: string | null;
   upc?: string | null;
+  /** Other barcodes the product is found by. */
+  alternateBarcodes: string[];
+  sku?: string | null;
+  brand?: string | null;
+  /** False = its sale lines start untaxed. */
+  isTaxable: boolean;
   lastMarketPrice?: number | null;
   totalQuantity: number;
   /** The sealed catalog product this product is linked to; its market price then comes from the catalog. */
@@ -1419,6 +1430,21 @@ export interface UpcLookupDto {
   exact: SealedCatalogProductDto[];
   title?: string | null;
   similar: SealedCatalogProductDto[];
+  /** The maker, from the barcode database (with the title). */
+  brand?: string | null;
+  imageUrl?: string | null;
+}
+
+/** What a code scanned at Inventory ▸ Receive names: the product (→ Add lot) or none (→ New product). */
+export interface InventoryCodeLookupDto {
+  /** The code as looked up (a numeric barcode as its digits). */
+  code: string;
+  isBarcode: boolean;
+  product?: ProductDto | null;
+  /** Barcode, AlternateBarcode or Sku. */
+  matchedBy?: string | null;
+  /** More products sharing the code (should be none). */
+  others: ProductDto[];
 }
 
 export interface SealedLinkSuggestionDto {
@@ -1448,6 +1474,9 @@ export interface InventoryLotDto {
   siteName?: string | null;
   source?: string | null;
   acquisitionDate?: string | null;
+  note?: string | null;
+  /** Pre-orders the new copies were set aside for (Add lot only). */
+  preOrders?: PreOrderAllocationDto[] | null;
   /** The lot's active listing, if any. */
   listingChannel?: string | null;
   listingStatus?: string | null;

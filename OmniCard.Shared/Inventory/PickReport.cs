@@ -65,7 +65,8 @@ public class PickReportLine
     public int LotId { get; set; }
     public int ProductId { get; set; }
     public ProductCategory Category { get; set; }
-    public Shared.Cards.CardGame Game { get; set; }
+    /// <summary>The product's game; null for a general retail product (no game).</summary>
+    public Shared.Cards.CardGame? Game { get; set; }
     public string ProductName { get; set; } = "";
     public string? SetCode { get; set; }
     public string? CollectorNumber { get; set; }

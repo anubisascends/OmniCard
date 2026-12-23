@@ -16,6 +16,9 @@ public static class DtoMapping
 {
     public static string GameId(CardGame game) => game.ToString();
 
+    /// <summary>The game id of a product's game; null for a general retail product (no game).</summary>
+    public static string? GameId(CardGame? game) => game?.ToString();
+
     public static string GameDisplayName(CardGame game) => game.DisplayName();
 
     public static GameDto ToDto(CardGame game) => new(GameId(game), GameDisplayName(game));
@@ -252,15 +255,22 @@ public static class DtoMapping
         EbayUsername = c.EbayUsername,
     };
 
-    public static ProductDto ToDto(Product p, int totalQuantity) => new()
+    /// <summary>A product as the Inventory page shows it; <paramref name="alternateBarcodes"/> = its other barcodes
+    /// (<c>ProductCodes.AlternatesOf</c>), left empty where a page doesn't show them.</summary>
+    public static ProductDto ToDto(Product p, int totalQuantity, IReadOnlyList<string>? alternateBarcodes = null) => new()
     {
         Id = p.Id,
         Game = GameId(p.Game),
         Category = p.Category.ToString(),
+        RetailCategory = p.RetailCategory.ToString(),
         Name = p.Name,
         SetName = p.SetName,
         SetCode = p.SetCode,
         Upc = p.Upc,
+        AlternateBarcodes = alternateBarcodes ?? [],
+        Sku = p.Sku,
+        Brand = p.Brand,
+        IsTaxable = p.IsTaxable,
         LastMarketPrice = p.LastMarketPrice,
         TotalQuantity = totalQuantity,
         TcgplayerProductId = p.TcgplayerProductId,
@@ -297,6 +307,7 @@ public static class DtoMapping
         LocationId = l.LocationId,
         Source = l.Source,
         AcquisitionDate = l.AcquisitionDate.ToString("o"),
+        Note = l.Note,
     };
 
     public static InventoryValuationDto ToDto(InventoryValuation v) =>

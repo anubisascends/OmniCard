@@ -614,7 +614,7 @@ public sealed class WebBinderCardService
         var product = lot.Product;
         if (product.Foil != scanned.IsFoil || product.FoilType != foilType)
         {
-            lot.Product = FindOrCreateProduct(context, cache, product.Game, product.GameCardId ?? "", scanned.IsFoil, foilType,
+            lot.Product = FindOrCreateProduct(context, cache, product.RequiredGame(), product.GameCardId ?? "", scanned.IsFoil, foilType,
                 product.Name, product.SetCode, product.SetName, product.CollectorNumber, product.Rarity,
                 product.ImageUri, product.Color, product.CardType);
             changed = true;

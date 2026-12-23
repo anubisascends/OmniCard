@@ -203,7 +203,7 @@ public sealed class CheckoutService(
                 var product = ctx.Products.AsNoTracking().FirstOrDefault(p => p.Id == lot.ProductId);
                 line = OrderLineFactory.For(orderId, lot, product, quantity, item.Price);
                 line.ShelfPrice = item.Price;
-                line.Taxable = TaxableByDefault(settings.Get().TaxFor(order.SiteId), product?.Category ?? ProductCategory.Single);
+                line.Taxable = TaxableByDefault(settings.Get().TaxFor(order.SiteId), product);
                 ctx.OrderLines.Add(line);
             }
             ctx.SaveChanges();
@@ -990,6 +990,19 @@ public sealed class CheckoutService(
 
     private static bool TaxableByDefault(SiteTaxSettings tax, ProductCategory category) =>
         category == ProductCategory.Single ? tax.TaxSingles : tax.TaxSealed;
+
+    /// <summary>Whether a new line selling <paramref name="product"/> starts taxed: never for a product marked not
+    /// taxable, else by the site's taxable categories (a line with no product counts as a single).</summary>
+    internal static bool TaxableByDefault(SiteTaxSettings tax, Product? product) =>
+        product?.IsTaxable != false && TaxableByDefault(tax, product?.Category ?? ProductCategory.Single);
+
+    /// <summary>The products among <paramref name="lines"/>' that are marked not taxable.</summary>
+    internal static HashSet<int> UntaxedProducts(OmniCardDbContext ctx, IEnumerable<OrderLine> lines)
+    {
+        var ids = lines.Select(l => l.ProductId).OfType<int>().Distinct().ToList();
+        return ids.Count == 0 ? [] : ctx.Products.AsNoTracking()
+            .Where(p => ids.Contains(p.Id) && !p.IsTaxable).Select(p => p.Id).ToHashSet();
+    }
 
     /// <summary>The department each line sells under (an ad-hoc line's own, else its product's).</summary>
     internal static LineDepartments DepartmentsOf(OmniCardDbContext ctx, IEnumerable<OrderLine> lines) =>

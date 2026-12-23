@@ -687,7 +687,7 @@ function AddLineBar({ order }: { order: PurchaseOrderDto }) {
         onClose={() => setCreating(false)}
         onSaved={(p) => {
           qc.invalidateQueries({ queryKey: ['purchasable-products'] });
-          pick({ id: p.id, name: p.name, game: p.game, category: '' });
+          pick({ id: p.id, name: p.name, game: p.game ?? '', category: '' });
         }}
       />
     </Box>

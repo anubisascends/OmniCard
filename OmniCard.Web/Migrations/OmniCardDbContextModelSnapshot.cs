@@ -1399,7 +1399,6 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("int");
 
                     b.Property<string>("Game")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
@@ -1580,7 +1579,6 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("bit");
 
                     b.Property<string>("Game")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("nvarchar(32)");
 
@@ -1666,6 +1664,10 @@ namespace OmniCard.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
                     b.Property<string>("CardType")
                         .HasColumnType("nvarchar(max)");
 
@@ -1689,7 +1691,6 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Game")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("GameCardId")
@@ -1697,6 +1698,11 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<string>("ImageUri")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IsTaxable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(true);
 
                     b.Property<decimal?>("LastMarketPrice")
                         .HasColumnType("decimal(18,2)");
@@ -1710,6 +1716,13 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<string>("Rarity")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("RetailCategory")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)")
+                        .HasDefaultValue("SealedTcg");
 
                     b.Property<byte[]>("RowVersion")
                         .IsConcurrencyToken()
@@ -1730,6 +1743,10 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("SetName")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("Sku")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<int?>("TcgplayerProductId")
                         .HasColumnType("int");
 
@@ -1740,6 +1757,8 @@ namespace OmniCard.Web.Migrations
 
                     b.HasIndex("DepartmentId");
 
+                    b.HasIndex("Sku");
+
                     b.HasIndex("TcgplayerProductId");
 
                     b.HasIndex("Upc");
@@ -1749,6 +1768,37 @@ namespace OmniCard.Web.Migrations
                     b.HasIndex("Game", "GameCardId", "Foil", "FoilType");
 
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.ProductBarcode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ProductBarcodes");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Inventory.ProductContentsItem", b =>
@@ -5071,6 +5121,15 @@ namespace OmniCard.Web.Migrations
                         .WithMany()
                         .HasForeignKey("DepartmentId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.ProductBarcode", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Inventory.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Inventory.ProductContentsItem", b =>

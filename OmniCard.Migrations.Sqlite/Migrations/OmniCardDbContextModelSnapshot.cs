@@ -1450,7 +1450,6 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Game")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
@@ -1643,7 +1642,6 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Game")
-                        .IsRequired()
                         .HasMaxLength(32)
                         .HasColumnType("TEXT");
 
@@ -1732,6 +1730,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("Brand")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<string>("CardType")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
@@ -1759,7 +1762,6 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .UseCollation("NOCASE");
 
                     b.Property<string>("Game")
-                        .IsRequired()
                         .HasColumnType("TEXT");
 
                     b.Property<string>("GameCardId")
@@ -1769,6 +1771,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<string>("ImageUri")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
+
+                    b.Property<bool>("IsTaxable")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
 
                     b.Property<double?>("LastMarketPrice")
                         .HasColumnType("REAL");
@@ -1784,6 +1791,13 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<string>("Rarity")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
+
+                    b.Property<string>("RetailCategory")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("SealedTcg");
 
                     b.Property<double?>("SellPrice")
                         .HasColumnType("REAL");
@@ -1801,6 +1815,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<string>("Sku")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<int?>("TcgplayerProductId")
                         .HasColumnType("INTEGER");
 
@@ -1812,6 +1831,8 @@ namespace OmniCard.Migrations.Sqlite.Migrations
 
                     b.HasIndex("DepartmentId");
 
+                    b.HasIndex("Sku");
+
                     b.HasIndex("TcgplayerProductId");
 
                     b.HasIndex("Upc");
@@ -1821,6 +1842,37 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.HasIndex("Game", "GameCardId", "Foil", "FoilType");
 
                     b.ToTable("Products");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.ProductBarcode", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
+
+                    b.HasIndex("ProductId");
+
+                    b.ToTable("ProductBarcodes");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Inventory.ProductContentsItem", b =>
@@ -5181,6 +5233,15 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .WithMany()
                         .HasForeignKey("DepartmentId")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.ProductBarcode", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Inventory.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Inventory.ProductContentsItem", b =>

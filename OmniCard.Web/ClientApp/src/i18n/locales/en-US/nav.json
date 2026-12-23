@@ -24,7 +24,8 @@
     },
     "items": {
       "cards": "Cards",
-      "sealed": "Sealed & Lots",
+      "inventory": "Inventory",
+      "receiveInventory": "Receive inventory",
       "openProduct": "Open product",
       "openingHistory": "Opening history",
       "locations": "Locations & Binders",
@@ -57,7 +58,8 @@
     "keywords": {
       "dashboard": "home, widgets, charts, totals",
       "cards": "collection, singles, search",
-      "sealed": "inventory, products, boxes, packs, UPC",
+      "inventory": "products, sealed, boxes, packs, supplies, board games, UPC, SKU",
+      "receiveInventory": "receive, intake, delivery, shipment, scan barcode, UPC, stock in",
       "locations": "binders, boxes, deck boxes, display cases, storage",
       "sets": "checklist, want list",
       "scanner": "scan, camera, photo, scan batches",

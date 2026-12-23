@@ -216,7 +216,7 @@ public sealed class StorageContainerService(IDbContextFactory<OmniCardDbContext>
                 .Where(l => l.LocationId == containerId
                     && l.Product.Category == ProductCategory.Single
                     && l.Product.Game != fixedGame)
-                .Select(l => l.Product.Game)
+                .Select(l => l.Product.Game!.Value)
                 .Distinct()
                 .ToList();
             if (conflicting.Count > 0)
@@ -246,7 +246,7 @@ public sealed class StorageContainerService(IDbContextFactory<OmniCardDbContext>
         {
             var games = context.Lots.AsNoTracking()
                 .Where(l => l.LocationId == box.Id && l.Product.Category == ProductCategory.Single)
-                .Select(l => l.Product.Game)
+                .Select(l => l.Product.Game!.Value)
                 .Distinct()
                 .ToList();
             result.Add(new DeckBoxNeedsGame

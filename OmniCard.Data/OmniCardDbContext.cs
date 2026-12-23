@@ -105,6 +105,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<RegisterDevice> RegisterDevices => Set<RegisterDevice>();
     public DbSet<AuditEvent> AuditEvents => Set<AuditEvent>();
     public DbSet<ProductContentsItem> ProductContents => Set<ProductContentsItem>();
+    public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<ProductOpening> ProductOpenings => Set<ProductOpening>();
     public DbSet<ProductOpeningOutput> ProductOpeningOutputs => Set<ProductOpeningOutput>();
     public DbSet<InventoryWriteOff> InventoryWriteOffs => Set<InventoryWriteOff>();
@@ -133,6 +134,13 @@ public class OmniCardDbContext : DbContext
             e.Property(p => p.Id).ValueGeneratedOnAdd();
             e.Property(p => p.Game).HasConversion<string>();
             e.Property(p => p.Category).HasConversion<string>();
+            // Products made before general retail existed are TCG sealed (or singles, which never read it).
+            e.Property(p => p.RetailCategory).HasConversion<string>().HasMaxLength(32)
+                .HasDefaultValue(RetailCategory.SealedTcg);
+            e.Property(p => p.Sku).HasMaxLength(Product.MaxSkuLength);
+            e.Property(p => p.Brand).HasMaxLength(Product.MaxBrandLength);
+            e.Property(p => p.IsTaxable).HasDefaultValue(true).HasSentinel(true);
+            e.HasIndex(p => p.Sku);
             e.Ignore(p => p.MarketPrice);
             // Task 1 (Phase 3): persisted eBay-derived sealed price, mapped by convention but
             // named explicitly here for discoverability alongside the Ignore(MarketPrice) above.
@@ -727,6 +735,18 @@ public class OmniCardDbContext : DbContext
         });
 
         // What a sealed product holds (Inventory ▸ Open product fills an opening from it).
+        // A product's other barcodes (Inventory ▸ product ▸ Other barcodes). One barcode, one product.
+        modelBuilder.Entity<ProductBarcode>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Code).IsRequired().HasMaxLength(ProductBarcode.MaxCodeLength);
+            e.Property(x => x.Key).IsRequired().HasMaxLength(ProductBarcode.MaxCodeLength);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.ProductId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.ProductId);
+            e.HasIndex(x => x.Key).IsUnique();
+        });
+
         modelBuilder.Entity<ProductContentsItem>(e =>
         {
             e.HasKey(x => x.Id);

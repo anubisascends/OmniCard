@@ -510,8 +510,11 @@ public sealed class PurchasingService(
         var upcs = ctx.Products.AsNoTracking().Where(p => productIds.Contains(p.Id) && p.Upc != null)
             .Select(p => new { p.Id, p.Upc }).ToList()
             .ToDictionary(p => p.Id, p => SealedCatalogService.UpcKey(p.Upc!));
+        // Also a product's other barcodes and SKU (ProductCodes).
+        var byCode = ProductCodes.FindIds(ctx, request.Upc).ToHashSet();
         bool Matches(PurchaseOrderLine l) =>
             upcs.GetValueOrDefault(l.ProductId) == key
+            || byCode.Contains(l.ProductId)
             || (l.UpcSnapshot is not null && SealedCatalogService.UpcKey(l.UpcSnapshot) == key);
         var lines = order.Lines.Where(Matches).OrderBy(l => l.QuantityReceived >= l.QuantityOrdered).ThenBy(l => l.Position).ToList();
         return lines.FirstOrDefault()
@@ -622,7 +625,7 @@ public sealed class PurchasingService(
                 var coming = onOrder.GetValueOrDefault((p.ProductId, p.SiteId));
                 var previous = last.GetValueOrDefault(p.ProductId);
                 var supplierId = p.SupplierId ?? previous?.SupplierId;
-                return (Have: have, Row: new LowStockRowDto(product.Id, product.Name, product.SetCode, product.Game.ToString(),
+                return (Have: have, Row: new LowStockRowDto(product.Id, product.Name, product.SetCode, product.Game?.ToString() ?? "",
                     product.Category.ToString(), product.ImageUri, p.SiteId, sites.GetValueOrDefault(p.SiteId) ?? $"#{p.SiteId}",
                     have + promised, coming, p.ReorderAt, p.OrderUpTo, PurchasingMath.Suggested(have, coming, p.OrderUpTo),
                     supplierId, supplierId is int sid ? suppliers.GetValueOrDefault(sid) : null, previous?.UnitCost)
@@ -706,21 +709,22 @@ public sealed class PurchasingService(
         using var ctx = dbFactory.CreateDbContext();
         var q = ctx.Products.AsNoTracking().Where(p => p.Category != ProductCategory.Single);
         if (!string.IsNullOrWhiteSpace(game) && Enum.TryParse<OmniCard.Shared.Cards.CardGame>(game, true, out var g))
-            q = q.Where(p => p.Game == g);
+            q = q.Where(p => p.Game == g || p.Game == null);   // products of no game (supplies…) fit every game
         var text = query?.Trim() ?? "";
         var upc = text.Length >= 8 && text.All(c => char.IsDigit(c) || c is ' ' or '-') ? SealedCatalogService.UpcKey(text) : "";
         if (upc.Length > 0)
         {
             // Barcodes are stored as typed; compare them without leading zeros in memory.
-            var withUpc = q.Where(p => p.Upc != null).Select(p => new { p.Id, p.Upc }).ToList()
-                .Where(p => SealedCatalogService.UpcKey(p.Upc!) == upc).Select(p => p.Id).ToList();
+            // A barcode, main or other (leading zeros ignored): ProductCodes.
+            var withUpc = ProductCodes.FindIds(ctx, text);
             q = q.Where(p => withUpc.Contains(p.Id));
         }
         else if (text.Length > 0)
-            q = q.Where(p => p.Name.Contains(text) || (p.SetCode != null && p.SetCode.Contains(text)));
+            q = q.Where(p => p.Name.Contains(text) || (p.SetCode != null && p.SetCode.Contains(text))
+                || p.Sku == text || (p.Brand != null && p.Brand.Contains(text)));
         var products = q.OrderBy(p => p.Name).Take(Math.Clamp(take, 1, 100)).ToList();
         var last = LastPurchases(ctx, products.Select(p => p.Id).ToList());
-        return products.Select(p => new PurchasableProductDto(p.Id, p.Name, p.SetCode, p.Game.ToString(), p.Category.ToString(),
+        return products.Select(p => new PurchasableProductDto(p.Id, p.Name, p.SetCode, p.Game?.ToString() ?? "", p.Category.ToString(),
             p.Upc, p.ImageUri, last.GetValueOrDefault(p.Id)?.UnitCost)).ToList();
     }
 

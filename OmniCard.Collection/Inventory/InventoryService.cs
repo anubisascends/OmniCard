@@ -47,7 +47,7 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
     public Product? FindProductByUpc(string upc)
     {
         using var ctx = dbContextFactory.CreateDbContext();
-        return ctx.Products.AsNoTracking().FirstOrDefault(p => p.Upc == upc);
+        return ProductCodes.Find(ctx, upc).FirstOrDefault()?.Product;
     }
 
     public Product CreateProduct(Product product)
@@ -89,7 +89,8 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
             .ToList();
     }
 
-    public InventoryLot AddLot(int productId, int quantity, decimal? unitCost, int? locationId, string? source, DateTime? acquisitionDate = null)
+    public InventoryLot AddLot(int productId, int quantity, decimal? unitCost, int? locationId, string? source,
+        DateTime? acquisitionDate = null, string? note = null)
     {
         using var ctx = dbContextFactory.CreateDbContext();
         var lot = new InventoryLot
@@ -100,6 +101,7 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
             LocationId = locationId,
             Source = source,
             AcquisitionDate = acquisitionDate ?? DateTime.UtcNow,
+            Note = string.IsNullOrWhiteSpace(note) ? null : note.Trim(),
         };
         ctx.Lots.Add(lot);
         ctx.SaveChanges();
@@ -196,7 +198,7 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
         // products (Task 1, Phase 3) use the persisted eBay-derived Product.LastMarketPrice.
         var bulkRules = bulk?.Rules ?? BulkRules.None;
         var totalMarket = lots.Sum(l => l.Quantity * (l.Product.Category == ProductCategory.Single
-            ? bulkRules.UnitValue(l.Product.Game, l.Product.Foil, l.Product.FoilType, l.Product.MarketPrice)
+            ? bulkRules.UnitValue(l.Product.RequiredGame(), l.Product.Foil, l.Product.FoilType, l.Product.MarketPrice)
             : (l.Product.LastMarketPrice ?? 0m)));
 
         return new InventoryValuation(totalUnits, totalCost, totalMarket);

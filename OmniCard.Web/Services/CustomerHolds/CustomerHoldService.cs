@@ -440,7 +440,7 @@ public sealed class CustomerHoldService(
                     from c in cj.DefaultIfEmpty()
                     select new
                     {
-                        lot.Id, lot.Quantity, lot.Condition, p.Game, GameCardId = p.GameCardId ?? "", p.Name, p.Foil,
+                        lot.Id, lot.Quantity, lot.Condition, Game = p.Game!.Value, GameCardId = p.GameCardId ?? "", p.Name, p.Foil,
                         SiteId = c == null ? Site.DefaultSiteId : c.SiteId,
                     }).ToList();
         if (rows.Count == 0) return [];
@@ -930,7 +930,7 @@ public sealed class CustomerHoldService(
         .ToDictionary(x => x.Id, x => x.SiteId);
 
     private sealed record Place(int? LocationId, string? LocationName, int SiteId, string? Section, int? Page, int? Slot,
-        string? Language, string? SetCode, string? SetName, string? CollectorNumber, string? ImageUri, CardGame Game);
+        string? Language, string? SetCode, string? SetName, string? CollectorNumber, string? ImageUri, CardGame? Game);
 
     private static Dictionary<int, Place> Places(OmniCardDbContext ctx, IReadOnlyCollection<int> lotIds) =>
         (from lot in ctx.Lots.AsNoTracking()
