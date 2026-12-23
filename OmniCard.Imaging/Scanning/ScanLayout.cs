@@ -8,9 +8,10 @@ namespace OmniCard.Imaging.Scanning;
 /// Background White, Output Size ▸ Margin 1 mm. Measured as medians over the 62 dark-bordered cards of
 /// <c>OmniCard.Tests/TestData/ScannerMargins/Ricoh</c> (Lorcana, Riftbound, FFTCG, MTG …): a 63 × 88 mm card
 /// body comes out 742 × 1048 px (the feed stretches cards ~0.9% lengthwise), with 15 px of bed on the left,
-/// none above (the leading edge sits flush), 12 px on the right and 13 px below. The SPA's webcam capture
-/// (<c>ClientApp/src/utils/cardDetect.ts</c>) pads into nearly the same layout, measured earlier on MTG scans
-/// (1044 px tall, 12 px below); the two differ by under 0.5%.
+/// none above (the leading edge sits flush), 12 px on the right and 13 px below. The SPA's camera capture
+/// (<c>ClientApp/src/utils/cardDetect.ts</c> ▸ <c>scanLayoutFor</c>) cuts cards into exactly this layout, since
+/// captures are matched as they are (scanner profile <c>reference</c>): keep the two in step
+/// (<c>ScanNormalizerTests.SpaCaptureLayout_MatchesTheReferenceLayout</c> reads the SPA's numbers back).
 /// </summary>
 public sealed record ScanLayout(double CardWidthMm, double CardHeightMm)
 {

@@ -71,24 +71,50 @@ The fewer cards in the photo, the more detail each one keeps. If a card comes ba
 
 ### Scanning with a webcam
 
-1. Click **Use webcam**. The **Scan with webcam** window opens. If your browser asks for permission to use the camera, allow it.
-2. If you have more than one camera, choose it from the **Camera** list.
-3. Hold a card in front of the camera on a plain, contrasting background. An outline appears around the card when it is found.
-4. Keep the card still. The status changes from **Point a card at the camera** to **Hold steady…**. About a third of a second later, once the picture is in focus, the card is captured: the frame flashes, the outline turns green and the status reads **Captured ✓ — present the next card**.
+**Use webcam** works with a computer's webcam and with a phone or tablet camera, held in your hand or on a stand. You can scan a whole stack without touching the screen between cards.
+
+1. Click **Use webcam**. The **Scan with webcam** window opens (full screen on a phone). If your browser asks for permission to use the camera, allow it.
+2. If you have more than one camera, choose it from the **Camera** list. On a phone with several rear lenses, try each one: a macro lens can focus closer. OmniCard remembers the camera for this browser.
+3. Hold a card in front of the camera on a plain, contrasting background, inside the dashed guide. An outline appears around the card when it is found.
+4. Keep the card still. The status reads **Hold steady…** while the card moves and **Focusing…** while the camera finds its focus. When the card is still, sharp and free of glare, it is captured: the frame flashes, the outline turns green, a soft shutter click plays (phones also buzz) and the status reads **Captured ✓ — present the next card**.
 5. Present the next card. You can swap it straight in where the last one was. A card left sitting in view is captured only once.
-6. To capture the same card again, click **Capture now**, or take it away for a moment and present it again.
+6. If you put down the card you just scanned again, it isn't captured a second time: its outline turns grey, the status reads **Not captured: same card as the last one** and a note on the picture says how to scan it anyway. To scan it again, tap the screen (click the picture on a computer), or click **Capture now** (or press the Space bar).
 7. Click **Done** when you are finished.
 
-To capture several cards at a time, turn on **Multiple cards** and lay the cards out with a finger-width gap between them. Every card in view is captured as its own scan. Swap in the next cards; only the ones that changed are captured again. OmniCard remembers this switch.
+> [!NOTE]
+> Two copies of the same card look alike to the camera, so a second copy scanned right after the first is turned away too. Tap the screen to scan it. Scanning a different card in between avoids this.
 
-If **The cards look small to the camera** appears, move the camera closer (or use fewer cards). Small cards in the picture carry less detail for reading the set code and collector number.
+Each capture is sent for matching straight away, while you carry on with the next card. Above the thumbnails of the last few captures, the window counts how many are still matching, how many matched and how many came back without a match. Each thumbnail shows its result, and hovering over a matched one shows the card's name.
 
-The window shows how many cards you have captured and thumbnails of the last few. Each capture is sent for matching just like an uploaded image.
+#### Scanner settings
 
-![The Scan with webcam window with Multiple cards on and four cards outlined and captured](scanning-webcam.png)
+The switches above the camera view are remembered for this browser:
+
+| Switch | What it does |
+|---|---|
+| **Auto-capture** | Captures by itself once a card holds still, in focus and free of glare, unless it's the card captured last. Turn it off to capture only when you click **Capture now** or press the Space bar. The status then reads **Ready: press Capture now** when the card is ready. |
+| **Find card edges** | Finds each card's edges, then straightens and crops the picture to them, even when the card is held at an angle. Turn it off when a card won't be outlined (a dark card on a dark table): put the card inside the dashed guide instead, and the guide is what gets cropped. When the window opens with this off, keep the guide empty until **Put a card in the guide** shows. |
+| **Multiple cards** | Captures every card in view, each as its own scan. Lay the cards out with a finger-width gap between them. Swap in the next cards; only the ones that changed are captured again. Needs **Find card edges**. |
+| **Full-resolution photos** | Takes each capture as a full-resolution photo from the camera instead of a frame of the live video, for sharper set codes and collector numbers. Only shown in browsers that support it (Chrome and Edge). Turn it off if captures are slow on your device. |
+| **Sound and vibration** | The shutter click, and the buzz on phones. |
+
+#### Camera controls
+
+Below the camera view, OmniCard shows the controls your camera supports. Cameras that don't support one (and iPhones and iPads, whose browser shares none of them) simply don't show it.
+
+- **Torch**: turns the phone's light on for a dark room. Glossy and foil cards reflect it, so turn it off if glare warnings appear.
+- **Zoom**: frames the card from a stand without moving the phone closer than it can focus. OmniCard remembers the zoom for each camera.
+- **Autofocus**: on by default. Turn it off to set the focus by hand with the slider next to it, which helps when the camera keeps refocusing on the table.
+
+#### Getting good captures
+
+- If **Glare detected** appears, a bright reflection is covering part of the card, which can hide its set code or confuse matching. Tilt the card slightly, move the light, or turn off the torch. If the glare stays for a few seconds, the card is captured anyway.
+- If **The cards look small to the camera** appears, move the camera closer (or use fewer cards). Small cards in the picture carry less detail for reading the set code and collector number.
+
+![The Scan with webcam window with a card outlined and captured, the camera controls below the view and the matching progress above the thumbnails](scanning-webcam.png)
 
 > [!TIP]
-> Most browsers only allow webcam access when OmniCard is opened over a secure (https) address or on the same computer that runs it. If the camera won't start, use **Take photo** on a phone or **Add images** instead, or ask your administrator.
+> Browsers only allow the camera when OmniCard is opened over a secure (https) address or on the same computer that runs it. Over plain http, the window explains this instead of starting the camera. Use **Take photo** on a phone or **Add images** instead, or ask your administrator.
 
 ## Session defaults
 

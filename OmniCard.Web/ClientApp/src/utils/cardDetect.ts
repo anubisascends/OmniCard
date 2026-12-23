@@ -9,12 +9,19 @@ export interface Point {
 }
 
 /** A card found in a frame: its corners, a 64-bit content signature (8 bytes of a difference hash,
- *  used to tell "the same card still sitting there" from "a new card in the same spot") and a
- *  focus/sharpness score (variance of the Laplacian — only comparable between frames of one card). */
+ *  used to tell "the same card still sitting there" from "a new card in the same spot"), a
+ *  focus/sharpness score (variance of the Laplacian — only comparable between frames of one card), the
+ *  largest blown-out glare patch as a share of its inner area (utils/frameQuality.measureGlare), and a
+ *  small flattened grey thumbnail of its content, compared frame to frame to tell it is held still, and an
+ *  identity vector (utils/frameQuality.identityVector) that tells the card just captured, put down again
+ *  anywhere, from a different card — far more reliably than the coarse 64-bit signature. */
 export interface DetectedCard {
   pts: Point[];
   sig: number[];
   sharpness: number;
+  glare: number;
+  thumb: number[];
+  ident: number[];
 }
 
 /** Output geometry of a capture: the card body plus the scanner-bed padding around it. */
@@ -25,19 +32,21 @@ export interface ScanLayout {
   padT: number;
   padR: number;
   padB: number;
-  /** Grey level of the padding and the rounded corners (the ADF's white bed reads ≈ 240). */
+  /** Grey level of the padding and the rounded corners (the reference scanner's bed reads ≈ 217). */
   bed: number;
   cornerRadius: number;
 }
 
-// Captures mimic the dedicated ADF scanners' output, which the server's OCR regions (fractions of the
-// whole image) are calibrated on. Medians over 150 of the 300 DPI MTG scans: a 63 × 88 mm card body
-// comes out 742 × 1044 px (the feed stretches it ~0.5% lengthwise), deskewed, with 15 px of bed on
-// the left, 12 px on the right and below, and the leading (top) edge flush with the image.
+// Captures are cut into the server's reference scan layout (OmniCard.Imaging/Scanning/ScanLayout.cs, keep
+// the two in step): what the Ricoh fi-8170 ADF writes at 300 dpi, which every OCR region (fractions of
+// the whole image) is calibrated on. The server passes captures through untouched (scanner profile
+// `reference`), so this is the only place they get that shape. A 63 × 88 mm card body is 742 × 1048 px
+// (the feed stretches cards ~0.9% lengthwise), deskewed, with 15 px of bed on the left, 12 px on the
+// right, 13 px below and the leading (top) edge flush with the image.
 const PX_PER_MM_X = 742 / 63;
-const PX_PER_MM_Y = 1044 / 88;
+const PX_PER_MM_Y = 1048 / 88;
 
-/** The ADF-equivalent layout for a game's cards (Yu-Gi-Oh! is 59 × 86 mm; the rest are 63 × 88 mm). */
+/** The reference layout for a game's cards (Yu-Gi-Oh! is 59 × 86 mm; the rest are 63 × 88 mm). */
 export function scanLayoutFor(game: string): ScanLayout {
   const [wMm, hMm] = game === 'YuGiOh' ? [59, 86] : [63, 88];
   return {
@@ -46,8 +55,8 @@ export function scanLayoutFor(game: string): ScanLayout {
     padL: 15,
     padT: 0,
     padR: 12,
-    padB: 12,
-    bed: 240,
+    padB: 13,
+    bed: 217,
     cornerRadius: Math.round(3 * PX_PER_MM_X),
   };
 }

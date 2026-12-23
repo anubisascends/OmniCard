@@ -67,15 +67,16 @@ export function ensureCvReady(): Promise<void> {
 }
 
 /** Detect cards in a frame — the largest one, or with `multi` every card-sized quad in reading order.
- *  Transfers the pixel buffer (caller must not reuse it). */
-export async function detectCards(imageData: ImageData, multi: boolean): Promise<DetectedCard[]> {
+ *  With `guide` (the on-screen alignment rectangle) no edges are looked for: the guide is measured as the
+ *  one card. Transfers the pixel buffer (caller must not reuse it). */
+export async function detectCards(imageData: ImageData, multi: boolean, guide: Point[] | null = null): Promise<DetectedCard[]> {
   const w = ensureWorker();
   await readyPromise;
   const id = ++seq;
   const buffer = imageData.data.buffer;
   return new Promise((resolve, reject) => {
     pending.set(id, { resolve: (m) => resolve(m.cards ?? []), reject });
-    w.postMessage({ type: 'detect', id, width: imageData.width, height: imageData.height, buffer, multi }, [buffer]);
+    w.postMessage({ type: 'detect', id, width: imageData.width, height: imageData.height, buffer, multi, guide }, [buffer]);
     expireAfter(id, DETECT_TIMEOUT_MS);
   });
 }

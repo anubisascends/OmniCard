@@ -713,7 +713,8 @@ matches the reference scanner's colours.
   `POST /api/scan/batches/{id}/items/rematch` with `scanner`).
 - **Custom profiles** (admin): copied from another profile and edited (framing numbers, colour correction
   from a profile that has one, scanner settings). Never Verified; validated on save and on load.
-- **Pass-through:** webcam and phone captures send `scanner=reference` and are never reshaped. A profile
+- **Pass-through:** webcam and phone captures send `scanner=reference` and are never reshaped: the SPA cuts
+  them into exactly the reference layout itself (`ClientApp/src/utils/cardDetect.ts` mirrors `ScanLayout`). A profile
   also leaves alone an image whose size isn't the card cropped the way that scanner crops (a Ricoh scan
   under the RS40 profile, a landscape or whole-page image).
 - **Settings files:** served from `wwwroot/downloads/scanner-settings` at `/downloads/scanner-settings/`

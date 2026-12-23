@@ -16,6 +16,7 @@ import {
   type Point,
   type ScanLayout,
 } from '../utils/cardDetect';
+import { IDENTITY_H, IDENTITY_W, identityVector, measureGlare } from '../utils/frameQuality';
 
 // opencv typings are loose (a big Emscripten module); treat it as `any` at the boundary.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -39,7 +40,12 @@ const RECTANGULARITY_MIN = 0.7; // contour area / its min-area-rect area — fil
 const CANNY_INSET = 3; // the 7×7 dilation grows an edge contour ~3 px outward; undo it so no background leaks in.
 const SIG_W = 9; // difference hash: 9×8 samples → 8×8 = 64 bits.
 const SIG_H = 8;
-const JPEG_QUALITY = 0.95;
+const IDENTITY_OVERSAMPLE = 4; // warp at 4× the identity picture, then area-average down: no aliasing.
+const GLARE_W = 100; // the card flattened to ~100 × 140 for the glare check: enough to see a patch over a set code.
+const GLARE_H = 140;
+// The capture is ~770 × 1060 px; at 0.92 it uploads at a fraction of 0.95's size with no visible loss in
+// the fine print the OCR reads.
+const JPEG_QUALITY = 0.92;
 
 function dist(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -122,8 +128,9 @@ function collectCandidates(binary: Cv, minArea: number, inset: number): Candidat
 }
 
 /** 64-bit difference hash of the quad's content (warped flat, so it holds while the card sits still
- *  and changes completely when a different card takes its place). */
-function signature(gray: Cv, q: [Point, Point, Point, Point]): number[] {
+ *  and changes completely when a different card takes its place), plus the flattened 36 × 32 grey
+ *  thumbnail it was taken from, which the dialog compares frame to frame to tell the card is still. */
+function signature(gray: Cv, q: [Point, Point, Point, Point]): { sig: number[]; thumb: number[] } {
   const srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y, q[3].x, q[3].y]);
   const dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, SIG_W * 4, 0, SIG_W * 4, SIG_H * 4, 0, SIG_H * 4]);
   const M = cv.getPerspectiveTransform(srcTri, dstTri);
@@ -140,7 +147,7 @@ function signature(gray: Cv, q: [Point, Point, Point, Point]): number[] {
       }
       bytes.push(b);
     }
-    return bytes;
+    return { sig: bytes, thumb: Array.from(warped.data as Uint8Array) };
   } finally {
     srcTri.delete();
     dstTri.delete();
@@ -177,6 +184,45 @@ function sharpness(gray: Cv, q: Point[]): number {
   }
 }
 
+/** Largest blown-out patch on the quad, flattened (see frameQuality.measureGlare). */
+function glare(rgba: Cv, q: [Point, Point, Point, Point]): number {
+  const srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y, q[3].x, q[3].y]);
+  const dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, GLARE_W, 0, GLARE_W, GLARE_H, 0, GLARE_H]);
+  const M = cv.getPerspectiveTransform(srcTri, dstTri);
+  const warped = new cv.Mat();
+  try {
+    cv.warpPerspective(rgba, warped, M, new cv.Size(GLARE_W, GLARE_H), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+    return measureGlare(warped.data as Uint8Array, GLARE_W, GLARE_H).cluster;
+  } finally {
+    srcTri.delete();
+    dstTri.delete();
+    M.delete();
+    warped.delete();
+  }
+}
+
+/** The card's identity vector (frameQuality.identityVector), to tell it apart from the card captured last. */
+function identity(blurred: Cv, q: [Point, Point, Point, Point]): number[] {
+  const bw = IDENTITY_W * IDENTITY_OVERSAMPLE;
+  const bh = IDENTITY_H * IDENTITY_OVERSAMPLE;
+  const srcTri = cv.matFromArray(4, 1, cv.CV_32FC2, [q[0].x, q[0].y, q[1].x, q[1].y, q[2].x, q[2].y, q[3].x, q[3].y]);
+  const dstTri = cv.matFromArray(4, 1, cv.CV_32FC2, [0, 0, bw, 0, bw, bh, 0, bh]);
+  const M = cv.getPerspectiveTransform(srcTri, dstTri);
+  const warped = new cv.Mat();
+  const small = new cv.Mat();
+  try {
+    cv.warpPerspective(blurred, warped, M, new cv.Size(bw, bh), cv.INTER_LINEAR, cv.BORDER_REPLICATE);
+    cv.resize(warped, small, new cv.Size(IDENTITY_W, IDENTITY_H), 0, 0, cv.INTER_AREA);
+    return identityVector(small.data as Uint8Array, IDENTITY_W, IDENTITY_H);
+  } finally {
+    srcTri.delete();
+    dstTri.delete();
+    M.delete();
+    warped.delete();
+    small.delete();
+  }
+}
+
 /** Largest card in single mode; in multi mode every card-sized quad (overlaps merged, reading order). */
 function pick(candidates: Candidate[], multi: boolean): Candidate[] {
   const bySize = [...candidates].sort((a, b) => b.area - a.area);
@@ -192,7 +238,15 @@ function pick(candidates: Candidate[], multi: boolean): Candidate[] {
   return readingOrder(kept);
 }
 
-function detect(imageData: ImageData, multi: boolean): DetectedCard[] {
+/** Measure one quad: signature + thumbnail, identity, focus and glare. */
+function measure(src: Cv, gray: Cv, blurred: Cv, q: [Point, Point, Point, Point]): DetectedCard {
+  const { sig, thumb } = signature(blurred, q);
+  return { pts: q, sig, thumb, ident: identity(blurred, q), sharpness: sharpness(gray, q), glare: glare(src, q) };
+}
+
+/** Find the card(s) in a frame. With `guide` (the on-screen alignment rectangle, when card edges aren't
+ *  being looked for) the guide itself is measured as the one card instead. */
+function detect(imageData: ImageData, multi: boolean, guide: Point[] | null): DetectedCard[] {
   const minArea = imageData.width * imageData.height * (multi ? MULTI_MIN_AREA_FRACTION : MIN_AREA_FRACTION);
 
   const src = cv.matFromImageData(imageData);
@@ -205,6 +259,7 @@ function detect(imageData: ImageData, multi: boolean): DetectedCard[] {
   try {
     cv.cvtColor(src, gray, cv.COLOR_RGBA2GRAY);
     cv.GaussianBlur(gray, blurred, new cv.Size(5, 5), 0);
+    if (guide) return [measure(src, gray, blurred, orderCorners(guide))];
 
     // Primary: edge detection with low thresholds + generous dilation so a faint dark-on-neutral card
     // boundary still closes into a loop.
@@ -220,10 +275,7 @@ function detect(imageData: ImageData, multi: boolean): DetectedCard[] {
       candidates = collectCandidates(mask, minArea, 0);
     }
 
-    return pick(candidates, multi).map((cand) => {
-      const q = insetQuad(cand.pts, cand.inset);
-      return { pts: q, sig: signature(blurred, q), sharpness: sharpness(gray, q) };
-    });
+    return pick(candidates, multi).map((cand) => measure(src, gray, blurred, insetQuad(cand.pts, cand.inset)));
   } finally {
     src.delete();
     gray.delete();
@@ -325,7 +377,15 @@ function initCv(): Promise<void> {
   });
 }
 
-interface DetectMsg { type: 'detect'; id: number; width: number; height: number; buffer: ArrayBuffer; multi: boolean }
+interface DetectMsg {
+  type: 'detect';
+  id: number;
+  width: number;
+  height: number;
+  buffer: ArrayBuffer;
+  multi: boolean;
+  guide?: Point[] | null;
+}
 interface CropMsg {
   type: 'crop';
   id: number;
@@ -351,7 +411,7 @@ onmessage = async (e: MessageEvent<InMsg>) => {
   try {
     const imageData = new ImageData(new Uint8ClampedArray(msg.buffer), msg.width, msg.height);
     if (msg.type === 'detect') {
-      post({ type: 'result', id: msg.id, cards: detect(imageData, msg.multi) });
+      post({ type: 'result', id: msg.id, cards: detect(imageData, msg.multi, msg.guide ?? null) });
     } else {
       const buffer = await crop(imageData, msg.quad, msg.layout);
       post({ type: 'result', id: msg.id, buffer }, [buffer]);
