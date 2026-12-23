@@ -28,6 +28,14 @@ public sealed class LorcanaService : TcgCsvGameService<LorcanaDbContext>
     // NarrowOcrCandidates). Unrelated art sits near 32 bits; the same card's catalog image stays well under it.
     internal const int UnrelatedArtDistance = 22;
 
+    // A card one OCR slip from the read (a digit or the set number off: "71" for 77, "6 • 1" for "56 • 11") replaces
+    // the read's row only when its art is the scan's (within this) and clearly nearer than the read's (by
+    // NeighbourArtMargin). On fi-8170 scans the card in hand sits 2-6 bits from its art (the matcher's border-trimmed
+    // hash) and a misread's card 12-22; but a foil's own art can sit 20 away with an unrelated neighbour at 12, and an
+    // art-sharing reprint (Atlantica 4 • 33 / 9 • 34) ties, so the read stands in both.
+    internal const int NeighbourArtDistance = 8;
+    internal const int NeighbourArtMargin = 6;
+
     private static readonly ComparisonOp[] NumericOps =
     [
         ComparisonOp.Contains, ComparisonOp.Exact, ComparisonOp.NotEqual,
@@ -85,34 +93,138 @@ public sealed class LorcanaService : TcgCsvGameService<LorcanaDbContext>
         StripExtendedDataHtml(product, card);
     }
 
-    /// <summary>The OCR'd number ("54/204") is shared by every set of that size, so keep the rows of the
-    /// printed set ("1" → The First Chapter). Among those, the "(Oversized)" box-topper reprint shares the
-    /// number and the art, and a scanned card is the regular one. A read whose rows' art is nothing like the
-    /// scan (a misread digit naming another card) is dropped so the image decides instead.</summary>
+    /// <summary>The rows the OCR reads name: the read itself first, then the other numbers the passes read
+    /// (<see cref="OcrMatchResult.AlternateSetNumbers"/>). A read finds the row of the printed set whose number
+    /// matches before the '/' — the total is often misread ("81/704") and TCGplayer has typos in it ("34/304"
+    /// for Koda's 34/204). A read whose set holds no such number (a misread set) takes the rows of any set that
+    /// store the full number, as before. Rows come in read order; <see cref="NarrowOcrCandidates"/> lets the
+    /// image pick.</summary>
+    protected override List<TcgCsvCard>? FindOcrNumberCandidates(OcrMatchResult ocr)
+    {
+        var reads = new List<(string Number, string? Set)>();
+        if (!string.IsNullOrWhiteSpace(ocr.CollectorNumber)) reads.Add((ocr.CollectorNumber, ocr.SetCode));
+        reads.AddRange(ocr.AlternateSetNumbers.Select(a => (a.CollectorNumber, (string?)a.SetCode)));
+
+        var byNumber = new Dictionary<string, List<TcgCsvCard>>(StringComparer.OrdinalIgnoreCase);
+        var result = new List<TcgCsvCard>();
+        foreach (var (number, set) in reads)
+        {
+            var part = NumberPart(number);
+            if (part.Length == 0) continue;
+            if (!byNumber.TryGetValue(part, out var rows))
+            {
+                var prefix = part + "/";
+                byNumber[part] = rows = ReadCards
+                    .Where(c => c.CollectorNumber == part || c.CollectorNumber.StartsWith(prefix))
+                    .ToList();
+            }
+            var inSet = string.IsNullOrWhiteSpace(set)
+                ? []
+                : rows.Where(c => string.Equals(c.SetCode, set, StringComparison.OrdinalIgnoreCase)).ToList();
+            var named = inSet.Count > 0
+                ? inSet
+                : rows.Where(c => string.Equals(c.CollectorNumber, number, StringComparison.OrdinalIgnoreCase)).ToList();
+            foreach (var row in named)
+                if (!result.Any(r => r.ProductId == row.ProductId)) result.Add(row);
+        }
+        return result;
+    }
+
+    /// <summary>Settles the rows the reads named (<see cref="FindOcrNumberCandidates"/>) by the image: the
+    /// "(Oversized)" box-topper reprint shares a regular card's number and art, and a scanned card is the regular
+    /// one; of the rest, the row whose art is nearest the scan wins (ties go to the read with more votes). A
+    /// Location's art is landscape and a scan portrait, so its rows are compared with the scan as a landscape card
+    /// (<see cref="OcrMatchResult.LandscapeImageHashes"/>); a read off a landscape image names a Location, and a
+    /// portrait row compared with that image's hash is far and dropped. When every row has art and none is anywhere near the
+    /// scan (<see cref="UnrelatedArtDistance"/>) the reads named other cards — misread digits — and the read is
+    /// dropped so the image decides. Returns the one row picked, or none.</summary>
     protected override List<TcgCsvCard> NarrowOcrCandidates(List<TcgCsvCard> candidates, OcrMatchResult ocr,
         ulong imageHash, int maxDistance)
     {
         var pool = candidates;
-        if (!string.IsNullOrWhiteSpace(ocr.SetCode))
-        {
-            var inSet = candidates.Where(c => string.Equals(c.SetCode, ocr.SetCode, StringComparison.OrdinalIgnoreCase)).ToList();
-            if (inSet.Count > 0) pool = inSet;
-        }
-
         if (pool.Count > 1)
         {
             var regular = pool.Where(c => !IsOversized(c.Name)).ToList();
             if (regular.Count > 0) pool = regular;
         }
+        if (pool.Count == 0) return [];
 
-        return LooksUnrelated(pool, imageHash) ? [] : pool;
+        IReadOnlyList<ulong>? landscape = null;
+        int? Distance(TcgCsvCard row)
+        {
+            if (imageHash == 0 || row.ImageHash is not ulong art) return null;
+            if (!IsLocation(row)) return OmniCard.Imaging.PerceptualHashService.HammingDistance(imageHash, art);
+            landscape ??= ocr.LandscapeImageHashes?.Invoke() ?? [];
+            return landscape.Count == 0
+                ? null
+                : landscape.Min(h => OmniCard.Imaging.PerceptualHashService.HammingDistance(h, art));
+        }
+
+        var judged = pool.Select(c => (Row: c, Distance: Distance(c))).ToList();
+        var best = judged.Where(j => j.Distance is not null).OrderBy(j => j.Distance).FirstOrDefault();
+        // Rows without art (or a Location with no landscape hashes) can't be judged and keep the read.
+        var unjudged = judged.FirstOrDefault(j => j.Distance is null).Row;
+        TcgCsvCard? picked = best.Row is not null && best.Distance <= UnrelatedArtDistance ? best.Row : unjudged;
+        int? pickedDistance = picked is null ? null : picked == best.Row ? best.Distance : null;
+
+        // A misread digit can name another card of the same frame whose art still passes for the scan's: a card one
+        // slip from a read whose art is clearly nearer is the one in hand. Never over a row that can't be judged.
+        if (picked is null || pickedDistance is not null)
+        {
+            var neighbour = Neighbours(ocr, pool)
+                .Select(c => (Row: c, Distance: Distance(c)))
+                .Where(n => n.Distance <= NeighbourArtDistance)
+                .OrderBy(n => n.Distance)
+                .FirstOrDefault();
+            if (neighbour.Row is not null && (pickedDistance is null || neighbour.Distance + NeighbourArtMargin <= pickedDistance))
+            {
+                _logger.LogDebug("Lorcana read {Number} set {Set} overruled by {Name} ({NSet} #{NNum}): art {Near} bits vs {Far}",
+                    ocr.CollectorNumber, ocr.SetCode, neighbour.Row.Name, neighbour.Row.SetCode, neighbour.Row.CollectorNumber,
+                    neighbour.Distance, pickedDistance?.ToString() ?? "none near");
+                return [neighbour.Row];
+            }
+        }
+        return picked is null ? [] : [picked];
     }
 
-    /// <summary>True when every row has catalog art and none of it is anywhere near the scan — the read named
-    /// a different card. Rows without art can't be judged and keep the read.</summary>
-    internal static bool LooksUnrelated(IReadOnlyCollection<TcgCsvCard> rows, ulong imageHash) =>
-        imageHash != 0 && rows.Count > 0 && rows.All(c => c.ImageHash is ulong h
-            && OmniCard.Imaging.PerceptualHashService.HammingDistance(imageHash, h) > UnrelatedArtDistance);
+    /// <summary>The hashed rows one OCR slip from any read: the number before the '/' or the set number one edit off
+    /// (a digit misread, dropped or doubled), or both — never the rows the reads name themselves.</summary>
+    private IEnumerable<TcgCsvCard> Neighbours(OcrMatchResult ocr, List<TcgCsvCard> named)
+    {
+        var reads = new List<(string Number, string Set)>();
+        if (!string.IsNullOrWhiteSpace(ocr.CollectorNumber) && !string.IsNullOrWhiteSpace(ocr.SetCode))
+            reads.Add((NumberPart(ocr.CollectorNumber).ToUpperInvariant(), ocr.SetCode.ToUpperInvariant()));
+        reads.AddRange(ocr.AlternateSetNumbers.Select(a => (NumberPart(a.CollectorNumber).ToUpperInvariant(), a.SetCode.ToUpperInvariant())));
+        if (reads.Count == 0) return [];
+
+        return PrintedIndex()
+            .Where(p => !named.Any(n => n.ProductId == p.Card.ProductId) && !IsOversized(p.Card.Name))
+            .Where(p => reads.Any(r => EditDistance(p.Number, r.Number) <= 1 && EditDistance(p.Set, r.Set) <= 1))
+            .Select(p => p.Card);
+    }
+
+    private sealed record PrintedRow(TcgCsvCard Card, string Number, string Set);
+    private List<PrintedRow>? _printedIndex;
+
+    // Every hashed row with its number part and set, upper-cased (built once per catalog load, under the match gate).
+    private List<PrintedRow> PrintedIndex() => _printedIndex ??= ReadCards
+        .Where(c => c.ImageHash != null)
+        .AsEnumerable()
+        .Select(c => new PrintedRow(c, NumberPart(c.CollectorNumber).ToUpperInvariant(), c.SetCode.ToUpperInvariant()))
+        .ToList();
+
+    protected override void OnCatalogReloaded() => _printedIndex = null;
+
+    /// <summary>A Location: a landscape card, whose TCGplayer art is landscape while a scanner feeds it portrait.</summary>
+    public static bool IsLocation(TcgCsvCard? card) =>
+        card is not null && string.Equals(card.CardType, "Location", StringComparison.OrdinalIgnoreCase);
+
+    // "54/204" → "54"; a promo's bare "8" stays.
+    internal static string NumberPart(string number)
+    {
+        var slash = number.IndexOf('/');
+        return (slash < 0 ? number : number[..slash]).Trim();
+    }
 
     internal static bool IsOversized(string name) => name.EndsWith("(Oversized)", StringComparison.OrdinalIgnoreCase);
 }

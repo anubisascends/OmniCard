@@ -454,16 +454,7 @@ public sealed class WebScanMatchingService : IScanMatcher
                             code.CatalogNumber, code.CatalogNumber is null ? 0 : CyberpunkReadConfidence, current, code.SetCode);
                     }
                 case CardGame.Lorcana:
-                    {
-                        // Bottom-left line "54/204 • EN • 1": the number finds the rows, the set number picks the
-                        // set (every 204-card set repeats the number — LorcanaService.NarrowOcrCandidates), and
-                        // the language marker is the copy's printed language.
-                        var code = await _ocrService.ReadLorcanaCodeAsync(imageBytes);
-                        if (code.Number is not null && CardLanguages.Normalize(code.Language) is { } lang)
-                            languageEvidence.Detected ??= lang;
-                        return await ApplyCollectorOcrAsync(gameService, hash, artHashes, edgeHash, setFilter,
-                            code.Number, code.Number is null ? 0 : LorcanaReadConfidence, current, code.SetCode);
-                    }
+                    return await RefineLorcanaAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
                 case CardGame.FleshAndBlood:
                     return await RefineFleshAndBloodAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
                 case CardGame.Digimon or CardGame.Gundam:
@@ -911,6 +902,111 @@ public sealed class WebScanMatchingService : IScanMatcher
         }
         return await RefineLandscapeAsync(imageBytes, gameService, setFilter, current,
             m => StarWarsUnlimitedService.IsLandscape(m.Source as TcgCsvCard));
+    }
+
+    /// <summary>
+    /// Disney Lorcana: the bottom-left line "54/204 • EN • 1" names the printing — the number finds the rows, the set
+    /// number picks the set (every 204-card set repeats the numbers) and the language marker is the copy's language.
+    /// Every number the OCR passes read is looked up and the image picks (<see cref="LorcanaService"/>), comparing a
+    /// Location's landscape art with the scan turned sideways. The line is read upright, turned over (a card fed
+    /// upside down), then turned a quarter each way (a Location fed sideways: its line turns with the card), until a
+    /// line reads; a read counts only when it decided. With no read, a weak image match is tried again turned
+    /// over (portrait cards) and sideways (Locations' landscape art) — see <see cref="RefineLorcanaOrientationAsync"/>.
+    /// </summary>
+    private async Task<CardMatch?> RefineLorcanaAsync(
+        byte[] imageBytes, ICardGameService gameService, ulong hash, ulong? edgeHash,
+        IReadOnlySet<string>? setFilter, CardMatch? current, LanguageEvidence languageEvidence)
+    {
+        foreach (var rot in LorcanaOrientations)
+        {
+            var bytes = rot == 0 ? imageBytes : RotateImage(imageBytes, rot);
+            var code = await _ocrService.ReadLorcanaCodeAsync(bytes);
+            if (code.Number is null) continue;
+
+            // Turned a quarter, the image is a Location the right way up: its own hash (and turned over) is the
+            // landscape one. Upright or turned over, it's the scan turned either way.
+            var sideways = rot is 90 or 270;
+            var imageHash = rot == 0 ? hash : _hashService.ComputeHash(new MemoryStream(bytes));
+            var ocr = new OcrMatchResult
+            {
+                CollectorNumber = code.Number,
+                CollectorNumberConfidence = LorcanaReadConfidence,
+                SetCode = code.SetCode,
+                AlternateSetNumbers = code.Alternates
+                    .Where(a => a.Number is not null && a.SetCode is not null)
+                    .Select(a => new MtgPrintedIdentity(a.SetCode!, a.Number!, 0))
+                    .ToList(),
+                LandscapeImageHashes = sideways ? () => [imageHash, TurnedHashes(bytes, 180)[0]] : () => TurnedHashes(bytes, 90, 270),
+            };
+            var (match, fromRead) = await RunGatedAsync(() =>
+            {
+                var m = gameService.FindClosestMatch(imageHash, null, ocr,
+                    EffectiveFilter(setFilter, LorcanaReadConfidence), null, scanEdgeHash: rot == 0 ? edgeHash : null);
+                return (m, gameService.LastMatchDiagnostics?.DecisionPhase == OcrCollectorNumberPhase);
+            });
+            // The line was read this way up but names nothing that looks like the scan: the card lies this way, so
+            // other turns won't read better — the image decides.
+            if (!fromRead || match is null) break;
+
+            if (CardLanguages.Normalize(code.Language) is { } lang) languageEvidence.Detected ??= lang;
+            if (rot != 0)
+                _logger.LogInformation("Lorcana scan read after a {Rot}° turn (\"{Name}\" {Set} #{Num}) — card fed {How}",
+                    rot, match.Name, match.SetCode, match.CollectorNumber, sideways ? "sideways (a Location)" : "upside down");
+            return match;
+        }
+        return await RefineLorcanaOrientationAsync(imageBytes, gameService, setFilter, current);
+    }
+
+    // Lorcana orientations to read the collector line at, in order: upright, upside down, then a quarter each way
+    // (a Location — landscape — fed sideways; its line turns with the card).
+    private static readonly int[] LorcanaOrientations = [0, 180, 90, 270];
+
+    /// <summary>
+    /// Image-only fallback for a Lorcana scan whose line read nothing that decided: when the upright match is missing
+    /// or weak (&lt; 50), the scan turned over is matched against portrait cards and turned a quarter each way
+    /// against Locations (landscape art); the most confident of those replaces the upright match only when it is more
+    /// confident. An upright match on a Location can't be right (its art is landscape) and counts as none.
+    /// </summary>
+    private async Task<CardMatch?> RefineLorcanaOrientationAsync(
+        byte[] imageBytes, ICardGameService gameService, IReadOnlySet<string>? setFilter, CardMatch? current)
+    {
+        if (LorcanaService.IsLocation(current?.Source as TcgCsvCard)) current = null;
+        if (current is not null && (current.Confidence ?? 0) >= 50) return current;
+
+        CardMatch? best = null;
+        int bestRot = 0;
+        using (var decoded = OmniCard.Imaging.ImageOps.Decode(imageBytes))
+        {
+            foreach (var rot in (int[])[180, 90, 270])
+            {
+                using var turned = OmniCard.Imaging.ImageOps.Rotate(decoded, rot);
+                var turnedHash = _hashService.ComputeHash(turned);
+                var m = await FindMatchAsync(() => gameService.FindClosestMatch(turnedHash, null, null, setFilter, null, scanEdgeHash: null));
+                // Turned over, the scan shows a portrait card; turned sideways, a Location.
+                if (m is null || LorcanaService.IsLocation(m.Source as TcgCsvCard) != (rot != 180)) continue;
+                if (best is null || (m.Confidence ?? 0) > (best.Confidence ?? 0)) { best = m; bestRot = rot; }
+            }
+        }
+        if (best is null || (current is not null && (best.Confidence ?? 0) <= (current.Confidence ?? 0)))
+            return current;
+
+        _logger.LogInformation(
+            "Lorcana scan matched by artwork turned {Rot}° (\"{Name}\" {Set} #{Num}, conf {Conf:F0}) — card fed {How}",
+            bestRot, best.Name, best.SetCode, best.CollectorNumber, best.Confidence ?? 0, bestRot == 180 ? "upside down" : "sideways");
+        return best;
+    }
+
+    /// <summary>The perceptual hashes of an encoded scan turned each of <paramref name="degreesClockwise"/>.</summary>
+    private IReadOnlyList<ulong> TurnedHashes(byte[] imageBytes, params int[] degreesClockwise)
+    {
+        using var decoded = OmniCard.Imaging.ImageOps.Decode(imageBytes);
+        var hashes = new List<ulong>(degreesClockwise.Length);
+        foreach (var rot in degreesClockwise)
+        {
+            using var turned = OmniCard.Imaging.ImageOps.Rotate(decoded, rot);
+            hashes.Add(_hashService.ComputeHash(turned));
+        }
+        return hashes;
     }
 
     /// <summary>

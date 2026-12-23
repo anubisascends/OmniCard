@@ -22,6 +22,19 @@ public static partial class LorcanaCodeReader
         (0.03, 0.938, 0.30, 0.044),
     ];
 
+    /// <summary>The same crops for a Location — a landscape card, fed sideways and turned upright before reading:
+    /// the line sits at ≈0.93–0.95 of the landscape card's height, starting ≈0.047 across (fi-8170 scans).</summary>
+    internal static readonly (double X, double Y, double W, double H)[] LandscapeRegions =
+    [
+        (0.035, 0.924, 0.25, 0.034),
+        (0.035, 0.916, 0.25, 0.034),
+        (0.035, 0.918, 0.25, 0.046),
+    ];
+
+    /// <summary>The crops for an image of this shape: <see cref="LandscapeRegions"/> when it is wider than tall.</summary>
+    internal static (double X, double Y, double W, double H)[] RegionsFor(int width, int height) =>
+        width > height ? LandscapeRegions : Regions;
+
     /// <summary>Characters the line can hold. The bullets often read as '.', '-', '*' or nothing.</summary>
     internal const string Whitelist = "0123456789/ABCDEFGHIJKLMNOPQRSTUVWXYZ•·.-* ";
 

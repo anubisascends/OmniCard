@@ -233,6 +233,105 @@ public class LorcanaServiceTests : IDisposable
         Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
     }
 
+    private void SetArt(int productId, ulong hash)
+    {
+        using var ctx = _factory.CreateDbContext();
+        ctx.Cards.Where(c => c.ProductId == productId).ExecuteUpdate(s => s.SetProperty(c => c.ImageHash, hash));
+    }
+
+    private void AddRow(int productId, string setCode, string number, string name, string cardType, ulong? hash)
+    {
+        using var ctx = _factory.CreateDbContext();
+        ctx.Cards.Add(new TcgCsvCard
+        {
+            ProductId = productId, Name = name, CleanName = name, SetCode = setCode, SetName = "Set " + setCode,
+            CollectorNumber = number, CardType = cardType, ImageHash = hash,
+        });
+        ctx.SaveChanges();
+    }
+
+    [Theory]
+    [InlineData("54/704", "1", "501405")]   // the total misread: the number in the read set still names Rafiki
+    [InlineData("54/204", "2", "522209")]
+    public async Task FindClosestMatch_MisreadTotal_StillFindsTheNumberInTheReadSet(string number, string setCode, string expectedId)
+    {
+        var svc = await DownloadedService();
+
+        Assert.Equal(expectedId, svc.FindClosestMatch(0UL, ocrResult: Read(number, setCode))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_CatalogTotalTypo_StillMatchesThePrintedNumber()
+    {
+        // TCGplayer lists Koda - Smallish Bear as "34/304"; the card prints 34/204.
+        var svc = CreateService();
+        await svc.DownloadBulkDataAsync();
+        AddRow(618719, "2", "34/304", "Koda - Smallish Bear", "Character", null);
+        await svc.ComputeImageHashesAsync(); // reloads the read context
+        Assert.Equal("618719", svc.FindClosestMatch(0UL, ocrResult: Read("34/204", "2"))?.GameSpecificId);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_DisagreeingReads_TheImagePicks()
+    {
+        var svc = await DownloadedService();
+        const ulong rafiki = 0x0123456789ABCDEFUL, mickey = ~0x0123456789ABCDEFUL;
+        SetArt(501405, rafiki);
+        SetArt(492369, mickey);
+
+        // Two crops read "51", one "54": the scan is Rafiki's art, so 54 it is.
+        var ocr = new OcrMatchResult
+        {
+            CollectorNumber = "51/204", CollectorNumberConfidence = 0.9, SetCode = "1",
+            AlternateSetNumbers = [new MtgPrintedIdentity("1", "54/204", 0)],
+        };
+        Assert.Equal("501405", svc.FindClosestMatch(rafiki ^ 0x3UL, ocrResult: ocr)?.GameSpecificId);
+    }
+
+    [Theory]
+    [InlineData(0x3UL, "501405")]     // a card one digit off ("5" → "54") whose art is the scan's wins
+    [InlineData(0x3FFUL, "485364")]   // ...but not one merely like it (10 bits): the read stands
+    public async Task FindClosestMatch_MisreadDigit_ACardOneSlipAwayWithTheScansArtWins(ulong neighbourBits, string expectedId)
+    {
+        var svc = await DownloadedService();
+        const ulong scan = 0x0123456789ABCDEFUL;
+        SetArt(485364, scan ^ 0x3FFFFUL);   // Hades 5/204: 18 bits — passes for the scan, but loosely
+        SetArt(501405, scan ^ neighbourBits); // Rafiki 54/204
+
+        var match = svc.FindClosestMatch(scan, ocrResult: Read("5/204", "1"));
+
+        Assert.Equal(expectedId, match?.GameSpecificId);
+        Assert.Equal("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
+    [Fact]
+    public async Task FindClosestMatch_Location_IsComparedWithTheScanAsALandscapeCard()
+    {
+        var svc = CreateService();
+        await svc.DownloadBulkDataAsync();
+        const ulong landscapeArt = 0x0F0F0F0F0F0F0F0FUL;
+        AddRow(650037, "2", "34/204", "Atlantica - Concert Hall", "Location", landscapeArt);
+        await svc.ComputeImageHashesAsync();
+
+        // The upright (portrait) scan is nothing like the landscape art; turned a quarter, it is.
+        var portrait = ~landscapeArt;
+        var withTurns = new OcrMatchResult
+        {
+            CollectorNumber = "34/204", CollectorNumberConfidence = 0.9, SetCode = "2",
+            LandscapeImageHashes = () => [portrait, landscapeArt ^ 0x7UL],
+        };
+        Assert.Equal("650037", svc.FindClosestMatch(portrait, ocrResult: withTurns)?.GameSpecificId);
+
+        // Turned, it still looks nothing like it: a misread.
+        var unlike = new OcrMatchResult
+        {
+            CollectorNumber = "34/204", CollectorNumberConfidence = 0.9, SetCode = "2",
+            LandscapeImageHashes = () => [portrait, portrait ^ 0x1UL],
+        };
+        svc.FindClosestMatch(portrait, ocrResult: unlike);
+        Assert.NotEqual("OcrCollectorNumber", svc.LastMatchDiagnostics?.DecisionPhase);
+    }
+
     /// <summary>End to end on the sample scans: OCR the collector line, then resolve it against the catalog —
     /// The First Chapter's row, not the next set's card with the same number.</summary>
     [Theory]

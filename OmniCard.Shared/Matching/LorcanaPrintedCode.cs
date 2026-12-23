@@ -10,4 +10,9 @@ namespace OmniCard.Shared.Matching;
 public sealed record LorcanaPrintedCode(string? Number, string? Language, string? SetCode)
 {
     public static readonly LorcanaPrintedCode Empty = new(null, null, null);
+
+    /// <summary>The other (number, set) pairs the OCR passes read, most votes first, besides this one. A digit
+    /// often reads differently on one of the crops ("94/204" beside "54/204"), so each is looked up and the
+    /// image picks between them (<c>LorcanaService.NarrowOcrCandidates</c>).</summary>
+    public IReadOnlyList<LorcanaPrintedCode> Alternates { get; init; } = [];
 }
