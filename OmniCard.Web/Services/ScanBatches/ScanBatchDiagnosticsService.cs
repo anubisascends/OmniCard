@@ -340,7 +340,9 @@ public sealed class ScanBatchDiagnosticsService(
         string? error = null;
         try
         {
-            fresh = await matcher.MatchAsync(image, batch.Game, e.Item.IsFoil, batch.SetCodeList, batch.Language);
+            fresh = await matcher.MatchAsync(image, batch.Game, e.Item.IsFoil, batch.SetCodeList, batch.Language,
+                photo: string.Equals(e.Item.ScannerProfileId ?? batch.ScannerProfileId, ScannerCalibrationProfiles.ReferenceId,
+                    StringComparison.OrdinalIgnoreCase));
             fresh = fresh with { Scanner = reading?.ToDto(), ScanPreviewDataUri = null };
         }
         catch (Exception ex)
@@ -398,25 +400,8 @@ public sealed class ScanBatchDiagnosticsService(
     }
 
     /// <summary>The card's art in the server's image cache, downloading it there first when needed.</summary>
-    private async Task<string?> LocalCatalogFileAsync(CardGame game, string cardId, string? imageUri)
-    {
-        if (string.IsNullOrWhiteSpace(imageUri))
-            return null;
-        if (imageUri.StartsWith(CardImageCacheService.RequestPath + "/", StringComparison.OrdinalIgnoreCase))
-        {
-            var rel = imageUri[(CardImageCacheService.RequestPath.Length + 1)..].Split('?')[0];
-            var local = Path.GetFullPath(Path.Combine(cardImages!.Root, rel));
-            return local.StartsWith(Path.GetFullPath(cardImages.Root), StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(local)
-                ? local
-                : null;
-        }
-        if (!imageUri.StartsWith("http", StringComparison.OrdinalIgnoreCase))
-            return null;
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        return await cardImages!.EnsureCachedAsync(game, cardId, imageUri, timeout.Token)
-            ? Path.Combine(cardImages.Root, cardImages.RelativePath(game, cardId, imageUri))
-            : null;
-    }
+    private Task<string?> LocalCatalogFileAsync(CardGame game, string cardId, string? imageUri) =>
+        cardImages!.LocalFileAsync(game, cardId, imageUri, TimeSpan.FromSeconds(15));
 
     // --- classification ---
 

@@ -231,7 +231,8 @@ public sealed class ScanBatchDiagnosticsServiceTests : IDisposable
         public Dictionary<string, ScanMatchDto> Results { get; } = [];
 
         public Task<ScanMatchDto> MatchAsync(byte[] imageBytes, CardGame game, bool isFoil,
-            IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default)
+            IReadOnlyCollection<string>? setCodes = null, string? language = null, CancellationToken ct = default,
+            bool photo = false)
         {
             var file = Encoding.UTF8.GetString(imageBytes);
             Calls.Add(file);

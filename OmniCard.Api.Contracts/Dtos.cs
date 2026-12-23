@@ -1864,6 +1864,10 @@ public sealed record ScanMatchDto
     /// Drives the scan tile's value-tier "currency sign" badge. Denominated in the catalog's currency
     /// (USD); display formatting/localization happens client-side.</summary>
     public decimal? MarketPrice { get; init; }
+    /// <summary>The finish <see cref="MarketPrice"/> is for (true = foil): the scan's foil setting, or the finish
+    /// read off the card. A reviewer who changes the copy's finish needs the other finish's price
+    /// (<c>POST /api/scan/prices</c>). Null on matches stored before it was recorded.</summary>
+    public bool? MarketPriceFoil { get; init; }
     /// <summary>True when no lot of this card (by game + card id, any finish) yet exists in the
     /// collection — i.e. this scan is a card you don't already own. Drives the "new card" gold-star
     /// badge. False when unmatched.</summary>
@@ -1899,12 +1903,15 @@ public sealed record ScanMatchDto
     /// <summary>True when <see cref="Language"/> was read off the card itself rather than assumed.</summary>
     public bool LanguageDetected { get; init; }
     /// <summary>The finish read off the card (MTG M15+: a star between set code and language marks a foil,
-    /// a bullet a non-foil). Null when not read — the scan's own foil setting stands. When set, matching
+    /// a bullet a non-foil; Final Fantasy TCG: a Premium foil's sparkle against the catalog art). Null when not read — the scan's own foil setting stands. When set, matching
     /// and <see cref="MarketPrice"/> already used it in place of the requested finish.</summary>
     public bool? FoilDetected { get; init; }
     /// <summary>True when <see cref="FoilDetected"/> comes from the matched printing rather than a mark read off
     /// the card: the printing is only made in foil (a Star Wars: Unlimited "(Foil)" product).</summary>
     public bool FoilFromPrinting { get; init; }
+    /// <summary>The finish a detected foil takes (the game's basic finish, Final Fantasy TCG "Premium") when the
+    /// scan said nothing more specific; null otherwise.</summary>
+    public string? FoilType { get; init; }
     /// <summary>Other printings that matched about as well as this one, for the reviewer to choose between (Sorcery:
     /// Contested Realm's Alpha and Beta printings share their art, and the cards print no set code). Null when the
     /// match was clear; the match's <see cref="Confidence"/> is then capped so the card shows as one to check.</summary>
@@ -1919,6 +1926,15 @@ public sealed record ScanSearchResultDto(
     string GameCardId, string Name, string SetCode, string SetName,
     string CollectorNumber, string Rarity, string? ImageUri, string? Language = null,
     bool? Foil = null, string? FoilType = null);
+
+/// <summary>Market prices for scanned cards whose card or finish changed in review (<c>POST /api/scan/prices</c>).</summary>
+public sealed record ScanPriceRequest(string Game, IReadOnlyList<ScanPriceKey> Cards);
+
+/// <summary>One card + finish to price.</summary>
+public sealed record ScanPriceKey(string GameCardId, bool Foil);
+
+/// <summary>A card's current market price in one finish from the game's catalog; null when the catalog has none.</summary>
+public sealed record ScanPriceDto(string GameCardId, bool Foil, decimal? MarketPrice);
 
 /// <summary>One card the user confirmed from a scan, to be written to inventory as an owned lot.</summary>
 public sealed record ScanCommitItem

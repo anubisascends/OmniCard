@@ -117,9 +117,10 @@ public sealed class ScanBatchProcessor(
             var bytes = await File.ReadAllBytesAsync(storage.ItemPath(batch.Id, item.StoredFileName), ct);
             // Into the layout the OCR is calibrated on, for the scanner the image came from: the item's own (a
             // batch saved from the Scan page), the folder's, else the default of the destination's site.
-            var reading = normalizer?.Normalize(bytes, batch.Game, item.ScannerProfileId ?? batch.ScannerProfileId,
-                batch.DefaultContainerId);
-            var match = await matcher.MatchAsync(reading?.Image ?? bytes, batch.Game, item.IsFoil, batch.SetCodeList, batch.Language, ct);
+            var scanner = item.ScannerProfileId ?? batch.ScannerProfileId;
+            var reading = normalizer?.Normalize(bytes, batch.Game, scanner, batch.DefaultContainerId);
+            var match = await matcher.MatchAsync(reading?.Image ?? bytes, batch.Game, item.IsFoil, batch.SetCodeList, batch.Language, ct,
+                photo: string.Equals(scanner, ScannerCalibrationProfiles.ReferenceId, StringComparison.OrdinalIgnoreCase));
             match = match with { Scanner = reading?.ToDto() };
             if (match.Matched && !string.IsNullOrEmpty(match.GameCardId))
                 match = match with { IsNew = isNewCard(batch.Game, match.GameCardId) };
@@ -136,8 +137,10 @@ public sealed class ScanBatchProcessor(
             var json = JsonSerializer.Serialize(match, ScanBatchStorage.Json);
             var include = match.Matched;
             var language = match.Language;
-            // The finish printed on the card (MTG ★/•) replaces the batch default; a non-foil drops its finish.
+            // The finish read off the card (MTG ★/•, FFTCG Premium sparkle) replaces the batch default; a non-foil drops
+            // its finish, a foil without one takes the game's basic finish.
             var foil = match.FoilDetected;
+            var foilType = match.FoilType;
             // Only a still-pending row is written: a reviewer who removed the item meanwhile wins.
             await ctx.ScanBatchItems
                 .Where(i => i.Id == item.Id && i.Status == ScanBatchItemStatus.Pending)
@@ -148,7 +151,7 @@ public sealed class ScanBatchProcessor(
                     .SetProperty(i => i.Include, include)
                     .SetProperty(i => i.Language, i => language ?? i.Language)
                     .SetProperty(i => i.IsFoil, i => foil ?? i.IsFoil)
-                    .SetProperty(i => i.FoilType, i => foil == false ? null : i.FoilType)
+                    .SetProperty(i => i.FoilType, i => foil == false ? null : i.FoilType ?? foilType)
                     .SetProperty(i => i.PreviewFileName, previewName), ct);
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
