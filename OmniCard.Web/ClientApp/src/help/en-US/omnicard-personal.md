@@ -4,12 +4,19 @@ OmniCard Personal is OmniCard for one person on one PC. It keeps your collection
 
 ## What's different
 
-OmniCard Personal has the same collection, scanning, locations, binders, deck boxes, lists, trades, sales and eBay tools as OmniCard Server. These are left out because they only make sense with more than one person:
+OmniCard Personal has the same collection, scanning, locations, binders, deck boxes, lists, trades, sales and eBay tools as OmniCard Server. These are left out because they only make sense with more than one person, or in a store:
 
 - **Users and roles.** You are the only user, and you can do everything. There is no sign-in and no account menu.
 - **Sites.** Everything is in one place.
 - **Intake, store credit, the reward program and the customer kiosk.** Buying cards over the counter, customer points and letting customers browse are shop features.
+- **The register, the counter and pre-orders.** You can still sell with [orders and listings](help:sales).
+- **Purchasing.** Purchase orders, low stock, reorder levels and suppliers are for stores that order from distributors. You add sealed product on the [Inventory](help:inventory) page.
+- **Customer buy lists and holds.** Your own [Buy List](help:buy-list) is still there.
+- **Shrinkage, and write-offs and gifts.** To take a card or box out of your collection, delete it. Your realized profit counts sales only.
 - **SQL dashboard widgets.** The other [Dashboard](help:dashboard) widgets all work.
+
+> [!NOTE]
+> Did you use purchasing, customer buy lists or write-offs in an earlier version of OmniCard Personal? Those records are still in your data and come along when you [move to OmniCard Server](help:move-to-server). Copies that were held for a customer are free again.
 
 OmniCard Personal only answers on this PC. Other computers and phones on your network can't open it.
 

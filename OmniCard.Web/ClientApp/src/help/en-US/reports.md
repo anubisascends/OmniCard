@@ -103,11 +103,15 @@ An open pick report shows each line with where it was picked from, where its cop
 
 ## Write-offs & gifts
 
+This report is part of OmniCard Server.
+
 **Write-offs & gifts** lists copies that left without a sale in the dates, by when it happened: gifts, giveaways and prizes, theft, losses, damage, personal use and packs opened but not kept. Each row shows the reason, the product, where it was, how many copies, what they cost, what they were worth at market then, who got them and the note. The totals show the cost per reason, the amount these took out of your profit. They are also rows in the [Daily journal](#daily-journal).
 
 Voided removals are struck through, marked **Voided** and left out of the totals. To void one made by mistake, click the undo button at the start of its row. See [Void a mistake](help:shrinkage#void-a-mistake).
 
 ## Shrinkage
+
+This report is part of OmniCard Server. In OmniCard Personal, profit on the **Sales** report doesn't subtract shrinkage.
 
 **Shrinkage** follows copies recorded as stolen, lost or damaged over time: totals per reason, a chart by day, week or month, the games and locations hit hardest, and every record, with CSV and PDF export. See [Shrinkage](help:shrinkage#reports-shrinkage).
 

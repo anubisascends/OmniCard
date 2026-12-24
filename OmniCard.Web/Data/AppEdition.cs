@@ -19,9 +19,11 @@ public sealed record AppEdition(Edition Edition)
 
     public bool IsPersonal => Edition == Edition.Personal;
 
-    /// <summary>Permissions of features OmniCard Personal doesn't offer: the customer kiosk, buying over
-    /// the counter (Intake) with its store credit, selling at the counter, and SQL dashboard widgets (T-SQL only). Users, roles
-    /// and sites admin are admin-only endpoints instead, closed by <c>[ServerEditionOnly]</c>.</summary>
+    /// <summary>Permissions of store features OmniCard Personal doesn't offer: the customer kiosk, buying over
+    /// the counter (Intake) with its store credit, selling at the counter, purchasing (purchase orders, low stock,
+    /// suppliers), customer buy lists and holds, write-offs and shrinkage, and SQL dashboard widgets (T-SQL only). Users,
+    /// roles and sites admin are admin-only endpoints instead, closed by <c>[ServerEditionOnly]</c>; so is an endpoint of a
+    /// store feature that also takes a permission Personal does offer (<c>EditionGatingTests</c>).</summary>
     public static readonly IReadOnlySet<string> ServerOnlyPermissions = new HashSet<string>(StringComparer.Ordinal)
     {
         OmniCard.Shared.Security.Permissions.DashboardSql,
@@ -40,6 +42,12 @@ public sealed record AppEdition(Edition Edition)
         OmniCard.Shared.Security.Permissions.AuditRead,
         OmniCard.Shared.Security.Permissions.SalesPreOrdersView,
         OmniCard.Shared.Security.Permissions.SalesPreOrdersManage,
+        OmniCard.Shared.Security.Permissions.PurchasingView,
+        OmniCard.Shared.Security.Permissions.PurchasingManage,
+        OmniCard.Shared.Security.Permissions.PurchasingReceive,
+        OmniCard.Shared.Security.Permissions.SalesHoldsView,
+        OmniCard.Shared.Security.Permissions.SalesHoldsManage,
+        OmniCard.Shared.Security.Permissions.InventoryWriteOff,
     };
 
     /// <summary>Whether this edition offers the feature behind <paramref name="permission"/>.</summary>

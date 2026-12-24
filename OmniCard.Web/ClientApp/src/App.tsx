@@ -63,19 +63,19 @@ export function App() {
         <Route path="/sets" element={<RequirePermission anyOf={['sets.view']}><SetsPage /></RequirePermission>} />
         <Route path="/inventory/:section?" element={<RequirePermission anyOf={['inventory.view']}><InventoryPage /></RequirePermission>} />
         <Route path="/open-product/:section?" element={<RequirePermission anyOf={['inventory.open']}><Suspense fallback={<LinearProgress />}><OpenProductPage /></Suspense></RequirePermission>} />
-        <Route path="/purchasing/:section?" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
-        <Route path="/purchasing/orders/:id" element={<RequirePermission anyOf={PURCHASING_PERMS}><Suspense fallback={<LinearProgress />}><PurchaseOrderPage /></Suspense></RequirePermission>} />
+        <Route path="/purchasing/:section?" element={<RequirePermission anyOf={PURCHASING_PERMS} requiresStoreEdition><Suspense fallback={<LinearProgress />}><PurchasingPage /></Suspense></RequirePermission>} />
+        <Route path="/purchasing/orders/:id" element={<RequirePermission anyOf={PURCHASING_PERMS} requiresStoreEdition><Suspense fallback={<LinearProgress />}><PurchaseOrderPage /></Suspense></RequirePermission>} />
         <Route path="/import" element={<RequirePermission anyOf={['import.run']}><ImportPage /></RequirePermission>} />
         <Route path="/lists" element={<RequirePermission anyOf={['lists.view']}><ListsPage /></RequirePermission>} />
         <Route path="/buy-list" element={<BuyListPage />} />
-        <Route path="/intake" element={<RequirePermission anyOf={['intake.quote']}><IntakePage /></RequirePermission>} />
-        <Route path="/intake/history" element={<RequirePermission anyOf={['intake.history']}><IntakeHistoryPage /></RequirePermission>} />
+        <Route path="/intake" element={<RequirePermission anyOf={['intake.quote']} requiresStoreEdition><IntakePage /></RequirePermission>} />
+        <Route path="/intake/history" element={<RequirePermission anyOf={['intake.history']} requiresStoreEdition><IntakeHistoryPage /></RequirePermission>} />
         <Route path="/trades" element={<RequirePermission anyOf={['trades.view']}><TradesPage /></RequirePermission>} />
         <Route path="/ship" element={<RequirePermission anyOf={['sales.orders.ship', 'sales.orders.edit']}><Suspense fallback={<LinearProgress />}><ShipPage /></Suspense></RequirePermission>} />
         <Route path="/reports/:section?" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
-        <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']}><CounterPage /></RequirePermission>} />
-        <Route path="/register" element={<RequirePermission anyOf={['sales.counter.sell']}><RegisterPage /></RequirePermission>} />
-        <Route path="/preorders/:section?" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']}><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
+        <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']} requiresStoreEdition><CounterPage /></RequirePermission>} />
+        <Route path="/register" element={<RequirePermission anyOf={['sales.counter.sell']} requiresStoreEdition><RegisterPage /></RequirePermission>} />
+        <Route path="/preorders/:section?" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
         <Route path="/sales/:section?" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
         {/* Administration is always reachable: Appearance and Components are everyone's. Each section gates
             itself (SETTINGS_SECTIONS). */}

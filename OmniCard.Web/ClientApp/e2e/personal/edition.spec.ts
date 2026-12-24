@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { sideNav } from '../helpers';
+import { sideNav, unique } from '../helpers';
 
 test.describe('OmniCard Personal', () => {
   test('opens straight into the app with no sign-in', async ({ page, request }) => {
@@ -17,14 +17,78 @@ test.describe('OmniCard Personal', () => {
     await nav.getByRole('button', { name: 'Sales' }).click();
     await expect(nav.getByRole('link', { name: 'Orders' })).toBeVisible();
 
-    for (const item of ['Counter', 'POS Register', 'Intake', 'Kiosk queue']) {
+    for (const item of ['Counter', 'POS Register', 'Intake', 'Kiosk queue', 'Customer holds', 'Customer buy lists']) {
       await expect(nav.getByRole('link', { name: item, exact: true })).toHaveCount(0);
     }
   });
 
-  test('a store-only page reached directly says there is no access', async ({ page }) => {
-    await page.goto('/app/counter');
-    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+  test('has no Buying group, and the reports leave out shrinkage and write-offs', async ({ page }) => {
+    await page.goto('/app/reports/sales');
+    const nav = sideNav(page);
+    await expect(nav.getByRole('link', { name: 'Stock aging' })).toBeVisible();
+    await expect(nav.getByRole('button', { name: 'Buying' })).toHaveCount(0);
+    for (const item of ['Shrinkage', 'Write-offs & gifts', 'Register shifts']) {
+      await expect(nav.getByRole('link', { name: item, exact: true })).toHaveCount(0);
+    }
+  });
+
+  test('the menu search never finds a store-only page', async ({ page }) => {
+    await page.goto('/app/');
+    const nav = sideNav(page);
+    const search = page.getByRole('textbox', { name: 'Search menu' });
+    // It does find what Personal has.
+    await search.fill('locations');
+    await expect(nav.getByRole('link', { name: 'Locations & Binders' })).toBeVisible();
+    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists']) {
+      await search.fill(words);
+      await expect(page.getByText('No matching menu items')).toBeVisible();
+    }
+  });
+
+  for (const path of ['/counter', '/purchasing', '/purchasing/low-stock', '/purchasing/orders/1', '/intake', '/preorders']) {
+    test(`${path} reached directly says it is part of OmniCard Server`, async ({ page }) => {
+      await page.goto(`/app${path}`);
+      await expect(page.getByRole('main').getByRole('alert')).toContainText('available in OmniCard Server');
+    });
+  }
+
+  for (const [path, lands] of [
+    ['/reports/shrinkage', /\/app\/reports\/sales$/],
+    ['/reports/write-offs', /\/app\/reports\/sales$/],
+    ['/sales/customer-buy-lists', /\/app\/sales\/orders$/],
+    ['/sales/holds', /\/app\/sales\/orders$/],
+  ] as const) {
+    test(`${path} goes to a page Personal has`, async ({ page }) => {
+      await page.goto(`/app${path}`);
+      await expect(page).toHaveURL(lands);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    });
+  }
+
+  test('Inventory keeps its products but not the write-off, shrinkage and reorder tools', async ({ page, request }) => {
+    const name = unique('E2E Personal box');
+    const made = await request.post('/api/inventory/products', { data: { name, game: 'Pokemon', category: 'Box' } });
+    expect(made.ok(), await made.text()).toBe(true);
+    const { id } = (await made.json()) as { id: number };
+    const lot = await request.post(`/api/inventory/products/${id}/lots`, { data: { quantity: 2, unitCost: 5 } });
+    expect(lot.ok(), await lot.text()).toBe(true);
+
+    await page.goto('/app/inventory/products');
+    const main = page.getByRole('main');
+    await main.getByText(name).click();
+    const drawer = page.getByRole('presentation').filter({ hasText: name });
+    await expect(drawer.getByRole('button', { name: 'Delete lot' })).toBeVisible();
+    await expect(drawer.getByRole('button', { name: /shrinkage/i })).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: /remove from inventory/i })).toHaveCount(0);
+    await expect(drawer.getByText('Reorder levels')).toHaveCount(0);
+    await expect(page.getByRole('switch', { name: 'Low stock' })).toHaveCount(0);
+  });
+
+  test('the Dashboard P&L has no shrinkage line', async ({ page }) => {
+    await page.goto('/app/');
+    const main = page.getByRole('main');
+    await expect(main.getByText('Net realized profit').first()).toBeVisible();
+    await expect(main.getByText(/shrinkage/i)).toHaveCount(0);
   });
 
   test('Administration offers Backup and the move to Server, not users or sites', async ({ page }) => {

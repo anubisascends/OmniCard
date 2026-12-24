@@ -4,6 +4,8 @@
 
 Shrinkage is a kind of [Remove from inventory](help:open-product#remove-from-inventory): a removal whose reason is **Stolen**, **Lost** or **Damaged**. Gifts, giveaways, personal use and packs opened but not kept are never counted as shrinkage.
 
+Shrinkage is part of OmniCard Server. OmniCard Personal doesn't have it.
+
 ## Record shrinkage
 
 You can record shrinkage from several places:

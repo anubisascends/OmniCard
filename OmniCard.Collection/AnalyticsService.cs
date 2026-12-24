@@ -20,14 +20,18 @@ public class AnalyticsService : IAnalyticsService
     private readonly IDbContextFactory<OmniCardDbContext> _dbContextFactory;
     private readonly Dictionary<CardGame, ICardGameService> _gameServices;
     private readonly IBulkPricingSettingsService? _bulk;
+    private readonly bool _countShrinkage;
 
     /// <param name="bulk">Bulk pricing; without it nothing is valued as bulk.</param>
+    /// <param name="countShrinkage">False in OmniCard Personal, which has no shrinkage: realized profit then leaves out
+    /// any recorded before it was a store-only feature, rather than subtracting an amount nothing shows.</param>
     public AnalyticsService(IDbContextFactory<OmniCardDbContext> dbContextFactory, IEnumerable<ICardGameService> gameServices,
-        IBulkPricingSettingsService? bulk = null)
+        IBulkPricingSettingsService? bulk = null, bool countShrinkage = true)
     {
         _dbContextFactory = dbContextFactory;
         _gameServices = gameServices.ToDictionary(s => s.Game);
         _bulk = bulk;
+        _countShrinkage = countShrinkage;
     }
 
     public HoldingsValuation GetHoldings(IReadOnlyCollection<int>? siteIds = null)
@@ -205,7 +209,7 @@ public class AnalyticsService : IAnalyticsService
         // Shrinkage: what stolen, lost and damaged copies cost, in the period they went missing (OccurredAt). A
         // voided write-off never counts; one with no cost counts as $0.
         var shrinkage = ctx.InventoryWriteOffs.AsNoTracking()
-            .Where(w => w.VoidedAt == null
+            .Where(w => _countShrinkage && w.VoidedAt == null
                         && (w.Reason == WriteOffReason.Stolen || w.Reason == WriteOffReason.Lost || w.Reason == WriteOffReason.Damaged)
                         && (!since.HasValue || w.OccurredAt >= since.Value))
             .Select(w => new { w.SiteId, w.Quantity, w.UnitCost })

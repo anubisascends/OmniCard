@@ -423,7 +423,8 @@ function CustomersTable() {
   // Points and levels stay in sight while someone has them, even after the program is turned off.
   const showRewards = program.enabled || (data ?? []).some((c) => c.rewardLevel || c.points);
   const { canAny } = usePermissions();
-  const canSeeGifts = canAny('inventory.writeoff', 'inventory.view', 'reports.read');
+  const { isPersonal } = useEdition();
+  const canSeeGifts = !isPersonal && canAny('inventory.writeoff', 'inventory.view', 'reports.read');
   const canSeeBuyLists = canAny('sales.holds.view');
 
   const del = useMutation({

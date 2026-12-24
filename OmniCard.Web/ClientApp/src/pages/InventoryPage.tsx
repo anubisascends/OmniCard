@@ -49,6 +49,7 @@ import { LinkToCatalogDialog } from '../components/inventory/LinkToCatalogDialog
 import { ProductDialog, type SavedProduct } from '../components/inventory/ProductDialog';
 import { LotDialog } from '../components/inventory/LotDialog';
 import { ReceivePanel } from '../components/inventory/ReceivePanel';
+import { useEdition } from '../context/useEdition';
 import { usePermissions } from '../context/usePermissions';
 import { useGame } from '../context/GameContext';
 import { useSite } from '../context/SiteContext';
@@ -463,6 +464,7 @@ function ProductsSection() {
   const [repricing, setRepricing] = useState(false);
   const isPhone = useIsPhone();
   const { can } = usePermissions();
+  const { isPersonal } = useEdition();
   const navigatePage = useNavigate();
   // The drawer follows the list, so a save or link shows at once (a product a filter now hides keeps its last row).
   const shown = selected ? (products.data?.find((p) => p.id === selected.id) ?? selected) : null;
@@ -566,10 +568,13 @@ function ProductsSection() {
           ]}
           sx={{ minWidth: 200 }}
         />
-        <FormControlLabel
-          control={<Switch checked={lowStock} onChange={(e) => setLowStock(e.target.checked)} />}
-          label={t('inventory.filters.lowStock')}
-        />
+        {/* Reorder levels belong to Purchasing, which OmniCard Personal doesn't have. */}
+        {!isPersonal && (
+          <FormControlLabel
+            control={<Switch checked={lowStock} onChange={(e) => setLowStock(e.target.checked)} />}
+            label={t('inventory.filters.lowStock')}
+          />
+        )}
       </Stack>
       {hidden && (
         <Alert

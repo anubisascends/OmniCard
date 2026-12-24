@@ -56,42 +56,49 @@ public sealed class InventoryActionsController(
 
     /// <summary>A lot's free copies and what one costs and is worth, for the Remove from inventory dialog.</summary>
     [HttpGet("lots/{id:int}/write-off")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<WriteOffTargetDto> WriteOffTarget(int id) => Run(() => writeOffs.Target(id, siteAccess.Current));
 
     /// <summary>Several lots at once (Record shrinkage on a selection), in the order asked; gone or unreadable lots are
     /// left out.</summary>
     [HttpGet("lots/write-off")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<IReadOnlyList<WriteOffTargetDto>> WriteOffTargets([FromQuery] int[] ids) =>
         Run(() => writeOffs.Targets(ids, siteAccess.Current));
 
     /// <summary>Lots to record shrinkage for, found by name, set, collector number, UPC or card label link.</summary>
     [HttpGet("write-off-targets")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<IReadOnlyList<WriteOffTargetDto>> SearchWriteOffTargets([FromQuery] string? q, [FromQuery] string? game = null,
         [FromQuery] int? siteId = null) =>
         Run(() => writeOffs.Search(q, game, siteAccess.Current.ScopeTo(siteId), siteAccess.Current));
 
     [HttpPost("write-offs")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<WriteOffDto> WriteOff([FromBody] WriteOffRequest request) =>
         Run(() => writeOffs.WriteOff(request, siteAccess.Current, Who));
 
     /// <summary>Several lots removed for one reason, all or nothing.</summary>
     [HttpPost("write-offs/batch")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<IReadOnlyList<WriteOffDto>> WriteOffBatch([FromBody] WriteOffBatchRequest request) =>
         Run(() => writeOffs.WriteOff(request, siteAccess.Current, Who));
 
     /// <summary>Voids a write-off made by mistake: its copies come back and it stops counting (it stays on record).</summary>
     [HttpPost("write-offs/{id:int}/void")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.InventoryWriteOff)]
     public ActionResult<WriteOffDto> VoidWriteOff(int id, [FromBody] WriteOffVoidRequest request) =>
         Run(() => writeOffs.Void(id, request.Reason, siteAccess.Current, Who));
 
     /// <summary>What a customer was given (gifts and giveaways to them), newest first.</summary>
     [HttpGet("write-offs")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.InventoryWriteOff, Permissions.InventoryView, Permissions.ReportsRead)]
     public ActionResult<IReadOnlyList<WriteOffDto>> ForCustomer([FromQuery] int customerId) =>
         Run(() => writeOffs.ForCustomer(customerId, siteAccess.Current.ScopeTo(null)));

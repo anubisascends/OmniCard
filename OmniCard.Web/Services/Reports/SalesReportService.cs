@@ -30,7 +30,8 @@ public sealed class SalesReportService(
     IDbContextFactory<OmniCardDbContext> dbFactory,
     IEnumerable<ICardGameService> gameServices,
     TimeProvider? clock = null,
-    IBulkPricingSettingsService? bulk = null)
+    IBulkPricingSettingsService? bulk = null,
+    OmniCard.Web.Data.AppEdition? edition = null)
 {
     public const int MaxDays = 3660;
     public const int MaxOldest = 500;
@@ -41,6 +42,8 @@ public sealed class SalesReportService(
     public static readonly int[] AgingBuckets = [30, 90, 180, 365];
 
     private readonly TimeProvider _clock = clock ?? TimeProvider.System;
+    /// <summary>OmniCard Personal has no write-offs or shrinkage: its reports leave out any recorded earlier.</summary>
+    private readonly bool _writeOffs = edition?.IsPersonal != true;
     private readonly Dictionary<CardGame, ICardGameService> _games =
         gameServices.GroupBy(g => g.Game).ToDictionary(g => g.Key, g => g.First());
 
@@ -66,7 +69,7 @@ public sealed class SalesReportService(
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         var departmentNames = ctx.Departments.AsNoTracking().ToDictionary(d => d.Id, d => d.Name);
         var facts = Facts(ctx, fromUtc, toUtc, siteIds);
-        facts.AddRange(ShrinkageFacts(ctx, fromUtc, toUtc, siteIds));
+        if (_writeOffs) facts.AddRange(ShrinkageFacts(ctx, fromUtc, toUtc, siteIds));
 
         string? KeyOf(Fact f) => breakdown switch
         {
@@ -672,7 +675,7 @@ public sealed class SalesReportService(
         // Copies that left without a sale: gifts, giveaways, theft, losses, damage (an expense at their cost), on the
         // day they went (OccurredAt). A voided write-off never happened.
         var writeOffs = ctx.InventoryWriteOffs.AsNoTracking()
-            .Where(w => w.OccurredAt >= fromUtc && w.OccurredAt < toUtc && w.VoidedAt == null)
+            .Where(w => _writeOffs && w.OccurredAt >= fromUtc && w.OccurredAt < toUtc && w.VoidedAt == null)
             .ToList()
             .Where(w => siteIds is null || siteIds.Contains(w.SiteId));
         foreach (var w in writeOffs)

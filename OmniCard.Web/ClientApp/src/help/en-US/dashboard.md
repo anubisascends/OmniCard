@@ -71,7 +71,7 @@ To go back to the dashboard everyone else sees, click **Customize**, then **Use 
 | **Cards by set** | Cards matching a search, totaled per group. |
 | **SQL query** | Your own query over the database (see [SQL widgets](#sql-widgets)). **Orders per month** and **Cards added per month** are ready-made examples. |
 | **Price movers** | Cards and sealed products you hold whose market price moved most lately (see [Price movers widgets](#price-movers-widgets)). |
-| **Low stock** | Products at or below their reorder level, with how many to order (see [Low stock widgets](#low-stock-widgets)). |
+| **Low stock** | OmniCard Server only. Products at or below their reorder level, with how many to order (see [Low stock widgets](#low-stock-widgets)). |
 | **Note** | Your own text, such as a heading, a reminder or links. |
 
 Card search widgets need permission to view the Collection, low stock needs a Purchasing permission, and SQL widgets need **Write SQL widgets**. You only see the starting points you can use.

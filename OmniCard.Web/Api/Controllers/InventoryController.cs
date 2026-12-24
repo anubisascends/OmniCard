@@ -27,7 +27,8 @@ public sealed class InventoryController(
     SealedCatalogLinkService sealedLinks,
     IUpcLookupService upcLookup,
     OmniCard.Web.Services.Purchasing.PurchasingService? purchasing = null,
-    OmniCard.Web.Services.Sales.PreOrderService? preOrders = null) : ApiControllerBase
+    OmniCard.Web.Services.Sales.PreOrderService? preOrders = null,
+    OmniCard.Web.Data.AppEdition? edition = null) : ApiControllerBase
 {
     /// <summary>The <c>game</c> filter value for products with no game (general retail).</summary>
     public const string NoGame = "none";
@@ -58,6 +59,8 @@ public sealed class InventoryController(
         }
         if (lowStock)
         {
+            // Reorder levels are part of purchasing, which OmniCard Personal doesn't have.
+            if (edition?.IsPersonal == true) return NotFound(new { error = "Not available in this edition." });
             var low = (purchasing ?? new OmniCard.Web.Services.Purchasing.PurchasingService(dbFactory))
                 .LowStock(scope).Select(r => r.ProductId).ToHashSet();
             rows = rows.Where(x => low.Contains(x.Product.Id));

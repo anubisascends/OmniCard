@@ -21,7 +21,8 @@ namespace OmniCard.Web.Services.Dashboard;
 /// SQL that the default currently contains (<see cref="DefaultSql"/>): change the SQL, or the
 /// administrator removes it from the default, and it no longer runs for them.</para>
 /// </summary>
-public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbContext> factory, TimeProvider time)
+public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbContext> factory, TimeProvider time,
+    OmniCard.Web.Data.AppEdition? edition = null)
 {
     public const string SourcePersonal = "personal";
     public const string SourceDefault = "default";
@@ -47,6 +48,11 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
         "realizedProfit", "realizedProceeds", "realizedCost", "realizedFees", "totalSold",
         "shippingCost", "shippingCharged", "shrinkageLoss", "shrinkageUnits",
     ];
+
+    /// <summary>Widget types and totals of store-only features (low stock, shrinkage), which OmniCard Personal leaves out
+    /// of every layout. A new widget of a store-only feature goes here.</summary>
+    public static readonly IReadOnlyList<string> StoreOnlyTypes = ["lowStock"];
+    public static readonly IReadOnlyList<string> StoreOnlyMetrics = ["shrinkageLoss", "shrinkageUnits"];
 
     public static readonly IReadOnlyList<string> Breakdowns = ["game", "category", "site", "salesGame", "salesSite", "pnl"];
     public static readonly IReadOnlyList<string> SearchOutputs = ["summary", "cards", "groups"];
@@ -96,11 +102,19 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
 
         var (defaultLayout, defaultSource) = everyone is null
             ? (BuiltIn, SourceBuiltIn)
-            : (Deserialize(everyone.LayoutJson), SourceDefault);
+            : (Offered(Deserialize(everyone.LayoutJson)), SourceDefault);
         return personal is null
             ? (defaultLayout, defaultSource, defaultLayout, defaultSource)
-            : (Deserialize(personal.LayoutJson), SourcePersonal, defaultLayout, defaultSource);
+            : (Offered(Deserialize(personal.LayoutJson)), SourcePersonal, defaultLayout, defaultSource);
     }
+
+    /// <summary>Whether this edition has the feature <paramref name="widget"/> shows.</summary>
+    public bool Offers(DashboardWidgetDto widget) =>
+        edition?.IsPersonal != true
+        || (!StoreOnlyTypes.Contains(widget.Type) && !(widget.Type == "metric" && StoreOnlyMetrics.Contains(widget.Metric ?? "")));
+
+    private DashboardLayoutDto Offered(DashboardLayoutDto layout) =>
+        layout.Widgets.All(Offers) ? layout : new DashboardLayoutDto { Version = layout.Version, Widgets = layout.Widgets.Where(Offers).ToList() };
 
     /// <summary>Every SQL text on everyone's current default, normalized (see <see cref="NormalizeSql"/>).</summary>
     public IReadOnlySet<string> DefaultSql()
@@ -126,7 +140,7 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
     /// every SQL widget must carry SQL from everyone's default or from the user's saved layout.</summary>
     public DashboardLayoutDto SavePersonal(int userId, DashboardLayoutDto layout, bool canWriteSql)
     {
-        var clean = Sanitize(layout);
+        var clean = Offered(Sanitize(layout));
         using var db = factory.CreateDbContext();
         var row = db.DashboardLayouts.FirstOrDefault(d => d.UserId == userId);
         if (!canWriteSql)
@@ -144,7 +158,7 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
     /// <summary>Save everyone's default (administrators — checked by the caller).</summary>
     public DashboardLayoutDto SaveDefault(DashboardLayoutDto layout)
     {
-        var clean = Sanitize(layout);
+        var clean = Offered(Sanitize(layout));
         RequireValidSql(clean);
         using var db = factory.CreateDbContext();
         Upsert(db, db.DashboardLayouts.FirstOrDefault(d => d.UserId == null), null, clean);

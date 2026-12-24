@@ -106,6 +106,8 @@ public sealed class DashboardController(
             var clean = DashboardLayoutService.Sanitize(new DashboardLayoutDto { Widgets = [widget] }).Widgets.FirstOrDefault();
             if (clean is null)
                 return BadRequest(new { error = "Unknown widget type." });
+            if (!layouts.Offers(clean))
+                return NotFound(new { error = "Not available in this edition." });
 
             if (clean.Type is "search" or "movers" && !await permissions.HasPermissionAsync(userId, Permissions.CollectionView))
                 return Forbidden("You don't have permission to search the collection.");

@@ -12,6 +12,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// low stock and Reorder. Site access is checked by <see cref="PurchasingService"/> against the caller's sites.
 /// </summary>
 [Route("api/purchasing")]
+[ServerEditionOnly]
 public sealed class PurchasingController(PurchasingService purchasing, RequestSiteAccess siteAccess) : ApiControllerBase
 {
     // ── Suppliers ────────────────────────────────────────────────────────────────────────────────────

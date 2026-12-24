@@ -2,6 +2,8 @@
 
 **Purchasing** is where you order sealed product from your distributors and receive it into stock. Each copy goes in at what it really cost, shipping and fees included. Set reorder levels on products and Purchasing shows what's running low, then puts the right quantities on draft orders for you. Its pages are **Purchase orders**, **Low stock** and **Suppliers**, under **Buying** in the sidebar.
 
+Purchasing is part of OmniCard Server. OmniCard Personal doesn't have it.
+
 ## What you need
 
 - **View purchase orders and low stock** to see orders, low stock and suppliers.

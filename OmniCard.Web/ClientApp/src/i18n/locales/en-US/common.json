@@ -114,6 +114,7 @@
     },
     "notFound": "Not Found",
     "noAccess": "You don't have permission to view this section. Ask an administrator if you need access.",
+    "storeEditionOnly": "This page is available in OmniCard Server, the edition for stores. OmniCard Personal doesn't have it.",
     "comingSoon": "This screen is coming in a later phase of the web migration.",
     "states": {
       "loading": "Loading…",

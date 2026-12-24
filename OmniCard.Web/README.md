@@ -17,7 +17,8 @@ same app:
 | `OmniCard-Personal-v{VERSION}-win-x64-portable.zip` | The same, without installing: unzip and run `OmniCard.Personal.exe`. | Windows 10/11 x64. |
 | `OmniCard-Web-v{VERSION}-win-x64.zip` | **OmniCard Server**: a shop or group, several users, phones on the network, sites, kiosk, intake. | SQL Server 2019+, the ASP.NET Core 10 runtime, IIS or a Windows service (see below). |
 
-Personal leaves out users/roles, sites, the kiosk, intake/store credit and SQL dashboard widgets, and only
+Personal leaves out users/roles, sites, SQL dashboard widgets and the store tools (register and counter, kiosk,
+intake/store credit, pre-orders, purchasing, customer buy lists, shrinkage and write-offs), and only
 answers on the PC it runs on. See [OmniCard Personal](#omnicard-personal-single-user-no-sql-server). A Personal
 collection moves to a new OmniCard Server with a transfer file: see [Upgrading from OmniCard Personal](#upgrading-from-omnicard-personal).
 
@@ -250,8 +251,9 @@ dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db
 - No sign-in: only requests from this PC (loopback address, loopback `Host`, the app's own `Origin`) are
   answered, each as the owner. With the Vite dev server, `http://localhost:5173` is allowed in
   Development; other origins go in `Personal:AllowedOrigins`.
-- Users, roles, sites admin, the kiosk, intake/store credit and SQL dashboard widgets are Server-only
-  (404 in Personal).
+- Users, roles, sites admin, the register and counter, the kiosk, intake/store credit, pre-orders, rewards, purchasing
+  (purchase orders, low stock, suppliers), customer buy lists and holds, shrinkage, write-offs and SQL dashboard widgets are
+  Server-only (404 in Personal). Their tables exist in both editions, so a transfer to Server carries every row.
 - Backups go to `<data folder>/backups` (daily, before every migration, and on demand from
   Settings ▸ Backup). Restoring from Settings stops the app with exit code **75**; the restore is applied
   at the next start. `--restore <zip>` restores a backup file at startup.
