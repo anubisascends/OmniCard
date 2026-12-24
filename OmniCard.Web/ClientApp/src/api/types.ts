@@ -3492,6 +3492,50 @@ export interface KioskSettingsDto {
   showPrices: boolean;
   showBuyList: boolean;
   welcomeMessage?: string | null;
+  /** Anyone may browse the same locations, read-only, at /browse without signing in. */
+  publicBrowsing: boolean;
+  publicTitle?: string | null;
+  publicMessage?: string | null;
+}
+
+/** What one game's cards can be filtered by (kiosk and public browsing page). A set's `name` is the filter value. */
+export interface BrowseFiltersDto {
+  sets: { name: string; code: string }[];
+  conditions: string[];
+  rarities: string[];
+}
+
+// --- Public browsing page (/browse) ---
+
+export interface PublicBrowseInfoDto {
+  title?: string | null;
+  message?: string | null;
+  showPrices: boolean;
+}
+
+export interface PublicGameDto {
+  id: string;
+  name: string;
+}
+
+export interface PublicCardDto {
+  id: string;
+  name: string;
+  game: string;
+  setCode: string;
+  setName: string;
+  collectorNumber: string;
+  rarity: string;
+  condition: string;
+  language: string;
+  isFoil: boolean;
+  foilType?: string | null;
+  availableQuantity: number;
+  /** Null when the store hides prices or has none for the card. */
+  displayPrice?: number | null;
+  imageUrl?: string | null;
+  /** The store the copies are at, when there is more than one. */
+  publicLocationName?: string | null;
 }
 
 export interface KioskDeviceDto {

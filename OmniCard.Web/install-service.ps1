@@ -203,13 +203,16 @@ if ($sqlIsLocal) {
 }
 
 # Settings for the app, kept with the service (not in appsettings.json, which deploys rewrite).
+# Anything else an administrator added there (e.g. ASPNETCORE_FORWARDEDHEADERS_ENABLED=true) is kept.
+$ownSettings = @('WindowsService__Name', 'Kestrel__Endpoints__Http__Url', 'Kestrel__Endpoints__Https__Url', 'HttpsCertificateThumbprint')
+$kept = @((Get-ItemProperty -LiteralPath $SvcKey).Environment | Where-Object { $_ -and ($_ -split '=', 2)[0] -notin $ownSettings })
 $environment = @("WindowsService__Name=$ServiceName")
 if ($HttpPort)  { $environment += "Kestrel__Endpoints__Http__Url=http://*:$HttpPort" }
 if ($HttpsPort) {
     $environment += "Kestrel__Endpoints__Https__Url=https://*:$HttpsPort"
     $environment += "HttpsCertificateThumbprint=$CertificateThumbprint"
 }
-New-ItemProperty -LiteralPath $SvcKey -Name Environment -PropertyType MultiString -Value $environment -Force | Out-Null
+New-ItemProperty -LiteralPath $SvcKey -Name Environment -PropertyType MultiString -Value ([string[]]($environment + $kept)) -Force | Out-Null
 
 # ---- 4. File access ----
 Step "Granting $Account access to the app folder and data"

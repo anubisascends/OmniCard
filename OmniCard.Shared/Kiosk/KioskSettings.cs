@@ -24,4 +24,17 @@ public sealed class KioskSettings
 
     /// <summary>Optional text on the kiosk's welcome screen.</summary>
     public string? WelcomeMessage { get; set; }
+
+    public const int MaxPublicTitleLength = 80;
+    public const int MaxPublicMessageLength = 300;
+
+    /// <summary>Let anyone, signed out, browse <see cref="LocationIds"/> read-only at <c>/browse</c>. Off until an
+    /// administrator turns it on; independent of <see cref="Enabled"/>.</summary>
+    public bool PublicBrowsing { get; set; }
+
+    /// <summary>The public page's title, e.g. the store's name (null = a generic one).</summary>
+    public string? PublicTitle { get; set; }
+
+    /// <summary>Optional text at the top of the public page.</summary>
+    public string? PublicMessage { get; set; }
 }

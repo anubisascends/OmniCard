@@ -8,7 +8,7 @@ OmniCard Personal has the same collection, scanning, locations, binders, deck bo
 
 - **Users and roles.** You are the only user, and you can do everything. There is no sign-in and no account menu.
 - **Sites.** Everything is in one place.
-- **Intake, store credit, the reward program and the customer kiosk.** Buying cards over the counter, customer points and letting customers browse are shop features.
+- **Intake, store credit, the reward program and the customer kiosk with its public browsing page.** Buying cards over the counter, customer points and letting customers browse are shop features.
 - **The register, the counter and pre-orders.** You can still sell with [orders and listings](help:sales).
 - **Purchasing.** Purchase orders, low stock, reorder levels and suppliers are for stores that order from distributors. You add sealed product on the [Inventory](help:inventory) page.
 - **Customer buy lists and holds.** Your own [Buy List](help:buy-list) is still there.

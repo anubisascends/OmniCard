@@ -22,6 +22,11 @@ test.describe('OmniCard Personal', () => {
     }
   });
 
+  test('has no public browsing page', async ({ page }) => {
+    await page.goto('/browse');
+    await expect(page.getByRole('heading', { name: 'Public catalog is currently unavailable' })).toBeVisible();
+  });
+
   test('has no Buying group, and the reports leave out shrinkage and write-offs', async ({ page }) => {
     await page.goto('/app/reports/sales');
     const nav = sideNav(page);

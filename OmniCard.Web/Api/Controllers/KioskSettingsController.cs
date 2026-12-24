@@ -29,6 +29,9 @@ public sealed class KioskSettingsController(IKioskSettingsService settings, Kios
             ShowPrices = request.ShowPrices,
             ShowBuyList = request.ShowBuyList,
             WelcomeMessage = request.WelcomeMessage,
+            PublicBrowsing = request.PublicBrowsing,
+            PublicTitle = request.PublicTitle,
+            PublicMessage = request.PublicMessage,
         });
         return ToDto(settings.Get());
     }
@@ -81,5 +84,8 @@ public sealed class KioskSettingsController(IKioskSettingsService settings, Kios
         ShowPrices = s.ShowPrices,
         ShowBuyList = s.ShowBuyList,
         WelcomeMessage = s.WelcomeMessage,
+        PublicBrowsing = s.PublicBrowsing,
+        PublicTitle = s.PublicTitle,
+        PublicMessage = s.PublicMessage,
     };
 }

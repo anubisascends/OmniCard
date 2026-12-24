@@ -440,7 +440,10 @@ service installed from a release zip: `Stop-Service OmniCard`, save `appsettings
 - The endpoints live with the service, not in `appsettings.json`, so deploys don't touch them. They're
   in the service's registry `Environment` value: `Kestrel__Endpoints__Http__Url`,
   `Kestrel__Endpoints__Https__Url`, `HttpsCertificateThumbprint` (a `LocalMachine\My` certificate, loaded
-  by `WindowsServiceHosting`) and `WindowsService__Name`.
+  by `WindowsServiceHosting`) and `WindowsService__Name`. That value is also the place for the app's other
+  environment variables, one `NAME=value` per line, e.g. `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` behind a tunnel;
+  restart the service after a change. Running `install-service.ps1` again rewrites its own four and keeps the rest
+  (`-Uninstall` removes them all).
 - **Deploys work unchanged** with the `Share` method. The service honors `app_offline.htm` like the
   ASP.NET Core Module does (`AppOfflineWatcher`): the app exits with a failure code so its DLLs can be
   replaced, and the service's recovery actions (restart after 10 s, every time) bring it back. A restart
@@ -1494,12 +1497,39 @@ the same Vite build (`ClientApp/kiosk.html` → `wwwroot/app/kiosk.html`, `src/k
   existing customer, one line per held lot at the price shown to the customer, then closes the list —
   the open order keeps the copies reserved until it ships.
 - **Settings** (`kiosk-settings.json`, admin only, `GET|PUT /api/kiosk-settings`): open/closed, browsable
-  location ids, idle timeout (2–240 min), show prices, welcome message. Devices:
+  location ids, idle timeout (2–240 min), show prices, welcome message, and the public browsing page's switch,
+  title and message (below). Devices:
   `GET /api/kiosk-settings/devices`, `POST …/devices/{id}/revoke`, `DELETE …/devices/{id}`.
 - Tables `KioskDevices`, `KioskSessions`, `KioskHolds` (migration `AddKiosk`). Permissions: **Sales ·
   Kiosk ▸ View pick-list queue** (`sales.kiosk.view`) and **Fulfill pick lists** (`sales.kiosk.fulfill`).
   Not site-scoped (like the rest of Sales): the browsable locations are the admin's explicit choice.
 - In dev, open the kiosk at http://localhost:5173/app/kiosk.html.
+
+### Public browsing page (`/browse`)
+
+A **read-only page for anyone, without signing in**: the kiosk's cards, layout and filters, minus everything that
+reserves a card. Off until an administrator turns on **Administration ▸ Kiosk ▸ Enable public browsing**
+(`PublicBrowsing` in `kiosk-settings.json`); while off, `/api/public/browse/**` answers 404 and the page says the
+catalog is unavailable. Server edition only. It is the third page of the Vite build (`ClientApp/browse.html`,
+`src/browse/`, sharing `src/kiosk/browseParts.tsx` with the kiosk); `/app/browse` redirects to it.
+
+- **What is on show** is the kiosk's: singles in the browsable locations of every site, minus held, ordered and
+  externally listed copies (`KioskService.PublicGroups`). With several sites a card names its site, never its
+  storage location.
+- **API** (`PublicBrowseController`): `GET|HEAD /api/public/browse/{info|games|filters|cards}`. `cards` takes
+  `game`, `q` (≤ 100 characters), `set`, `condition`, `rarity`, `minPrice`, `maxPrice`, `sortBy` (`name`|`price`),
+  `sortDirection` (`asc`|`desc`), `page` and `pageSize` (≤ 60); anything else is a 400. Each game's cards are read
+  from the database at most once per 30 seconds and searched in memory, so visitors' input never reaches SQL.
+- **Limits:** 120 requests a minute per client address (`PublicBrowse:RequestsPerMinute`), then 429 with
+  `Retry-After`. **Behind a reverse proxy or tunnel set `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`** (an environment
+  variable of the app; the proxy must send `X-Forwarded-For`), or all visitors share one limit. It trusts any proxy,
+  so then the app shouldn't be reachable from the internet except through the proxy.
+- **Headers:** a Content-Security-Policy (own scripts only, no framing), `nosniff` and a referrer policy on the page
+  and its API.
+- **Exposing only this page:** the rest of OmniCard needs a sign-in, but static files such as `/scans` don't. If the
+  public hostname is only for browsing, let the proxy pass just `/browse`, `/app/assets/*`, `/app/icons/*`,
+  `/card-images/*` and `/api/public/*`.
+- In dev: http://localhost:5173/app/browse.html.
 
 ## Intake (buying singles)
 

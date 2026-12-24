@@ -292,10 +292,11 @@ public sealed class KioskService(
     /// <paramref name="sort"/> is <c>name</c> (default), <c>price-desc</c> or <c>price-asc</c>. Groups
     /// with nothing left to add are dropped unless this device's customer holds some of them. With
     /// <paramref name="otherSites"/> (when the device allows it) other sites' kiosk locations are searched
-    /// too; their groups carry the site's name.
+    /// too; their groups carry the site's name. <paramref name="filter"/> narrows by set, condition, rarity and
+    /// (while prices are shown) price.
     /// </summary>
     public PagedResult<KioskCardDto> Search(int deviceId, CardGame game, string? q, string? sort, int skip, int take,
-        bool otherSites = false)
+        bool otherSites = false, KioskCardFilter? filter = null)
     {
         take = Math.Clamp(take, 1, 200);
         skip = Math.Max(0, skip);
@@ -308,7 +309,8 @@ public sealed class KioskService(
         var homeSite = DeviceSite(ctx, deviceId).SiteId;
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
         var query = ExposedLots(ctx, locations).Where(r => r.Game == game);
-        foreach (var term in (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        // The public browsing page (PublicBrowseService) matches the same words in memory: MatchesWords below.
+        foreach (var term in Words(q))
         {
             var pattern = $"%{EscapeLike(term)}%";
             query = query.Where(r => EF.Functions.Like(r.Name, pattern, "\\")
@@ -322,26 +324,15 @@ public sealed class KioskService(
         var mine = session is null ? new Dictionary<int, int>() : HeldBySession(ctx, session.Id);
         var used = UnavailableCopies(ctx, settings);
 
-        var groups = rows
-            .GroupBy(r => GroupKey(r.ProductId, r.Condition, r.Language, r.SiteId))
-            .Select(g => new CardGroup(g.Key, g.ToList(),
-                g.Sum(r => Math.Max(0, r.Quantity - used.GetValueOrDefault(r.LotId))),
-                g.Sum(r => mine.GetValueOrDefault(r.LotId))))
-            .Where(g => g.Available > 0 || g.InMyList > 0)
-            .ToList();
+        // Prices the customer can't see can't be searched by either.
+        if (!settings.ShowPrices) filter = filter?.WithoutPrices();
+        var groups = Group(rows, used, mine).Where(g => filter is null || filter.MatchesCard(g)).ToList();
 
-        var byPrice = sort is "price-desc" or "price-asc";
+        var byPrice = sort is "price-desc" or "price-asc" || filter is { HasPrice: true };
         if (byPrice) Enrich(groups, prices: true);
+        if (filter is { HasPrice: true }) groups = groups.Where(filter.MatchesPrice).ToList();
 
-        IOrderedEnumerable<CardGroup> ordered = sort switch
-        {
-            "price-desc" => groups.OrderByDescending(g => g.Card.MarketPrice).ThenBy(g => g.Card.Name),
-            "price-asc" => groups.OrderBy(g => g.Card.MarketPrice).ThenBy(g => g.Card.Name),
-            _ => groups.OrderBy(g => g.Card.Name).ThenBy(g => g.Card.SetName).ThenBy(g => g.Card.Number, NaturalNumberComparer.Instance),
-        };
-        // The same card at this kiosk's own site comes before the copies at other sites.
-        var page = ordered.ThenBy(g => g.Card.Condition).ThenBy(g => g.Lots[0].SiteId != homeSite)
-            .Skip(skip).Take(take).ToList();
+        var page = Sorted(groups, sort, homeSite).Skip(skip).Take(take).ToList();
         Enrich(page, prices: !byPrice && settings.ShowPrices, art: true);
 
         var items = page.Select(g => new KioskCardDto
@@ -364,6 +355,43 @@ public sealed class KioskService(
             InMyList = g.InMyList,
         }).ToList();
         return new PagedResult<KioskCardDto>(groups.Count, skip, take, items);
+    }
+
+    /// <summary>What a kiosk's customers can filter one game's cards by: the sets, conditions and rarities on show.</summary>
+    public BrowseFiltersDto GetFilters(int deviceId, CardGame game, bool otherSites = false)
+    {
+        var settings = settingsService.Get();
+        using var ctx = dbFactory.CreateDbContext();
+        var locations = LocationsFor(ctx, settings, deviceId, otherSites);
+        if (locations.Count == 0) return new BrowseFiltersDto([], [], []);
+        return KioskCardFilter.Options(ExposedLots(ctx, locations)
+            .Where(r => r.Game == game)
+            .Select(r => new { r.SetName, r.SetCode, r.Condition, r.Rarity })
+            .Distinct()
+            .AsEnumerable()
+            .Select(r => (r.SetName, r.SetCode, r.Condition, r.Rarity)));
+    }
+
+    /// <summary>Every card group of one game with a free copy in the kiosk locations of every site, with art and prices:
+    /// what the public browsing page searches (<see cref="PublicBrowse.PublicBrowseService"/> keeps it for a moment).
+    /// Same locations, same availability as the kiosk.</summary>
+    internal List<CardGroup> PublicGroups(CardGame game)
+    {
+        var settings = settingsService.Get();
+        if (settings.LocationIds.Count == 0) return [];
+        using var ctx = dbFactory.CreateDbContext();
+        var rows = ExposedLots(ctx, settings.LocationIds).Where(r => r.Game == game).ToList();
+        var groups = Group(rows, UnavailableCopies(ctx, settings), []);
+        Enrich(groups, prices: true, art: true);
+        return groups;
+    }
+
+    /// <summary>Site names by id when there are several sites (empty otherwise: one store needs no label).</summary>
+    internal Dictionary<int, string> SiteNames()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var sites = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
+        return sites.Count > 1 ? sites : [];
     }
 
     /// <summary>Holds <paramref name="quantity"/> more copies of a card group for this device's customer.</summary>
@@ -745,7 +773,7 @@ public sealed class KioskService(
 
     private const string DefaultCondition = "NM";
 
-    private sealed class LotRow
+    internal sealed class LotRow
     {
         public int LotId { get; init; }
         public int ProductId { get; init; }
@@ -765,10 +793,45 @@ public sealed class KioskService(
         public int SiteId { get; init; }
     }
 
-    private sealed record CardGroup(string Key, List<LotRow> Lots, int Available, int InMyList)
+    internal sealed record CardGroup(string Key, List<LotRow> Lots, int Available, int InMyList)
     {
         public CollectionCard Card { get; } = ToCard(Lots[0]);
     }
+
+    /// <summary>Lots stacked by printing + condition + language + site, without the groups that have nothing left
+    /// (unless this customer holds some).</summary>
+    private static List<CardGroup> Group(IEnumerable<LotRow> rows, Dictionary<int, int> used, Dictionary<int, int> mine) =>
+        rows.GroupBy(r => GroupKey(r.ProductId, r.Condition, r.Language, r.SiteId))
+            .Select(g => new CardGroup(g.Key, g.ToList(),
+                g.Sum(r => Math.Max(0, r.Quantity - used.GetValueOrDefault(r.LotId))),
+                g.Sum(r => mine.GetValueOrDefault(r.LotId))))
+            .Where(g => g.Available > 0 || g.InMyList > 0)
+            .ToList();
+
+    /// <summary><c>price-desc</c>, <c>price-asc</c>, <c>name-desc</c>, else by name. The same card at
+    /// <paramref name="homeSite"/> comes before the copies at other sites.</summary>
+    internal static IEnumerable<CardGroup> Sorted(IEnumerable<CardGroup> groups, string? sort, int homeSite = Site.DefaultSiteId)
+    {
+        IOrderedEnumerable<CardGroup> ordered = sort switch
+        {
+            "price-desc" => groups.OrderByDescending(g => g.Card.MarketPrice).ThenBy(g => g.Card.Name),
+            "price-asc" => groups.OrderBy(g => g.Card.MarketPrice).ThenBy(g => g.Card.Name),
+            "name-desc" => groups.OrderByDescending(g => g.Card.Name).ThenBy(g => g.Card.SetName).ThenBy(g => g.Card.Number, NaturalNumberComparer.Instance),
+            _ => groups.OrderBy(g => g.Card.Name).ThenBy(g => g.Card.SetName).ThenBy(g => g.Card.Number, NaturalNumberComparer.Instance),
+        };
+        return ordered.ThenBy(g => g.Card.Condition).ThenBy(g => g.Lots[0].SiteId != homeSite);
+    }
+
+    internal static string[] Words(string? q) =>
+        (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+    /// <summary>The kiosk's plain-word search on a loaded card: every word is in the name, set code or set name, or is
+    /// the collector number.</summary>
+    internal static bool MatchesWords(CollectionCard card, IEnumerable<string> words) =>
+        words.All(w => card.Name.Contains(w, StringComparison.OrdinalIgnoreCase)
+            || card.SetCode.Contains(w, StringComparison.OrdinalIgnoreCase)
+            || card.SetName.Contains(w, StringComparison.OrdinalIgnoreCase)
+            || string.Equals(card.Number, w, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>Single-card lots in the kiosk's locations that can be sold (not missing, not traded away).</summary>
     private static IQueryable<LotRow> ExposedLots(OmniCardDbContext ctx, IReadOnlyCollection<int> locationIds)

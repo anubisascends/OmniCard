@@ -106,6 +106,26 @@ public class KioskServiceTests : IDisposable
     }
 
     [Fact]
+    public void Search_FiltersByConditionAndPrice_AndOffersOnlyWhatIsOnShow()
+    {
+        var product = SeedProduct("Sol Ring", "C21");
+        SeedLot(product, _shop);
+        SeedLot(product, _shop, condition: "LP");
+        SeedLot(SeedProduct("Hidden", "ZZZ"), SeedContainer("Personal"), condition: "HP");
+        int Count(KioskCardFilter filter) => _kiosk.Search(_deviceA, CardGame.Mtg, null, null, 0, 50, filter: filter).Total;
+
+        Assert.Equal(1, Count(new(null, "LP", null, null, null)));
+        Assert.Equal(2, Count(new("C21", "", null, 5m, 5m)));
+        Assert.Equal(0, Count(new(null, null, null, 6m, null)));
+        _settings.Value.ShowPrices = false;                    // hidden prices don't filter
+        Assert.Equal(2, Count(new(null, null, null, 6m, null)));
+
+        var options = _kiosk.GetFilters(_deviceA, CardGame.Mtg);
+        Assert.Equal("C21", Assert.Single(options.Sets).Name);
+        Assert.Equal(["NM", "LP"], options.Conditions);
+    }
+
+    [Fact]
     public void AddHold_TwoKiosksCanNeverHoldTheSameCopy()
     {
         var product = SeedProduct("Sol Ring", "C21");

@@ -1,4 +1,5 @@
 import type {
+  BrowseFiltersDto,
   KioskBuyListEntryDto,
   KioskCardDto,
   KioskGameDto,
@@ -61,7 +62,22 @@ export const kioskApi = {
   /** With `otherSites` (when the kiosk allows it) other sites' kiosk locations count too. */
   games: (otherSites = false) => request<KioskGameDto[]>(`/api/kiosk/games${otherSites ? '?otherSites=true' : ''}`),
   buyList: () => request<KioskBuyListEntryDto[]>('/api/kiosk/buy-list'),
-  cards: (opts: { game: string; q?: string; sort?: string; skip?: number; take?: number; otherSites?: boolean }) => {
+  /** The sets, conditions and rarities the game's cards can be filtered by. */
+  filters: (game: string, otherSites = false) =>
+    request<BrowseFiltersDto>(`/api/kiosk/filters?${new URLSearchParams({ game, ...(otherSites ? { otherSites: 'true' } : {}) })}`),
+  cards: (opts: {
+    game: string;
+    q?: string;
+    sort?: string;
+    skip?: number;
+    take?: number;
+    otherSites?: boolean;
+    set?: string;
+    condition?: string;
+    rarity?: string;
+    minPrice?: number;
+    maxPrice?: number;
+  }) => {
     const sp = new URLSearchParams();
     for (const [k, v] of Object.entries(opts)) if (v !== undefined && v !== '') sp.set(k, String(v));
     return request<PagedResult<KioskCardDto>>(`/api/kiosk/cards?${sp}`);

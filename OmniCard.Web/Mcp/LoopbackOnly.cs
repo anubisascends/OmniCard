@@ -24,9 +24,12 @@ namespace OmniCard.Web.Mcp;
 public sealed class LoopbackOnly(RequestDelegate next, IConfiguration config, ILogger<LoopbackOnly> logger)
 {
     /// <summary>Headers a reverse proxy / tunnel adds for the client it forwards (Cloudflare sends
-    /// <c>Cf-Connecting-IP</c> + <c>X-Forwarded-For</c>; others use the standard ones).</summary>
+    /// <c>Cf-Connecting-IP</c> + <c>X-Forwarded-For</c>; others use the standard ones). <c>X-Original-For</c> is what
+    /// ASP.NET Core leaves in place of an <c>X-Forwarded-For</c> it believed
+    /// (<c>ASPNETCORE_FORWARDEDHEADERS_ENABLED=true</c>): the address is then only the sender's claim, so a LAN
+    /// client could call itself 127.0.0.1.</summary>
     internal static readonly string[] ProxyHeaders =
-        ["Cf-Connecting-IP", "Cf-Ray", "X-Forwarded-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded"];
+        ["Cf-Connecting-IP", "Cf-Ray", "X-Forwarded-For", "X-Original-For", "X-Forwarded-Host", "X-Real-IP", "Forwarded"];
 
     private readonly bool _allowRemote = config.GetValue("Mcp:AllowRemote", false);
 
