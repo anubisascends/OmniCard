@@ -28,6 +28,8 @@ export const SALES_METRICS = [
   'shrinkageLoss',
   'shrinkageUnits',
 ] as const;
+/** Totals of store-only features, not offered in OmniCard Personal (DashboardLayoutService.StoreOnlyMetrics). */
+export const STORE_ONLY_METRICS: readonly string[] = ['shrinkageLoss', 'shrinkageUnits'];
 /** The site a widget's data is fetched for: the top bar's site, except for SQL widgets (their query is
  *  their own, so the site doesn't change them). */
 export const widgetSite = (w: DashboardWidgetDto, siteId: number | undefined) =>

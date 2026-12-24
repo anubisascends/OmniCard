@@ -70,8 +70,8 @@ import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
  * The sidebar, in one place. Pages split into sections (Sales, Reports, Purchasing, Pre-orders, Open product,
  * Administration) have one sidebar item per section at `/<page>/<section>`; their section lists below are shared
  * by the sidebar and by the page, which shows the one in the URL (`useSectionRoute`). Visibility rules mirror
- * the server's: a permission the edition doesn't offer is never granted, so `perm` alone hides Server-only
- * pages in OmniCard Personal; `requiresStoreEdition` says so where it matters for clarity.
+ * the server's. Every page of a store-only feature says `requiresStoreEdition` (its permission is never granted in
+ * OmniCard Personal either); see "Edition gate" in CLAUDE.md.
  */
 
 export type Section = NavSection & {
@@ -97,8 +97,8 @@ export const SALES_SECTIONS: Section[] = [
     requiresStoreEdition: true,
   },
   // Copies held for customers who asked for them (flagged when cards come in), and what each customer wants.
-  { key: 'holds', labelKey: 'sales.tabs.holds', navLabelKey: 'nav.items.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, perm: ['sales.holds.view'] },
-  { key: 'customer-buy-lists', labelKey: 'sales.tabs.customerBuyLists', keywordsKey: 'nav.keywords.customerBuyLists', icon: <ContactPageIcon />, perm: ['sales.holds.view'] },
+  { key: 'holds', labelKey: 'sales.tabs.holds', navLabelKey: 'nav.items.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, perm: ['sales.holds.view'], requiresStoreEdition: true },
+  { key: 'customer-buy-lists', labelKey: 'sales.tabs.customerBuyLists', keywordsKey: 'nav.keywords.customerBuyLists', icon: <ContactPageIcon />, perm: ['sales.holds.view'], requiresStoreEdition: true },
   // eBay's money: funds, payouts and what's still to be paid out (issue #308).
   { key: 'ebay', labelKey: 'sales.tabs.ebay', navLabelKey: 'nav.items.ebayPayouts', keywordsKey: 'nav.keywords.ebayPayouts', icon: <AccountBalanceIcon />, perm: ['reports.read'] },
 ];
@@ -114,11 +114,12 @@ export const PREORDER_SECTIONS: Section[] = [
   },
 ];
 
+// Buying from suppliers is a store's job: none of it is in OmniCard Personal.
 export const PURCHASING_SECTIONS: Section[] = [
-  { key: 'orders', labelKey: 'purchasing.tabs.orders', icon: <LocalMallIcon />, perm: PURCHASING_PERMS },
+  { key: 'orders', labelKey: 'purchasing.tabs.orders', icon: <LocalMallIcon />, perm: PURCHASING_PERMS, requiresStoreEdition: true },
   // A buyer's view: receivers only work through the orders.
-  { key: 'low-stock', labelKey: 'purchasing.tabs.lowStock', icon: <TrendingDownIcon />, perm: ['purchasing.view', 'purchasing.manage'] },
-  { key: 'suppliers', labelKey: 'purchasing.tabs.suppliers', icon: <BusinessIcon />, perm: PURCHASING_PERMS },
+  { key: 'low-stock', labelKey: 'purchasing.tabs.lowStock', icon: <TrendingDownIcon />, perm: ['purchasing.view', 'purchasing.manage'], requiresStoreEdition: true },
+  { key: 'suppliers', labelKey: 'purchasing.tabs.suppliers', icon: <BusinessIcon />, perm: PURCHASING_PERMS, requiresStoreEdition: true },
 ];
 /** `?tab=` values of the old tabbed page that aren't the new URL segment. */
 export const PURCHASING_LEGACY: Record<string, string> = { lowStock: 'low-stock' };
@@ -146,16 +147,17 @@ export const REPORT_SECTIONS: Section[] = [
   // Pick reports made from Stock aging: opened again by code or barcode to check the moves off.
   { key: 'pick-reports', labelKey: 'reports.tabs.pickReports', keywordsKey: 'nav.keywords.pickReports', icon: <FactCheckIcon /> },
   { key: 'sealed', labelKey: 'reports.tabs.sealed', icon: <Inventory2Icon /> },
-  { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon /> },
+  { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon />, requiresStoreEdition: true },
   // Stolen, lost and damaged copies over time (write-offs whose reason is shrinkage).
-  { key: 'shrinkage', labelKey: 'reports.tabs.shrinkage', keywordsKey: 'nav.keywords.shrinkage', icon: <ReportProblemOutlinedIcon /> },
+  { key: 'shrinkage', labelKey: 'reports.tabs.shrinkage', keywordsKey: 'nav.keywords.shrinkage', icon: <ReportProblemOutlinedIcon />, requiresStoreEdition: true },
   // Saved read-only SQL queries: everyone with reports.read runs them, reports.sql writes them.
   { key: 'custom', labelKey: 'reports.tabs.custom', icon: <CodeIcon /> },
 ];
 export const REPORT_LEGACY: Record<string, string> = { writeOffs: 'write-offs' };
 
 // Administration is always reachable (Appearance and Components are everyone's); each section gates itself.
-// OmniCard Personal has one user and one site, and no kiosk, intake or counter: those sections are Server-only.
+// OmniCard Personal has one user and one site, and no kiosk, intake, counter or customer holds: those sections are
+// Server-only.
 const SETTINGS = ['settings.view'];
 export const SETTINGS_SECTIONS: Section[] = [
   { key: 'sales', labelKey: 'settings.tabs.sales', icon: <SellOutlinedIcon />, perm: SETTINGS },
@@ -165,7 +167,7 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'pricing', labelKey: 'settings.tabs.pricing', keywordsKey: 'nav.keywords.pricing', icon: <PriceChangeIcon />, perm: ['sales.pricing.manage'] },
   { key: 'labels', labelKey: 'settings.tabs.labels', icon: <LabelIcon />, perm: ['labels.edit', 'labels.print'] },
   { key: 'departments', labelKey: 'settings.tabs.departments', icon: <CategoryIcon />, requiresAdmin: true },
-  { key: 'customer-holds', labelKey: 'settings.tabs.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, requiresAdmin: true },
+  { key: 'customer-holds', labelKey: 'settings.tabs.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', icon: <StyleIcon />, perm: ['decktypes.view'] },
   { key: 'appearance', labelKey: 'settings.tabs.appearance', keywordsKey: 'nav.keywords.appearance', icon: <PaletteIcon /> },
   { key: 'catalog', labelKey: 'settings.tabs.catalog', keywordsKey: 'nav.keywords.catalog', icon: <CloudSyncIcon />, perm: ['catalog.view'] },

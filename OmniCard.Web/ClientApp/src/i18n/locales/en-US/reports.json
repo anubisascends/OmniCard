@@ -82,7 +82,8 @@
         "shrinkage": "Shrinkage",
         "profit": "Profit"
       },
-      "help": "Net sales = gross sales − discounts − returns. Margin = net sales − cost. Profit = margin + shipping charged − fees − postage − shrinkage (stolen, lost or damaged copies at cost, by when it happened). Gift cards sold aren't sales: they count when they're spent."
+      "help": "Net sales = gross sales − discounts − returns. Margin = net sales − cost. Profit = margin + shipping charged − fees − postage − shrinkage (stolen, lost or damaged copies at cost, by when it happened). Gift cards sold aren't sales: they count when they're spent.",
+      "helpPersonal": "Net sales = gross sales − discounts − returns. Margin = net sales − cost. Profit = margin + shipping charged − fees − postage. Gift cards sold aren't sales: they count when they're spent."
     },
     "payments": {
       "empty": "No payments in these dates.",

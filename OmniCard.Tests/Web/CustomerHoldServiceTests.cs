@@ -64,6 +64,30 @@ public class CustomerHoldServiceTests : IDisposable
         Assert.Equal(2, _holds.Items(ann, null, closed: false).Items.Count);
     }
 
+    // ── OmniCard Personal ────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public void Personal_LetsOldHoldsGo_KeepsTheRequests_AndHoldsNothingNew()
+    {
+        var ann = Customer("Ann");
+        Want(ann, "Lightning Bolt", desired: 2);
+        var box = Location("Box");
+        var lot = Lot(Card("Lightning Bolt"), box, 1);
+        Assert.Single(_holds.MatchNewLots([lot]));
+        Assert.Equal(0, _stock.Available(lot));
+
+        var personal = new CustomerHoldService(new Factory(_opts), _settings, _stock, NullLogger<CustomerHoldService>.Instance, _clock,
+            new OmniCard.Web.Data.AppEdition(OmniCard.Web.Data.Edition.Personal));
+        Assert.Equal(1, personal.ReleaseAll());
+        Assert.Equal(0, personal.ReleaseAll());
+
+        Assert.Equal(1, _stock.Available(lot));
+        Assert.Equal(("Active", 0), (ItemOf(ann).Status, ItemOf(ann).HeldQuantity));
+        Assert.Empty(personal.MatchNewLots([Lot(Card("Lightning Bolt"), box, 1)]));
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal(CustomerHoldStatus.Released, ctx.CustomerBuyListMatches.Single().Status);
+    }
+
     // ── Matching cards coming in ─────────────────────────────────────────────────────────────────
 
     [Fact]

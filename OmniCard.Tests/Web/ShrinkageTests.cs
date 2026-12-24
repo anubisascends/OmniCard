@@ -228,6 +228,30 @@ public class ShrinkageTests : IDisposable
         Assert.Equal(15m, Analytics().GetRealized(siteIds: [shop]).TotalShrinkage);
     }
 
+    [Fact]
+    public void Personal_LeavesShrinkageAndWriteOffs_OutOfProfitAndReports()
+    {
+        var home = Lot(Product("Box", ProductCategory.Box), Location("Home shelf"), quantity: 10, cost: 50m);
+        _writeOffs.WriteOff(new WriteOffRequest(home, 2, "Damaged", null, null, null), All, Me);
+        _writeOffs.WriteOff(new WriteOffRequest(home, 1, "Giveaway", null, null, "League prize"), All, Me);
+
+        var realized = new AnalyticsService(_factory, [], countShrinkage: false).GetRealized();
+        Assert.Equal((0m, 0, 0m), (realized.TotalShrinkage, realized.ShrinkageUnits, realized.NetProfit));
+
+        var day = new DateOnly(2026, 12, 20);
+        var request = new SalesReportRequest(day.AddDays(-1), day.AddDays(1), "total", null, null);
+        SalesReportService Reports(OmniCard.Web.Data.Edition edition) =>
+            new(_factory, [], new Clock(Now), edition: new OmniCard.Web.Data.AppEdition(edition));
+        var personal = Reports(OmniCard.Web.Data.Edition.Personal);
+        var server = Reports(OmniCard.Web.Data.Edition.Server);
+        Assert.Equal((0m, 0m), (personal.Sales(request, null).Totals.Shrinkage, personal.Sales(request, null).Totals.Profit));
+        Assert.Equal((100m, -100m), (server.Sales(request, null).Totals.Shrinkage, server.Sales(request, null).Totals.Profit));
+        Assert.Contains("League prize", server.JournalCsv(day.AddDays(-1), day.AddDays(1), null));
+        var journal = personal.JournalCsv(day.AddDays(-1), day.AddDays(1), null);
+        Assert.DoesNotContain("League prize", journal);
+        Assert.DoesNotContain("Damaged", journal);
+    }
+
     // ── Over time ────────────────────────────────────────────────────────────────────────────────────
 
     [Fact]

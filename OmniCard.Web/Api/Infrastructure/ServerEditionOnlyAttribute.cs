@@ -25,7 +25,8 @@ public abstract class EditionOnlyAttribute(Edition edition) : Attribute, IAuthor
     }
 }
 
-/// <summary>Only OmniCard Server offers this: users, roles, sites admin, the kiosk, intake.</summary>
+/// <summary>Only OmniCard Server, the store edition, offers this: users, roles, sites admin, the kiosk, intake, the counter,
+/// purchasing, customer buy lists, shrinkage and write-offs. The gate every store-only feature uses (CLAUDE.md, "Edition gate").</summary>
 public sealed class ServerEditionOnlyAttribute() : EditionOnlyAttribute(Edition.Server);
 
 /// <summary>Only OmniCard Personal offers this: its file backups.</summary>

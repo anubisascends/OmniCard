@@ -80,6 +80,9 @@ export function SalesReportTab({ from, to, siteId, multiSite, isPersonal }: {
     enabled: !!from && !!to,
   });
 
+  // Shrinkage is a store-only feature: OmniCard Personal's profit doesn't count any.
+  const columns = isPersonal ? COLUMNS.filter((c) => c.key !== 'shrinkage') : COLUMNS;
+
   const periodLabel = (p: string | null) => {
     if (!p) return t('reports.sales.total');
     const day = parseDay(p);
@@ -100,12 +103,12 @@ export function SalesReportTab({ from, to, siteId, multiSite, isPersonal }: {
     const header = [
       t('reports.sales.columns.period'),
       ...(breakdown === 'none' ? [] : [t(`reports.sales.breakdowns.${breakdown}`)]),
-      ...COLUMNS.map((c) => t(`reports.sales.columns.${c.labelKey}`)),
+      ...columns.map((c) => t(`reports.sales.columns.${c.labelKey}`)),
     ];
     const line = (r: SalesReportRowDto, total: boolean) => [
       total ? t('reports.sales.total') : (r.period ?? `${from} – ${to}`),
       ...(breakdown === 'none' ? [] : [total ? '' : keyLabel(r.key)]),
-      ...COLUMNS.map((c) => {
+      ...columns.map((c) => {
         const v = r[c.key] as number | null;
         return c.kind === 'money' ? csvMoney(v) : v;
       }),
@@ -171,7 +174,7 @@ export function SalesReportTab({ from, to, siteId, multiSite, isPersonal }: {
               <TableRow>
                 <TableCell>{t('reports.sales.columns.period')}</TableCell>
                 {breakdown !== 'none' && <TableCell>{t(`reports.sales.breakdowns.${breakdown}`)}</TableCell>}
-                {COLUMNS.map((c) => (
+                {columns.map((c) => (
                   <TableCell key={c.key} align="right" sx={{ whiteSpace: 'nowrap' }}>{t(`reports.sales.columns.${c.labelKey}`)}</TableCell>
                 ))}
               </TableRow>
@@ -181,7 +184,7 @@ export function SalesReportTab({ from, to, siteId, multiSite, isPersonal }: {
                 <TableRow key={`${r.period}|${r.key}|${i}`} hover>
                   <TableCell sx={{ whiteSpace: 'nowrap' }}>{periodLabel(r.period)}</TableCell>
                   {breakdown !== 'none' && <TableCell sx={{ whiteSpace: 'nowrap' }}>{keyLabel(r.key)}</TableCell>}
-                  {COLUMNS.map((c) => (
+                  {columns.map((c) => (
                     <TableCell key={c.key} align="right" sx={{ whiteSpace: 'nowrap' }}>{cell(r, c)}</TableCell>
                   ))}
                 </TableRow>
@@ -189,7 +192,7 @@ export function SalesReportTab({ from, to, siteId, multiSite, isPersonal }: {
               <TableRow sx={{ '& td': { fontWeight: 600, borderTop: 2, borderColor: 'divider' } }}>
                 <TableCell>{t('reports.sales.total')}</TableCell>
                 {breakdown !== 'none' && <TableCell />}
-                {COLUMNS.map((c) => (
+                {columns.map((c) => (
                   <TableCell key={c.key} align="right" sx={{ whiteSpace: 'nowrap' }}>{cell(report.data.totals, c)}</TableCell>
                 ))}
               </TableRow>
@@ -197,7 +200,7 @@ export function SalesReportTab({ from, to, siteId, multiSite, isPersonal }: {
           </Table>
         </TableContainer>
       )}
-      <Typography variant="caption" color="text.secondary">{t('reports.sales.help')}</Typography>
+      <Typography variant="caption" color="text.secondary">{t(isPersonal ? 'reports.sales.helpPersonal' : 'reports.sales.help')}</Typography>
     </Stack>
   );
 }

@@ -41,7 +41,8 @@ public sealed class CustomerHoldService(
     ICustomerHoldSettingsService settingsService,
     SellableStockService stock,
     ILogger<CustomerHoldService> logger,
-    TimeProvider? clock = null)
+    TimeProvider? clock = null,
+    OmniCard.Web.Data.AppEdition? edition = null)
 {
     /// <summary>The name written on holds the server let go by itself.</summary>
     public const string SystemName = "OmniCard";
@@ -331,11 +332,12 @@ public sealed class CustomerHoldService(
     /// <summary>
     /// Matches newly made lots to customers' open requests and flags the copies as pending holds. Call it from every
     /// path that creates cards (beside the tag rules). Best effort: the cards are in stock already, so a failure is
-    /// logged, not thrown. Returns the holds it flagged, for the caller to show.
+    /// logged, not thrown. Returns the holds it flagged, for the caller to show. OmniCard Personal has no customer buy
+    /// lists, so nothing is held there.
     /// </summary>
     public IReadOnlyList<CustomerHoldDto> MatchNewLots(IReadOnlyCollection<int> lotIds, SiteAccess? access = null)
     {
-        if (lotIds.Count == 0) return [];
+        if (lotIds.Count == 0 || edition?.IsPersonal == true) return [];
         try
         {
             lock (_lock)
@@ -737,6 +739,23 @@ public sealed class CustomerHoldService(
             if (cascaded.Count > 0)
                 logger.LogInformation("Released {Expired} expired customer hold(s); {Cascaded} flagged for the next customer", expired.Count, cascaded.Count);
             return expired.Count;
+        }
+    }
+
+    /// <summary>OmniCard Personal, at startup: lets go every hold made before customer buy lists became a store-only
+    /// feature. They would keep copies from being sold, listed or opened with no page left to release them on. The
+    /// requests and the holds' history stay (they move to OmniCard Server with a transfer). Nobody is offered the copies.</summary>
+    public int ReleaseAll()
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var active = ctx.CustomerBuyListMatches.Where(m => CustomerBuyListMatch.ActiveStatuses.Contains(m.Status)).ToList();
+            if (active.Count == 0) return 0;
+            Release(ctx, active, "OmniCard Personal doesn't hold copies for customers.", SystemName);
+            ctx.SaveChanges();
+            logger.LogInformation("Released {Count} customer hold(s): OmniCard Personal doesn't have them", active.Count);
+            return active.Count;
         }
     }
 

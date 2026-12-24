@@ -40,7 +40,8 @@ public sealed class DashboardDataService(
     TimeProvider time,
     PriceHistoryService? priceHistory = null,
     Purchasing.PurchasingService? purchasing = null,
-    IBulkPricingSettingsService? bulkPricing = null)
+    IBulkPricingSettingsService? bulkPricing = null,
+    OmniCard.Web.Data.AppEdition? edition = null)
 {
     public static readonly TimeSpan AnalyticsTtl = TimeSpan.FromSeconds(30);
 
@@ -148,20 +149,18 @@ public sealed class DashboardDataService(
         if (groupBy == "pnl")
         {
             // The realized P&L as lines: sales − cost of goods − fees − shrinkage = net. Line keys are stable names the
-            // page translates; costs are negative so the column adds up.
+            // page translates; costs are negative so the column adds up. OmniCard Personal has no shrinkage line
+            // (its realized profit doesn't count any).
             var r = GetRealized(siteIds);
-            return new DashboardDataDto
-            {
-                Columns = [new("line", "text"), new("amount", "money")],
-                Rows =
-                [
-                    ["proceeds", r.TotalProceeds],
-                    ["cost", -r.TotalCost],
-                    ["fees", -r.TotalFees],
-                    ["shrinkage", -r.TotalShrinkage],
-                    ["netProfit", r.NetProfit],
-                ],
-            };
+            List<List<object?>> rows =
+            [
+                ["proceeds", r.TotalProceeds],
+                ["cost", -r.TotalCost],
+                ["fees", -r.TotalFees],
+            ];
+            if (edition?.IsPersonal != true) rows.Add(["shrinkage", -r.TotalShrinkage]);
+            rows.Add(["netProfit", r.NetProfit]);
+            return new DashboardDataDto { Columns = [new("line", "text"), new("amount", "money")], Rows = rows };
         }
 
         if (groupBy is "salesGame" or "salesSite")

@@ -50,6 +50,9 @@ public sealed class PersonalEditionHostTests : IClassFixture<PersonalEditionHost
         Assert.DoesNotContain("intake.quote", status.Permissions!);
         Assert.DoesNotContain("sales.kiosk.view", status.Permissions!);
         Assert.DoesNotContain("dashboard.sql", status.Permissions!);
+        Assert.DoesNotContain("purchasing.view", status.Permissions!);
+        Assert.DoesNotContain("sales.holds.view", status.Permissions!);
+        Assert.DoesNotContain("inventory.writeoff", status.Permissions!);
     }
 
     [Fact]
@@ -68,10 +71,52 @@ public sealed class PersonalEditionHostTests : IClassFixture<PersonalEditionHost
     [InlineData("/api/intake/settings")]
     [InlineData("/api/kiosk-queue")]
     [InlineData("/api/kiosk-settings")]
+    [InlineData("/api/purchasing/orders")]
+    [InlineData("/api/purchasing/low-stock")]
+    [InlineData("/api/purchasing/suppliers")]
+    [InlineData("/api/purchasing/products/1/reorder")]
+    [InlineData("/api/customer-buy-list")]
+    [InlineData("/api/customer-holds")]
+    [InlineData("/api/customer-holds/count")]
+    [InlineData("/api/customer-holds/settings")]
+    [InlineData("/api/customers/1/buy-list")]
+    [InlineData("/api/inventory/write-offs?customerId=1")]
+    [InlineData("/api/inventory/lots/1/write-off")]
+    [InlineData("/api/inventory/products?lowStock=true")]
+    [InlineData("/api/reports/shrinkage?from=2026-01-01&to=2026-01-31")]
+    [InlineData("/api/reports/shrinkage.csv?from=2026-01-01&to=2026-01-31")]
+    [InlineData("/api/reports/write-offs?from=2026-01-01&to=2026-01-31")]
     public async Task ServerOnlyFeatures_AreNotThere(string path)
     {
         var response = await _app.CreateClient().GetAsync(path);
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("/api/collection")]
+    [InlineData("/api/locations")]
+    [InlineData("/api/inventory/products")]
+    [InlineData("/api/lists?game=Mtg")]
+    [InlineData("/api/trades")]
+    [InlineData("/api/buy-list")]
+    [InlineData("/api/orders")]
+    [InlineData("/api/customers")]
+    [InlineData("/api/dashboard/layout")]
+    public async Task CollectingAndSelling_StillAnswer(string path)
+    {
+        var response = await _app.CreateClient().GetAsync(path);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Theory]
+    [InlineData("{\"type\":\"lowStock\"}", HttpStatusCode.NotFound)]
+    [InlineData("{\"type\":\"metric\",\"metric\":\"shrinkageLoss\"}", HttpStatusCode.NotFound)]
+    [InlineData("{\"type\":\"metric\",\"metric\":\"totalMarket\"}", HttpStatusCode.OK)]
+    public async Task StoreOnlyWidgets_HaveNoData(string widget, HttpStatusCode expected)
+    {
+        var response = await _app.CreateClient().PostAsync("/api/dashboard/data",
+            new StringContent(widget, System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(expected, response.StatusCode);
     }
 
     [Fact]

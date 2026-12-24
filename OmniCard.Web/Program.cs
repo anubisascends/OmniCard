@@ -238,7 +238,9 @@ builder.Services.AddSingleton<ListFulfillmentPlanner>();
 
 // Read-only reporting/query services backing the SPA API (they read via the Mode=ReadOnly
 // OmniCardDbContext factory registered above).
-builder.Services.AddSingleton<IAnalyticsService, AnalyticsService>();
+builder.Services.AddSingleton<IAnalyticsService>(sp => new AnalyticsService(
+    sp.GetRequiredService<IDbContextFactory<OmniCardDbContext>>(), sp.GetServices<ICardGameService>(),
+    sp.GetRequiredService<OmniCard.Shared.Pricing.IBulkPricingSettingsService>(), countShrinkage: !edition.IsPersonal));
 builder.Services.AddSingleton<ICollectionQueryService, CollectionQueryService>();
 builder.Services.AddSingleton<ISetChecklistService, SetChecklistService>();
 
@@ -443,7 +445,7 @@ builder.Services.AddSingleton(sp => new UserPreferenceService(writableFactory, s
 // Resolves + caches each user's effective permission set from live DB state (singleton so the cache
 // is shared). RequirePermissionAttribute reads it per request; user/role edits invalidate it, so
 // permission changes apply immediately without a re-login.
-// Personal leaves out the permissions of the features it doesn't offer (kiosk, intake, SQL widgets).
+// Personal leaves out the permissions of the store features it doesn't offer (AppEdition.ServerOnlyPermissions).
 builder.Services.AddSingleton(new PermissionService(writableFactory, edition.IsPersonal ? edition.Offers : null));
 // Personal: no sign-in — requests from the owner's browser on this PC are signed in as the owner. Its data
 // is backed up to {dataDir}/backups: daily, before a database update, and on request (Settings ▸ Backup).
@@ -547,7 +549,7 @@ builder.Services.AddSingleton(sp => new OmniCard.Web.Services.Search.SavedSearch
 // Dashboard widgets: per-user layouts + everyone's default, each widget's data, and the read-only SQL
 // widgets. SQL runs against the main store or one game's catalog; ConnectionStrings:OmniCardDashboard
 // (optional) points it at a read-only login instead of the app's own (the catalog DB names are kept).
-builder.Services.AddSingleton(sp => new DashboardLayoutService(writableFactory, sp.GetRequiredService<TimeProvider>()));
+builder.Services.AddSingleton(sp => new DashboardLayoutService(writableFactory, sp.GetRequiredService<TimeProvider>(), edition));
 builder.Services.AddSingleton(_ =>
 {
     // SQL widgets are T-SQL: Personal (SQLite) offers no SQL targets.

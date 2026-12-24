@@ -67,7 +67,7 @@ Above the list:
 - **Search**: type part of a name, brand or set, or a whole UPC, other barcode or SKU. Every word must match.
 - **Category**: show one category, or **All categories**.
 - **Game**: show one game's products, **General (no game)** for products of no game, or **All games**. It starts at the game picked at the top of the app, so products of no game only show with **All games** or **General (no game)**.
-- **Low stock**: only products at or below a reorder level you set in [Purchasing](help:purchasing).
+- **Low stock** (OmniCard Server only): only products at or below a reorder level you set in [Purchasing](help:purchasing).
 
 The three totals always cover your whole inventory.
 

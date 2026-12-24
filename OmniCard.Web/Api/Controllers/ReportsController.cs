@@ -21,10 +21,12 @@ public sealed class ReportsController(SalesReportService reports, RequestSiteAcc
     /// <summary>Reports ▸ Shrinkage: stolen, lost and damaged copies over time (totals, by reason, trend, top games and
     /// locations, the ledger).</summary>
     [HttpGet("shrinkage")]
+    [ServerEditionOnly]
     public ActionResult<ShrinkageReportDto> Shrinkage([FromQuery] ShrinkageReportRequest request) =>
         Run(() => shrinkage.Report(request, siteAccess.Current.ScopeTo(request.SiteId)));
 
     [HttpGet("shrinkage.csv")]
+    [ServerEditionOnly]
     public ActionResult ShrinkageCsv([FromQuery] ShrinkageReportRequest request)
     {
         try
@@ -40,6 +42,7 @@ public sealed class ReportsController(SalesReportService reports, RequestSiteAcc
     }
 
     [HttpGet("shrinkage.pdf")]
+    [ServerEditionOnly]
     public ActionResult ShrinkagePdf([FromQuery] ShrinkageReportRequest request)
     {
         try
@@ -62,6 +65,7 @@ public sealed class ReportsController(SalesReportService reports, RequestSiteAcc
     /// <summary>Copies removed from inventory without a sale (gifts, giveaways, damage, losses) between two days
     /// (both included), newest first.</summary>
     [HttpGet("write-offs")]
+    [ServerEditionOnly]
     public ActionResult<IReadOnlyList<WriteOffDto>> WriteOffs([FromQuery] DateOnly from, [FromQuery] DateOnly to, [FromQuery] int? siteId = null) =>
         Run(() =>
         {

@@ -83,6 +83,28 @@ tools/ebay-broker/     Cloudflare Worker holding the eBay CertId: token proxy + 
 - **Sites:** `Site ▸ StorageContainer (location) ▸ InventoryLot`. Default site (id 1) is always visible; others by `SiteAccessGrant`. Location names are unique per name + game + site.
 - **Games:** every game is an `ICardGameService` resolved by `.Game`; TCGCSV games subclass `TcgCsvGameService<TContext>`. Matching = pHash + foil edge hash + per-game OCR + learned corrections.
 
+## Edition gate (before designing or building any feature)
+
+Answer this first: **"Does a personal collector need this, does a store need this, or do both need it?"** Write the answer as the feature's **Edition scope** in its PRD/plan and PR description.
+
+| Scope | It is | How to build it | Examples |
+|---|---|---|---|
+| **Personal** | Useful only to one collector on one PC | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces | Backup, Move to OmniCard Server |
+| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk, Intake, Pre-orders, Rewards |
+| **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Sets, Lists, Trades, Inventory, Orders, Listings, Customers, Ship, eBay |
+
+Selling (Orders, Listings, Customers, Ship, eBay, the sales reports) is **Both** by decision: collectors sell too.
+
+Checklist for a **Store** feature, or a store-only part of a **Both** one:
+- [ ] Its permissions are in `AppEdition.ServerOnlyPermissions` (drops them for the owner, so `can()` hides buttons).
+- [ ] Its controller/actions have `[ServerEditionOnly]` (404 in Personal; this is the "StoreEditionOnly" gate). `EditionGatingTests` fails for an endpoint that also takes a permission Personal has.
+- [ ] `requiresStoreEdition: true` on its `navConfig.tsx` items (hides the sidebar item, the menu search result and the section; an empty group goes too) and `requiresStoreEdition` on its route's `<RequirePermission>`.
+- [ ] Its buttons, columns, filters and drawer sections on shared pages are hidden with `can()` or `useEdition().isPersonal`.
+- [ ] Its Dashboard widgets/totals are in `DashboardLayoutService.StoreOnlyTypes`/`StoreOnlyMetrics` (and `STORE_ONLY_METRICS` in `widgetModel.ts`), and shared totals leave its amounts out in Personal.
+- [ ] Rows it left in a Personal database can't block anything there (e.g. holds that reserve copies).
+- [ ] Its tables and migrations stay in **both** providers: never strip them, the transfer to Server needs them.
+- [ ] Covered by `PersonalEditionHostTests` (404) and `e2e/personal/edition.spec.ts` (hidden), and listed in the `omnicard-personal` Help topic.
+
 ## Rules every change must follow
 
 These are the cross-cutting "a new X must Y" rules. The area files explain why and list the exceptions.
@@ -91,7 +113,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - Build contexts / connection strings through `StoreDb` (or `SqliteStore`/`SqlServerDb`), never `UseSqlServer`/`UseSqlite` directly.
 - A store model change needs a migration in **both** `OmniCard.Web/Migrations` and `OmniCard.Migrations.Sqlite`; a new catalog column goes through `CatalogSchema.AddColumnIfMissing`.
 - Web edits **load-then-patch** through the DB factory — a detached `Update()` fails the rowversion check on SQL Server.
-- A multi-user/multi-site feature is Server-only: `[ServerEditionOnly]`, permissions in `AppEdition.ServerOnlyPermissions`, UI hidden through `useEdition()`.
+- A multi-user, multi-site or store-operations feature is Server-only: follow the **Edition gate** checklist above.
 - A new data-dir settings file → `DataDirectoryFiles.Settings`; a column holding a user id → `TransferColumns.UserIds`; a full data-folder path → `TransferColumns.Paths`; a folder of user pictures → `DataDirectoryFiles.CarriedFolders`.
 - A new permission an already-seeded built-in role should have → `UserService.LaterPermissions`.
 

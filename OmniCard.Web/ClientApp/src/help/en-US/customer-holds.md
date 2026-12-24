@@ -2,6 +2,8 @@
 
 Keep a list of the cards each customer is looking for. When one of those cards comes in, OmniCard sets the copy aside for the customer, tells you who wants it, and helps you get in touch. The copy stays held until the customer has it or you let it go.
 
+Customer buy lists and holds are part of OmniCard Server. OmniCard Personal doesn't have them.
+
 ## How it works
 
 1. You add cards to a customer's buy list.

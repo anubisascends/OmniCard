@@ -30,6 +30,7 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PlayArrowIcon from '@mui/icons-material/PlayArrow';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import { api } from '../../api/client';
+import { useEdition } from '../../context/useEdition';
 import { useSite } from '../../context/SiteContext';
 import type {
   DashboardDataDto,
@@ -53,6 +54,7 @@ import {
   SITE_BREAKDOWNS,
   widgetSite,
   SALES_METRICS,
+  STORE_ONLY_METRICS,
   SEARCH_OUTPUTS,
   SQL_MAX_ROWS,
   SQL_TIMEOUT_SECONDS,
@@ -190,6 +192,7 @@ function SourceFields({
 }) {
   const { t } = useTranslation();
   const { multiSite } = useSite();
+  const { isPersonal } = useEdition();
   switch (draft.type) {
     case 'metric':
       return (
@@ -208,7 +211,7 @@ function SourceFields({
               </MenuItem>
             ))}
             <ListSubheader>{t('dashboard.metrics.sales')}</ListSubheader>
-            {SALES_METRICS.map((m) => (
+            {SALES_METRICS.filter((m) => !isPersonal || !STORE_ONLY_METRICS.includes(m)).map((m) => (
               <MenuItem key={m} value={m}>
                 {t(`dashboard.metrics.${m}`)}
               </MenuItem>

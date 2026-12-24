@@ -19,6 +19,7 @@ namespace OmniCard.Web.Api.Controllers;
 /// needs write access to its site (checked by <see cref="CustomerHoldService"/>).
 /// </summary>
 [Route("api")]
+[ServerEditionOnly]
 public sealed class CustomerHoldsController(
     CustomerHoldService holds,
     ICustomerHoldSettingsService settings,

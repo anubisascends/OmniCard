@@ -71,6 +71,8 @@ Click **Undo** to take an opening back: the new lots are removed and the opened 
 
 ## Remove from inventory
 
+**Remove from inventory** is part of OmniCard Server. OmniCard Personal doesn't have it.
+
 Use **Remove from inventory** when copies leave without a sale. Click the minus button on a lot in a product's details panel on the [Inventory](help:inventory) page, or **Remove from inventory** in a card's details panel in the [collection](help:collection).
 
 1. Set how many copies to remove.

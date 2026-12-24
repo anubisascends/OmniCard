@@ -49,6 +49,21 @@ public class DashboardLayoutServiceTests : IDisposable
     private static DashboardWidgetDto Sql(string id, string sql) => new() { Id = id, Type = "sql", Sql = sql, W = 20, H = 6 };
 
     [Fact]
+    public void Personal_LeavesOutStoreOnlyWidgets_FromSavedAndNewLayouts()
+    {
+        DashboardWidgetDto Metric(string id, string metric) => new() { Id = id, Type = "metric", Metric = metric, W = 12, H = 3 };
+        var layout = Layout(Note("n"), Metric("m", "totalMarket"), Metric("s", "shrinkageLoss"), Metric("u", "shrinkageUnits"),
+            new DashboardWidgetDto { Id = "l", Type = "lowStock", W = 20, H = 6 });
+        Assert.Equal(5, _layouts.SavePersonal(_alice, layout, canWriteSql: false).Widgets.Count);
+
+        var personal = new DashboardLayoutService(new Factory(_opts), TimeProvider.System,
+            new OmniCard.Web.Data.AppEdition(OmniCard.Web.Data.Edition.Personal));
+
+        Assert.Equal(["n", "m"], personal.Resolve(_alice).Layout.Widgets.Select(w => w.Id));
+        Assert.Equal(["n", "m"], personal.SavePersonal(_bob, layout, canWriteSql: false).Widgets.Select(w => w.Id));
+    }
+
+    [Fact]
     public void BuiltIn_RecreatesTheClassicDashboard()
     {
         var (layout, source, _, defaultSource) = _layouts.Resolve(_alice);

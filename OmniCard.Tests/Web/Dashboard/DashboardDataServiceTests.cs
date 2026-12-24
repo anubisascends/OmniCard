@@ -209,6 +209,21 @@ public class DashboardDataServiceTests : IDisposable
         Assert.Equal(("Play Booster Box", 1, 5), ((string)row[0]!, (int)row[3]!, (int)row[6]!));
     }
 
+    [Theory]
+    [InlineData(OmniCard.Web.Data.Edition.Server, true)]
+    [InlineData(OmniCard.Web.Data.Edition.Personal, false)]
+    public async Task Pnl_HasAShrinkageLine_OnServerOnly(OmniCard.Web.Data.Edition edition, bool shown)
+    {
+        var sql = new DashboardSqlRunner([new DashboardSqlTarget(DashboardSqlRunner.MainDatabase, "OmniCard", () => _conn)]);
+        var data = new DashboardDataService(_analytics.Object, new Factory(_opts), Mock.Of<ICardService>(), [], sql, TimeProvider.System,
+            edition: new OmniCard.Web.Data.AppEdition(edition));
+
+        var pnl = await data.GetAsync(new DashboardWidgetDto { Type = "breakdown", GroupBy = "pnl" }, null, CancellationToken.None);
+
+        string[] lines = shown ? ["proceeds", "cost", "fees", "shrinkage", "netProfit"] : ["proceeds", "cost", "fees", "netProfit"];
+        Assert.Equal(lines, pnl.Rows.Select(r => (string)r[0]!));
+    }
+
     private sealed class Factory(DbContextOptions<OmniCardDbContext> options) : IDbContextFactory<OmniCardDbContext>
     {
         public OmniCardDbContext CreateDbContext() => new(options);
