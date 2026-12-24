@@ -50,12 +50,13 @@ public static partial class CardLanguages
         [CardGame.Gundam] = ["en", "ja", "zhs"],
         [CardGame.Sorcery] = ["en"],
         [CardGame.Digimon] = ["en", "ja", "zhs", "ko"],
+        [CardGame.DragonBallSuper] = ["en", "fr", "it"],
     };
 
     // The languages each game's catalog source can download (see ICatalogLanguageAware):
     //   MTG       — Scryfall all_cards, every language it serves.
     //   Pokémon   — TCGCSV category 85 "Pokemon Japan" (separate sets, real TCGplayer prices).
-    // One Piece / Riftbound / Yu-Gi-Oh! / FFTCG / Cyberpunk / Lorcana / Star Wars: Unlimited / Union Arena / Flesh and Blood / Gundam / Sorcery / Digimon sources (TCGCSV) are English-only; owned copies
+    // One Piece / Riftbound / Yu-Gi-Oh! / FFTCG / Cyberpunk / Lorcana / Star Wars: Unlimited / Union Arena / Flesh and Blood / Gundam / Sorcery / Digimon / Dragon Ball Super sources (TCGCSV) are English-only; owned copies
     // can still be tagged with any printed language, and Yu-Gi-Oh! region codes and Lorcana's "EN"/"FR"/… marker
     // are read from the scan. One Piece keeps any Japanese/French rows downloaded earlier from poneglyph.
     private static readonly Dictionary<CardGame, string[]> DownloadableBuiltIn = new()

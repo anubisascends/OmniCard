@@ -28,6 +28,7 @@ public sealed class SealedCatalogService(
         [CardGame.YuGiOh] = 2,
         [CardGame.Pokemon] = 3,
         [CardGame.Digimon] = 63,
+        [CardGame.DragonBallSuper] = 27,
         [CardGame.FinalFantasy] = 24,
         [CardGame.FleshAndBlood] = 62,
         [CardGame.OnePiece] = 68,

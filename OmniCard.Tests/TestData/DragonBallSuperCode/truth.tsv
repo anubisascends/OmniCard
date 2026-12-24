@@ -1,0 +1,1025 @@
+# scan	printed number	name	source (the user's "DBSuper" batch 2175, 1,023 fi-8170 scans of 2026-12-24; 1009, a misfeed, left out)
+# source: user = the user's correction; eye = checked on the scan by eye (the batch had it wrong); read+match = the number read agrees with the batch's match
+0001	BT20-048	Android 21, Mandatory Gathering	read+match
+0002	BT20-049	Frieza, Common Enemy	read+match
+0003	BT20-031	SSB Son Goku, Beyond Full Power	read+match
+0004	BT20-044	Android 17, Emergency Defense	read+match
+0005	BT20-042	Android 18, Gearing Up for Battle	read+match
+0006	BT16-023	Great Priest, Invitation to Battle	read+match
+0007	BT16-119	Demon God Gravy, Umbral Might	read+match
+0008	BT16-041	Moginan	read+match
+0009	BT16-065	Frost, to Battle Universe 7	read+match
+0010	BT16-040	Whis, Rejuvenating Support	read+match
+0011	BT16-051	SS Son Goku, to Battle Universe 6	read+match
+0012	BT16-056	Monaka, Universe 7's Ace	read+match
+0013	BT16-106	Vegeta (BT16-106)	read+match
+0014	BT16-030	SS Vegeta, the Interceptor	read+match
+0015	BT16-037	Beerus, Aesthetic of Annihilation	user
+0016	BT16-068	The Nameless Planet	read+match
+0017	BT16-090	Zamasu, Plotting Eradication	user
+0018	BT16-054	Piccolo, to Battle Universe 6	read+match
+0019	BT16-111	Robelu, Challenging a Demon God	read+match
+0020	BT16-031	Vegeta, Harnessed Power	read+match
+0021	BT16-039	Whis, Beerus's Backup	user
+0022	BT16-068	The Nameless Planet	read+match
+0023	BT16-121	Fin, Evolutionary Premonition	read+match
+0024	BT16-109	Trunks, Duty of the Time Patrol	read+match
+0025	BT16-049	Vados, Pre-Fight Preparations	read+match
+0026	BT16-110	Demigra, Challenging a Demon God	read+match
+0027	BT16-075	SSB Son Goku, Future on the Line	read+match
+0028	BT16-119	Demon God Gravy, Umbral Might	read+match
+0029	BT16-032	SS Trunks, the Interceptor	read+match
+0030	BT3-095	Youthful Bulma	read+match
+0031	SD8-04	Defending Father Paragus (Reprint)	read+match
+0032	EB1-37	Homicidal Clones	read+match
+0033	EB1-37	Homicidal Clones	read+match
+0034	BT6-086	Dependable Saiyan Trunks	read+match
+0035	BT6-086	Dependable Saiyan Trunks	read+match
+0036	BT10-098	Technique Chain Son Goku	read+match
+0037	BT10-098	Technique Chain Son Goku	read+match
+0038	BT10-098	Technique Chain Son Goku	read+match
+0039	BT10-098	Technique Chain Son Goku	read+match
+0040	BT10-097	Son Goku, Absolute Annihilation	user
+0041	BT10-097	Son Goku, Absolute Annihilation	read+match
+0042	BT10-097	Son Goku, Absolute Annihilation	read+match
+0043	BT20-089	Hercule, Rallying Hope	user
+0044	BT16-118	Putine, Annihilation at Hand	read+match
+0045	BT16-038	Beerus, Belligerent God	read+match
+0046	BT16-044	The Legend of SSG	read+match
+0047	BT16-028	SS Son Goten, the Interceptor	read+match
+0048	BT16-099	Supreme Kai of Time, Opposing the Empire	read+match
+0049	BT16-010	Golden Frieza, for the Universe's Survival	read+match
+0050	BT16-058	Vados	user
+0051	BT16-101	Son Goku, Challenging a Demon God	read+match
+0052	BT16-030	SS Vegeta, the Interceptor	read+match
+0053	BT16-041	Moginan	read+match
+0054	BT16-063	Botamo, to Battle Universe 7	read+match
+0055	BT16-095	United in Will	read+match
+0056	BT16-102	Son Gohan	read+match
+0057	BT16-009	Android 17, Heeding the Call	read+match
+0058	BT16-064	Magetta, to Battle Universe 7	read+match
+0059	BT16-116	Towa, Annihilation at Hand	read+match
+0060	BT16-103	Son Gohan, Challenging a Demon God	read+match
+0061	BT16-035	Videl, Harnessed Power	read+match
+0062	BT16-013	Vegeta (BT16-013)	read+match
+0063	BT16-085	Yajirobe	read+match
+0064	BT16-054	Piccolo, to Battle Universe 6	user
+0065	BT16-093	Coercion	user
+0066	BT16-121	Fin, Evolutionary Premonition	read+match
+0067	BT16-038	Beerus, Belligerent God	user
+0068	BT16-023	Great Priest, Invitation to Battle	read+match
+0069	BT16-058	Vados	read+match
+0070	BT16-111	Robelu, Challenging a Demon God	read+match
+0071	BT16-004	Super Shenron, Universal Revival	read+match
+0072	BT20-072	Android 17, Brainwashed Fighter	read+match
+0073	BT16-027	Son Gohan, Harnessed Power	user
+0074	BT16-079	Vegeta, Father-Son Teamwork	user
+0075	BT16-015	SS Vegeta, the Pursuer	read+match
+0076	BT16-042	Planet Mogina Monster	read+match
+0077	BT16-063	Botamo, to Battle Universe 7	read+match
+0078	BT16-086	Gowasu, the Careless	user
+0079	BT16-118	Putine, Annihilation at Hand	read+match
+0080	BT16-035	Videl, Harnessed Power	read+match
+0081	BT16-089	Zamasu, Self-Supported	read+match
+0082	BT16-059	SS Cabba, Wrathful Evolution	user
+0083	BT16-014	SS Son Goku, the Interceptor	read+match
+0084	BT16-058	Vados	user
+0085	BT16-101	Son Goku, Challenging a Demon God	read+match
+0086	BT16-093	Coercion	user
+0087	BT16-121	Fin, Evolutionary Premonition	read+match
+0088	BT16-127	Korun, Angel of Universe 8	read+match
+0089	BT16-038	Beerus, Belligerent God	read+match
+0090	BT16-089	Zamasu, Self-Supported	read+match
+0091	BT16-085	Yajirobe	read+match
+0092	BT16-014	SS Son Goku, the Interceptor	read+match
+0093	BT16-054	Piccolo, to Battle Universe 6	read+match
+0094	BT16-102	Son Gohan	read+match
+0095	BT16-037	Beerus, Aesthetic of Annihilation	read+match
+0096	BT16-124	Support of the Dark Empire	read+match
+0097	BT16-090	Zamasu, Plotting Eradication	read+match
+0098	BT16-118	Putine, Annihilation at Hand	read+match
+0099	BT20-119	Dende & Porunga, the Third Wish	read+match
+0100	BT20-066	Son Goten, Spirit of Resistance	read+match
+0101	BT16-119	Demon God Gravy, Umbral Might	read+match
+0102	BT20-094	Babidi, Behind it All	eye
+0103	BT20-035	SS Vegeta	read+match
+0104	BT20-014	Koitsukai, Team Attacker	read+match
+0105	BT22-052	Whis, Perfect Support	read+match
+0106	BT22-126	Fu, Supreme Intellect	read+match
+0107	BT22-029	Magenta, Path to Wish Fulfillment	read+match
+0108	BT22-074	Broly & Paragus, Father and Son of Vengeance	read+match
+0109	BT22-124	Fu, Making the Next Move	read+match
+0110	BT22-105	Son Gohan & Hire-Dragon, a place for a Friend	read+match
+0111	BT22-025	Dr Hedo, A Heroic Brain?	read+match
+0112	BT22-061	Krillin & Yamcha, Turtle School Experts	read+match
+0113	BT22-096	Bora	read+match
+0114	BT22-056	SS Broly, All-Transcending Devil	user
+0115	BT22-035	Soul Punisher, the Cleansing Light	user
+0116	BT22-124	Fu, Making the Next Move	read+match
+0117	BT22-106	Hire-Dragon, Carrying a Friend	read+match
+0118	BT22-050	Saike Demon, Neglect of Duty	read+match
+0119	BT22-100	Mercenary Tao, an Assassin to Overcome	read+match
+0120	BT22-061	Krillin & Yamcha, Turtle School Experts	read+match
+0121	BT22-090	Son Goku, Intense Headbutt	read+match
+0122	BT22-080	Jaguar's Island	read+match
+0123	BT22-012	SS Son Gohan & Pan, Strong Father and Daughter	read+match
+0124	BT22-002	Dr. Hedo // Dr Hedo, Admiration for Heroes	read+match
+0125	BT22-091	Bulma, Cute Comrade	user
+0126	BT27-074	Garlic Jr., Confrontation	read+match
+0127	BT18-080	Tambourine, Demonic Subordinate	read+match
+0128	BT27-100	Demigra, Encroaching Shadow	read+match
+0129	BT27-008	Piccolo Jr., Prologue	read+match
+0130	BT27-029	Android 18, Military Terror Creation	read+match
+0131	BT27-058	Porunga, Overheard Wish	read+match
+0132	BT27-003	Piccolo Jr., Climactic Battle	read+match
+0133	BT27-113	Destruction of Mogina	user
+0134	BT27-103	Demon God Shroom, Scheming	read+match
+0135	BT27-072	Lucifer, Confrentation	read+match
+0136	BT27-011	One-Star Ball, Prologue	read+match
+0137	BT27-094	Demigra's Wormhole	user
+0138	BT20-135	Prison Planet	read+match
+0139	BT22-048	Janemba, Precursor to a Devil	read+match
+0140	BT22-072	Bio-Broly, Out of Control Monster	read+match
+0141	BT22-026	Hachimaru, Small Scout	read+match
+0142	BT22-020	Gamma 1, A New Hero Created By Dr. Hedo	user
+0143	BT22-049	Janemba	read+match
+0144	BT22-100	Mercenary Tao, an Assassin to Overcome	read+match
+0145	BT22-125	Fu, a Scheme Set Into Motion	read+match
+0146	BT22-126	Fu, Supreme Intellect	read+match
+0147	BT22-072	Bio-Broly, Out of Control Monster	read+match
+0148	BT16-044	The Legend of SSG	read+match
+0149	BT16-066	Referee, Introducing the Fighters	read+match
+0150	BT16-091	Zamasu, Mortal Loathing	read+match
+0151	BT16-123	Attack of the Dark Empire	read+match
+0152	BT16-135	Mohito, Angel of Universe 9	eye
+0153	BT16-037	Beerus, Aesthetic of Annihilation	read+match
+0154	BT16-066	Referee, Introducing the Fighters	read+match
+0155	BT16-074	Rumsshi, Universe 10 Supporter	read+match
+0156	BT16-096	Shadows Aligned	read+match
+0157	BT16-007	Son Goku	read+match
+0158	BT16-057	Whis	read+match
+0159	BT12-126	Towa, Dimensional Meddler	read+match
+0160	BT15-013	Trunks, Journey's Beginning	read+match
+0161	BT15-065	Raditz, Requesting Reinforcements	read+match
+0162	BT20-021	Viara	read+match
+0163	BT16-145	SS4 Vegeta, Ready to Strike	read+match
+0164	BT16-099	Supreme Kai of Time, Opposing the Empire	read+match
+0165	BT16-089	Zamasu, Self-Supported	read+match
+0166	BT15-034	SS Caulifla, Spirited Striker	read+match
+0167	BT11-071	Babidi, Evil Mindsnatcher	read+match
+0168	BT11-141	Putine	read+match
+0169	BT11-029	Birth of a Super Warrior	read+match
+0170	BT11-115	Three-Star Ball, Negative Energy Overflow	read+match
+0171	BT15-049	Botamo	read+match
+0172	BT11-019	Ba, Broly's First Friend	read+match
+0173	BT16-065	Frost, to Battle Universe 7	read+match
+0174	BT20-067	Pan, Spirit of Resistance	read+match
+0175	BT20-027	Android 17, Accel Dance	read+match
+0176	BT16-092	Realm of the Gods - Black Kamehameha	read+match
+0177	BT18-082	Drum, Demonic Subordinate	read+match
+0178	BT18-080	Tambourine, Demonic Subordinate	read+match
+0179	BT16-118	Putine, Annihilation at Hand	eye
+0180	BT18-119	Gone but Not Forgotten	user
+0181	BT16-114	Mira, Unwavering Loyalty	read+match
+0182	BT11-058	Planet Tuffle	read+match
+0183	BT16-092	Realm of the Gods - Black Kamehameha	read+match
+0184	BT18-079	King Piccolo, Seal Undone	read+match
+0185	BT20-010	Android 18, Selfless Savior	read+match
+0186	BT22-040	Vegeta, Combination Attack in Hell	read+match
+0187	BT22-090	Son Goku, Intense Headbutt	read+match
+0188	BT22-030	Focused Barrage	read+match
+0189	BT20-017	Panchia, Warrior of Universe 3	read+match
+0190	BT20-021	Viara	read+match
+0191	BT15-137	Rage Shenron, Negative Energy Explosion	read+match
+0192	BT16-006	Son Goku, Sign of Mastery	user
+0193	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0194	BT20-092	Majin Buu, Heart of Good	read+match
+0195	BT16-007	Son Goku	read+match
+0196	BT20-112	Spirit Bomb	read+match
+0197	BT22-126	Fu, Supreme Intellect	read+match
+0198	BT22-075	Paragus, Strategist	read+match
+0199	BT22-026	Hachimaru, Small Scout	read+match
+0200	BT22-125	Fu, a Scheme Set Into Motion	read+match
+0201	BT22-095	Upa, Father Revived	read+match
+0202	BT22-080	Jaguar's Island	read+match
+0203	BT22-097	Korin, Legendary Hermit Cat	read+match
+0204	BT22-044	Janemba, Blinding Attack Fury	read+match
+0205	BT22-060	Gigantic Meteor of Destruction	user
+0206	BT22-002	Dr. Hedo // Dr Hedo, Admiration for Heroes	read+match
+0207	BT22-091	Bulma, Cute Comrade	user
+0208	BT22-105	Son Gohan & Hire-Dragon, a place for a Friend	read+match
+0209	BT22-025	Dr Hedo, A Heroic Brain?	read+match
+0210	BT22-049	Janemba	read+match
+0211	BT22-106	Hire-Dragon, Carrying a Friend	read+match
+0212	BT22-065	Son Gohan, Close Call	read+match
+0213	BT22-111	Sacred Water	read+match
+0214	BT22-064	SS Son Gohan, Building Up Power	user
+0215	BT22-082	Fortuneteller Baba // Fortuneteller Baba & Son Gohan, Battle Observation	read+match
+0216	BT22-117	Fu, Fighting Enthusiast Treatment	read+match
+0217	BT22-036	Demonic Blade	user
+0218	BT22-025	Dr Hedo, A Heroic Brain?	read+match
+0219	BT22-074	Broly & Paragus, Father and Son of Vengeance	user
+0220	BT22-099	Mercenary Tao	read+match
+0221	BT22-126	Fu, Supreme Intellect	read+match
+0222	BT22-094	Upa	read+match
+0223	BT22-079	Dormant Super Warrior	read+match
+0224	BT22-016	Piccolo, Bestowed Power	read+match
+0225	BT22-003	Son Gohan, Awakening to Beast	user
+0226	BT22-071	Trunks, Provocation	user
+0227	BT22-076	Paragus, Beginnings of Ambition	read+match
+0228	BT22-101	Draculaman, a Challenging Warrior	read+match
+0229	BT22-029	Magenta, Path to Wish Fulfillment	read+match
+0230	BT22-077	Bio Warrior, Artificial Beings	read+match
+0231	BT22-014	Pan, Determined Young Girl	read+match
+0232	BT22-065	Son Gohan, Close Call	read+match
+0233	BT22-114	Crystal Gazing	read+match
+0234	BT22-042	Son Goten	read+match
+0235	BT22-037	Dimensional Hole	user
+0236	BT22-003	Son Gohan, Awakening to Beast	read+match
+0237	BT22-048	Janemba, Precursor to a Devil	read+match
+0238	BT22-074	Broly & Paragus, Father and Son of Vengeance	user
+0239	BT22-124	Fu, Making the Next Move	read+match
+0240	BT22-040	Vegeta, Combination Attack in Hell	read+match
+0241	BT22-061	Krillin & Yamcha, Turtle School Experts	read+match
+0242	BT22-030	Focused Barrage	read+match
+0243	BT22-096	Bora	read+match
+0244	BT22-054	Son Goten // SS Son Gohan & SS Son Goten, Brothers	read+match
+0245	BT22-118	Fu's Laboratory	user
+0246	BT22-028	Magenta, Emergency Armament	read+match
+0247	BT22-047	Janemba, Innocent Precursor	read+match
+0248	BT22-108	Son Goku, Combination Attack in Hell	read+match
+0249	BT22-098	Shenron, Wish Dragon	read+match
+0250	BT22-017	Piccolo, With a New Student	read+match
+0251	BT22-070	Son Goten, Close Call	read+match
+0252	BT22-095	Upa, Father Revived	read+match
+0253	BT22-118	Fu's Laboratory	user
+0254	BT22-056	SS Broly, All-Transcending Devil	read+match
+0255	BT22-025	Dr Hedo, A Heroic Brain?	read+match
+0256	BT22-099	Mercenary Tao	read+match
+0257	BT22-126	Fu, Supreme Intellect	read+match
+0258	BT22-094	Upa	read+match
+0259	BT22-079	Dormant Super Warrior	read+match
+0260	BT22-016	Piccolo, Bestowed Power	read+match
+0261	BT22-097	Korin, Legendary Hermit Cat	user
+0262	BT22-018	Videl, Dedicated Mother	read+match
+0263	BT22-059	Family Kamehameha, Emotions Delivered	user
+0264	BT22-032	Janemba // Janemba, Silent Demon	user
+0265	BT22-076	Paragus, Beginnings of Ambition	read+match
+0266	BT22-101	Draculaman, a Challenging Warrior	read+match
+0267	BT22-029	Magenta, Path to Wish Fulfillment	read+match
+0268	BT22-077	Bio Warrior, Artificial Beings	read+match
+0269	BT22-065	Son Gohan, Close Call	user
+0270	BT22-114	Crystal Gazing	read+match
+0271	BT22-042	Son Goten	read+match
+0272	BT22-120	Vegeta, Combined Offense and Defense	read+match
+0273	BT22-055	Broly & Paragus // SS Broly, Devil of Destruction	user
+0274	BT22-110	Paikuhan, Other World Expert	read+match
+0275	BT22-028	Magenta, Emergency Armament	user
+0276	BT22-047	Janemba, Innocent Precursor	read+match
+0277	BT22-108	Son Goku, Combination Attack in Hell	read+match
+0278	BT22-064	SS Son Gohan, Building Up Power	read+match
+0279	BT22-013	Pan, Glimpse of Strength	read+match
+0280	BT22-053	Barrier Around Check-In Station	read+match
+0281	BT22-014	Pan, Determined Young Girl	read+match
+0282	BT22-081	Son Goku // Son Goku & Korin, Martial Discipline	read+match
+0283	BT22-005	Cell Max, Advent of Despair	read+match
+0284	BT22-033	SS Gogeta, Light Shining Through Hell	read+match
+0285	BT22-073	Broly, Lone Warrior	read+match
+0286	BT22-048	Janemba, Precursor to a Devil	read+match
+0287	BT22-072	Bio-Broly, Out of Control Monster	read+match
+0288	BT22-026	Hachimaru, Small Scout	read+match
+0289	BT22-131	Eliminating a Nuisance	read+match
+0290	BT22-062	Master Roshi, Turtle school Patriarch	read+match
+0291	BT22-096	Bora	read+match
+0292	BT22-002	Dr. Hedo // Dr Hedo, Admiration for Heroes	read+match
+0293	BT22-037	Dimensional Hole	user
+0294	BT22-077	Bio Warrior, Artificial Beings	read+match
+0295	BT22-052	Whis, Perfect Support	user
+0296	BT22-126	Fu, Supreme Intellect	read+match
+0297	BT22-131	Eliminating a Nuisance	read+match
+0298	BT22-017	Piccolo, With a New Student	read+match
+0299	BT22-113	Fortuneteller Baba's Palace	read+match
+0300	BT22-070	Son Goten, Close Call	read+match
+0301	BT22-041	Great Saiyaman, Protecting Worldly Life	read+match
+0302	BT22-060	Gigantic Meteor of Destruction	user
+0303	BT22-100	Mercenary Tao, an Assassin to Overcome	read+match
+0304	BT22-075	Paragus, Strategist	read+match
+0305	BT22-105	Son Gohan & Hire-Dragon, a place for a Friend	read+match
+0306	BT22-090	Son Goku, Intense Headbutt	read+match
+0307	BT22-080	Jaguar's Island	read+match
+0308	BT22-012	SS Son Gohan & Pan, Strong Father and Daughter	read+match
+0309	BT22-084	Korin, Teacher of Fighting	read+match
+0310	BT22-037	Dimensional Hole	user
+0311	BT22-055	Broly & Paragus // SS Broly, Devil of Destruction	user
+0312	BT22-007	Special Beam Cannon, Inherited Power	user
+0313	BT22-020	Gamma 1, A New Hero Created By Dr. Hedo	read+match
+0314	BT22-124	Fu, Making the Next Move	read+match
+0315	BT22-106	Hire-Dragon, Carrying a Friend	read+match
+0316	BT22-050	Saike Demon, Neglect of Duty	read+match
+0317	BT22-079	Dormant Super Warrior	read+match
+0318	BT22-037	Dimensional Hole	user
+0319	BT22-056	SS Broly, All-Transcending Devil	read+match
+0320	BT22-031	Son Goku // Son Goku & Vegeta, Tag Team in Hell	user
+0321	BT22-024	Dr. Hedo, Heroism and Aesthetics	user
+0322	BT22-099	Mercenary Tao	read+match
+0323	BT22-020	Gamma 1, A New Hero Created By Dr. Hedo	read+match
+0324	BT22-072	Bio-Broly, Out of Control Monster	read+match
+0325	BT22-053	Barrier Around Check-In Station	read+match
+0326	BT22-062	Master Roshi, Turtle school Patriarch	read+match
+0327	BT22-014	Pan, Determined Young Girl	read+match
+0328	BT22-041	Great Saiyaman, Protecting Worldly Life	read+match
+0329	BT22-060	Gigantic Meteor of Destruction	user
+0330	BT22-052	Whis, Perfect Support	read+match
+0331	BT22-099	Mercenary Tao	read+match
+0332	BT22-075	Paragus, Strategist	user
+0333	BT22-029	Magenta, Path to Wish Fulfillment	read+match
+0334	BT22-014	Pan, Determined Young Girl	read+match
+0335	BT22-113	Fortuneteller Baba's Palace	read+match
+0336	BT22-065	Son Gohan, Close Call	read+match
+0337	BT22-094	Upa	read+match
+0338	BT22-055	Broly & Paragus // SS Broly, Devil of Destruction	user
+0339	BT22-035	Soul Punisher, the Cleansing Light	user
+0340	BT22-110	Paikuhan, Other World Expert	read+match
+0341	BT22-047	Janemba, Innocent Precursor	read+match
+0342	BT22-028	Magenta, Emergency Armament	read+match
+0343	BT22-016	Piccolo, Bestowed Power	read+match
+0344	BT22-097	Korin, Legendary Hermit Cat	read+match
+0345	BT22-069	SS Son Goten, Building Up Power	read+match
+0346	BT22-017	Piccolo, With a New Student	read+match
+0347	BT22-087	Devilmite Beam	user
+0348	BT22-018	Videl, Dedicated Mother	read+match
+0349	BT20-016	Panchia, Team Attacker	read+match
+0350	BT20-020	Narirama, Mechanical Tactician	read+match
+0351	BT20-017	Panchia, Warrior of Universe 3	read+match
+0352	BT20-021	Viara	read+match
+0353	BT20-017	Panchia, Warrior of Universe 3	read+match
+0354	BT20-009	Frieza, Pride of an Emperor	read+match
+0355	BT20-021	Viara	read+match
+0356	BT20-020	Narirama, Mechanical Tactician	read+match
+0357	BT20-014	Koitsukai, Team Attacker	read+match
+0358	BT20-002	Paparoni // Warriors of Universe 3, United as One	read+match
+0359	BT20-022	Paparoni's Tactical Orders	read+match
+0360	BT20-019	Bollarator, Warrior of Universe 3	read+match
+0361	BT20-008	SSG Son Goku	read+match
+0362	BT20-018	Bollarator, Team Attacker	read+match
+0363	BT20-022	Paparoni's Tactical Orders	read+match
+0364	BT20-014	Koitsukai, Team Attacker	read+match
+0365	BT20-003	SSG Son Goku, Rapidfire Response	read+match
+0366	BT20-021	Viara	read+match
+0367	BT20-017	Panchia, Warrior of Universe 3	read+match
+0368	BT20-008	SSG Son Goku	read+match
+0369	BT20-036	Krillin, Powers Expanded	read+match
+0370	BT20-006	Anilaza, Dimension Bender	read+match
+0371	BT20-018	Bollarator, Team Attacker	read+match
+0372	BT20-022	Paparoni's Tactical Orders	read+match
+0373	BT20-009	Frieza, Pride of an Emperor	read+match
+0374	BT20-013	Paparoni, the Brains of Universe 3	read+match
+0375	BT20-014	Koitsukai, Team Attacker	read+match
+0376	BT20-016	Panchia, Team Attacker	read+match
+0377	BT20-019	Bollarator, Warrior of Universe 3	read+match
+0378	BT20-016	Panchia, Team Attacker	user
+0379	BT20-007	Koichiarator, the Masterwork	read+match
+0380	BT20-004	Son Gohan, Daring Onslaught	read+match
+0381	BT20-018	Bollarator, Team Attacker	read+match
+0382	BT20-001	Android 17 // Warriors of Universe 7, United as One	read+match
+0383	BT20-019	Bollarator, Warrior of Universe 3	read+match
+0384	BT20-029	Android 21, in the Name of Peace	read+match
+0385	BT16-040	Whis, Rejuvenating Support	read+match
+0386	BT16-051	SS Son Goku, to Battle Universe 6	user
+0387	BT16-013	Vegeta (BT16-013)	read+match
+0388	BT16-075	SSB Son Goku, Future on the Line	read+match
+0389	BT16-054	Piccolo, to Battle Universe 6	read+match
+0390	BT16-037	Beerus, Aesthetic of Annihilation	read+match
+0391	BT16-068	The Nameless Planet	read+match
+0392	BT16-090	Zamasu, Plotting Eradication	read+match
+0393	BT16-073	Mai, Opposing the Divine	read+match
+0394	BT16-142	SS Gogeta, Holding Nothing Back	read+match
+0395	BT16-082	SS Trunks	read+match
+0396	BT16-056	Monaka, Universe 7's Ace	read+match
+0397	BT16-110	Demigra, Challenging a Demon God	read+match
+0398	BT16-121	Fin, Evolutionary Premonition	read+match
+0399	BT16-066	Referee, Introducing the Fighters	read+match
+0400	BT16-094	Body Steal	user
+0401	BT16-059	SS Cabba, Wrathful Evolution	read+match
+0402	BT16-112	Demon God Dabura, Umbral Might	read+match
+0403	BT16-026	Son Gohan, the Interceptor	user
+0404	BT16-085	Yajirobe	read+match
+0405	BT18-079	King Piccolo, Seal Undone	read+match
+0406	BT18-047	West Kai, Impending Clash	read+match
+0407	BT18-135	Demon God Salsa, Dark King's Vanguard	read+match
+0408	BT10-097	Son Goku, Absolute Annihilation	read+match
+0409	BT20-086	SS Son Goku, Majin Showdown	read+match
+0410	BT20-026	Krillin, Accel Dance	read+match
+0411	BT20-007	Koichiarator, the Masterwork	user
+0412	BT20-065	Son Gohan, Spirit of Resistance	read+match
+0413	BT20-021	Viara	read+match
+0414	BT20-081	Cell, Powerful Quarry	read+match
+0415	BT20-146	SS2 Kefla, Warming Up	user
+0416	BT20-050	Cell, Common Enemy	user
+0417	BT20-142	Nappa, Full-scale Attack	read+match
+0418	BT17-126	Demon God Salsa, Preparing to Fight	read+match
+0419	BT17-019	General Rilldo, Battle on Planet M-2	read+match
+0420	BT16-070	Damage Negation	read+match
+0421	BT17-055	Android 15, Inorganic Horror	read+match
+0422	BT17-028	Mechanized Planet	read+match
+0423	BT17-113	Super Mira, Imperial Warrior	read+match
+0424	BT17-121	Mechikabura, Dark Ruler	read+match
+0425	BT17-043	Major Metallitron, Red Ribbon Officer	read+match
+0426	BT17-097	SS Trunks, Super Warrior	user
+0427	BT17-037	Commander Red, Red Ribbon Unifier	read+match
+0428	BT17-044	Android 8, Kindhearted Machine	read+match
+0429	EB1-48	Frieza Army Reinforcements	read+match
+0430	EB1-48	Frieza Army Reinforcements	read+match
+0431	BT16-124	Support of the Dark Empire	read+match
+0432	BT18-063	Frieza, Resurrected Ambition	read+match
+0433	BT20-032	SSB Vegeta, Beyond Full Power	read+match
+0434	BT20-092	Majin Buu, Heart of Good	read+match
+0435	BT20-113	Shocking Regeneration	read+match
+0436	BT20-132	Cumber	read+match
+0437	BT20-078	Android 20, Vengeful Alliance	read+match
+0438	BT20-105	Majin Buu, Budding Evil	read+match
+0439	BT20-129	Evil Saiyan, Incipient Malice	read+match
+0440	BT20-072	Android 17, Brainwashed Fighter	read+match
+0441	BT20-126	Mai, Ace in the Hole	read+match
+0442	BT20-008	SSG Son Goku	read+match
+0443	BT20-066	Son Goten, Spirit of Resistance	read+match
+0444	BT20-050	Cell, Common Enemy	read+match
+0445	BT20-022	Paparoni's Tactical Orders	read+match
+0446	BT20-080	Android 18, Powerful Quarry	user
+0447	BT20-111	Majin Buu, the Innocent	read+match
+0448	BT20-114	Evil Saiyan // Cumber, Maddening Force	read+match
+0449	BT11-142	Gravy	read+match
+0450	BT11-022	Paragus, New Ambitions	read+match
+0451	BT18-063	Frieza, Resurrected Ambition	read+match
+0452	BT20-042	Android 18, Gearing Up for Battle	read+match
+0453	BT20-046	Android 21, Wavering Will	user
+0454	BT20-078	Android 20, Vengeful Alliance	read+match
+0455	BT20-066	Son Goten, Spirit of Resistance	read+match
+0456	BT20-057	Super 17, Ready to Absorb	read+match
+0457	BT20-075	Hell Fighter 17, Calculated Cruelty	read+match
+0458	BT20-071	Android 18, for the Sake of Family	read+match
+0459	BT20-067	Pan, Spirit of Resistance	read+match
+0460	BT20-081	Cell, Powerful Quarry	read+match
+0461	BT20-068	SS Vegeta, Spirit of Resistance	read+match
+0462	BT20-065	Son Gohan, Spirit of Resistance	read+match
+0463	BT20-083	Ki Energy Absorb	read+match
+0464	BT20-066	Son Goten, Spirit of Resistance	user
+0465	BT20-072	Android 17, Brainwashed Fighter	read+match
+0466	BT20-055	Android 20 & Dr. Myuu // Hell Fighter 17, Plans in Motion	read+match
+0467	BT20-069	Trunks, Spirit of Resistance	user
+0468	BT20-067	Pan, Spirit of Resistance	read+match
+0469	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0470	BT20-059	Super 17, Diabolical Union	read+match
+0471	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0472	BT20-071	Android 18, for the Sake of Family	read+match
+0473	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0474	BT20-074	Super 17, Hell's Avenger	read+match
+0475	BT20-080	Android 18, Powerful Quarry	read+match
+0476	BT20-070	Uub	read+match
+0477	BT20-058	Super 17, Bound by Blood	read+match
+0478	BT20-072	Android 17, Brainwashed Fighter	read+match
+0479	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0480	BT20-083	Ki Energy Absorb	read+match
+0481	BT20-065	Son Gohan, Spirit of Resistance	read+match
+0482	BT20-067	Pan, Spirit of Resistance	read+match
+0483	BT20-054	Son Goku // SS4 Son Goku, Betting It All	read+match
+0484	BT20-081	Cell, Powerful Quarry	read+match
+0485	BT20-070	Uub	read+match
+0486	BT20-078	Android 20, Vengeful Alliance	read+match
+0487	BT20-072	Android 17, Brainwashed Fighter	read+match
+0488	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0489	BT20-068	SS Vegeta, Spirit of Resistance	read+match
+0490	BT20-097	SS Vegeta, Indomitable Spirit	user
+0491	BT20-112	Spirit Bomb	read+match
+0492	BT20-108	Majin Buu, Intelligence Manifest	user
+0493	BT20-088	Majin Buu, Apocalyptic Awakening	read+match
+0494	BT20-111	Majin Buu, the Innocent	read+match
+0495	BT20-091	Majin Buu, Heart of Evil	read+match
+0496	BT20-089	Hercule, Rallying Hope	read+match
+0497	BT20-111	Majin Buu, the Innocent	read+match
+0498	BT20-109	Majin Buu, Nightmarish Glimpse	eye
+0499	BT20-092	Majin Buu, Heart of Good	read+match
+0500	BT20-107	Majin Buu, Talent Manifest	read+match
+0501	BT20-112	Spirit Bomb	user
+0502	BT20-113	Shocking Regeneration	read+match
+0503	BT20-097	SS Vegeta, Indomitable Spirit	user
+0504	BT20-110	Majin Buu, Desperate Defiance	user
+0505	BT20-093	Dabura	user
+0506	BT20-103	Kibito Kai, Potara on Display	user
+0507	BT20-087	Son Goku, Spirit Bomb Hope	read+match
+0508	BT20-093	Dabura	user
+0509	BT20-084	SS Vegito // Son Goku & Vegeta, Path to Victory	read+match
+0510	BT20-112	Spirit Bomb	read+match
+0511	BT20-097	SS Vegeta, Indomitable Spirit	user
+0512	BT20-085	Majin Buu // Majin Buu, Absorption Complete	user
+0513	BT20-108	Majin Buu, Intelligence Manifest	user
+0514	BT20-101	Hercule, Expecting the Unexpected	read+match
+0515	BT20-109	Majin Buu, Nightmarish Glimpse	read+match
+0516	BT20-101	Hercule, Expecting the Unexpected	read+match
+0517	BT20-105	Majin Buu, Budding Evil	read+match
+0518	BT20-084	SS Vegito // Son Goku & Vegeta, Path to Victory	read+match
+0519	BT20-111	Majin Buu, the Innocent	read+match
+0520	BT20-103	Kibito Kai, Potara on Display	user
+0521	BT20-113	Shocking Regeneration	read+match
+0522	BT20-093	Dabura	user
+0523	BT20-102	Dende, Laying the Foundation	user
+0524	BT20-094	Babidi, Behind it All	read+match
+0525	BT20-110	Majin Buu, Desperate Defiance	user
+0526	BT20-101	Hercule, Expecting the Unexpected	read+match
+0527	BT20-090	Majin Buu, Two Hearts	read+match
+0528	BT20-108	Majin Buu, Intelligence Manifest	user
+0529	BT20-092	Majin Buu, Heart of Good	read+match
+0530	BT20-107	Majin Buu, Talent Manifest	read+match
+0531	BT20-098	Vegeta, Buying Time	user
+0532	BT20-110	Majin Buu, Desperate Defiance	read+match
+0533	BT20-100	Vegito, Unexpected Separation	read+match
+0534	BT20-105	Majin Buu, Budding Evil	read+match
+0535	BT20-091	Majin Buu, Heart of Evil	read+match
+0536	BT20-103	Kibito Kai, Potara on Display	user
+0537	BT20-102	Dende, Laying the Foundation	user
+0538	BT20-094	Babidi, Behind it All	read+match
+0539	BT20-090	Majin Buu, Two Hearts	read+match
+0540	BT20-105	Majin Buu, Budding Evil	read+match
+0541	BT20-094	Babidi, Behind it All	read+match
+0542	BT20-085	Majin Buu // Majin Buu, Absorption Complete	user
+0543	BT20-091	Majin Buu, Heart of Evil	read+match
+0544	BT20-102	Dende, Laying the Foundation	user
+0545	BT20-113	Shocking Regeneration	read+match
+0546	BT20-086	SS Son Goku, Majin Showdown	read+match
+0547	BT20-109	Majin Buu, Nightmarish Glimpse	read+match
+0548	BT20-092	Majin Buu, Heart of Good	read+match
+0549	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0550	BT20-126	Mai, Ace in the Hole	read+match
+0551	BT20-127	Cooler, Evolution's Premonition	read+match
+0552	BT20-114	Evil Saiyan // Cumber, Maddening Force	read+match
+0553	BT20-117	Cumber, Captive Fighter	read+match
+0554	BT20-120	Great Priest, Declaration of Annihilation	read+match
+0555	BT20-133	Fu, Scheming Overlord	read+match
+0556	BT20-115	SS Cumber, Battle Frenzy	user
+0557	BT20-124	Trunks, Prisoner From the Future	read+match
+0558	BT20-133	Fu, Scheming Overlord	read+match
+0559	BT20-135	Prison Planet	read+match
+0560	BT20-117	Cumber, Captive Fighter	read+match
+0561	BT20-132	Cumber	read+match
+0562	BT20-127	Cooler, Evolution's Premonition	read+match
+0563	BT20-119	Dende & Porunga, the Third Wish	read+match
+0564	BT20-134	Explosion of Malice	read+match
+0565	BT20-126	Mai, Ace in the Hole	read+match
+0566	BT20-116	Fu, Assembling the Strong	read+match
+0567	BT20-128	Evil Saiyan, Thirsting for Battle	user
+0568	BT20-126	Mai, Ace in the Hole	read+match
+0569	BT20-129	Evil Saiyan, Incipient Malice	read+match
+0570	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0571	BT20-135	Prison Planet	read+match
+0572	BT20-127	Cooler, Evolution's Premonition	read+match
+0573	BT20-129	Evil Saiyan, Incipient Malice	read+match
+0574	BT20-124	Trunks, Prisoner From the Future	read+match
+0575	BT20-134	Explosion of Malice	read+match
+0576	BT20-120	Great Priest, Declaration of Annihilation	read+match
+0577	BT20-115	SS Cumber, Battle Frenzy	read+match
+0578	BT20-132	Cumber	read+match
+0579	BT20-117	Cumber, Captive Fighter	read+match
+0580	BT20-124	Trunks, Prisoner From the Future	read+match
+0581	BT20-116	Fu, Assembling the Strong	read+match
+0582	BT20-119	Dende & Porunga, the Third Wish	read+match
+0583	BT20-132	Cumber	read+match
+0584	BT20-136	Evil Aura Overflow	read+match
+0585	BT20-135	Prison Planet	read+match
+0586	BT20-125	SSB Vegito, Supreme Gleaming	read+match
+0587	BT20-134	Explosion of Malice	read+match
+0588	BT20-119	Dende & Porunga, the Third Wish	read+match
+0589	BT20-142	Nappa, Full-scale Attack	read+match
+0590	BT20-146	SS2 Kefla, Warming Up	read+match
+0591	BT20-144	Android 21, Bewitching Battler	read+match
+0592	BT20-144	Android 21, Bewitching Battler	read+match
+0593	BT20-141	Deadly Clash	read+match
+0594	BT20-146	SS2 Kefla, Warming Up	read+match
+0595	BT20-146	SS2 Kefla, Warming Up	read+match
+0596	BT20-141	Deadly Clash	read+match
+0597	BT20-087	Son Goku, Spirit Bomb Hope	read+match
+0598	BT20-113	Shocking Regeneration	read+match
+0599	BT20-093	Dabura	user
+0600	BT20-100	Vegito, Unexpected Separation	user
+0601	BT20-103	Kibito Kai, Potara on Display	user
+0602	BT20-113	Shocking Regeneration	read+match
+0603	BT20-102	Dende, Laying the Foundation	user
+0604	BT20-094	Babidi, Behind it All	read+match
+0605	BT20-097	SS Vegeta, Indomitable Spirit	user
+0606	BT20-108	Majin Buu, Intelligence Manifest	user
+0607	BT20-111	Majin Buu, the Innocent	user
+0608	BT20-085	Majin Buu // Majin Buu, Absorption Complete	read+match
+0609	BT20-091	Majin Buu, Heart of Evil	read+match
+0610	BT20-112	Spirit Bomb	read+match
+0611	BT20-103	Kibito Kai, Potara on Display	user
+0612	BT20-113	Shocking Regeneration	read+match
+0613	BT20-109	Majin Buu, Nightmarish Glimpse	user
+0614	BT20-097	SS Vegeta, Indomitable Spirit	user
+0615	BT20-084	SS Vegito // Son Goku & Vegeta, Path to Victory	read+match
+0616	BT20-111	Majin Buu, the Innocent	read+match
+0617	BT20-093	Dabura	user
+0618	BT20-090	Majin Buu, Two Hearts	read+match
+0619	BT20-101	Hercule, Expecting the Unexpected	read+match
+0620	BT20-102	Dende, Laying the Foundation	user
+0621	BT20-111	Majin Buu, the Innocent	read+match
+0622	BT20-091	Majin Buu, Heart of Evil	read+match
+0623	BT20-107	Majin Buu, Talent Manifest	read+match
+0624	BT20-109	Majin Buu, Nightmarish Glimpse	read+match
+0625	BT20-092	Majin Buu, Heart of Good	read+match
+0626	BT20-092	Majin Buu, Heart of Good	read+match
+0627	BT20-112	Spirit Bomb	read+match
+0628	BT20-107	Majin Buu, Talent Manifest	read+match
+0629	BT20-108	Majin Buu, Intelligence Manifest	user
+0630	BT20-109	Majin Buu, Nightmarish Glimpse	user
+0631	BT20-094	Babidi, Behind it All	read+match
+0632	BT20-088	Majin Buu, Apocalyptic Awakening	read+match
+0633	BT20-089	Hercule, Rallying Hope	user
+0634	BT20-110	Majin Buu, Desperate Defiance	user
+0635	BT20-092	Majin Buu, Heart of Good	read+match
+0636	BT20-100	Vegito, Unexpected Separation	read+match
+0637	BT20-105	Majin Buu, Budding Evil	read+match
+0638	BT20-107	Majin Buu, Talent Manifest	read+match
+0639	BT20-105	Majin Buu, Budding Evil	read+match
+0640	BT20-100	Vegito, Unexpected Separation	read+match
+0641	BT20-103	Kibito Kai, Potara on Display	user
+0642	BT20-091	Majin Buu, Heart of Evil	read+match
+0643	BT20-102	Dende, Laying the Foundation	user
+0644	BT20-085	Majin Buu // Majin Buu, Absorption Complete	read+match
+0645	BT20-101	Hercule, Expecting the Unexpected	read+match
+0646	BT20-110	Majin Buu, Desperate Defiance	user
+0647	BT20-120	Great Priest, Declaration of Annihilation	read+match
+0648	BT20-134	Explosion of Malice	read+match
+0649	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0650	BT20-126	Mai, Ace in the Hole	read+match
+0651	BT20-133	Fu, Scheming Overlord	read+match
+0652	BT20-127	Cooler, Evolution's Premonition	read+match
+0653	BT20-132	Cumber	read+match
+0654	BT20-124	Trunks, Prisoner From the Future	read+match
+0655	BT20-129	Evil Saiyan, Incipient Malice	read+match
+0656	BT20-135	Prison Planet	read+match
+0657	BT20-126	Mai, Ace in the Hole	read+match
+0658	BT20-133	Fu, Scheming Overlord	read+match
+0659	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0660	BT20-127	Cooler, Evolution's Premonition	read+match
+0661	BT20-116	Fu, Assembling the Strong	read+match
+0662	BT20-135	Prison Planet	read+match
+0663	BT20-117	Cumber, Captive Fighter	read+match
+0664	BT20-119	Dende & Porunga, the Third Wish	read+match
+0665	BT20-122	SS4 Son Goku, Otherworldly Infiltrator	read+match
+0666	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0667	BT20-129	Evil Saiyan, Incipient Malice	read+match
+0668	BT20-114	Evil Saiyan // Cumber, Maddening Force	read+match
+0669	BT20-119	Dende & Porunga, the Third Wish	read+match
+0670	BT20-115	SS Cumber, Battle Frenzy	user
+0671	BT20-126	Mai, Ace in the Hole	read+match
+0672	BT20-136	Evil Aura Overflow	read+match
+0673	BT20-134	Explosion of Malice	read+match
+0674	BT20-124	Trunks, Prisoner From the Future	read+match
+0675	BT20-124	Trunks, Prisoner From the Future	read+match
+0676	BT20-134	Explosion of Malice	read+match
+0677	BT20-120	Great Priest, Declaration of Annihilation	read+match
+0678	BT20-132	Cumber	read+match
+0679	BT20-119	Dende & Porunga, the Third Wish	read+match
+0680	BT20-127	Cooler, Evolution's Premonition	read+match
+0681	BT20-132	Cumber	read+match
+0682	BT20-136	Evil Aura Overflow	read+match
+0683	BT20-120	Great Priest, Declaration of Annihilation	read+match
+0684	BT20-136	Evil Aura Overflow	read+match
+0685	BT20-146	SS2 Kefla, Warming Up	read+match
+0686	BT20-146	SS2 Kefla, Warming Up	read+match
+0687	BT20-063	SS4 Son Goku, to Hell and Back	read+match
+0688	BT20-065	Son Gohan, Spirit of Resistance	read+match
+0689	BT20-059	Super 17, Diabolical Union	read+match
+0690	BT20-081	Cell, Powerful Quarry	user
+0691	BT20-069	Trunks, Spirit of Resistance	read+match
+0692	BT20-082	Goku's Kamehameha Deflection	user
+0693	BT20-075	Hell Fighter 17, Calculated Cruelty	read+match
+0694	BT20-067	Pan, Spirit of Resistance	read+match
+0695	BT20-083	Ki Energy Absorb	read+match
+0696	BT20-066	Son Goten, Spirit of Resistance	read+match
+0697	BT20-058	Super 17, Bound by Blood	read+match
+0698	BT20-078	Android 20, Vengeful Alliance	read+match
+0699	BT20-066	Son Goten, Spirit of Resistance	read+match
+0700	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0701	BT20-054	Son Goku // SS4 Son Goku, Betting It All	read+match
+0702	BT20-078	Android 20, Vengeful Alliance	read+match
+0703	BT20-066	Son Goten, Spirit of Resistance	read+match
+0704	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0705	BT20-072	Android 17, Brainwashed Fighter	read+match
+0706	BT20-070	Uub	read+match
+0707	BT20-063	SS4 Son Goku, to Hell and Back	read+match
+0708	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0709	BT20-071	Android 18, for the Sake of Family	read+match
+0710	BT20-060	Son Goku, Golden Dragon Fist	user
+0711	BT20-080	Android 18, Powerful Quarry	read+match
+0712	BT20-078	Android 20, Vengeful Alliance	read+match
+0713	BT20-070	Uub	read+match
+0714	BT20-056	Son Goku, Full-Strength Kamehameha	read+match
+0715	BT20-072	Android 17, Brainwashed Fighter	read+match
+0716	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0717	BT20-083	Ki Energy Absorb	read+match
+0718	BT20-058	Super 17, Bound by Blood	read+match
+0719	BT20-069	Trunks, Spirit of Resistance	read+match
+0720	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0721	BT20-110	Majin Buu, Desperate Defiance	user
+0722	BT20-101	Hercule, Expecting the Unexpected	read+match
+0723	BT20-105	Majin Buu, Budding Evil	read+match
+0724	BT20-097	SS Vegeta, Indomitable Spirit	user
+0725	BT20-108	Majin Buu, Intelligence Manifest	user
+0726	BT20-086	SS Son Goku, Majin Showdown	read+match
+0727	BT20-112	Spirit Bomb	read+match
+0728	BT20-093	Dabura	user
+0729	BT16-046	Beerus // Beerus, Victory at All Costs	read+match
+0730	BT16-043	Carefree Playtime	read+match
+0731	BT16-082	SS Trunks	read+match
+0732	BT16-056	Monaka, Universe 7's Ace	read+match
+0733	BT16-118	Putine, Annihilation at Hand	read+match
+0734	BT16-037	Beerus, Aesthetic of Annihilation	read+match
+0735	BT16-066	Referee, Introducing the Fighters	read+match
+0736	BT16-082	SS Trunks	read+match
+0737	BT16-121	Fin, Evolutionary Premonition	read+match
+0738	BT16-066	Referee, Introducing the Fighters	read+match
+0739	BT16-101	Son Goku, Challenging a Demon God	read+match
+0740	BT16-093	Coercion	read+match
+0741	BT16-120	Gravy, Annihilation at Hand	read+match
+0742	BT16-041	Moginan	read+match
+0743	BT16-033	Trunks, Harnessed Power	user
+0744	BT16-058	Vados	read+match
+0745	BT16-106	Vegeta (BT16-106)	read+match
+0746	BT20-051	Android 16	read+match
+0747	BT20-034	SSB Gogeta, Blistering Barrage	read+match
+0748	BT20-047	Android 21, Total Audacity	read+match
+0749	BT20-023	Android 18 // Android 18, Impenetrable Rushdown	read+match
+0750	BT20-039	Krillin, Gearing Up for Battle	user
+0751	BT20-046	Android 21, Wavering Will	read+match
+0752	BT20-080	Android 18, Powerful Quarry	read+match
+0753	BT20-071	Android 18, for the Sake of Family	read+match
+0754	BT20-056	Son Goku, Full-Strength Kamehameha	read+match
+0755	BT20-062	SS4 Son Goku, Stygian Journey	read+match
+0756	BT20-057	Super 17, Ready to Absorb	read+match
+0757	BT20-070	Uub	read+match
+0758	BT20-078	Android 20, Vengeful Alliance	read+match
+0759	BT20-063	SS4 Son Goku, to Hell and Back	read+match
+0760	BT20-065	Son Gohan, Spirit of Resistance	read+match
+0761	BT20-070	Uub	read+match
+0762	BT20-081	Cell, Powerful Quarry	read+match
+0763	BT20-069	Trunks, Spirit of Resistance	read+match
+0764	BT20-075	Hell Fighter 17, Calculated Cruelty	read+match
+0765	BT20-082	Goku's Kamehameha Deflection	read+match
+0766	BT20-078	Android 20, Vengeful Alliance	read+match
+0767	BT20-067	Pan, Spirit of Resistance	read+match
+0768	BT20-083	Ki Energy Absorb	read+match
+0769	BT20-055	Android 20 & Dr. Myuu // Hell Fighter 17, Plans in Motion	read+match
+0770	BT20-078	Android 20, Vengeful Alliance	read+match
+0771	BT20-072	Android 17, Brainwashed Fighter	read+match
+0772	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0773	BT20-063	SS4 Son Goku, to Hell and Back	read+match
+0774	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0775	BT20-066	Son Goten, Spirit of Resistance	user
+0776	BT20-059	Super 17, Diabolical Union	read+match
+0777	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0778	BT20-061	Android 18, Wrathful Strike	read+match
+0779	BT20-072	Android 17, Brainwashed Fighter	read+match
+0780	BT20-058	Super 17, Bound by Blood	read+match
+0781	BT20-080	Android 18, Powerful Quarry	read+match
+0782	BT20-071	Android 18, for the Sake of Family	read+match
+0783	BT20-069	Trunks, Spirit of Resistance	read+match
+0784	BT20-076	Hell Fighter 17, the Brainwasher	read+match
+0785	BT20-054	Son Goku // SS4 Son Goku, Betting It All	read+match
+0786	BT20-083	Ki Energy Absorb	read+match
+0787	BT20-072	Android 17, Brainwashed Fighter	read+match
+0788	BT20-081	Cell, Powerful Quarry	user
+0789	BT20-065	Son Gohan, Spirit of Resistance	read+match
+0790	BT20-083	Ki Energy Absorb	read+match
+0791	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0792	BT20-066	Son Goten, Spirit of Resistance	read+match
+0793	BT20-071	Android 18, for the Sake of Family	read+match
+0794	BT20-068	SS Vegeta, Spirit of Resistance	read+match
+0795	BT20-075	Hell Fighter 17, Calculated Cruelty	read+match
+0796	BT20-080	Android 18, Powerful Quarry	read+match
+0797	BT20-063	SS4 Son Goku, to Hell and Back	read+match
+0798	BT20-059	Super 17, Diabolical Union	read+match
+0799	BT20-081	Cell, Powerful Quarry	read+match
+0800	BT20-069	Trunks, Spirit of Resistance	user
+0801	BT20-070	Uub	read+match
+0802	BT20-065	Son Gohan, Spirit of Resistance	read+match
+0803	BT20-067	Pan, Spirit of Resistance	read+match
+0804	BT20-079	Dr. Myuu, Vengeful Alliance	read+match
+0805	BT20-069	Trunks, Spirit of Resistance	read+match
+0806	BT20-111	Majin Buu, the Innocent	read+match
+0807	BT20-109	Majin Buu, Nightmarish Glimpse	read+match
+0808	BT20-094	Babidi, Behind it All	read+match
+0809	BT20-112	Spirit Bomb	read+match
+0810	BT20-113	Shocking Regeneration	read+match
+0811	BT20-112	Spirit Bomb	user
+0812	BT20-092	Majin Buu, Heart of Good	user
+0813	BT20-103	Kibito Kai, Potara on Display	read+match
+0814	BT20-091	Majin Buu, Heart of Evil	user
+0815	BT20-105	Majin Buu, Budding Evil	read+match
+0816	BT20-113	Shocking Regeneration	read+match
+0817	BT20-086	SS Son Goku, Majin Showdown	read+match
+0818	BT20-109	Majin Buu, Nightmarish Glimpse	read+match
+0819	BT20-097	SS Vegeta, Indomitable Spirit	user
+0820	BT20-084	SS Vegito // Son Goku & Vegeta, Path to Victory	read+match
+0821	BT20-111	Majin Buu, the Innocent	read+match
+0822	BT20-093	Dabura	user
+0823	BT20-102	Dende, Laying the Foundation	user
+0824	BT20-101	Hercule, Expecting the Unexpected	read+match
+0825	BT20-111	Majin Buu, the Innocent	read+match
+0826	BT20-091	Majin Buu, Heart of Evil	read+match
+0827	BT20-107	Majin Buu, Talent Manifest	read+match
+0828	BT20-102	Dende, Laying the Foundation	user
+0829	BT20-094	Babidi, Behind it All	read+match
+0830	BT20-108	Majin Buu, Intelligence Manifest	read+match
+0831	BT20-107	Majin Buu, Talent Manifest	read+match
+0832	BT20-094	Babidi, Behind it All	read+match
+0833	BT20-100	Vegito, Unexpected Separation	read+match
+0834	BT20-110	Majin Buu, Desperate Defiance	read+match
+0835	BT20-092	Majin Buu, Heart of Good	read+match
+0836	BT20-085	Majin Buu // Majin Buu, Absorption Complete	user
+0837	BT20-105	Majin Buu, Budding Evil	user
+0838	BT20-101	Hercule, Expecting the Unexpected	read+match
+0839	BT20-090	Majin Buu, Two Hearts	read+match
+0840	BT20-103	Kibito Kai, Potara on Display	user
+0841	BT20-102	Dende, Laying the Foundation	read+match
+0842	BT20-091	Majin Buu, Heart of Evil	read+match
+0843	BT20-109	Majin Buu, Nightmarish Glimpse	user
+0844	BT20-110	Majin Buu, Desperate Defiance	read+match
+0845	BT20-092	Majin Buu, Heart of Good	read+match
+0846	BT20-085	Majin Buu // Majin Buu, Absorption Complete	user
+0847	BT20-112	Spirit Bomb	read+match
+0848	BT20-093	Dabura	user
+0849	BT20-108	Majin Buu, Intelligence Manifest	user
+0850	BT20-097	SS Vegeta, Indomitable Spirit	user
+0851	BT20-105	Majin Buu, Budding Evil	read+match
+0852	BT20-101	Hercule, Expecting the Unexpected	user
+0853	BT20-084	SS Vegito // Son Goku & Vegeta, Path to Victory	read+match
+0854	BT20-113	Shocking Regeneration	read+match
+0855	BT20-103	Kibito Kai, Potara on Display	user
+0856	BT20-093	Dabura	read+match
+0857	BT20-090	Majin Buu, Two Hearts	read+match
+0858	BT20-110	Majin Buu, Desperate Defiance	read+match
+0859	BT20-126	Mai, Ace in the Hole	read+match
+0860	BT20-127	Cooler, Evolution's Premonition	read+match
+0861	BT20-114	Evil Saiyan // Cumber, Maddening Force	read+match
+0862	BT20-133	Fu, Scheming Overlord	read+match
+0863	BT20-134	Explosion of Malice	read+match
+0864	BT20-124	Trunks, Prisoner From the Future	read+match
+0865	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0866	BT20-132	Cumber	read+match
+0867	BT20-120	Great Priest, Declaration of Annihilation	read+match
+0868	BT20-125	SSB Vegito, Supreme Gleaming	read+match
+0869	BT20-135	Prison Planet	read+match
+0870	BT20-117	Cumber, Captive Fighter	read+match
+0871	BT20-129	Evil Saiyan, Incipient Malice	read+match
+0872	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0873	BT20-119	Dende & Porunga, the Third Wish	read+match
+0874	BT20-135	Prison Planet	read+match
+0875	BT20-119	Dende & Porunga, the Third Wish	read+match
+0876	BT20-126	Mai, Ace in the Hole	read+match
+0877	BT20-134	Explosion of Malice	read+match
+0878	BT20-124	Trunks, Prisoner From the Future	read+match
+0879	BT20-136	Evil Aura Overflow	read+match
+0880	BT20-123	Vegeta, Against All Odds	user
+0881	BT20-116	Fu, Assembling the Strong	read+match
+0882	BT20-132	Cumber	read+match
+0883	BT20-127	Cooler, Evolution's Premonition	read+match
+0884	BT20-117	Cumber, Captive Fighter	read+match
+0885	BT20-117	Cumber, Captive Fighter	read+match
+0886	BT20-115	SS Cumber, Battle Frenzy	read+match
+0887	BT20-133	Fu, Scheming Overlord	read+match
+0888	BT20-120	Great Priest, Declaration of Annihilation	read+match
+0889	BT20-132	Cumber	read+match
+0890	BT20-124	Trunks, Prisoner From the Future	read+match
+0891	BT20-116	Fu, Assembling the Strong	read+match
+0892	BT20-127	Cooler, Evolution's Premonition	read+match
+0893	BT20-128	Evil Saiyan, Thirsting for Battle	read+match
+0894	BT20-134	Explosion of Malice	read+match
+0895	BT20-126	Mai, Ace in the Hole	read+match
+0896	BT20-135	Prison Planet	read+match
+0897	BT20-136	Evil Aura Overflow	read+match
+0898	BT20-137	SS Vegeta, Immediate Response	read+match
+0899	BT20-144	Android 21, Bewitching Battler	read+match
+0900	BT20-146	SS2 Kefla, Warming Up	read+match
+0901	BT20-144	Android 21, Bewitching Battler	read+match
+0902	BT20-146	SS2 Kefla, Warming Up	read+match
+0903	BT20-089	Hercule, Rallying Hope	user
+0904	BT20-088	Majin Buu, Apocalyptic Awakening	read+match
+0905	BT20-097	SS Vegeta, Indomitable Spirit	read+match
+0906	BT20-037	Krillin, Defensive Battler	read+match
+0907	BT20-066	Son Goten, Spirit of Resistance	read+match
+0908	BT20-119	Dende & Porunga, the Third Wish	read+match
+0909	BT20-048	Android 21, Mandatory Gathering	read+match
+0910	BT20-053	Unstoppable Technique	read+match
+0911	BT20-108	Majin Buu, Intelligence Manifest	read+match
+0912	BT20-075	Hell Fighter 17, Calculated Cruelty	read+match
+0913	BT20-142	Nappa, Full-scale Attack	read+match
+0914	BT18-028	Minus Energy Power Ball	user
+0915	BT18-017	SS4 Vegeta, Preparing to Brawl	read+match
+0916	BT18-022	Haze Shenron, Gathering Evil	read+match
+0917	BT18-026	Oceanus Shenron, Assembling Evil	read+match
+0918	BT18-012	SS4 Son Goku, Preparing to Brawl	read+match
+0919	BT18-004	Omega Shenron, Merciless Negativity	read+match
+0920	BT18-024	Nuova Shenron, Tenacious Evil	read+match
+0921	BT18-029	Cracked Dragon Ball	read+match
+0922	BT18-013	SS Son Goku	read+match
+0923	BT18-001	Son Goku & Vegeta // SS4 Son Goku & SS4 Vegeta, In It Together	read+match
+0924	BT18-014	Pan	read+match
+0925	BT18-003	SS4 Gogeta, the Ultimate Fusion	read+match
+0926	BT18-028	Minus Energy Power Ball	read+match
+0927	BT18-008	Great Ape Son Goku, the Aggressor	user
+0928	BT18-023	Eis Shenron, Reanimating Evil	read+match
+0929	BT18-022	Haze Shenron, Gathering Evil	user
+0930	BT18-009	Pan, United Emotion	read+match
+0931	BT18-026	Oceanus Shenron, Assembling Evil	read+match
+0932	BT18-008	Great Ape Son Goku, the Aggressor	read+match
+0933	BT18-029	Cracked Dragon Ball	read+match
+0934	BT18-014	Pan	read+match
+0935	BT18-015	SS4 Vegeta, Rivalry United	read+match
+0936	BT18-008	Great Ape Son Goku, the Aggressor	read+match
+0937	BT18-028	Minus Energy Power Ball	read+match
+0938	BT18-013	SS Son Goku	read+match
+0939	BT18-002	One-Star Ball // Syn Shenron, Despair Made Manifest	read+match
+0940	BT18-027	Super Naturon Shenron, Congregating Evil	read+match
+0941	BT18-029	Cracked Dragon Ball	read+match
+0942	BT18-012	SS4 Son Goku, Preparing to Brawl	read+match
+0943	BT18-018	Vegeta, Lone Saiyan Warrior	read+match
+0944	BT18-016	SS4 Vegeta, Searching for Rivals	read+match
+0945	BT18-023	Eis Shenron, Reanimating Evil	read+match
+0946	BT18-010	SS4 Son Goku, Rivalry United	read+match
+0947	BT18-017	SS4 Vegeta, Preparing to Brawl	read+match
+0948	BT18-002	One-Star Ball // Syn Shenron, Despair Made Manifest	read+match
+0949	BT18-024	Nuova Shenron, Tenacious Evil	read+match
+0950	BT18-027	Super Naturon Shenron, Congregating Evil	user
+0951	BT18-012	SS4 Son Goku, Preparing to Brawl	read+match
+0952	BT18-023	Eis Shenron, Reanimating Evil	read+match
+0953	BT18-013	SS Son Goku	read+match
+0954	BT18-026	Oceanus Shenron, Assembling Evil	user
+0955	BT18-011	SS4 Son Goku, Digging Deep	read+match
+0956	BT18-022	Haze Shenron, Gathering Evil	read+match
+0957	BT18-004	Omega Shenron, Merciless Negativity	read+match
+0958	BT18-018	Vegeta, Lone Saiyan Warrior	read+match
+0959	BT18-051	Cell, Hellish Hellraiser	read+match
+0960	BT18-058	Another World Budokai Finals	read+match
+0961	BT18-042	Paikuhan, Glimpse of Might	read+match
+0962	BT18-054	SSB Son Goku, Help from the Past	user
+0963	BT18-047	West Kai, Impending Clash	read+match
+0964	BT18-052	Beerus, the Visitor	read+match
+0965	BT18-050	Frieza, Hellish Hellraiser	read+match
+0966	BT18-049	Grand Kai, Grandest of All	read+match
+0967	BT18-030	Son Goku // Son Goku, Another World Fighter	read+match
+0968	BT18-048	East Kai	read+match
+0969	BT18-055	SSB Vegeta, Help from the Past	user
+0970	BT18-051	Cell, Hellish Hellraiser	read+match
+0971	BT18-047	West Kai, Impending Clash	read+match
+0972	BT18-032	Paikuhan, Depthless Skill	read+match
+0973	BT18-053	Whis, the Visitor	user
+0974	BT18-056	Angel Halo	read+match
+0975	BT18-035	Vegeta, Another World Warrior	read+match
+0976	BT18-043	Mijorin, North Galaxy Warrior	read+match
+0977	BT18-050	Frieza, Hellish Hellraiser	read+match
+0978	BT18-054	SSB Son Goku, Help from the Past	user
+0979	BT18-034	Cell, Awakening of the Created	read+match
+0980	BT18-051	Cell, Hellish Hellraiser	read+match
+0981	BT18-058	Another World Budokai Finals	read+match
+0982	BT18-046	South Kai	read+match
+0983	BT18-054	SSB Son Goku, Help from the Past	user
+0984	BT18-035	Vegeta, Another World Warrior	read+match
+0985	BT18-041	Paikuhan, Testing the Opposition	read+match
+0986	BT18-043	Mijorin, North Galaxy Warrior	read+match
+0987	BT18-032	Paikuhan, Depthless Skill	read+match
+0988	BT18-050	Frieza, Hellish Hellraiser	user
+0989	BT18-052	Beerus, the Visitor	read+match
+0990	BT18-047	West Kai, Impending Clash	read+match
+0991	BT18-039	North Kai, Here to Cheer	user
+0992	BT18-030	Son Goku // Son Goku, Another World Fighter	read+match
+0993	BT18-053	Whis, the Visitor	user
+0994	BT18-042	Paikuhan, Glimpse of Might	read+match
+0995	BT18-057	Thunder Flash	read+match
+0996	BT18-046	South Kai	read+match
+0997	BT18-055	SSB Vegeta, Help from the Past	user
+0998	BT18-056	Angel Halo	read+match
+0999	BT18-035	Vegeta, Another World Warrior	read+match
+1000	BT18-048	East Kai	read+match
+1001	BT18-044	Sarta, North Galaxy Warrior	read+match
+1002	BT18-046	South Kai	read+match
+1003	BT18-055	SSB Vegeta, Help from the Past	read+match
+1004	BT18-048	East Kai	read+match
+1005	BT18-058	Another World Budokai Finals	read+match
+1006	BT18-053	Whis, the Visitor	user
+1007	BT18-042	Paikuhan, Glimpse of Might	read+match
+1008	BT18-057	Thunder Flash	read+match
+1010	BT18-043	Mijorin, North Galaxy Warrior	read+match
+1011	BT18-031	Paikuhan // Paikuhan, West Galaxy Warrior	read+match
+1012	BT18-075	Chi-Chi, Promise Fulfilled	user
+1013	BT18-060	King Piccolo // King Piccolo, World Conquest Awaits	user
+1014	BT18-081	Cymbal, Demonic Subordinate	read+match
+1015	BT18-077	Pilaf, Shu, & Mai, Madcap Miscalculation	read+match
+1016	BT18-067	Krillin, Training's Beginning	read+match
+1017	BT18-073	Tien Shinhan, Head-To-Head	read+match
+1018	BT18-085	SS Son Goten & SS Trunks, Unfurled Potential	read+match
+1019	BT18-068	Yamcha, Training's Beginning	read+match
+1020	BT18-086	SS Gotenks, Beyond Serious	read+match
+1021	BT18-088	A Demon Is Born	read+match
+1022	BT18-066	Son Goku, Training's Beginning	user
+1023	BT18-064	Yurin, Crane School Witchcraft Master	read+match
+1024	BT18-082	Drum, Demonic Subordinate	read+match

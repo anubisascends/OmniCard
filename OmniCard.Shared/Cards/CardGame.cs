@@ -15,5 +15,7 @@ public enum CardGame
     FleshAndBlood,
     Gundam,
     Sorcery,
-    Digimon
+    Digimon,
+    /// <summary>Dragon Ball Super Card Game (2017 on, "Masters" since 2025); not Fusion World, a separate game.</summary>
+    DragonBallSuper
 }

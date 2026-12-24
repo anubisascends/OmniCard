@@ -40,6 +40,8 @@ public static class SlabCatalogMatcher
     public static CardGame? GuessGame(SlabVerificationResult cert)
     {
         var text = Plain($"{cert.SetName} {cert.Category}").ToUpperInvariant();
+        // "DRAGON BALL SUPER …", but not the separate game Fusion World nor the older Dragon Ball Z games.
+        if (text.Contains("DRAGON BALL SUPER") && !text.Contains("FUSION WORLD")) return CardGame.DragonBallSuper;
         if (text.Contains("STAR WARS") && text.Contains("UNLIMITED")) return CardGame.StarWarsUnlimited;
         return Games
             .Select(g => (g.Game, At: text.IndexOf(g.Text, StringComparison.Ordinal)))

@@ -249,6 +249,13 @@ public sealed class DeckTypeService(IDbContextFactory<OmniCardDbContext> dbConte
         sort = 0;
         list.Add(Def(CardGame.Digimon, "digimon.standard", "Standard", sort++, 50, 55, 4, copiesByNumber: true));
 
+        // --- Dragon Ball Super CCG (a Leader + a main deck of 50 to 60) ---
+        // The Leader takes the commander slot and, like every commander, counts toward the size: 51 to 61. Copies
+        // count by card number, so alternate arts, pre-release stamps and reprints share the limit of four. The
+        // Z-Deck (at most 7 Z-Cards) and the side deck are kept out of the deck box and not checked.
+        sort = 0;
+        list.Add(Def(CardGame.DragonBallSuper, "dbs.standard", "Standard", sort++, 51, 61, 4, commanderSlots: 1, copiesByNumber: true));
+
         return list;
     }
 }

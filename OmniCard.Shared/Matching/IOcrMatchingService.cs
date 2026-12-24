@@ -69,6 +69,11 @@ public interface IOcrMatchingService
     /// implement it.</summary>
     Task<IReadOnlyList<string>> ReadDigimonNumbersAsync(byte[] imageData)
         => Task.FromResult<IReadOnlyList<string>>([]);
+    /// <summary>Reads a Dragon Ball Super CCG card's number ("BT14-041", white on the coloured tab at the bottom
+    /// right): the numbers it may be, best first, for the catalog to pick from. Default empty so test doubles needn't
+    /// implement it.</summary>
+    Task<DragonBallSuperNumberRead> ReadDragonBallSuperNumberAsync(byte[] imageData)
+        => Task.FromResult(DragonBallSuperNumberRead.Empty);
     /// <summary>Reads a Gundam Card Game card's number ("GD03-083", white on the tab in the top right corner):
     /// every number the reads may mean, most voted first, for the catalog to pick from. Default empty so test
     /// doubles needn't implement it.</summary>

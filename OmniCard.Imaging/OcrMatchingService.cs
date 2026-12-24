@@ -1021,6 +1021,23 @@ public sealed class OcrMatchingService : IOcrMatchingService, IDisposable
         }
     }
 
+    public Task<DragonBallSuperNumberRead> ReadDragonBallSuperNumberAsync(byte[] imageData) => Task.Run(() =>
+    {
+        try
+        {
+            using var card = ImageOps.Decode(imageData);
+            var read = DragonBallSuperNumberReader.Read(card);
+            _logger.LogInformation("Dragon Ball Super number read: {Numbers} (agreement {Agreement:F2})",
+                read.Numbers.Count == 0 ? "none" : string.Join(", ", read.Numbers), read.Agreement);
+            return read;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Dragon Ball Super number read failed");
+            return DragonBallSuperNumberRead.Empty;
+        }
+    });
+
     public Task<FleshAndBloodPrintedCode> ReadFleshAndBloodCodeAsync(byte[] imageData)
         => Task.Run(() => ReadFleshAndBloodCodeWithReads(imageData).Code);
 

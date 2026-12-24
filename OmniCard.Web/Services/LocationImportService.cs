@@ -472,6 +472,7 @@ public sealed class LocationImportService(
         CardGame.Gundam => "Gundam Card Game",
         CardGame.Sorcery => "Sorcery: Contested Realm",
         CardGame.Digimon => "Digimon Card Game",
+        CardGame.DragonBallSuper => "Dragon Ball Super CCG",
         _ => game.ToString(),
     };
 

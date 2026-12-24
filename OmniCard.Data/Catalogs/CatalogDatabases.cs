@@ -26,6 +26,7 @@ public static class CatalogDatabases
         new(CardGame.Gundam, "Gundam", typeof(GundamDbContext)),
         new(CardGame.Sorcery, "Sorcery", typeof(SorceryDbContext)),
         new(CardGame.Digimon, "Digimon", typeof(DigimonDbContext)),
+        new(CardGame.DragonBallSuper, "DragonBallSuper", typeof(DragonBallSuperDbContext)),
     ];
 
     public static CatalogDatabase For<TContext>() =>

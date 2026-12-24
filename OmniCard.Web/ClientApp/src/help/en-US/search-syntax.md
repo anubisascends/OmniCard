@@ -521,7 +521,29 @@ Set codes are TCGplayer's codes, so `set:a` finds Alpha, `set:b` Beta and `set:a
 
 Set codes are the ones the cards print, so `set:bt4` finds Great Legend and `set:ex1` Classic Collection. Release-event and pre-release cards have a set of their own, for example `set:bt26_pr`. Sets that mix cards from several sets keep TCGplayer's codes: `D-PR` for promotion cards, `LM-09` for a Limited Card Pack, `BT01-03A` for Release Special Booster 1.0.
 
-For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm and Digimon Card Game, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
+## Dragon Ball Super CCG
+
+| Field | Short forms | Example | What it matches |
+|---|---|---|---|
+| color | `colour`, `c` | `c:red` | Color: Red, Blue, Green, Yellow, Black or White. Shorthands: `r`, `u` (blue), `g`, `y`, `b` (black), `w`. |
+| cost | `energy`, `e` | `cost<=3` | Energy cost. Supports < >. Cards that cost X aren't found by cost. |
+| power | `pow` | `power>=20000` | Power. Supports < >. A Leader has the power of each side. |
+| combo | `combopower` | `combo>=10000` | Combo power. Supports < >. |
+| combocost | `comboenergy` | `combocost=0` | Combo cost. Supports < >. |
+| zcost | `zenergy` | `zcost<=2` | Z-Energy cost of a Z-Card. Supports < >. |
+| character | `char` | `char:"son goku"` | Character, for example Son Goku, Vegeta or Trunks: Future. |
+| trait | `traits` | `trait:saiyan` | Special trait, for example Saiyan, Android, Frieza's Army or Universe 7. |
+| era | `saga` | `era:frieza` | Era, for example Frieza Saga or Universe Survival Saga. |
+| text | `o`, `oracle` | `o:blocker` | Skill text. A Leader's covers both sides. |
+
+- **Several colors, traits or characters.** A two-color card is found by either color: `c:blue`. `c=blue` finds only cards whose one color is Blue. In the same way `trait:saiyan` finds a *Saiyan/Earthling*.
+- **Rarity** follows Common, Uncommon, Rare, Super Rare, Special Rare, Secret Rare, God Rare: `r>=sr` finds Super Rares and above. Shorthands: `c`, `u`, `r`, `sr`, `spr`, `scr`, `gdr`. Promo, Starter Rare, Expansion Rare, Special Leader Rare and the rarities made for a single set are outside that order; find them by name, for example `r:p`, `r:st`, `r:ex` or `r:"giant force"`.
+- **Card types** are Leader, Battle, Extra, Unison and their Z versions: `t:leader`, `t:z-battle`.
+- **Card numbers** are shared by every version of a card, so `cn:bt14-041` finds them all.
+
+Set codes are the ones the cards print, so `set:bt14` finds Cross Spirits, `set:tb1` Tournament of Power and `set:ex03` Ultimate Box. Pre-release and release-event cards have a set of their own (`set:bt14_pr`), and so does a second edition (`set:bt10_re`). Starter deck cards are in the booster set they came out with. Sets that mix cards from several sets keep TCGplayer's codes, for example `PR` for promotion cards and `TPR` for tournament promos.
+
+For Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm, Digimon Card Game and Dragon Ball Super CCG, `<` and `>` compare numbers when both sides are numbers. In card search, `set:` matches the set code or set name.
 
 ## Searching with All Games selected
 
@@ -555,6 +577,7 @@ Select a single game for the full set of short forms.
 | `trait:zeon t:unit lv<=4` | Zeon Units of level 4 or less (Gundam Card Game). |
 | `c:fire cat:spell cost<=2` | Fire spells costing 2 or less (Sorcery: Contested Realm). |
 | `c:purple form:mega dp>=12000` | Purple Megas with 12000 DP or more (Digimon Card Game). |
+| `char:vegeta c:blue power>=20000` | Blue Vegeta cards with 20000 power or more (Dragon Ball Super CCG). |
 | `t:dragon order:usd direction:desc` | Dragons, most expensive first (Magic card search). |
 
 ## Troubleshooting

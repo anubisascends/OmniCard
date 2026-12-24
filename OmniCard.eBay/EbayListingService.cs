@@ -670,6 +670,7 @@ public class EbayListingService : IEbayListingService
         CardGame.Gundam => "Gundam Card Game",
         CardGame.Sorcery => "Sorcery: Contested Realm",
         CardGame.Digimon => "Digimon Card Game",
+        CardGame.DragonBallSuper => "Dragon Ball Super Card Game",
         _ => "Magic: The Gathering",
     };
 

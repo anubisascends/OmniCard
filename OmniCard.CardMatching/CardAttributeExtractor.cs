@@ -26,6 +26,7 @@ public static class CardAttributeExtractor
             CardGame.Gundam => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
             CardGame.Sorcery => TcgCsvAttribute(match.Source as TcgCsvCard, "Element"),
             CardGame.Digimon => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
+            CardGame.DragonBallSuper => TcgCsvAttribute(match.Source as TcgCsvCard, "Color"),
             _ => null
         };
     }
@@ -61,6 +62,7 @@ public static class CardAttributeExtractor
             CardGame.Gundam => (match.Source as TcgCsvCard)?.CardType,
             CardGame.Sorcery => (match.Source as TcgCsvCard)?.CardType,
             CardGame.Digimon => (match.Source as TcgCsvCard)?.CardType,
+            CardGame.DragonBallSuper => (match.Source as TcgCsvCard)?.CardType,
             _ => null
         };
     }

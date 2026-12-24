@@ -30,7 +30,7 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   Server for true multi-user concurrency (shadow `rowversion` tokens on the edited entities). EF
   migrations under `Migrations/` are applied automatically at startup.
 - **Per-game catalogs on SQL Server** — one database per game (`OmniCard_Scryfall`, `OmniCard_Optcg`,
-  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`, `OmniCard_FleshAndBlood`, `OmniCard_Gundam`, `OmniCard_Sorcery`, `OmniCard_Digimon`), plus
+  `OmniCard_Riftbound`, `OmniCard_Pokemon`, `OmniCard_Yugioh`, `OmniCard_FinalFantasy`, `OmniCard_Cyberpunk`, `OmniCard_Lorcana`, `OmniCard_StarWarsUnlimited`, `OmniCard_UnionArena`, `OmniCard_FleshAndBlood`, `OmniCard_Gundam`, `OmniCard_Sorcery`, `OmniCard_Digimon`, `OmniCard_DragonBallSuper`), plus
   `OmniCard_Sealed`, every game's TCGplayer sealed products for the Inventory page's catalog links. They're
   disposable reference caches (refresh wipes + reloads), so they use `EnsureCreated` at startup, not
   migrations. Refreshed in-place via the catalog "refresh" operations (Settings → Catalog data).
@@ -118,6 +118,14 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
   Cards → `BT26_PR`); mixed sets (`D-PR`, `LM-09`, `BT01-03A`) keep TCGplayer's (`DigimonService.SetCodeFromNumbers`,
   the `AutomaticSetCode` hook, which also receives the set name). Traits arrive as `Fairy/DATA SQUAD` and are
   stored as `Fairy;DATA SQUAD`. Prices: Normal and Foil.
+  Dragon Ball Super CCG (TCGCSV category 27, "Masters" since 2025; not Fusion World, category 80) reads the card
+  number on the coloured tab at the bottom right (`BT14-041`; `DragonBallSuperNumberReader`, by glyph shape rather than
+  Tesseract, turning the scan for sideways Z-Extras), printed on both faces of a Leader; both faces are hashed
+  (TCGplayer's product image is the awakened one). The image picks among the printings of the number, and the regular
+  printing wins over pre-release, second-edition and reprint rows with the same art
+  (`DragonBallSuperService.PickPrinting`); choose the set to scan those. Set codes become the printed ones
+  (`DBS-B14` → `BT14`, `DBS-BE03` → `EX03`, `DBS-B14PRE` → `BT14_PR`, `DBS-B10-RE` → `BT10_RE`). Sealed product is
+  left out of the card catalog. Prices: Normal and Foil.
 - **Server-hosted artwork** — card images cached under `{dataDir}/card-images`, served at
   `/card-images` (see [Catalog data](#catalog-data)).
 - **Localized UI** — every SPA string runs through `react-i18next`; the display language follows the
@@ -510,7 +518,7 @@ scratch. Columns added in later versions (e.g. the catalog `Lang` column) are ad
 catalog DBs automatically at startup.
 
 **Sources.** MTG comes from Scryfall. Every other game — One Piece, Riftbound, Pokémon, Yu-Gi-Oh!,
-Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm, Digimon Card Game — comes from [TCGCSV](https://tcgcsv.com) (TCGplayer data, republished daily).
+Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm, Digimon Card Game, Dragon Ball Super CCG — comes from [TCGCSV](https://tcgcsv.com) (TCGplayer data, republished daily).
 One Piece and Riftbound used to come from poneglyph / Riftcodex. Their existing catalog rows are matched
 by TCGplayer product id and keep their ids (so owned copies are unaffected) and their own card data, which
 is more accurate than TCGplayer's listing; TCGCSV only gives them prices and fills fields they lack. Rows
@@ -574,7 +582,7 @@ the code (`Intl.DisplayNames`), else the code itself. Add a translation to `comm
 | MTG | all Scryfall languages | Scryfall `all_cards` (~400 MB gz) instead of `default_cards` once any non-English language is ticked | Same set + collector number as English; prices fall back to the English printing; placeholder scans borrow English art |
 | One Piece | English only | TCGCSV (English) | Japanese/French rows downloaded earlier from poneglyph (`OP01-001@ja`) are kept, with an English price fallback |
 | Pokémon | en, ja | TCGCSV category 85 "Pokemon Japan" | Separate sets (codes prefixed `JP-`), Japanese art, **real prices** |
-| Yu-Gi-Oh!, FFTCG, Riftbound, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery, Digimon | English only | — | Copies can still be tagged with any printed language |
+| Yu-Gi-Oh!, FFTCG, Riftbound, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery, Digimon, Dragon Ball Super | English only | — | Copies can still be tagged with any printed language |
 
 When scanning, a copy's language is: the language **printed on the card** where OCR can read it (MTG's
 `• JP` marker next to the set code; Yu-Gi-Oh!'s `-DE`/`-JP` region code, which is also swapped to `-EN`

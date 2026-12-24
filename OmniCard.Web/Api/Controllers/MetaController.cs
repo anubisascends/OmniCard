@@ -141,7 +141,7 @@ public sealed class MetaController(IEnumerable<ICardGameService> gameServices) :
 
             // ── Card data & imagery providers ───────────────────────────────────
             new("Data providers", "Scryfall (Magic: The Gathering data & images)", "API", "See provider terms", "https://scryfall.com", "https://scryfall.com/docs/api"),
-            new("Data providers", "TCGCSV (Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm, Digimon Card Game data)", "API", "See provider terms", "https://tcgcsv.com", "https://tcgcsv.com"),
+            new("Data providers", "TCGCSV (Pokémon, Yu-Gi-Oh!, Final Fantasy TCG, Cyberpunk TCG, Disney Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam Card Game, Sorcery: Contested Realm, Digimon Card Game, Dragon Ball Super CCG data)", "API", "See provider terms", "https://tcgcsv.com", "https://tcgcsv.com"),
             new("Data providers", "PSA Public API (graded card certificates)", "API", "See provider terms", "https://www.psacard.com", "https://www.psacard.com/publicapi"),
         };
 

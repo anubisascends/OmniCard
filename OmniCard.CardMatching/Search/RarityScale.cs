@@ -91,6 +91,17 @@ public static class RarityScale
                 ["sec"] = "Secret Rare", ["scr"] = "Secret Rare", ["sp"] = "Special Rare", ["spr"] = "Special Rare",
                 ["ur"] = "Ultimate Rare", ["p"] = "Promo",
             }),
+        // Special Rare (the "SPR" versions) sits between Super and Secret Rare, God Rare above both. The one-set chase
+        // rarities (Giant Force Rare, Son Gohan Rare …), Expansion, Starter and Promo are off the ladder.
+        [CardGame.DragonBallSuper] = new(
+            ["Common", "Uncommon", "Rare", "Super Rare", "Special Rare", "Secret Rare", "God Rare"],
+            new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["c"] = "Common", ["u"] = "Uncommon", ["uc"] = "Uncommon", ["r"] = "Rare", ["sr"] = "Super Rare",
+                ["spr"] = "Special Rare", ["sp"] = "Special Rare", ["scr"] = "Secret Rare", ["sec"] = "Secret Rare",
+                ["gdr"] = "God Rare", ["slr"] = "Special Leader Rare", ["ex"] = "Expansion Rare", ["st"] = "Starter Rare",
+                ["p"] = "Promo", ["pr"] = "Promo",
+            }),
         [CardGame.Riftbound] = new(
             ["Common", "Uncommon", "Rare", "Epic", "Showcase"],
             new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)),
