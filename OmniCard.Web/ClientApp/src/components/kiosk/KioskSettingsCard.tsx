@@ -11,6 +11,7 @@ import {
   DialogContent,
   Divider,
   FormControlLabel,
+  Link,
   List,
   ListItem,
   ListItemText,
@@ -168,6 +169,46 @@ export function KioskSettingsCard() {
             minRows={2}
             inputProps={{ maxLength: 300 }}
           />
+
+          <Divider />
+          <Box>
+            <Typography variant="subtitle1">{t('kiosk.settings.public.title')}</Typography>
+            <FormControlLabel
+              control={<Switch checked={draft.publicBrowsing} onChange={(e) => update({ publicBrowsing: e.target.checked })} />}
+              label={t('kiosk.settings.public.enabled')}
+            />
+            <Typography variant="caption" color="text.secondary" component="div">
+              {t('kiosk.settings.public.enabledHelp')}
+            </Typography>
+            {settings.data?.publicBrowsing && (
+              <Typography variant="body2" sx={{ mt: 1 }}>
+                {t('kiosk.settings.public.link')}:{' '}
+                <Link href="/browse" target="_blank" rel="noopener">
+                  {`${window.location.origin}/browse`}
+                </Link>
+              </Typography>
+            )}
+          </Box>
+          {draft.publicBrowsing && (
+            <>
+              <TextField
+                label={t('kiosk.settings.public.pageTitle')}
+                helperText={t('kiosk.settings.public.pageTitleHelp')}
+                value={draft.publicTitle ?? ''}
+                onChange={(e) => update({ publicTitle: e.target.value })}
+                inputProps={{ maxLength: 80 }}
+              />
+              <TextField
+                label={t('kiosk.settings.public.message')}
+                helperText={t('kiosk.settings.public.messageHelp')}
+                value={draft.publicMessage ?? ''}
+                onChange={(e) => update({ publicMessage: e.target.value })}
+                multiline
+                minRows={2}
+                inputProps={{ maxLength: 300 }}
+              />
+            </>
+          )}
 
           {save.isError && <Alert severity="error">{(save.error as Error).message}</Alert>}
           {save.isSuccess && !dirty && <Alert severity="success">{t('kiosk.settings.saved')}</Alert>}

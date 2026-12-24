@@ -50,10 +50,15 @@ public sealed class KioskSettingsService : IKioskSettingsService
         s.IdleTimeoutMinutes = Math.Clamp(s.IdleTimeoutMinutes,
             KioskSettings.MinIdleTimeoutMinutes, KioskSettings.MaxIdleTimeoutMinutes);
         s.LocationIds = (s.LocationIds ?? []).Where(id => id > 0).Distinct().ToList();
-        s.WelcomeMessage = string.IsNullOrWhiteSpace(s.WelcomeMessage)
-            ? null
-            : s.WelcomeMessage.Trim() is var m && m.Length > KioskSettings.MaxWelcomeMessageLength
-                ? m[..KioskSettings.MaxWelcomeMessageLength]
-                : s.WelcomeMessage.Trim();
+        s.WelcomeMessage = Text(s.WelcomeMessage, KioskSettings.MaxWelcomeMessageLength);
+        s.PublicTitle = Text(s.PublicTitle, KioskSettings.MaxPublicTitleLength);
+        s.PublicMessage = Text(s.PublicMessage, KioskSettings.MaxPublicMessageLength);
+    }
+
+    private static string? Text(string? value, int maxLength)
+    {
+        var trimmed = value?.Trim();
+        if (string.IsNullOrEmpty(trimmed)) return null;
+        return trimmed.Length > maxLength ? trimmed[..maxLength] : trimmed;
     }
 }

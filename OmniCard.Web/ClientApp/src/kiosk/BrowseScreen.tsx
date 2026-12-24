@@ -6,9 +6,6 @@ import {
   Badge,
   Box,
   Button,
-  Card,
-  CardActionArea,
-  Chip,
   CircularProgress,
   Dialog,
   DialogActions,
@@ -17,13 +14,8 @@ import {
   Divider,
   Drawer,
   IconButton,
-  InputAdornment,
-  MenuItem,
   Snackbar,
   Stack,
-  TextField,
-  ToggleButton,
-  ToggleButtonGroup,
   Toolbar,
   Typography,
   FormControlLabel,
@@ -32,7 +24,6 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
-import SearchIcon from '@mui/icons-material/Search';
 import ShoppingBasketIcon from '@mui/icons-material/ShoppingBasket';
 import CloseIcon from '@mui/icons-material/Close';
 import { useTranslation } from 'react-i18next';
@@ -40,13 +31,19 @@ import type { KioskCardDto, KioskSessionDto, KioskSessionItemDto, KioskStatusDto
 import { CardImage } from '../components/CardImage';
 import { useFormatters } from '../i18n/format';
 import { BuyListButton } from './BuyListButton';
+import {
+  BrowseBar,
+  CardChips,
+  CardDialog,
+  CardGrid,
+  CardTile,
+  GameTabs,
+  NO_FILTERS,
+  PAGE_SIZE,
+  useAsked,
+  type BrowseSort,
+} from './browseParts';
 import { kioskApi, KioskApiError } from './kioskApi';
-
-import { SelectField } from '../components/SelectField';
-import { languageName } from '../lib/languageName';
-const PAGE_SIZE = 48;
-
-type Sort = 'name' | 'price-desc' | 'price-asc';
 
 /**
  * Browsing for one customer: pick a game, search by name/set, tap a card for details, add copies to the
@@ -75,8 +72,9 @@ export function BrowseScreen({
   const qc = useQueryClient();
   const [game, setGame] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const query = useDebounced(search.trim(), 300);
-  const [sort, setSort] = useState<Sort>('name');
+  const [filters, setFilters] = useState(NO_FILTERS);
+  const asked = useAsked(search, filters);
+  const [sort, setSort] = useState<BrowseSort>('name');
   // Customers of a kiosk allowed to search other sites can include the cards kept there.
   const [otherSites, setOtherSites] = useState(false);
   const searchOthers = status.canSearchOtherSites && otherSites;
@@ -88,14 +86,20 @@ export function BrowseScreen({
   const games = useQuery({ queryKey: ['kiosk-games', searchOthers], queryFn: () => kioskApi.games(searchOthers) });
   const activeGame = game ?? games.data?.[0]?.id ?? null;
 
+  const options = useQuery({
+    queryKey: ['kiosk-filters', activeGame, searchOthers],
+    enabled: activeGame !== null,
+    queryFn: () => kioskApi.filters(activeGame!, searchOthers),
+  });
+
   const cards = useInfiniteQuery({
-    queryKey: ['kiosk-cards', activeGame, query, sort, searchOthers],
+    queryKey: ['kiosk-cards', activeGame, asked, sort, searchOthers],
     enabled: activeGame !== null,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       kioskApi.cards({
         game: activeGame!,
-        q: query,
+        ...asked,
         sort,
         skip: pageParam,
         take: PAGE_SIZE,
@@ -140,6 +144,7 @@ export function BrowseScreen({
 
   // The detail dialog shows the row as it was opened; keep its counts current as holds change.
   const liveDetail = detail ? (rows.find((r) => r.key === detail.key) ?? detail) : null;
+  const detailInList = liveDetail ? inList(liveDetail.key) : 0;
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -169,52 +174,24 @@ export function BrowseScreen({
       </AppBar>
 
       <Stack spacing={2} sx={{ p: 2, flexGrow: 1 }}>
-        {games.data && games.data.length > 1 && (
-          <ToggleButtonGroup
-            exclusive
-            value={activeGame}
-            onChange={(_, v: string | null) => v && setGame(v)}
-            sx={{ flexWrap: 'wrap' }}
-          >
-            {games.data.map((g) => (
-              <ToggleButton key={g.id} value={g.id} sx={{ px: 3 }}>
-                {g.displayName}
-              </ToggleButton>
-            ))}
-          </ToggleButtonGroup>
-        )}
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
-          <TextField
-            fullWidth
-            placeholder={t('kiosk.app.browse.search')}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            autoComplete="off"
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon />
-                </InputAdornment>
-              ),
-              endAdornment: search ? (
-                <InputAdornment position="end">
-                  <IconButton onClick={() => setSearch('')} aria-label={t('common.actions.clear')}>
-                    <CloseIcon />
-                  </IconButton>
-                </InputAdornment>
-              ) : undefined,
-            }}
-          />
-          <SelectField
-            label={t('kiosk.app.browse.sort')}
-            value={sort}
-            onChange={(e) => setSort(e.target.value as Sort)}
-            sx={{ minWidth: 220 }}
-          >
-            <MenuItem value="name">{t('kiosk.app.browse.sortName')}</MenuItem>
-            {status.showPrices && <MenuItem value="price-desc">{t('kiosk.app.browse.sortPriceDesc')}</MenuItem>}
-            {status.showPrices && <MenuItem value="price-asc">{t('kiosk.app.browse.sortPriceAsc')}</MenuItem>}
-          </SelectField>
+        <GameTabs
+          games={(games.data ?? []).map((g) => ({ id: g.id, name: g.displayName }))}
+          value={activeGame}
+          onChange={(next) => {
+            setGame(next);
+            setFilters(NO_FILTERS); // another game has other sets and rarities
+          }}
+        />
+        <BrowseBar
+          search={search}
+          onSearch={setSearch}
+          sort={sort}
+          onSort={setSort}
+          filters={filters}
+          onFilters={setFilters}
+          options={options.data}
+          showPrices={status.showPrices}
+        >
           {status.canSearchOtherSites && (
             <FormControlLabel
               control={<Switch checked={otherSites} onChange={(e) => setOtherSites(e.target.checked)} />}
@@ -222,7 +199,7 @@ export function BrowseScreen({
               sx={{ whiteSpace: 'nowrap' }}
             />
           )}
-        </Stack>
+        </BrowseBar>
 
         {cards.isSuccess && (
           <Typography color="text.secondary">{t('kiosk.app.browse.results', { count: total })}</Typography>
@@ -238,18 +215,28 @@ export function BrowseScreen({
           </Typography>
         )}
 
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: 'repeat(auto-fill, minmax(170px, 1fr))' }}>
+        <CardGrid>
           {rows.map((card) => (
-            <CardTile
-              key={card.key}
-              card={card}
-              showPrice={status.showPrices}
-              disabled={busy}
-              onOpen={() => setDetail(card)}
-              onAdd={() => add.mutate(card)}
-            />
+            <CardTile key={card.key} card={card} showPrice={status.showPrices} onOpen={() => setDetail(card)}>
+              <Box sx={{ p: 1, pt: 0 }}>
+                {card.inMyList > 0 && (
+                  <Typography variant="body2" color="primary" sx={{ mb: 0.5 }}>
+                    {t('kiosk.app.browse.inList', { count: card.inMyList })}
+                  </Typography>
+                )}
+                <Button
+                  fullWidth
+                  variant="contained"
+                  startIcon={<AddIcon />}
+                  disabled={busy || card.available === 0}
+                  onClick={() => add.mutate(card)}
+                >
+                  {t('kiosk.app.browse.add')}
+                </Button>
+              </Box>
+            </CardTile>
           ))}
-        </Box>
+        </CardGrid>
         {cards.hasNextPage && (
           <Box sx={{ textAlign: 'center' }}>
             <Button size="large" variant="outlined" onClick={() => void cards.fetchNextPage()} disabled={cards.isFetchingNextPage}>
@@ -261,12 +248,34 @@ export function BrowseScreen({
 
       <CardDialog
         card={liveDetail}
-        inList={liveDetail ? inList(liveDetail.key) : 0}
         showPrice={status.showPrices}
-        busy={busy}
         onClose={() => setDetail(null)}
-        onAdd={(c) => add.mutate(c)}
-        onRemove={(c) => remove.mutate({ key: c.key, quantity: 1 })}
+        note={detailInList > 0 && <Typography color="primary">{t('kiosk.app.card.inList', { count: detailInList })}</Typography>}
+        actions={
+          liveDetail && (
+            <>
+              {detailInList > 0 && (
+                <Button
+                  size="large"
+                  startIcon={<RemoveIcon />}
+                  onClick={() => remove.mutate({ key: liveDetail.key, quantity: 1 })}
+                  disabled={busy}
+                >
+                  {t('kiosk.app.card.removeOne')}
+                </Button>
+              )}
+              <Button
+                size="large"
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => add.mutate(liveDetail)}
+                disabled={busy || liveDetail.available === 0}
+              >
+                {t('kiosk.app.card.addToList')}
+              </Button>
+            </>
+          )
+        }
       />
 
       <ListDrawer
@@ -305,161 +314,6 @@ export function BrowseScreen({
         </Alert>
       </Snackbar>
     </Box>
-  );
-}
-
-function CardTile({
-  card,
-  showPrice,
-  disabled,
-  onOpen,
-  onAdd,
-}: {
-  card: KioskCardDto;
-  showPrice: boolean;
-  disabled: boolean;
-  onOpen: () => void;
-  onAdd: () => void;
-}) {
-  const { t } = useTranslation();
-  const fmt = useFormatters();
-  return (
-    <Card variant="outlined" sx={{ display: 'flex', flexDirection: 'column' }}>
-      <CardActionArea onClick={onOpen} sx={{ p: 1, flexGrow: 1, display: 'flex', flexDirection: 'column', alignItems: 'stretch' }}>
-        <CardImage
-          src={card.imageUri ?? undefined}
-          alt={card.name}
-          foil={card.isFoil}
-          wrapperSx={{ width: '100%' }}
-          sx={{ width: '100%', aspectRatio: '0.716', objectFit: 'contain', borderRadius: 1 }}
-        />
-        <Typography variant="subtitle1" sx={{ mt: 1, fontWeight: 600, lineHeight: 1.2 }}>
-          {card.name}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" noWrap>
-          {card.setCode} · {card.number}
-        </Typography>
-        <CardChips card={card} />
-        {showPrice && (
-          <Typography variant="h6" sx={{ mt: 0.5 }}>
-            {card.price != null ? fmt.money(card.price) : t('kiosk.app.browse.noPrice')}
-          </Typography>
-        )}
-        <Typography variant="body2" color={card.available > 0 ? 'text.secondary' : 'warning.main'}>
-          {card.available > 0 ? t('kiosk.app.browse.available', { count: card.available }) : t('kiosk.app.browse.soldOut')}
-        </Typography>
-      </CardActionArea>
-      <Box sx={{ p: 1, pt: 0 }}>
-        {card.inMyList > 0 && (
-          <Typography variant="body2" color="primary" sx={{ mb: 0.5 }}>
-            {t('kiosk.app.browse.inList', { count: card.inMyList })}
-          </Typography>
-        )}
-        <Button fullWidth variant="contained" startIcon={<AddIcon />} disabled={disabled || card.available === 0} onClick={onAdd}>
-          {t('kiosk.app.browse.add')}
-        </Button>
-      </Box>
-    </Card>
-  );
-}
-
-/** Condition, foil and language — plus, for copies kept at another site, which site. */
-function CardChips({ card }: { card: { condition: string; language: string; isFoil: boolean; siteName?: string | null } }) {
-  const { t } = useTranslation();
-  return (
-    <Stack direction="row" spacing={0.5} sx={{ mt: 0.5, flexWrap: 'wrap', gap: 0.5 }}>
-      <Chip size="small" label={t(`common.conditions.${card.condition}`, { defaultValue: card.condition })} />
-      {card.isFoil && <Chip size="small" color="secondary" label={t('kiosk.app.browse.foil')} />}
-      {card.language !== 'en' && (
-        <Chip size="small" variant="outlined" label={languageName(t, card.language)} />
-      )}
-      {card.siteName && <Chip size="small" color="info" label={t('kiosk.app.browse.atSite', { name: card.siteName })} />}
-    </Stack>
-  );
-}
-
-function CardDialog({
-  card,
-  inList,
-  showPrice,
-  busy,
-  onClose,
-  onAdd,
-  onRemove,
-}: {
-  card: KioskCardDto | null;
-  inList: number;
-  showPrice: boolean;
-  busy: boolean;
-  onClose: () => void;
-  onAdd: (card: KioskCardDto) => void;
-  onRemove: (card: KioskCardDto) => void;
-}) {
-  const { t } = useTranslation();
-  const fmt = useFormatters();
-  if (!card) return null;
-  const rows: [string, ReactNode][] = [
-    [t('kiosk.app.card.set'), `${card.setName} (${card.setCode})`],
-    [t('kiosk.app.card.number'), card.number],
-    [t('kiosk.app.card.rarity'), card.rarity],
-    [t('kiosk.app.card.condition'), t(`common.conditions.${card.condition}`, { defaultValue: card.condition })],
-    [t('kiosk.app.card.language'), languageName(t, card.language)],
-    ...(card.siteName ? [[t('kiosk.app.card.site'), card.siteName] as [string, string]] : []),
-  ];
-  if (showPrice) rows.push([t('kiosk.app.card.price'), card.price != null ? fmt.money(card.price) : t('kiosk.app.browse.noPrice')]);
-
-  return (
-    <Dialog open onClose={onClose} maxWidth="md" fullWidth>
-      <DialogTitle sx={{ pr: 6 }}>
-        {card.name}
-        <IconButton onClick={onClose} sx={{ position: 'absolute', right: 8, top: 8 }} aria-label={t('common.actions.close')}>
-          <CloseIcon />
-        </IconButton>
-      </DialogTitle>
-      <DialogContent>
-        <Stack direction={{ xs: 'column', sm: 'row' }} spacing={3}>
-          <CardImage
-            src={card.imageUri ?? undefined}
-            alt={card.name}
-            foil={card.isFoil}
-            wrapperSx={{ flexShrink: 0, alignSelf: 'center' }}
-            sx={{ width: { xs: 260, sm: 320 }, aspectRatio: '0.716', objectFit: 'contain', borderRadius: 2 }}
-          />
-          <Stack spacing={1.5} sx={{ flexGrow: 1 }}>
-            {rows.map(([label, value]) => (
-              <Box key={label}>
-                <Typography variant="body2" color="text.secondary">
-                  {label}
-                </Typography>
-                <Typography variant="h6">{value || '—'}</Typography>
-              </Box>
-            ))}
-            {card.isFoil && <Chip color="secondary" label={card.foilType || t('kiosk.app.browse.foil')} sx={{ alignSelf: 'flex-start' }} />}
-            <Divider />
-            <Typography>
-              {card.available > 0 ? t('kiosk.app.browse.available', { count: card.available }) : t('kiosk.app.browse.soldOut')}
-            </Typography>
-            {inList > 0 && <Typography color="primary">{t('kiosk.app.card.inList', { count: inList })}</Typography>}
-          </Stack>
-        </Stack>
-      </DialogContent>
-      <DialogActions sx={{ p: 2, gap: 1 }}>
-        {inList > 0 && (
-          <Button size="large" startIcon={<RemoveIcon />} onClick={() => onRemove(card)} disabled={busy}>
-            {t('kiosk.app.card.removeOne')}
-          </Button>
-        )}
-        <Button
-          size="large"
-          variant="contained"
-          startIcon={<AddIcon />}
-          onClick={() => onAdd(card)}
-          disabled={busy || card.available === 0}
-        >
-          {t('kiosk.app.card.addToList')}
-        </Button>
-      </DialogActions>
-    </Dialog>
   );
 }
 
@@ -680,13 +534,4 @@ function IdleGuard({ timeoutMinutes, onLost, onLeave }: { timeoutMinutes: number
       </DialogActions>
     </Dialog>
   );
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebounced(value), ms);
-    return () => window.clearTimeout(timer);
-  }, [value, ms]);
-  return debounced;
 }

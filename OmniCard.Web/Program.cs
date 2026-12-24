@@ -6,6 +6,7 @@ using OmniCard.Data;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.Dashboard;
 using OmniCard.Web.Services.Kiosk;
+using OmniCard.Web.Services.PublicBrowse;
 using OmniCard.Web.Services.Intake;
 using OmniCard.Shared.Intake;
 using OmniCard.Shared.Kiosk;
@@ -496,6 +497,9 @@ builder.Services.AddScoped(sp => new RequestSiteAccess(
 builder.Services.AddSingleton<IKioskSettingsService, KioskSettingsService>();
 builder.Services.AddSingleton<IKioskCardEnricher, KioskCardEnricher>();
 builder.Services.AddSingleton<KioskService>();
+// The public browsing page (/browse, /api/public/browse): the kiosk's cards, read-only and signed out, behind a per-address
+// rate limit (PublicBrowse:RequestsPerMinute). Off until an admin turns it on in Settings ▸ Kiosk.
+builder.Services.AddPublicBrowse();
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.SellableStockService>();
 // Counter checkout (Sales ▸ Counter): carts are draft Counter orders; completing one records the payments and
 // takes the stock out through SaleRecorder, the same path as shipping an order.
@@ -822,6 +826,9 @@ PersonalEditionMiddleware? personal = edition.IsPersonal ? app.Services.GetRequi
 if (personal is not null)
     app.Use((context, next) => personal.Guard(context, () => next(context)));
 
+// Everything the public browsing page serves: security headers, read-only + anonymous + rate limited API.
+app.UsePublicBrowse();
+
 // Long-lived streams (SignalR, MCP's streamable HTTP) stay uncompressed so their messages aren't held
 // in a compression buffer.
 app.UseWhen(
@@ -948,6 +955,10 @@ var kioskShell = new StaticFileOptions
 };
 app.MapFallbackToFile("/kiosk", "/app/kiosk.html", kioskShell);
 app.MapFallbackToFile("/kiosk/{*path:nonfile}", "/app/kiosk.html", kioskShell);
+// The public browsing page is a third page of the build (browse.html), also without the staff shell.
+app.MapFallbackToFile(PublicBrowseSecurity.PagePath, "/app/browse.html", kioskShell);
+app.MapFallbackToFile(PublicBrowseSecurity.PagePath + "/{*path:nonfile}", "/app/browse.html", kioskShell);
+app.MapGet("/app/browse", () => Results.Redirect(PublicBrowseSecurity.PagePath));
 app.MapGet("/", () => Results.Redirect("/app/"));
 
 Console.WriteLine($"Serving collection from: {dataDir}");

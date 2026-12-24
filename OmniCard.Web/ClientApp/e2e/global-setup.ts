@@ -43,7 +43,7 @@ function run(command: string, cwd: string, title: string) {
 function spaIsStale(): boolean {
   if (!fs.existsSync(spaIndex)) return true;
   const built = fs.statSync(spaIndex).mtimeMs;
-  const inputs = ['src', 'public', 'index.html', 'kiosk.html', 'vite.config.ts', 'package-lock.json', 'tsconfig.json'];
+  const inputs = ['src', 'public', 'index.html', 'kiosk.html', 'browse.html', 'vite.config.ts', 'package-lock.json', 'tsconfig.json'];
   return inputs.some((p) => newest(path.join(clientAppDir, p)) > built);
 }
 

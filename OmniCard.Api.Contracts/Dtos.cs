@@ -3158,6 +3158,48 @@ public sealed record KioskSettingsDto
     public bool ShowPrices { get; init; } = true;
     public bool ShowBuyList { get; init; } = true;
     public string? WelcomeMessage { get; init; }
+    /// <summary>Anyone may browse the same locations, read-only, at <c>/browse</c> without signing in.</summary>
+    public bool PublicBrowsing { get; init; }
+    public string? PublicTitle { get; init; }
+    public string? PublicMessage { get; init; }
+}
+
+/// <summary>What one game's cards can be filtered by (kiosk and public browsing page): only what is on show.</summary>
+public sealed record BrowseFiltersDto(IReadOnlyList<BrowseSetDto> Sets, IReadOnlyList<string> Conditions, IReadOnlyList<string> Rarities);
+
+/// <summary><see cref="Name"/> is the value to filter by (the set code for a set without a name).</summary>
+public sealed record BrowseSetDto(string Name, string Code);
+
+// --- Public browsing page (/browse, /api/public/browse) ---
+// These go to anyone on the internet. Add a field only when the whole world may see it: never costs, lots,
+// suppliers, customers, notes, listing ids or where in the building a card is kept.
+
+/// <summary>What the public page needs to draw itself.</summary>
+public sealed record PublicBrowseInfoDto(string? Title, string? Message, bool ShowPrices);
+
+public sealed record PublicGameDto(string Id, string Name);
+
+/// <summary>One card on the public page: the free copies of a printing in one condition + language at one store.</summary>
+public sealed record PublicCardDto
+{
+    /// <summary>Opaque; only tells one card on the page from another.</summary>
+    public string Id { get; init; } = "";
+    public string Name { get; init; } = "";
+    public string Game { get; init; } = "";
+    public string SetCode { get; init; } = "";
+    public string SetName { get; init; } = "";
+    public string CollectorNumber { get; init; } = "";
+    public string Rarity { get; init; } = "";
+    public string Condition { get; init; } = "";
+    public string Language { get; init; } = "";
+    public bool IsFoil { get; init; }
+    public string? FoilType { get; init; }
+    public int AvailableQuantity { get; init; }
+    /// <summary>Null when the store hides prices or has none for the card.</summary>
+    public decimal? DisplayPrice { get; init; }
+    public string? ImageUrl { get; init; }
+    /// <summary>The store (site) the copies are at, when there is more than one; never the storage location.</summary>
+    public string? PublicLocationName { get; init; }
 }
 
 public sealed record KioskDeviceDto(int Id, string Name, DateTime CreatedAt, string? CreatedBy, DateTime? LastSeenAt, bool Revoked,

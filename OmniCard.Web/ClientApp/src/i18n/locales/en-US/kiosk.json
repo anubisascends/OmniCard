@@ -52,6 +52,11 @@
         "startOverConfirm": "Start over? Everything on your list will be put back.",
         "search": "Search by card name or set",
         "sort": "Sort",
+        "anySet": "Any set",
+        "anyCondition": "Any condition",
+        "anyRarity": "Any rarity",
+        "minPrice": "Min price",
+        "maxPrice": "Max price",
         "sortName": "Name",
         "sortPriceDesc": "Price: high to low",
         "sortPriceAsc": "Price: low to high",
@@ -105,6 +110,14 @@
         "stay": "I'm still here",
         "leave": "Clear my list"
       }
+    },
+    "public": {
+      "title": "Browse our cards",
+      "unavailable": "Public catalog is currently unavailable",
+      "tooMany": "That was a lot of searches at once. Please wait a moment and try again.",
+      "empty": "There's nothing to browse right now. Please check back later.",
+      "footer": "Availability can change at any time. Contact the store to buy a card.",
+      "footerPrices": "Prices and availability can change at any time. Contact the store to buy a card."
     },
     "queue": {
       "title": "Kiosk pick lists",
@@ -162,6 +175,16 @@
       "showBuyListHelp": "Adds a \"Cards we're looking for\" button. Customers see the card, any wanted printing or finish, and its priority. They never see quantities, prices or notes.",
       "welcomeMessage": "Welcome message",
       "welcomeMessageHelp": "Optional text on the kiosk's welcome screen.",
+      "public": {
+        "title": "Public browsing page",
+        "enabled": "Enable public browsing",
+        "enabledHelp": "Anyone with the link can browse the locations above without signing in, even while the kiosk is closed. They can only look: no lists, holds or orders. The page follows \"Show prices to customers\".",
+        "link": "Public page",
+        "pageTitle": "Public page title",
+        "pageTitleHelp": "Optional, for example your store's name.",
+        "message": "Public page message",
+        "messageHelp": "Optional text at the top of the public page."
+      },
       "saved": "Kiosk settings saved.",
       "devices": "Kiosk devices",
       "devicesSitesHelp": "Each kiosk stands in one site: its customers browse that site's kiosk locations, and their pick lists become orders there. Allow a kiosk to search other sites to let its customers hold cards kept at another site too.",

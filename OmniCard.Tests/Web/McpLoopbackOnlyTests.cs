@@ -1,7 +1,10 @@
 using System.Net;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using OmniCard.Web.Mcp;
 
 namespace OmniCard.Tests.Web;
@@ -62,6 +65,34 @@ public class McpLoopbackOnlyTests
         var (passed, status) = await Run(IPAddress.Loopback, new() { [header] = value });
         Assert.False(passed);
         Assert.Equal(StatusCodes.Status403Forbidden, status);
+    }
+
+    /// <summary>With ASPNETCORE_FORWARDEDHEADERS_ENABLED=true ASP.NET Core takes the client's address from X-Forwarded-For
+    /// and removes the header, so a LAN client can claim to be 127.0.0.1.</summary>
+    [Theory]
+    [InlineData("127.0.0.1")]
+    [InlineData("::1")]
+    public async Task LoopbackClaimedThroughForwardedHeaders_IsRejected(string claimed)
+    {
+        var passed = false;
+        var gate = new LoopbackOnly(_ => { passed = true; return Task.CompletedTask; },
+            new ConfigurationBuilder().Build(), NullLogger<LoopbackOnly>.Instance);
+        // As the environment variable sets it up: any sender is trusted.
+        var options = new ForwardedHeadersOptions { ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto };
+        options.KnownIPNetworks.Clear();
+        options.KnownProxies.Clear();
+        var forwarded = new ForwardedHeadersMiddleware(gate.InvokeAsync, NullLoggerFactory.Instance, Options.Create(options));
+
+        var context = new DefaultHttpContext();
+        context.Connection.RemoteIpAddress = IPAddress.Parse("192.168.1.80");
+        context.Response.Body = new MemoryStream();
+        context.Request.Headers["X-Forwarded-For"] = claimed;
+        await forwarded.Invoke(context);
+
+        Assert.True(IPAddress.IsLoopback(context.Connection.RemoteIpAddress)); // the claim was believed ...
+        Assert.False(context.Request.Headers.ContainsKey("X-Forwarded-For")); // ... and its header is gone
+        Assert.False(passed);
+        Assert.Equal(StatusCodes.Status403Forbidden, context.Response.StatusCode);
     }
 
     [Fact]

@@ -90,7 +90,7 @@ Answer this first: **"Does a personal collector need this, does a store need thi
 | Scope | It is | How to build it | Examples |
 |---|---|---|---|
 | **Personal** | Useful only to one collector on one PC | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces | Backup, Move to OmniCard Server |
-| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk, Intake, Pre-orders, Rewards |
+| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk + public browsing page, Intake, Pre-orders, Rewards |
 | **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Sets, Lists, Trades, Inventory, Orders, Listings, Customers, Ship, eBay |
 
 Selling (Orders, Listings, Customers, Ship, eBay, the sales reports) is **Both** by decision: collectors sell too.
@@ -140,6 +140,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - Price overrides, discounts, voids, refunds, credit/gift-card/points adjusts, register close, reprices → `AuditLog.Add(...)` with `AuditActor.Of(...)`. A hand-set price locks it.
 - A cart mutation takes `revision` through `OpenCart`. An endpoint a register's PIN session needs gets `[CounterSurface]` (and nothing else does). Compare the walk-in through `CounterSettingsService.WalkInCustomerId(ctx)`.
 - A new value total counts singles through `BulkRules`; a new P&L view subtracts shrinkage; a new reader of Sell movements accounts for Return/Refund; one totalling Acquire/Open spend skips movements with an `OpeningId`.
+- Nothing under `/api/public` (the signed-out `/browse` page) writes, and it returns only `Public*` DTOs: a field added there is visible to the whole internet. An endpoint reachable without signing in is listed in `PublicBrowseTests.KnownOpen`.
 - A new SQL-running path on SQLite installs `SqliteReadGuard`. A new notification kind needs its en-US string; a new eBay API scope goes in `EbayScopes` + `HasScope`.
 
 **Search + catalogs** (`search.md`, `card-matching.md`)
@@ -179,7 +180,7 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 | `locations.md` | Location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins |
 | `buying-and-holds.md` | Intake, Buy List, customer buy lists + holds, purchasing |
 | `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, pick reports |
-| `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk |
+| `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk, public browsing page |
 | `counter.md` | Counter checkout + gift cards, customer tabs, register POS, departments + tax, staff controls, rewards |
 | `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, custom SQL, register shifts |
 | `search.md` | Tag rules, owned-card search, query builder |

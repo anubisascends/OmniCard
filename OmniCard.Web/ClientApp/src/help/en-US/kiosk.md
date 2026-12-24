@@ -26,6 +26,7 @@ Open [Administration ▸ Kiosk](/settings/kiosk). Only administrators can see it
 - **Show prices to customers**: shows each card's market price, and the list total, on the kiosk.
 - **Show the Buy List to customers**: adds a **Cards we're looking for** button. See [What customers see](#what-customers-see).
 - **Welcome message**: optional text shown on the kiosk's welcome screen.
+- **Public browsing page**: lets people browse the same cards from home. See [Let customers browse from home](#let-customers-browse-from-home).
 
 Click **Save** when you're done.
 
@@ -70,6 +71,7 @@ Customers type their name and tap **Start browsing**. They can:
 
 - switch between games, if the browsable locations hold more than one
 - search by card name, set code or set name
+- filter by **Set**, **Condition** and **Rarity** and, when prices are shown, by **Min price** and **Max price**
 - sort by **Name** or, when prices are shown, by price
 - tap a card to see a large image and its details
 - tap **Add** to put a copy on their list
@@ -87,6 +89,29 @@ Each card shows how many copies are still available. Copies of the same printing
 ![The Cards we're looking for screen on the kiosk](kiosk-buy-list.png)
 
 **Start over** clears the list and releases the cards. If nobody touches the kiosk for most of the idle timeout, it asks "Are you still there?" and clears the list a minute later.
+
+## Let customers browse from home
+
+The public browsing page shows the kiosk's cards to anyone with the link, without signing in. Link to it from your website or social media, or print it as a QR code.
+
+1. Open [Administration ▸ Kiosk](/settings/kiosk).
+2. Turn on **Enable public browsing**. It's off until you do.
+3. Optionally enter a **Public page title**, such as your store's name, and a **Public page message**, such as your opening hours.
+4. Click **Save**. The page's address appears under the switch: your OmniCard address followed by `/browse`.
+
+![The public browsing page](kiosk-public-browse.webp)
+
+Visitors search, filter and sort as on the kiosk, and click a card to see its details. They can only look:
+
+- There is no pick list, and cards can't be held or ordered from the page.
+- It shows the same **Browsable locations** as the kiosk, and leaves out the same copies. Every site's browsable locations are included; with more than one site, each card says which one it's at.
+- Prices follow **Show prices to customers**.
+- Visitors never see what a card cost, the name of the location it's stored in, or anything about your customers.
+
+A sold card disappears from the page within about half a minute. The page works on its own: it stays up while **Kiosk open** is off. Turn off **Enable public browsing** to take it down; visitors then see "Public catalog is currently unavailable".
+
+> [!WARNING]
+> People outside your store can only open the page if your OmniCard server can be reached from the internet. Ask whoever runs your server to set that up safely.
 
 ## Fulfill a pick list
 
