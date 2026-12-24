@@ -1,5 +1,6 @@
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Inventory;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Collection;
 
@@ -13,7 +14,7 @@ public static class CollectionCardMapper
 {
     public static CollectionCard ToDto(InventoryLot lot, Product product, decimal marketPrice)
     {
-        return new CollectionCard
+        var card = new CollectionCard
         {
             Id = lot.Id,
 
@@ -51,5 +52,7 @@ public static class CollectionCardMapper
             // Traded cards no longer contribute to any displayed/summed total.
             MarketPrice = lot.IsTraded ? 0m : marketPrice,
         };
+        card.CopySlabFrom(lot);
+        return card;
     }
 }

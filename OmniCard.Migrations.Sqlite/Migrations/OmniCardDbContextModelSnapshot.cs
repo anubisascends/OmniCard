@@ -87,6 +87,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<bool>("IncludeSlabs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("MatchName")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -190,6 +195,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<string>("ImageUri")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
+
+                    b.Property<bool>("IncludeSlabs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("MatchName")
                         .IsRequired()
@@ -1277,6 +1287,16 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<DateTime>("AcquisitionDate")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("AutographGrade")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("CertNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<string>("Condition")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
@@ -1289,6 +1309,23 @@ namespace OmniCard.Migrations.Sqlite.Migrations
 
                     b.Property<int?>("FulfilledTradeSessionId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Grade")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("GradeDescription")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<double?>("GradeValue")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("GradingCompany")
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
 
                     b.Property<bool>("IsMissing")
                         .HasColumnType("INTEGER");
@@ -1324,6 +1361,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<int?>("Page")
                         .HasColumnType("INTEGER");
 
+                    b.Property<int?>("PopulationHigher")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int>("ProductId")
                         .HasColumnType("INTEGER");
 
@@ -1338,12 +1378,25 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<string>("SlabMetadataJson")
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int?>("SlabSpecId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("SlabVerifiedAt")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("Slot")
                         .HasColumnType("INTEGER");
 
                     b.Property<string>("Source")
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
+
+                    b.Property<int?>("TotalPopulation")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("TradeNote")
                         .HasColumnType("TEXT")
@@ -1358,6 +1411,9 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("REAL");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CertNumber")
+                        .HasFilter("CertNumber IS NOT NULL");
 
                     b.HasIndex("LocationId");
 
@@ -3594,6 +3650,10 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("REAL");
 
+                    b.Property<string>("SlabSnapshot")
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<int?>("SlotSnapshot")
                         .HasColumnType("INTEGER");
 
@@ -4527,6 +4587,41 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .IsUnique();
 
                     b.ToTable("SiteAccessGrants");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Slabs.SlabCertCache", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("CertNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("Company")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Found")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Company", "CertNumber")
+                        .IsUnique();
+
+                    b.ToTable("SlabCertCaches");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Storage.DeckBoxMissingCard", b =>

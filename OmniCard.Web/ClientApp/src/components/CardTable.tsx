@@ -72,6 +72,7 @@ import { useIsPhone } from '../lib/responsive';
 import { CardContextMenu, useCardMenu } from './TcgPlayerLink';
 import { combineQueries } from './locationCardFilter';
 
+import { SlabChip } from './slabs/SlabChip';
 import { SelectField } from './SelectField';
 import { useSite } from '../context/SiteContext';
 /** A grid row: a card, or (in grouped mode) a group header dressed as an empty card with a negative id. */
@@ -388,11 +389,12 @@ export function CardTable({
     );
   };
   // Bulk listing lists each selected lot as a whole at its row's market price. Rows already on the
-  // market (listingStatus set) are excluded here so we never attempt to re-list them.
+  // market (listingStatus set) are excluded here so we never attempt to re-list them, and so are slabs:
+  // the market price is the raw card's.
   const selectedListItems = useMemo(
     () =>
       selectedRows
-        .filter((row) => !row.listingStatus)
+        .filter((row) => !row.listingStatus && !row.slab)
         .flatMap((row) => lotIdsOf(row).map((lotId) => ({ lotId, price: row.marketPrice }))),
     [selectedRows],
   );
@@ -400,6 +402,7 @@ export function CardTable({
     () => selectedRows.filter((r) => r.listingStatus).length,
     [selectedRows],
   );
+  const slabsLeftOut = useMemo(() => selectedRows.filter((r) => r.slab && !r.listingStatus).length, [selectedRows]);
   const [bulkListOpen, setBulkListOpen] = useState(false);
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
@@ -478,6 +481,13 @@ export function CardTable({
     { field: 'number', headerName: t('collection.columns.number'), width: 80 },
     { field: 'rarity', headerName: t('common.labels.rarity'), width: 90 },
     { field: 'condition', headerName: t('collection.columns.condition'), width: 80 },
+    {
+      field: 'grade',
+      headerName: t('slabs.fields.grade'),
+      width: 100,
+      valueGetter: (_v, row) => row.slab?.grade ?? '',
+      renderCell: (p) => <SlabChip slab={p.row.slab} small />,
+    },
     {
       field: 'language',
       headerName: t('collection.columns.language'),
@@ -929,6 +939,11 @@ export function CardTable({
             {alreadyListedCount > 0 && (
               <Typography variant="body2" color="warning.main">
                 {t('collection.bulkList.alreadyListed', { count: alreadyListedCount })}
+              </Typography>
+            )}
+            {slabsLeftOut > 0 && (
+              <Typography variant="body2" color="warning.main">
+                {t('collection.bulkList.slabs', { count: slabsLeftOut })}
               </Typography>
             )}
             <SelectField label={t('common.labels.channel')} value={bulkChannel} onChange={(e) => setBulkChannel(e.target.value)}>

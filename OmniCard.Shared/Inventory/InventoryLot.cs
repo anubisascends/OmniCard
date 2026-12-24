@@ -1,8 +1,9 @@
 using OmniCard.Shared.Scanning;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Trades;
 namespace OmniCard.Shared.Inventory;
 
-public class InventoryLot
+public class InventoryLot : ISlabbed
 {
     public int Id { get; set; }
     public int ProductId { get; set; }
@@ -56,4 +57,36 @@ public class InventoryLot
     /// <summary>Set when this lot was added as the replacement for a linked scan at commit time
     /// (see CardService.CommitScans) — the <see cref="TradeSession"/> this card came in for.</summary>
     public int? FulfilledTradeSessionId { get; set; }
+
+    // Grading details (null GradingCompany = a raw card). A slab's lot always has Quantity 1 and is never merged.
+    public GradingCompany? GradingCompany { get; set; }
+    public string? CertNumber { get; set; }
+    public string? Grade { get; set; }
+    public double? GradeValue { get; set; }
+    public string? GradeDescription { get; set; }
+    public string? AutographGrade { get; set; }
+    public int? SlabSpecId { get; set; }
+    public int? TotalPopulation { get; set; }
+    public int? PopulationHigher { get; set; }
+    public DateTime? SlabVerifiedAt { get; set; }
+    /// <summary>The verified certificate (a <see cref="SlabVerificationResult"/>) as JSON; null when typed by hand.</summary>
+    public string? SlabMetadataJson { get; set; }
+
+    /// <summary>The slab's details, or null for a raw card. Setting null makes it a raw card.</summary>
+    [System.ComponentModel.DataAnnotations.Schema.NotMapped]
+    public SlabInfo? Slab
+    {
+        get
+        {
+            if (GradingCompany is null) return null;
+            var info = new SlabInfo { MetadataJson = SlabMetadataJson };
+            info.CopySlabFrom(this);
+            return info;
+        }
+        set
+        {
+            this.CopySlabFrom(value ?? new SlabInfo());
+            SlabMetadataJson = value?.MetadataJson;
+        }
+    }
 }

@@ -14,6 +14,7 @@ using OmniCard.Shared.Settings;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
 using OmniCard.Web.Services.Inventory;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Web.Services;
 
@@ -300,15 +301,24 @@ public sealed class WebBinderCardService
         var lots = new List<InventoryLot>(cardList.Count);
         var ordered = cardList as IReadOnlyList<CollectionCard> ?? cardList.ToList();
         var rules = LaneRules.Prepare(ordered, _gameServices);
+        var certs = new HashSet<(GradingCompany?, string)>();
 
         for (var i = 0; i < ordered.Count; i++)
         {
             var card = ordered[i];
             var cardFoilType = card.IsFoil ? card.FoilType : null;
-            if (skipDuplicates)
+            if (card.IsSlab())
+            {
+                // One certificate is one slab: a second is always a duplicate, also within the file.
+                if (card.CertNumber is not null
+                    && (!certs.Add((card.GradingCompany, card.CertNumber)) || Slabs.SlabService.CertHeld(context, card)))
+                    continue;
+            }
+            else if (skipDuplicates)
             {
                 var cardLanguage = CardLanguages.ToStored(card.Language);
-                var exists = context.Lots.Any(l => l.Product.Game == card.Game
+                var exists = context.Lots.Any(l => l.GradingCompany == null
+                    && l.Product.Game == card.Game
                     && l.Product.GameCardId == card.GameCardId
                     && l.Product.Foil == card.IsFoil
                     && l.Product.FoilType == cardFoilType
@@ -328,7 +338,7 @@ public sealed class WebBinderCardService
                 Condition = card.Condition,
                 Language = CardLanguages.ToStored(card.Language),
                 Note = card.Note,
-                Quantity = Math.Max(1, card.Quantity),
+                Quantity = card.IsSlab() ? 1 : Math.Max(1, card.Quantity),
                 UnitCost = card.PurchasePrice,
                 AcquisitionDate = card.DateAdded,
                 LocationId = card.ContainerId,
@@ -338,6 +348,7 @@ public sealed class WebBinderCardService
                 // multi-lane location gets its lane automatically (lane rules first).
                 Section = lanes.SectionFor(card.ContainerId, card.Game, card.Section, LaneChoice.Lenient, rules[i]),
             };
+            lot.CopySlabFrom(card);
             context.Lots.Add(lot);
             lots.Add(lot);
         }
@@ -390,7 +401,7 @@ public sealed class WebBinderCardService
             card.IsFoil ? card.FoilType : null, card.Name, card.SetCode, card.SetName, card.Number, card.Rarity,
             card.ImageUri, card.Color, card.CardType);
 
-        return new InventoryLot
+        var lot = new InventoryLot
         {
             Product = product,
             Condition = card.Condition,
@@ -401,6 +412,13 @@ public sealed class WebBinderCardService
             AcquisitionDate = card.DateAdded,
             LocationId = card.ContainerId,
         };
+        if (card.IsSlab())
+        {
+            lot.CopySlabFrom(card);
+            lot.SlabMetadataJson = card.SlabMetadataJson;
+            lot.Quantity = 1;
+        }
+        return lot;
     }
 
     /// <summary>Identity key for audit matching: a card's game id (foil-agnostic — foil and non-foil
@@ -463,7 +481,9 @@ public sealed class WebBinderCardService
 
         var expectedLots = context.Lots
             .Include(l => l.Product)
-            .Where(l => l.LocationId == containerId && l.Product.Category == ProductCategory.Single)
+            .Where(l => l.LocationId == containerId && l.Product.Category == ProductCategory.Single
+                // Scanning raw cards says nothing about slabs (a holder is checked by its certificate): leave them be.
+                && l.GradingCompany == null)
             .ToList();
 
         // A per-lane audit only reconciles that lane's copies (a copy without a valid lane counts as the first
@@ -631,13 +651,13 @@ public sealed class WebBinderCardService
         var lot = context.Lots.FirstOrDefault(l => l.Id == lotId && l.Product.Category == ProductCategory.Single);
         if (lot is null)
             return;
-        lot.Quantity = Math.Max(1, quantity);
+        lot.Quantity = lot.IsSlab() ? 1 : Math.Max(1, quantity);
         context.SaveChanges();
     }
 
     /// <summary>Bulk form of <see cref="SetQuantity(int,int)"/>: sets the copy count on every listed
     /// lot in one pass. Quantity isn't part of <see cref="BulkUpdateField"/> (that path copies
-    /// identity/attributes, not quantity), so bulk edits route quantity through here.</summary>
+    /// identity/attributes, not quantity), so bulk edits route quantity through here. A slab stays one copy.</summary>
     public void SetQuantity(IEnumerable<int> cardIds, int quantity)
     {
         using var context = _dbFactory.CreateDbContext();
@@ -646,7 +666,7 @@ public sealed class WebBinderCardService
             .Where(l => ids.Contains(l.Id) && l.Product.Category == ProductCategory.Single)
             .ToList();
         foreach (var lot in lots)
-            lot.Quantity = Math.Max(1, quantity);
+            lot.Quantity = lot.IsSlab() ? 1 : Math.Max(1, quantity);
         context.SaveChanges();
     }
 

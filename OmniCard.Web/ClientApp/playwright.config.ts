@@ -56,6 +56,8 @@ function omniCard(s: E2EServer, extraArgs: string[], env: Record<string, string>
       'Logging__LogLevel__Microsoft.AspNetCore': 'Warning',
       // Catalog updates read the local TCGCSV stub, never tcgcsv.com.
       CatalogSources__TcgCsv: tcgcsvStub.baseURL,
+      // Slab certificates come from the same stub, never api.psacard.com.
+      CatalogSources__Psa: tcgcsvStub.baseURL,
       ...env,
     },
     name: `OmniCard ${s.edition} (${configuration})`,

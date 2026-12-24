@@ -50,6 +50,7 @@ import {
 import { LONG_PRESS_SX, useCanHover, useLongPress } from '../../lib/responsive';
 
 import { SelectField } from '../SelectField';
+import { IncludeSlabsCheckbox } from '../slabs/IncludeSlabsCheckbox';
 import { GameSelector } from '../GameSelector';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 /** How many of this sitting's adds the dialog lists back. */
@@ -224,6 +225,7 @@ export function AddCardDialog({
   const [purchasePrice, setPurchasePrice] = useState('');
   const [pinPrinting, setPinPrinting] = useState(false);
   const [finishChoice, setFinishChoice] = useState('any');
+  const [includeSlabs, setIncludeSlabs] = useState(false);
   const [priority, setPriority] = useState<BuyListPriority>('Normal');
   const [note, setNote] = useState('');
   const [addedCount, setAddedCount] = useState(0);
@@ -274,6 +276,7 @@ export function AddCardDialog({
     setPurchasePrice('');
     setPinPrinting(false);
     setFinishChoice('any');
+    setIncludeSlabs(false);
     setPriority('Normal');
     setNote('');
     setAddedCount(0);
@@ -684,6 +687,7 @@ export function AddCardDialog({
               imageUri: s.imageUri,
               pinPrinting,
               foil: finishChoice === 'any' ? null : finishChoice === 'foil',
+              includeSlabs,
               wantedQuantity: qty,
               priority,
               note: note.trim() || null,
@@ -704,6 +708,7 @@ export function AddCardDialog({
               imageUri: s.imageUri,
               matchSpecificity: pinPrinting ? 'ExactPrinting' : 'AnyPrinting',
               finish: finishChoice === 'any' ? 'Any' : finishChoice === 'foil' ? 'Foil' : 'NonFoil',
+              includeSlabs,
               priority,
               desiredQuantity: qty,
               notes: note.trim() || null,
@@ -1264,6 +1269,7 @@ export function AddCardDialog({
                       ))}
                     </SelectField>
                   </Stack>
+                  <IncludeSlabsCheckbox checked={includeSlabs} onChange={setIncludeSlabs} />
                   <TextField
                     size="small"
                     label={t('buyList.edit.note')}

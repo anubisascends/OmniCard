@@ -26,7 +26,8 @@
       "moveToServer": "Move to OmniCard Server",
       "importPersonal": "Import from OmniCard Personal",
       "audit": "Audit log",
-      "customerHolds": "Customer holds"
+      "customerHolds": "Customer holds",
+      "slabs": "Slab Verification (PSA)"
     },
     "roles": {
       "title": "Roles",

@@ -239,6 +239,7 @@ public sealed class LocationBulkService(
                 l.Product.Foil,
                 l.Product.FoilType,
                 LastPrice = l.Product.LastMarketPrice,
+                Graded = l.GradingCompany != null,
             })
             .ToList();
         var singles = lots.Where(l => l.Single).ToList();
@@ -287,7 +288,7 @@ public sealed class LocationBulkService(
                 Copies = mine.Sum(l => l.Quantity),
                 // Bulk copies at the bulk rate, like every value total.
                 MarketValue = mine.Sum(l => bulkRules.UnitValue(l.Game, l.Foil, l.FoilType,
-                    prices.TryGetValue((l.Game, l.GameCardId, l.Foil), out var price) ? price : l.LastPrice ?? 0m) * l.Quantity),
+                    prices.TryGetValue((l.Game, l.GameCardId, l.Foil), out var price) ? price : l.LastPrice ?? 0m, l.Graded) * l.Quantity),
                 SealedLots = lots.Count(l => !l.Single && l.LocationId == c.Id),
                 ListedCopies = mine.Sum(l => Math.Max(listed.GetValueOrDefault(l.Id), onEbay.Contains(l.Id) ? 1 : 0)),
                 OpenOrderCopies = mine.Sum(l => ordered.GetValueOrDefault(l.Id)),

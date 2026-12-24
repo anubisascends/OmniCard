@@ -159,6 +159,107 @@ export interface CardDto {
   heldFor?: string | null;
   /** TCGplayer product (or search) link — only on the single-card read. */
   tcgPlayerUrl?: string | null;
+  /** Grading details of a graded copy (a slab), which is always a single copy; null for a raw card. */
+  slab?: SlabDto | null;
+}
+
+/** A copy's grading details. */
+export interface SlabDto {
+  /** "Psa", "Bgs", "Cgc", "Sgc", "Tag" or "Other". */
+  company: string;
+  certNumber?: string | null;
+  grade?: string | null;
+  gradeDescription?: string | null;
+  autographGrade?: string | null;
+  totalPopulation?: number | null;
+  populationHigher?: number | null;
+  /** When the company last confirmed the certificate; null = typed in by hand. */
+  verifiedAt?: string | null;
+  /** The certificate in full — only on the single-card read. */
+  cert?: SlabCertDto | null;
+}
+
+/** A certificate as the grading company describes it. */
+export interface SlabCertDto {
+  company: string;
+  certNumber: string;
+  specId?: number | null;
+  grade?: string | null;
+  gradeDescription?: string | null;
+  cardName?: string | null;
+  setName?: string | null;
+  category?: string | null;
+  year?: string | null;
+  cardNumber?: string | null;
+  variety?: string | null;
+  labelType?: string | null;
+  isPsaDna: boolean;
+  isDualCert: boolean;
+  autographGrade?: string | null;
+  totalPopulation?: number | null;
+  populationHigher?: number | null;
+  itemStatus?: string | null;
+  statusWarning: boolean;
+  verifiedAt: string;
+  /** Photos, front first; null = not asked for yet, empty = there are none. */
+  imageUrls?: string[] | null;
+}
+
+export interface SlabSettingsDto {
+  configured: boolean;
+  maskedToken?: string | null;
+  cacheDays: number;
+}
+
+export interface SlabTestResultDto {
+  /** "ok", "notConfigured", "unauthorized", "rateLimited" or "unavailable". */
+  status: string;
+  message?: string | null;
+}
+
+export interface VerifySlabResultDto {
+  certNumber: string;
+  found: boolean;
+  cert?: SlabCertDto | null;
+  fromCache: boolean;
+  game?: string | null;
+  candidates: ScanSearchResultDto[];
+  /** The first candidate stands out: it can be picked without asking. */
+  confident: boolean;
+  language?: string | null;
+  existingLotId?: number | null;
+  existingName?: string | null;
+}
+
+export interface SlabInput {
+  company: string;
+  certNumber?: string | null;
+  grade?: string | null;
+}
+
+export interface AddSlabRequest extends SlabInput {
+  containerId: number;
+  game: string;
+  gameCardId?: string | null;
+  name: string;
+  setCode?: string | null;
+  setName?: string | null;
+  collectorNumber?: string | null;
+  rarity?: string | null;
+  imageUri?: string | null;
+  language?: string | null;
+  isFoil: boolean;
+  foilType?: string | null;
+  purchasePrice?: number | null;
+  note?: string | null;
+  /** Scanned in on purpose: count it off the Buy List when an entry takes slabs. */
+  applyBuyList?: boolean;
+}
+
+export interface AddSlabResultDto {
+  lotId: number;
+  buyList?: BuyListCommitResultDto | null;
+  customerHolds?: CustomerHoldDto[] | null;
 }
 
 /**
@@ -3289,6 +3390,8 @@ export interface KioskStatusDto {
   hasLocations: boolean;
   showPrices: boolean;
   showBuyList: boolean;
+  /** Slabs are on show, in a list of their own. */
+  showSlabs: boolean;
   idleTimeoutMinutes: number;
   welcomeMessage?: string | null;
   /** The site this kiosk stands in (only set when there are several sites). */
@@ -3316,6 +3419,8 @@ export interface BuyListEntryDto {
   /** Only the printing above matches, rather than any printing of the card. */
   pinPrinting: boolean;
   foil?: boolean | null;
+  /** Graded copies (slabs) count too. */
+  includeSlabs: boolean;
   wantedQuantity: number;
   acquiredQuantity: number;
   priority: BuyListPriority;
@@ -3339,6 +3444,8 @@ export interface BuyListEntryCreateRequest {
   imageUri?: string | null;
   pinPrinting: boolean;
   foil?: boolean | null;
+  /** Graded copies (slabs) count too. */
+  includeSlabs: boolean;
   wantedQuantity: number;
   priority: BuyListPriority;
   note?: string | null;
@@ -3349,6 +3456,8 @@ export interface BuyListEntryUpdateRequest {
   siteId?: number | null;
   pinPrinting: boolean;
   foil?: boolean | null;
+  /** Graded copies (slabs) count too. */
+  includeSlabs: boolean;
   wantedQuantity: number;
   priority: BuyListPriority;
   note?: string | null;
@@ -3491,6 +3600,8 @@ export interface KioskSettingsDto {
   idleTimeoutMinutes: number;
   showPrices: boolean;
   showBuyList: boolean;
+  /** Customers may also browse slabs, on the kiosk and the public page. */
+  showSlabs: boolean;
   welcomeMessage?: string | null;
   /** Anyone may browse the same locations, read-only, at /browse without signing in. */
   publicBrowsing: boolean;
@@ -3511,6 +3622,7 @@ export interface PublicBrowseInfoDto {
   title?: string | null;
   message?: string | null;
   showPrices: boolean;
+  showSlabs: boolean;
 }
 
 export interface PublicGameDto {
@@ -4924,6 +5036,8 @@ export interface CustomerBuyListItemDto {
   imageUri?: string | null;
   matchSpecificity: CustomerBuyListMatchSpecificity;
   finish: CustomerBuyListFinish;
+  /** Graded copies (slabs) will do too. */
+  includeSlabs: boolean;
   minCondition?: string | null;
   maxPrice?: number | null;
   priority: BuyListPriority;
@@ -4952,6 +5066,8 @@ export interface CustomerBuyListItemCreateRequest {
   imageUri?: string | null;
   matchSpecificity: CustomerBuyListMatchSpecificity;
   finish: CustomerBuyListFinish;
+  /** Graded copies (slabs) will do too. */
+  includeSlabs: boolean;
   minCondition?: string | null;
   maxPrice?: number | null;
   priority: BuyListPriority;
@@ -4964,6 +5080,8 @@ export interface CustomerBuyListItemUpdateRequest {
   siteId?: number | null;
   matchSpecificity: CustomerBuyListMatchSpecificity;
   finish: CustomerBuyListFinish;
+  /** Graded copies (slabs) will do too. */
+  includeSlabs: boolean;
   minCondition?: string | null;
   maxPrice?: number | null;
   priority: BuyListPriority;
@@ -4979,6 +5097,8 @@ export interface CustomerBuyListBulkRequest {
   siteId?: number | null;
   text: string;
   finish: CustomerBuyListFinish;
+  /** Graded copies (slabs) will do too. */
+  includeSlabs: boolean;
   priority: BuyListPriority;
 }
 

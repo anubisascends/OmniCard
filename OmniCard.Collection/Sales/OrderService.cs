@@ -8,6 +8,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Rewards;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Collection.Sales;
 
@@ -481,7 +482,7 @@ public class OrderService(
         if (line.LotId is int lotId)
         {
             var lot = ctx.Lots.FirstOrDefault(l => l.Id == lotId);
-            if (lot is not null)
+            if (lot is not null && lot.GradingCompany is null && line.SlabSnapshot is null)
             {
                 lot.Quantity += quantity;
                 return null;
@@ -503,6 +504,7 @@ public class OrderService(
             LocationId = null,
             AcquisitionDate = DateTime.UtcNow,
             Source = "Order edit restock",
+            Slab = SlabInfo.FromJson(line.SlabSnapshot),
         };
         ctx.Lots.Add(newLot);
         warnings.Add($"'{line.NameSnapshot}': original lot was gone — recreated {quantity} unit(s) unassigned to a location; verify/relocate.");

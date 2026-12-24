@@ -40,6 +40,7 @@ public static class DataDirectoryFiles
             ["scanner-profiles.json"] = TransferRule.Carry,
             ["scanner-settings.json"] = TransferRule.Carry,
             ["set-code-overrides.json"] = TransferRule.Carry,
+            ["slab-settings.json"] = TransferRule.Carry,
             // Watched folders are paths on this PC; the schedule is the server admin's to set.
             ["scan-folder-settings.json"] = TransferRule.MachineLocal,
             ["catalog-schedule.json"] = TransferRule.MachineLocal,

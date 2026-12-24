@@ -140,6 +140,9 @@ These fields work in collection search for every game.
 | lane | | `lane:2` | The lane of a box split into lanes. The name must match exactly, so `lane:1` doesn't find lane 10. Use quotes for a name with spaces: `lane:"Top row"`. See [Lanes](help:locations#lanes). |
 | tag | `tags` | `tag:trade` | One of your tags on the card. |
 | is | `not` | `is:foil` | Flags on your copy (see below). |
+| grader | | `grader:psa` | The company that graded your copy: `psa`, `bgs`, `cgc`, `sgc`, `tag` or `other`. |
+| grade | | `grade>=9` | A graded copy's grade. Supports < >. Words work too, for example `grade:authentic`. |
+| cert | | `cert:12345678` | A graded copy's certification number, exactly. |
 | foil | | `foil:true` | Foil (`true`) or non-foil (`false`). |
 | price | | `price>=5` | Your copy's market price. Supports < >. |
 | date | | `date>=2024-03` | The date your copy was added. Supports < >. |
@@ -173,6 +176,7 @@ Rarities outside the order, such as Final Fantasy's Starter and Promo, are found
 | `is:nonfoil` | Non-foil copies. |
 | `is:missing` | Copies flagged as missing, for example by an audit. |
 | `is:missingdb` | Copies flagged because the card couldn't be found in the card catalog. |
+| `is:graded` | [Graded cards](help:slabs) (slabs). `is:slab` does the same. |
 | `is:buylist` | Copies of cards still wanted on the [Buy List](help:buy-list). |
 | `is:bulk` | Copies that count as bulk at today's market price, under the [bulk pricing](help:pricing-rules#bulk-pricing) rules. `loc:Bulk -is:bulk` finds cards worth pulling out of bulk. Not allowed in tag rules or lane rules. |
 

@@ -3,6 +3,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Sets;
 using OmniCard.Shared.Storage;
 using OmniCard.CardMatching.Search;
@@ -91,6 +92,47 @@ public static class DtoMapping
         ListingStatus = c.ListingStatus?.ToString(),
         HeldCopies = c.HeldCopies,
         HeldFor = c.HeldFor,
+        Slab = ToSlabDto(c),
+    };
+
+    public static SlabDto? ToSlabDto(ISlabbed s, SlabVerificationResult? cert = null) => s.GradingCompany is not { } company ? null : new()
+    {
+        Company = company.ToString(),
+        CertNumber = s.CertNumber,
+        Grade = s.Grade,
+        GradeDescription = s.GradeDescription,
+        AutographGrade = s.AutographGrade,
+        TotalPopulation = s.TotalPopulation,
+        PopulationHigher = s.PopulationHigher,
+        VerifiedAt = Utc(s.SlabVerifiedAt),
+        Cert = cert is null ? null : ToDto(cert),
+    };
+
+    private static DateTime? Utc(DateTime? at) => at is { } t ? DateTime.SpecifyKind(t, DateTimeKind.Utc) : null;
+
+    public static SlabCertDto ToDto(SlabVerificationResult r) => new()
+    {
+        Company = r.Company.ToString(),
+        CertNumber = r.CertNumber,
+        SpecId = r.SpecId,
+        Grade = r.Grade,
+        GradeDescription = r.GradeDescription,
+        CardName = r.CardName,
+        SetName = r.SetName,
+        Category = r.Category,
+        Year = r.Year,
+        CardNumber = r.CardNumber,
+        Variety = r.Variety,
+        LabelType = r.LabelType,
+        IsPsaDna = r.IsPsaDna,
+        IsDualCert = r.IsDualCert,
+        AutographGrade = r.AutographGrade,
+        TotalPopulation = r.TotalPopulation,
+        PopulationHigher = r.PopulationHigher,
+        ItemStatus = r.ItemStatus,
+        StatusWarning = r.HasStatusWarning,
+        VerifiedAt = DateTime.SpecifyKind(r.VerifiedAt, DateTimeKind.Utc),
+        ImageUrls = r.ImageUrls,
     };
 
     public static LocationSummaryDto ToDto(LocationTileSummary s) => new()

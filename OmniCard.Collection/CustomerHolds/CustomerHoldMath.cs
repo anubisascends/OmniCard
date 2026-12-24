@@ -6,7 +6,7 @@ namespace OmniCard.Collection.CustomerHolds;
 
 /// <summary>Copies of one lot that could be held for a customer: a card coming into stock, or copies a released hold
 /// freed. <see cref="FreeCopies"/> leaves out copies already on orders, listed, or held for someone else.
-/// <see cref="MarketPrice"/> is one copy's (null = unknown, which never fails a price limit).</summary>
+/// <see cref="MarketPrice"/> is one copy's (null = unknown, which never fails a price limit; a slab's is always unknown).</summary>
 public sealed record HoldCandidate(
     int LotId,
     CardGame Game,
@@ -16,7 +16,8 @@ public sealed record HoldCandidate(
     string? Condition,
     int SiteId,
     int FreeCopies,
-    decimal? MarketPrice = null);
+    decimal? MarketPrice = null,
+    bool IsSlab = false);
 
 /// <summary>Copies of <see cref="LotId"/> claimed for one customer's request.</summary>
 public sealed record HoldClaim(int ItemId, int CustomerId, int LotId, int Copies);
@@ -72,7 +73,7 @@ public static class CustomerHoldMath
         if (item.SiteId is int site && site != candidate.SiteId) return false;
         if (item.Finish == CustomerBuyListFinish.Foil && !candidate.IsFoil) return false;
         if (item.Finish == CustomerBuyListFinish.NonFoil && candidate.IsFoil) return false;
-        if (!MeetsCondition(candidate.Condition, item.MinCondition)) return false;
+        if (candidate.IsSlab ? !item.IncludeSlabs : !MeetsCondition(candidate.Condition, item.MinCondition)) return false;
         if (item.MaxPrice is decimal max && candidate.MarketPrice is decimal price && price > max) return false;
         if (string.Equals(item.GameCardId, candidate.GameCardId, StringComparison.OrdinalIgnoreCase)) return true;
         return item.MatchSpecificity == CustomerBuyListMatchSpecificity.AnyPrinting

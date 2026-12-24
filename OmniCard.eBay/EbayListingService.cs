@@ -11,6 +11,7 @@ using OmniCard.Shared.Collection;
 using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.eBay;
 
@@ -43,6 +44,50 @@ public class EbayListingService : IEbayListingService
         ["D"] = "400013",  // Poor (no distinct ungraded "damaged" grade)
         ["DMG"] = "400013",// Poor (the app's "Damaged" condition code)
     };
+
+    // A slab's descriptors instead: who graded it (27501), the grade (27502) and the certification number as text
+    // (27503). Ids from eBay's "Condition descriptor IDs for trading cards".
+    private static readonly Dictionary<GradingCompany, string> GraderDescriptorMap = new()
+    {
+        [GradingCompany.Psa] = "275010",
+        [GradingCompany.Bgs] = "275013",
+        [GradingCompany.Cgc] = "275015",
+        [GradingCompany.Sgc] = "275016",
+        [GradingCompany.Tag] = "2750115",
+        [GradingCompany.Other] = "2750123",
+    };
+
+    private static readonly Dictionary<double, string> GradeDescriptorMap = new()
+    {
+        [10] = "275020", [9.5] = "275021", [9] = "275022", [8.5] = "275023", [8] = "275024", [7.5] = "275025",
+        [7] = "275026", [6.5] = "275027", [6] = "275028", [5.5] = "275029", [5] = "2750210", [4.5] = "2750211",
+        [4] = "2750212", [3.5] = "2750213", [3] = "2750214", [2.5] = "2750215", [2] = "2750216", [1.5] = "2750217",
+        [1] = "2750218",
+    };
+
+    /// <summary>eBay's id for a slab's grade, or null when eBay has none (such a slab can't be listed).</summary>
+    public static string? EbayGradeId(ISlabbed slab) =>
+        slab.GradeValue is { } value ? GradeDescriptorMap.GetValueOrDefault(value)
+        : slab.Grade?.StartsWith("Auth", StringComparison.OrdinalIgnoreCase) == true ? "2750219"
+        : null;
+
+    /// <summary>The condition eBay gets for a card: graded with its grader, grade and certificate, or ungraded with its
+    /// <paramref name="condition"/>.</summary>
+    internal static (string Condition, List<Dictionary<string, object>> Descriptors) ConditionOf(CollectionCard? card, string condition)
+    {
+        static Dictionary<string, object> Value(string name, string value) => new() { ["name"] = name, ["values"] = new[] { value } };
+        if (card?.GradingCompany is not { } company)
+            return ("USED_VERY_GOOD", [Value("40001", CardConditionDescriptorMap.GetValueOrDefault(condition, "400010"))]);
+
+        List<Dictionary<string, object>> descriptors =
+        [
+            Value("27501", GraderDescriptorMap[company]),
+            Value("27502", EbayGradeId(card) ?? throw new InvalidOperationException($"eBay has no grade \"{card.Grade}\".")),
+        ];
+        if (card.CertNumber is { Length: > 0 and <= 30 } cert)
+            descriptors.Add(new() { ["name"] = "27503", ["additionalInfo"] = cert });
+        return ("LIKE_NEW", descriptors);
+    }
 
     public EbayListingService(
         IOptions<EbaySettings> settings,
@@ -648,7 +693,7 @@ public class EbayListingService : IEbayListingService
 
     private static object BuildInventoryItem(CollectionCard? card, EbayListingOptions options)
     {
-        var descriptorValue = CardConditionDescriptorMap.GetValueOrDefault(options.Condition, "400010");
+        var (condition, conditionDescriptors) = ConditionOf(card, options.Condition);
 
         // Category 183454 requires item specifics (aspects). "Game" is mandatory; Card Name and
         // Language round out the commonly-required set. Values come from the card being listed.
@@ -675,13 +720,10 @@ public class EbayListingService : IEbayListingService
             {
                 shipToLocationAvailability = new { quantity = Math.Max(1, options.Quantity) }
             },
-            // Ungraded card. The granular grade (NM/LP/…) is carried by the Card Condition
-            // descriptor below, which category 183454 requires.
-            condition = "USED_VERY_GOOD",
-            conditionDescriptors = new[]
-            {
-                new { name = "40001", values = new[] { descriptorValue } }
-            },
+            // The condition's details (NM/LP/…, or a slab's grader and grade) are in the descriptors, which
+            // category 183454 requires.
+            condition,
+            conditionDescriptors,
             product = new
             {
                 title = options.Title,

@@ -1,5 +1,6 @@
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Collection.Sales;
 
@@ -12,7 +13,8 @@ public static class OrderLineFactory
         OrderId = orderId,
         LotId = lot.Id,
         ProductId = lot.ProductId,
-        NameSnapshot = product?.Name ?? "",
+        NameSnapshot = lot.SlabLabel() is { } slab ? $"{product?.Name} ({slab})" : product?.Name ?? "",
+        SlabSnapshot = lot.Slab?.ToJson(),
         SetSnapshot = product?.SetName,
         ConditionSnapshot = lot.Condition,
         IsFoilSnapshot = product?.Foil ?? false,

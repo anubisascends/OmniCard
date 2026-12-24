@@ -22,6 +22,9 @@ public sealed class KioskSettings
     /// <summary>Show customers the cards on the Buy List.</summary>
     public bool ShowBuyList { get; set; } = true;
 
+    /// <summary>Let customers browse slabs too, in a list of their own (kiosk and public page). Off until turned on.</summary>
+    public bool ShowSlabs { get; set; }
+
     /// <summary>Optional text on the kiosk's welcome screen.</summary>
     public string? WelcomeMessage { get; set; }
 

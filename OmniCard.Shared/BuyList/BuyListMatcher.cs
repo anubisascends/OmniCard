@@ -19,8 +19,9 @@ public static partial class BuyListMatcher
         return stripped.Length > 0 ? stripped : trimmed;
     }
 
-    public static bool Matches(BuyListEntry entry, string name, string gameCardId, bool isFoil)
+    public static bool Matches(BuyListEntry entry, string name, string gameCardId, bool isFoil, bool isSlab = false)
     {
+        if (isSlab && !entry.IncludeSlabs) return false;
         if (entry.Foil is { } foil && foil != isFoil) return false;
         // The printing it was added from always counts: an owned copy's stored name can differ from the
         // catalog's (one face of a double-faced card, say).

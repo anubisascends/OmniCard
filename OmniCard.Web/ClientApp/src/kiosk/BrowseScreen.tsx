@@ -38,8 +38,11 @@ import {
   CardGrid,
   CardTile,
   GameTabs,
+  KindTabs,
   NO_FILTERS,
   PAGE_SIZE,
+  SlabList,
+  SlabRow,
   useAsked,
   type BrowseSort,
 } from './browseParts';
@@ -78,6 +81,8 @@ export function BrowseScreen({
   // Customers of a kiosk allowed to search other sites can include the cards kept there.
   const [otherSites, setOtherSites] = useState(false);
   const searchOthers = status.canSearchOtherSites && otherSites;
+  const [wantGraded, setWantGraded] = useState(false);
+  const graded = status.showSlabs && wantGraded;
   const [detail, setDetail] = useState<KioskCardDto | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -87,13 +92,13 @@ export function BrowseScreen({
   const activeGame = game ?? games.data?.[0]?.id ?? null;
 
   const options = useQuery({
-    queryKey: ['kiosk-filters', activeGame, searchOthers],
+    queryKey: ['kiosk-filters', activeGame, searchOthers, graded],
     enabled: activeGame !== null,
-    queryFn: () => kioskApi.filters(activeGame!, searchOthers),
+    queryFn: () => kioskApi.filters(activeGame!, searchOthers, graded),
   });
 
   const cards = useInfiniteQuery({
-    queryKey: ['kiosk-cards', activeGame, asked, sort, searchOthers],
+    queryKey: ['kiosk-cards', activeGame, asked, sort, searchOthers, graded],
     enabled: activeGame !== null,
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
@@ -104,6 +109,7 @@ export function BrowseScreen({
         skip: pageParam,
         take: PAGE_SIZE,
         otherSites: searchOthers || undefined,
+        graded: graded || undefined,
       }),
     getNextPageParam: (last) => (last.skip + last.items.length < last.total ? last.skip + last.items.length : undefined),
   });
@@ -182,6 +188,15 @@ export function BrowseScreen({
             setFilters(NO_FILTERS); // another game has other sets and rarities
           }}
         />
+        {status.showSlabs && (
+          <KindTabs
+            graded={graded}
+            onChange={(next) => {
+              setWantGraded(next);
+              setFilters(NO_FILTERS); // a grade isn't a condition
+            }}
+          />
+        )}
         <BrowseBar
           search={search}
           onSearch={setSearch}
@@ -191,6 +206,7 @@ export function BrowseScreen({
           onFilters={setFilters}
           options={options.data}
           showPrices={status.showPrices}
+          graded={graded}
         >
           {status.canSearchOtherSites && (
             <FormControlLabel
@@ -215,8 +231,28 @@ export function BrowseScreen({
           </Typography>
         )}
 
+        {graded && (
+          <SlabList>
+            {rows.map((card) => (
+              <SlabRow key={card.key} card={card} showPrice={status.showPrices} onOpen={() => setDetail(card)}>
+                <Box sx={{ p: 1, flexShrink: 0 }}>
+                  <Button
+                    fullWidth
+                    variant="contained"
+                    startIcon={<AddIcon />}
+                    disabled={busy || card.available === 0}
+                    onClick={() => add.mutate(card)}
+                    sx={{ minWidth: 150 }}
+                  >
+                    {card.inMyList > 0 ? t('kiosk.app.browse.onList') : t('kiosk.app.browse.add')}
+                  </Button>
+                </Box>
+              </SlabRow>
+            ))}
+          </SlabList>
+        )}
         <CardGrid>
-          {rows.map((card) => (
+          {(graded ? [] : rows).map((card) => (
             <CardTile key={card.key} card={card} showPrice={status.showPrices} onOpen={() => setDetail(card)}>
               <Box sx={{ p: 1, pt: 0 }}>
                 {card.inMyList > 0 && (
@@ -249,6 +285,7 @@ export function BrowseScreen({
       <CardDialog
         card={liveDetail}
         showPrice={status.showPrices}
+        graded={graded}
         onClose={() => setDetail(null)}
         note={detailInList > 0 && <Typography color="primary">{t('kiosk.app.card.inList', { count: detailInList })}</Typography>}
         actions={

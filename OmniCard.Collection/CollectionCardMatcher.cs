@@ -2,6 +2,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Scanning;
+using OmniCard.Shared.Slabs;
 using OmniCard.CardMatching.Search;
 
 namespace OmniCard.Collection;
@@ -97,6 +98,9 @@ public static class CollectionCardMatcher
             "site" => LocationMatch(c.SiteName, f.Op, f.Value),
             "lane" => NullableStrOp(c.Section, f.Op == ComparisonOp.Contains ? ComparisonOp.Exact : f.Op, f.Value),
             "tag" => TagMatch(c.Tags, f.Op, f.Value),
+            "grader" => (GradingCompanies.Parse(f.Value) is { } company && c.GradingCompany == company) != (f.Op == ComparisonOp.NotEqual),
+            "grade" => GradeMatch(c, f.Op, f.Value),
+            "cert" => NullableStrOp(c.CertNumber, f.Op == ComparisonOp.NotEqual ? ComparisonOp.NotEqual : ComparisonOp.Exact, f.Value),
             // Acquisition date / market price — CollectionQueryBuilder.BuildDateExpression / the in-memory price path.
             "date" => SearchValueRanges.DateMatches(c.DateAdded, f.Op, f.Value),
             "price" => !c.IsTraded && SearchValueRanges.PriceMatches(c.MarketPrice, f.Op, f.Value),
@@ -144,8 +148,28 @@ public static class CollectionCardMatcher
         "missingdb" => c.FlagReason == FlagReason.MissingFromDatabase,
         "buylist" => c.OnBuyList,
         "bulk" => c.IsBulk,
+        "graded" or "slab" => c.IsSlab(),
         _ => null,
     };
+
+    // grade — mirrors CollectionQueryBuilder.BuildGradeExpression.
+    private static bool GradeMatch(CollectionCard c, ComparisonOp op, string value)
+    {
+        if (SlabExtensions.ParseGradeValue(value) is not { } number)
+        {
+            var words = Contains(c.Grade, value) || Contains(c.GradeDescription, value);
+            return op == ComparisonOp.NotEqual ? !words : words;
+        }
+        return op switch
+        {
+            ComparisonOp.NotEqual => c.GradeValue != number,
+            ComparisonOp.LessThan => c.GradeValue < number,
+            ComparisonOp.LessOrEqual => c.GradeValue <= number,
+            ComparisonOp.GreaterThan => c.GradeValue > number,
+            ComparisonOp.GreaterOrEqual => c.GradeValue >= number,
+            _ => c.GradeValue == number,
+        };
+    }
 
     private static bool ParseFoil(string value) =>
         value.Equals("true", StringComparison.OrdinalIgnoreCase) ||

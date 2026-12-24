@@ -139,7 +139,130 @@ public sealed record CardDto
     public string? HeldFor { get; init; }
     /// <summary>TCGplayer product (or search) link — only filled for the single-card read.</summary>
     public string? TcgPlayerUrl { get; init; }
+    /// <summary>The grading details when the copy is a slab; null for a raw card.</summary>
+    public SlabDto? Slab { get; init; }
 }
+
+/// <summary>A slab's grading details. <see cref="Company"/> is a grading company id (<c>Psa</c>, <c>Bgs</c>, …).</summary>
+public sealed record SlabDto
+{
+    public string Company { get; init; } = "";
+    public string? CertNumber { get; init; }
+    public string? Grade { get; init; }
+    public string? GradeDescription { get; init; }
+    public string? AutographGrade { get; init; }
+    public int? TotalPopulation { get; init; }
+    public int? PopulationHigher { get; init; }
+    /// <summary>When the grading company last confirmed the certificate; null = typed in by hand.</summary>
+    public DateTime? VerifiedAt { get; init; }
+    /// <summary>The verified certificate in full — only filled for the single-card read.</summary>
+    public SlabCertDto? Cert { get; init; }
+}
+
+/// <summary>A certificate as the grading company describes it.</summary>
+public sealed record SlabCertDto
+{
+    public string Company { get; init; } = "";
+    public string CertNumber { get; init; } = "";
+    public int? SpecId { get; init; }
+    public string? Grade { get; init; }
+    public string? GradeDescription { get; init; }
+    public string? CardName { get; init; }
+    public string? SetName { get; init; }
+    public string? Category { get; init; }
+    public string? Year { get; init; }
+    public string? CardNumber { get; init; }
+    public string? Variety { get; init; }
+    public string? LabelType { get; init; }
+    public bool IsPsaDna { get; init; }
+    public bool IsDualCert { get; init; }
+    public string? AutographGrade { get; init; }
+    public int? TotalPopulation { get; init; }
+    public int? PopulationHigher { get; init; }
+    public string? ItemStatus { get; init; }
+    /// <summary>The status isn't that of a certificate in good standing.</summary>
+    public bool StatusWarning { get; init; }
+    public DateTime VerifiedAt { get; init; }
+    /// <summary>Pictures of the slab, front first; null = not asked for yet, empty = the company has none.</summary>
+    public IReadOnlyList<string>? ImageUrls { get; init; }
+}
+
+/// <summary>Whether certificates can be checked with PSA. The token itself is never sent, only its last characters.</summary>
+public sealed record SlabSettingsDto(bool Configured, string? MaskedToken, int CacheDays);
+
+public sealed record SlabSettingsRequest(int CacheDays);
+
+public sealed record SlabTokenRequest(string? Token);
+
+/// <summary>The answer to a test call. <see cref="Status"/>: <c>ok</c>, <c>notConfigured</c>, <c>unauthorized</c>,
+/// <c>rateLimited</c> or <c>unavailable</c>.</summary>
+public sealed record SlabTestResultDto(string Status, string? Message = null);
+
+/// <summary>Look a certificate up. <see cref="Code"/> is a scanned barcode, a QR link or a typed number.</summary>
+public sealed record VerifySlabRequest
+{
+    public string Company { get; init; } = "Psa";
+    public string Code { get; init; } = "";
+    /// <summary>Ask the company again even when a recent answer is kept.</summary>
+    public bool Refresh { get; init; }
+}
+
+public sealed record VerifySlabResultDto
+{
+    public string CertNumber { get; init; } = "";
+    /// <summary>False when the company knows no such certificate (or deactivated it).</summary>
+    public bool Found { get; init; }
+    public SlabCertDto? Cert { get; init; }
+    /// <summary>The answer was one kept from an earlier look-up.</summary>
+    public bool FromCache { get; init; }
+    /// <summary>The game the card seems to be of; null when it can't be told (or isn't one OmniCard knows).</summary>
+    public string? Game { get; init; }
+    /// <summary>Likely catalog cards, best first.</summary>
+    public IReadOnlyList<ScanSearchResultDto> Candidates { get; init; } = [];
+    /// <summary>The first candidate is a clear match, so it can be picked for the user.</summary>
+    public bool Confident { get; init; }
+    /// <summary>The printed language read from the label ("ja"), null = English or unknown.</summary>
+    public string? Language { get; init; }
+    /// <summary>A copy already in the collection with this certificate (only one the user may see).</summary>
+    public int? ExistingLotId { get; init; }
+    public string? ExistingName { get; init; }
+}
+
+/// <summary>A slab's details as typed by hand. When the company verified <see cref="CertNumber"/>, what it said wins.</summary>
+public record SlabInputDto
+{
+    public string Company { get; init; } = "Psa";
+    public string? CertNumber { get; init; }
+    public string? Grade { get; init; }
+}
+
+public sealed record SetSlabRequest : SlabInputDto;
+
+/// <summary>Add a slab to the collection: the card, where it goes and its grading details. With no
+/// <see cref="GameCardId"/> it is saved without a catalog card, from the names given.</summary>
+public sealed record AddSlabRequest : SlabInputDto
+{
+    public int ContainerId { get; init; }
+    public string? Lane { get; init; }
+    public string Game { get; init; } = "";
+    public string? GameCardId { get; init; }
+    public string Name { get; init; } = "";
+    public string? SetCode { get; init; }
+    public string? SetName { get; init; }
+    public string? CollectorNumber { get; init; }
+    public string? Rarity { get; init; }
+    public string? ImageUri { get; init; }
+    public string? Language { get; init; }
+    public bool IsFoil { get; init; }
+    public string? FoilType { get; init; }
+    public decimal? PurchasePrice { get; init; }
+    public string? Note { get; init; }
+    /// <summary>Scanned in on purpose (the Scan page): if a Buy List entry takes slabs it counts down, and the slab goes to
+    /// the set-aside location.</summary>
+    public bool ApplyBuyList { get; init; }
+}
+
+public sealed record AddSlabResultDto(int LotId, BuyListCommitResultDto? BuyList = null, IReadOnlyList<CustomerHoldDto>? CustomerHolds = null);
 
 /// <summary>A storage location tile for the collection/overview screens.</summary>
 public sealed record LocationSummaryDto
@@ -2794,6 +2917,8 @@ public sealed record BuyListEntryDto
     /// <summary>Only the printing above matches, rather than any printing of the card.</summary>
     public bool PinPrinting { get; init; }
     public bool? Foil { get; init; }
+    /// <summary>Graded copies (slabs) count too.</summary>
+    public bool IncludeSlabs { get; init; }
     public int WantedQuantity { get; init; }
     public int AcquiredQuantity { get; init; }
     public string Priority { get; init; } = "Normal";
@@ -2819,6 +2944,8 @@ public sealed record BuyListEntryCreateRequest
     public string? ImageUri { get; init; }
     public bool PinPrinting { get; init; }
     public bool? Foil { get; init; }
+    /// <summary>Graded copies (slabs) count too.</summary>
+    public bool IncludeSlabs { get; init; }
     public int WantedQuantity { get; init; } = 1;
     public string Priority { get; init; } = "Normal";
     public string? Note { get; init; }
@@ -2832,6 +2959,8 @@ public sealed record BuyListEntryUpdateRequest
     public int? SiteId { get; init; }
     public bool PinPrinting { get; init; }
     public bool? Foil { get; init; }
+    /// <summary>Graded copies (slabs) count too.</summary>
+    public bool IncludeSlabs { get; init; }
     public int WantedQuantity { get; init; } = 1;
     public string Priority { get; init; } = "Normal";
     public string? Note { get; init; }
@@ -3018,6 +3147,8 @@ public sealed record KioskStatusDto
     public bool HasLocations { get; init; }
     public bool ShowPrices { get; init; }
     public bool ShowBuyList { get; init; }
+    /// <summary>Slabs are on show, in a list of their own.</summary>
+    public bool ShowSlabs { get; init; }
     public int IdleTimeoutMinutes { get; init; }
     public string? WelcomeMessage { get; init; }
     /// <summary>The site this kiosk stands in (shown only when there are several sites).</summary>
@@ -3052,12 +3183,13 @@ public sealed record KioskCardDto
     public string SetCode { get; init; } = "";
     public string Number { get; init; } = "";
     public string Rarity { get; init; } = "";
+    /// <summary>A slab's is its grade ("PSA 10").</summary>
     public string Condition { get; init; } = "";
     public string Language { get; init; } = "";
     public bool IsFoil { get; init; }
     public string? FoilType { get; init; }
     public string? ImageUri { get; init; }
-    /// <summary>Market price per copy; null when prices are hidden or unknown.</summary>
+    /// <summary>Market price per copy (a slab's in-store listing price); null when prices are hidden or unknown.</summary>
     public decimal? Price { get; init; }
     /// <summary>Copies the customer can still add.</summary>
     public int Available { get; init; }
@@ -3157,6 +3289,8 @@ public sealed record KioskSettingsDto
     public int IdleTimeoutMinutes { get; init; } = 15;
     public bool ShowPrices { get; init; } = true;
     public bool ShowBuyList { get; init; } = true;
+    /// <summary>Customers may also browse slabs, on the kiosk and the public page.</summary>
+    public bool ShowSlabs { get; init; }
     public string? WelcomeMessage { get; init; }
     /// <summary>Anyone may browse the same locations, read-only, at <c>/browse</c> without signing in.</summary>
     public bool PublicBrowsing { get; init; }
@@ -3175,7 +3309,7 @@ public sealed record BrowseSetDto(string Name, string Code);
 // suppliers, customers, notes, listing ids or where in the building a card is kept.
 
 /// <summary>What the public page needs to draw itself.</summary>
-public sealed record PublicBrowseInfoDto(string? Title, string? Message, bool ShowPrices);
+public sealed record PublicBrowseInfoDto(string? Title, string? Message, bool ShowPrices, bool ShowSlabs = false);
 
 public sealed record PublicGameDto(string Id, string Name);
 
@@ -3190,6 +3324,7 @@ public sealed record PublicCardDto
     public string SetName { get; init; } = "";
     public string CollectorNumber { get; init; } = "";
     public string Rarity { get; init; } = "";
+    /// <summary>A slab's is its grade ("PSA 10"); its certificate number isn't given out.</summary>
     public string Condition { get; init; } = "";
     public string Language { get; init; } = "";
     public bool IsFoil { get; init; }

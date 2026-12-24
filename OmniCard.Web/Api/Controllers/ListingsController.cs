@@ -14,6 +14,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Sites;
+using OmniCard.Shared.Slabs;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Helpers;
@@ -342,6 +343,9 @@ public sealed class ListingsController(
         {
             if (lotCtx.Lots.AsNoTracking().Any(l => l.Id == req.LotId && l.Product.Category != ProductCategory.Single))
                 return BadRequest(new { error = "Only single cards can be listed on eBay from here." });
+            var slab = lotCtx.Lots.AsNoTracking().FirstOrDefault(l => l.Id == req.LotId && l.GradingCompany != null);
+            if (slab is not null && EbayListingService.EbayGradeId(slab) is null)
+                return BadRequest(new { error = $"eBay has no grade \"{slab.Grade}\": correct the slab's grade first." });
         }
 
         // eBay forbids two identical listings from the same seller (errorId 25002): multiple copies of
@@ -407,7 +411,8 @@ public sealed class ListingsController(
     {
         using var ctx = dbFactory.CreateDbContext();
         var source = ctx.Lots.AsNoTracking().FirstOrDefault(l => l.Id == sourceLotId);
-        if (source is null)
+        // Every slab is its own item (its certificate), so it is never identical to another copy.
+        if (source is null || source.IsSlab())
             return null;
 
         // A live eBay listing has a published item id and isn't ended/sold. It may carry Status=Error
@@ -418,7 +423,7 @@ public sealed class ListingsController(
             (from e in ctx.EbayListings.AsNoTracking()
              where e.EbayItemId != "" && e.Status != EbayListingStatus.Ended && e.Status != EbayListingStatus.Sold
              join l in ctx.Lots.AsNoTracking() on e.LotId equals l.Id
-             where l.Id != sourceLotId && l.ProductId == source.ProductId && l.Condition == source.Condition
+             where l.Id != sourceLotId && l.ProductId == source.ProductId && l.Condition == source.Condition && l.GradingCompany == null
              select new { l.Id, e.ListedPrice }).FirstOrDefault();
 
         return match is null ? null : (match.Id, match.ListedPrice);
@@ -497,7 +502,7 @@ public sealed class ListingsController(
                 where listing.Channel == SalesChannel.Ebay
                     && (listing.Status == ListingStatus.Listed || listing.Status == ListingStatus.Picked)
                 join lot in ctx.Lots.AsNoTracking() on listing.LotId equals lot.Id
-                where lot.ProductId == productId && lot.Condition == condition
+                where lot.ProductId == productId && lot.Condition == condition && lot.GradingCompany == null
                     && (excludeLotId == null || lot.Id != excludeLotId)
                 select (int?)listing.Quantity).Sum() ?? 0;
     }
@@ -511,7 +516,7 @@ public sealed class ListingsController(
             (from e in ctx.EbayListings.AsNoTracking()
              where e.EbayItemId != "" && e.Status != EbayListingStatus.Ended && e.Status != EbayListingStatus.Sold
              join l in ctx.Lots.AsNoTracking() on e.LotId equals l.Id
-             where l.ProductId == productId && l.Condition == condition
+             where l.ProductId == productId && l.Condition == condition && l.GradingCompany == null
              select new { l.Id, e.ListedPrice }).FirstOrDefault();
         return match is null ? null : (match.Id, match.ListedPrice);
     }
@@ -580,12 +585,14 @@ public sealed class ListingsController(
     private static string BuildEbayTitle(CollectionCard card)
     {
         var parts = new List<string> { card.Name };
+        // The grade goes first: a long set name must not push it past the title limit.
+        if (card.GradingCompany is { } company) parts.Insert(0, $"{GradingCompanies.Label(company)} {card.Grade}".Trim());
         if (!string.IsNullOrWhiteSpace(card.SetName)) parts.Add(card.SetName);
         if (!string.IsNullOrWhiteSpace(card.Number)) parts.Add($"#{card.Number}");
         if (card.IsFoil) parts.Add("Foil");
         // Buyers filter on language — call out a non-English copy in the title as well as the aspect.
         if (!CardLanguages.IsEnglish(card.Language)) parts.Add(EbayListingService.EbayLanguageAspect(card.Language));
-        if (!string.IsNullOrWhiteSpace(card.Condition)) parts.Add(card.Condition);
+        if (!card.IsSlab() && !string.IsNullOrWhiteSpace(card.Condition)) parts.Add(card.Condition);
         var title = string.Join(" ", parts);
         return title.Length <= 80 ? title : title[..80];
     }
@@ -598,7 +605,10 @@ public sealed class ListingsController(
         var set = string.IsNullOrWhiteSpace(card.SetName) ? "" : $" — {card.SetName}";
         var num = string.IsNullOrWhiteSpace(card.Number) ? "" : $" (#{card.Number})";
         var rarity = string.IsNullOrWhiteSpace(card.Rarity) ? "" : $" {card.Rarity}.";
-        return $"{card.Name}{set}{num}. {foil}, condition {card.Condition}.{rarity}".Trim();
+        var state = card.GradingCompany is { } company
+            ? $"graded {GradingCompanies.Label(company)} {card.GradeDescription ?? card.Grade}{(card.CertNumber is null ? "" : $", certification number {card.CertNumber}")}"
+            : $"condition {card.Condition}";
+        return $"{card.Name}{set}{num}. {foil}, {state}.{rarity}".Trim();
     }
 
     /// <summary>List several whole lots for sale at once, each at its own price.</summary>
@@ -655,11 +665,11 @@ public sealed class ListingsController(
     {
         int? productId = null;
         string? condition = null;
-        bool onEbay = false;
+        bool onEbay = false, slab = false;
         using (var ctx = dbFactory.CreateDbContext())
         {
             var lot = ctx.Lots.AsNoTracking().FirstOrDefault(l => l.Id == lotId);
-            if (lot is not null) { productId = lot.ProductId; condition = lot.Condition; }
+            if (lot is not null) { productId = lot.ProductId; condition = lot.Condition; slab = lot.IsSlab(); }
             onEbay = ctx.Listings.AsNoTracking().Any(l => l.LotId == lotId
                 && l.Channel == SalesChannel.Ebay
                 && (l.Status == ListingStatus.Listed || l.Status == ListingStatus.Picked));
@@ -667,10 +677,11 @@ public sealed class ListingsController(
 
         if (onEbay && productId is int pid)
         {
-            var backing = FindBackingEbayListing(pid, condition);
+            // A slab has an eBay listing of its own; raw copies of one card share theirs.
+            var backing = slab ? (BackingLotId: lotId, Price: 0m) : FindBackingEbayListing(pid, condition);
             if (backing is not null)
             {
-                var remaining = SumActiveEbayQuantity(pid, condition, excludeLotId: lotId);
+                var remaining = slab ? 0 : SumActiveEbayQuantity(pid, condition, excludeLotId: lotId);
                 if (remaining > 0)
                 {
                     // Other identical copies remain — reduce the multi-quantity listing, don't end it.

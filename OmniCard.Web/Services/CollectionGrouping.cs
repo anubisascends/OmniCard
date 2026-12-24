@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OmniCard.Api.Contracts;
 using OmniCard.Shared.Collection;
+using OmniCard.Shared.Slabs;
 using OmniCard.Web.Api.Mapping;
 
 namespace OmniCard.Web.Services;
@@ -21,7 +22,7 @@ public static class CollectionGrouping
 {
     /// <summary>Groupable columns, named as the client's grid fields, in menu order.</summary>
     public static readonly IReadOnlyList<string> Fields =
-        ["setCode", "rarity", "condition", "language", "isFoil", "game", "siteName", "containerName", "section", "listingStatus"];
+        ["setCode", "rarity", "condition", "language", "isFoil", "game", "siteName", "containerName", "section", "listingStatus", "gradingCompany", "grade"];
 
     // Grade order for condition groups; anything else follows alphabetically.
     private static readonly string[] ConditionOrder = ["M", "NM", "LP", "MP", "HP", "DMG"];
@@ -235,6 +236,12 @@ public static class CollectionGrouping
                 return (section, section, int.TryParse(section, out var n) && n >= 0 ? n : int.MaxValue);
             case "listingStatus":
                 return c.ListingStatus is { } status ? (status.ToString(), status.ToString(), (int)status) : ("", "", 0);
+            case "gradingCompany":
+                return c.GradingCompany is { } company ? (company.ToString(), GradingCompanies.Label(company), (int)company) : ("", "", 0);
+            case "grade":
+                // Highest first; a grade in words (Authentic) after the numbers.
+                var slabGrade = c.Grade ?? "";
+                return (slabGrade, slabGrade, c.GradeValue is { } g ? (int)((10 - g) * 10) : int.MaxValue);
             default:
                 throw new ArgumentOutOfRangeException(nameof(field), field, "Not a groupable column.");
         }

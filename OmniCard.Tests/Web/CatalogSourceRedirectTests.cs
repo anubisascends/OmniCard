@@ -22,6 +22,11 @@ public class CatalogSourceRedirectTests
         Assert.Equal(new Uri("http://127.0.0.1:5057"), Assert.Single(targets, t => t.Key == "tcgcsv.com").Value);
     }
 
+    [Fact]
+    public void Read_Psa_MapsPsasApi() =>
+        Assert.Equal("api.psacard.com",
+            Assert.Single(CatalogSourceRedirect.Read(Config(("CatalogSources:Psa", "http://127.0.0.1:5057")))).Key);
+
     [Theory]
     [InlineData("127.0.0.1:5057")]
     [InlineData("ftp://127.0.0.1")]

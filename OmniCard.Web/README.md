@@ -165,6 +165,7 @@ loaded automatically if present). Key settings:
 | `ConnectionStrings:OmniCard` | SQL Server unified store. Default: `Server=localhost;Database=OmniCard;Trusted_Connection=True;TrustServerCertificate=True;` The per-game catalog DBs reuse this with the database name swapped (or set `ConnectionStrings:OmniCard_<Game>` explicitly). |
 | `CatalogDatabasePrefix` | Optional. Names the per-game catalog DBs `<prefix>_<Game>` instead of `OmniCard_<Game>`, so a second instance on the same SQL Server keeps its own catalogs (the Playwright suite uses it). |
 | `CatalogSources:TcgCsv` | Test use only. Sends every `https://tcgcsv.com/…` request the server makes to this address instead (same path), and logs a warning at startup. The Playwright suite points it at its local TCGCSV stub. Leave unset. |
+| `CatalogSources:Psa` | Test use only. The same for `https://api.psacard.com/…` ([slab verification](#slab-verification-psa)). |
 | `SettingsDirectory` (or `--SettingsDirectory <path>`) | Optional. Folder whose `appsettings.json` is loaded instead of `%LOCALAPPDATA%\OmniCard` (Personal: `%LOCALAPPDATA%\OmniCard Personal`). That file is read last, so it overrides the command line and environment; the Playwright suite points this at an empty folder. |
 | `Binder:EditPassphrase` | Legacy binder-editor gate (separate from the per-user sign-in). |
 | `Logging:File:Enabled` | `true` adds daily rolling log files under `<DataDirectory>/logs` (`Logging:File:RetainedFileCount`, default 14). Off by default; on in the Docker image. |
@@ -173,7 +174,7 @@ loaded automatically if present). Key settings:
 | `CustomReports:MaxRows` / `CustomReports:TimeoutSeconds` | Custom SQL reports' row cap (default 5000, at most 50000) and timeout (default 15 s, at most 300). |
 | `eBay` section | eBay app credentials — see [eBay](#ebay-setup). |
 
-DataProtection keys (used to encrypt stored eBay tokens) are persisted to
+DataProtection keys (used to encrypt stored eBay tokens and the PSA API token) are persisted to
 `<DataDirectory>/dataprotection-keys` so they survive app-pool recycles.
 
 ## First-time data migration (SQLite → SQL Server)
@@ -580,6 +581,21 @@ When scanning, a copy's language is: the language **printed on the card** where 
 so the English catalog matches), else the session's **Card language**, else the matched printing's own
 language. With a language chosen, the match is remapped to that language's printing when the catalog
 holds it.
+
+## Slab verification (PSA)
+
+Graded cards (slabs) keep their grading company, grade and certification number on their lot, in both editions.
+Certification numbers are checked with [PSA's public API](https://www.psacard.com/publicapi) using the store's own
+token: **Settings → Slab Verification (PSA)** links to PSA's page, saves the pasted token and tests it. No
+`appsettings.json` key is needed.
+
+- The token is kept in `<DataDirectory>/web-credentials.dat`, encrypted with DataProtection like the eBay tokens. The
+  API only ever returns its last four characters. It isn't carried from Personal to Server: save it again there.
+- The server needs outbound HTTPS to `api.psacard.com`. PSA's photos load in the browser from the address PSA gives.
+- PSA limits calls per day, so answers are kept in the store (`SlabCertCaches`) for **Keep answers for (days)**
+  (`slab-settings.json`, default 30) and "not found" for 12 hours. **Re-verify** asks again.
+- Endpoints: `/api/slabs` (`settings`, `token`, `test`, `verify`, `images`, `lots/{id}`).
+- Another grading company plugs in as one more `ISlabVerificationProvider`.
 
 ## eBay setup
 
@@ -1421,7 +1437,7 @@ page at `/buy-list`). Everyone can read it; `POST`/`PUT`/`DELETE /api/buy-list` 
   claimed first.
 
 - **Matching.** An entry matches any printing by name (printing details in the name are ignored), or one
-  printing (`PinPrinting`), optionally one finish. The printing it was added from always matches.
+  printing (`PinPrinting`), optionally one finish, and slabs only when `IncludeSlabs` is on. The printing it was added from always matches.
 - **Flag.** The Scan and Intake pages call `POST /api/scan/buy-list` (with the target `LocationId`, so only
   the lists of that location's site flag a card); the Intake quote carries it per line.
   The intake customer view never shows it.
@@ -1497,7 +1513,8 @@ the same Vite build (`ClientApp/kiosk.html` → `wwwroot/app/kiosk.html`, `src/k
   existing customer, one line per held lot at the price shown to the customer, then closes the list —
   the open order keeps the copies reserved until it ships.
 - **Settings** (`kiosk-settings.json`, admin only, `GET|PUT /api/kiosk-settings`): open/closed, browsable
-  location ids, idle timeout (2–240 min), show prices, welcome message, and the public browsing page's switch,
+  location ids, idle timeout (2–240 min), show prices, show graded cards (`ShowSlabs`: a separate **Graded cards** list on
+  the kiosk and the public page), welcome message, and the public browsing page's switch,
   title and message (below). Devices:
   `GET /api/kiosk-settings/devices`, `POST …/devices/{id}/revoke`, `DELETE …/devices/{id}`.
 - Tables `KioskDevices`, `KioskSessions`, `KioskHolds` (migration `AddKiosk`). Permissions: **Sales ·
@@ -1517,7 +1534,7 @@ catalog is unavailable. Server edition only. It is the third page of the Vite bu
   externally listed copies (`KioskService.PublicGroups`). With several sites a card names its site, never its
   storage location.
 - **API** (`PublicBrowseController`): `GET|HEAD /api/public/browse/{info|games|filters|cards}`. `cards` takes
-  `game`, `q` (≤ 100 characters), `set`, `condition`, `rarity`, `minPrice`, `maxPrice`, `sortBy` (`name`|`price`),
+  `game`, `graded` (`true` = the slabs), `q` (≤ 100 characters), `set`, `condition`, `rarity`, `minPrice`, `maxPrice`, `sortBy` (`name`|`price`),
   `sortDirection` (`asc`|`desc`), `page` and `pageSize` (≤ 60); anything else is a 400. Each game's cards are read
   from the database at most once per 30 seconds and searched in memory, so visitors' input never reaches SQL.
 - **Limits:** 120 requests a minute per client address (`PublicBrowse:RequestsPerMinute`), then 429 with
@@ -1778,7 +1795,8 @@ Playwright starts two throwaway servers:
   catalogs from (`CatalogSources:TcgCsv`). It serves 13 Pokémon cards from two sets (SV: Scarlet & Violet 151,
   Jungle) in `e2e/data/tcgcsv`, without images. The `setup` project loads them on Server through
   `POST /api/catalog/refresh` (card data, then prices); on Personal, `personal-setup` downloads them through the
-  first-run Welcome dialog. Rebuild the fixture from the real TCGCSV with
+  first-run Welcome dialog. It also answers for PSA's certificate API (`e2e/stubs/psa.ts`, `CatalogSources:Psa`).
+  Rebuild the fixture from the real TCGCSV with
   `node e2e/tools/make-tcgcsv-fixture.ts` (its product list is in the script).
 
 Both get an empty `SettingsDirectory`, so your own `%LOCALAPPDATA%\OmniCard\appsettings.json` never points

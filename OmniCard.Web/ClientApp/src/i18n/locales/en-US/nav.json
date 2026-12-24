@@ -84,6 +84,7 @@
       "customerHolds": "reserve, set aside, wanted, notify",
       "customerBuyLists": "want list, wishlist, requests",
       "shrinkage": "theft, stolen, lost, damaged, loss, missing, write-off, P&L",
+      "slabs": "graded cards, PSA, grading, certification, cert, API token",
       "ebayPayouts": "payout, bank, funds, money, transactions, fees, finances"
     }
   }

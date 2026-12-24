@@ -67,14 +67,15 @@ public sealed class BulkRules
         unitMarket is not > 0m || unitMarket < rule.Threshold;
 
     /// <summary>What one copy counts for in a value total: the bulk rate when it's bulk, else its market price.</summary>
-    public decimal UnitValue(CardGame game, bool foil, string? foilType, decimal? unitMarket) =>
-        Evaluate(game, foil, foilType, unitMarket).UnitValue;
+    public decimal UnitValue(CardGame game, bool foil, string? foilType, decimal? unitMarket, bool graded = false) =>
+        Evaluate(game, foil, foilType, unitMarket, graded).UnitValue;
 
-    /// <summary>Whether a copy is bulk and what one copy counts for in a value total.</summary>
-    public BulkValue Evaluate(CardGame game, bool foil, string? foilType, decimal? unitMarket)
+    /// <summary>Whether a copy is bulk and what one copy counts for in a value total. A <paramref name="graded"/>
+    /// copy (a slab) is never bulk.</summary>
+    public BulkValue Evaluate(CardGame game, bool foil, string? foilType, decimal? unitMarket, bool graded = false)
     {
         var market = unitMarket is > 0m ? unitMarket.Value : 0m;
-        return RuleFor(game, foil, foilType) is { } rule && IsBulk(rule, unitMarket)
+        return !graded && RuleFor(game, foil, foilType) is { } rule && IsBulk(rule, unitMarket)
             ? new BulkValue(true, market <= 0m, rule.UnitValue)
             : new BulkValue(false, false, market);
     }

@@ -20,6 +20,7 @@ using OmniCard.Shared.Security;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Settings;
 using OmniCard.Shared.Sites;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
 using OmniCard.Shared.Tags;
 using OmniCard.Shared.Trades;
@@ -112,6 +113,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<PickReport> PickReports => Set<PickReport>();
     public DbSet<PickReportLine> PickReportLines => Set<PickReportLine>();
     public DbSet<Department> Departments => Set<Department>();
+    public DbSet<SlabCertCache> SlabCertCaches => Set<SlabCertCache>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
@@ -202,6 +204,23 @@ public class OmniCardDbContext : DbContext
             e.Property(l => l.Language).HasMaxLength(16);
             // Four places: an opened box's cost shared among its packs rarely divides into whole cents.
             e.Property(l => l.UnitCost).HasPrecision(18, 4);
+            // Grading details; most lots are raw cards, so the index leaves those out.
+            e.Property(l => l.GradingCompany).HasConversion<string?>().HasMaxLength(16);
+            e.Property(l => l.CertNumber).HasMaxLength(SlabInfo.MaxCertLength);
+            e.Property(l => l.Grade).HasMaxLength(SlabInfo.MaxGradeLength);
+            e.Property(l => l.GradeDescription).HasMaxLength(SlabInfo.MaxDescriptionLength);
+            e.Property(l => l.AutographGrade).HasMaxLength(SlabInfo.MaxAutographLength);
+            e.HasIndex(l => l.CertNumber).HasFilter("CertNumber IS NOT NULL");
+        });
+
+        // Grading companies' answers about certificates, one per certificate; fetched again when they get old.
+        modelBuilder.Entity<SlabCertCache>(e =>
+        {
+            e.HasKey(c => c.Id);
+            e.Property(c => c.Id).ValueGeneratedOnAdd();
+            e.Property(c => c.Company).HasConversion<string>().HasMaxLength(16);
+            e.Property(c => c.CertNumber).IsRequired().HasMaxLength(SlabInfo.MaxCertLength);
+            e.HasIndex(c => new { c.Company, c.CertNumber }).IsUnique();
         });
 
         modelBuilder.Entity<InventoryMovement>(e =>
@@ -1275,6 +1294,7 @@ public class OmniCardDbContext : DbContext
             e.Property(b => b.CollectorNumber).HasMaxLength(64);
             e.Property(b => b.Priority).HasConversion<string>().HasMaxLength(16);
             e.Property(b => b.Note).HasMaxLength(BuyListEntry.MaxNoteLength);
+            e.Property(b => b.IncludeSlabs).HasDefaultValue(false);
             e.Property(b => b.CreatedByName).HasMaxLength(256);
             e.HasIndex(b => new { b.Game, b.WantedQuantity });
             // A site's own want list; deleting the site moves its entries first (SiteService.Delete).
@@ -1300,6 +1320,7 @@ public class OmniCardDbContext : DbContext
             e.Property(i => i.Priority).HasConversion<string>().HasMaxLength(16);
             e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(i => i.Notes).HasMaxLength(CustomerBuyListItem.MaxNoteLength);
+            e.Property(i => i.IncludeSlabs).HasDefaultValue(false);
             e.Property(i => i.CreatedByName).HasMaxLength(256);
             e.HasIndex(i => i.CustomerId);
             e.HasIndex(i => new { i.Game, i.Status });

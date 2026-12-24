@@ -38,6 +38,8 @@ Only cards that are both **confirmed** and **checked** are added. Everything els
 
 You can mix the first three in one session. New scans appear at the top of the list.
 
+For a graded card in its holder, click **Add slab** at the top of the page and scan its label instead. See [Graded cards](help:slabs).
+
 Pictures from **Take photo** and **Use webcam** are straightened and cropped to look like the output of a document scanner: the card upright, at scanner resolution, with a thin white margin. That's the layout OmniCard reads set codes and collector numbers from, so camera scans match as well as scanner scans.
 
 ### Using a different scanner

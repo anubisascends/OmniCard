@@ -20,6 +20,7 @@ Open the **Administration** group in the sidebar and click a section. Everyone h
 | **Deck Types** | Deck formats and their rules | People with the Deck Types view permission |
 | **Appearance** | Card preview size | Everyone |
 | **Catalog Data** | Download card catalogs, prices and artwork | People with the Catalog Data view permission |
+| **Slab Verification (PSA)** | The PSA API token that checks graded cards' certification numbers ([Graded cards](help:slabs)) | People with the Settings view permission (changing it needs Settings edit) |
 | **eBay** | Connect eBay and set seller details | People with the eBay view permission |
 | **Roles** | Permission bundles | Administrators only |
 | **Sites** | Major physical places and who can see them | Administrators only |
@@ -187,7 +188,7 @@ If the other site already has a location with the same name and game as one bein
 
 ## Kiosk
 
-Only administrators see this section. It sets up the [customer kiosk](help:kiosk): whether kiosks are open, which locations customers can browse, the idle timeout, whether prices are shown, and the welcome message. Below the settings, **Kiosk devices** lists every device set up as a kiosk, with **Revoke** to lock one out.
+Only administrators see this section. It sets up the [customer kiosk](help:kiosk): whether kiosks are open, which locations customers can browse, the idle timeout, whether prices and graded cards are shown, and the welcome message. Below the settings, **Kiosk devices** lists every device set up as a kiosk, with **Revoke** to lock one out.
 
 ## Intake
 
@@ -452,6 +453,10 @@ Changing deck types needs the Deck Types edit permission.
 Choose how large the card picture grows when you hover over a card in a list. Drag the slider from 100% (the default) up to 300%. The text under the slider shows the popup's size in pixels.
 
 This setting is saved in your current browser only. It doesn't affect other people or your other devices.
+
+## Slab Verification (PSA)
+
+Save a PSA API token so OmniCard can check graded cards' certification numbers with PSA. See [Set up PSA verification](help:slabs#set-up-psa-verification).
 
 ## eBay
 

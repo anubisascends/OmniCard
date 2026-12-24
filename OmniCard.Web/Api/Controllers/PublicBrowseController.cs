@@ -27,6 +27,8 @@ public sealed class PublicCardQuery
     [Range(0d, 1_000_000d)] public decimal? MaxPrice { get; init; }
     [StringLength(20)] public string? SortBy { get; init; }
     [StringLength(20)] public string? SortDirection { get; init; }
+    /// <summary>The slabs instead of the raw cards; <see cref="Condition"/> is then a grade such as "PSA 10".</summary>
+    public bool Graded { get; init; }
     [Range(1, 100_000)] public int Page { get; init; } = 1;
     [Range(1, MaxPageSize)] public int PageSize { get; init; } = 48;
 }
@@ -50,14 +52,14 @@ public sealed class PublicBrowseController(PublicBrowseService browse) : Control
     public ActionResult<IReadOnlyList<PublicGameDto>> Games() => Ok(browse.GetGames());
 
     [HttpGet("filters"), HttpHead("filters")]
-    public ActionResult<BrowseFiltersDto> Filters([FromQuery, Required, StringLength(40)] string? game) =>
-        ParseGame(game) is { } g ? browse.GetFilters(g) : Invalid("game");
+    public ActionResult<BrowseFiltersDto> Filters([FromQuery, Required, StringLength(40)] string? game, [FromQuery] bool graded = false) =>
+        ParseGame(game) is { } g ? browse.GetFilters(g, graded) : Invalid("game");
 
     [HttpGet("cards"), HttpHead("cards")]
     public ActionResult<PagedResult<PublicCardDto>> Cards([FromQuery] PublicCardQuery query)
     {
         if (ParseGame(query.Game) is not { } game) return Invalid("game");
-        if (!string.IsNullOrEmpty(query.Condition) && !IntakeSettings.Conditions.Contains(query.Condition, StringComparer.OrdinalIgnoreCase))
+        if (!query.Graded && !string.IsNullOrEmpty(query.Condition) && !IntakeSettings.Conditions.Contains(query.Condition, StringComparer.OrdinalIgnoreCase))
             return Invalid("condition");
         var sort = (query.SortBy?.ToLowerInvariant(), query.SortDirection?.ToLowerInvariant()) switch
         {
@@ -71,7 +73,7 @@ public sealed class PublicBrowseController(PublicBrowseService browse) : Control
 
         return browse.Search(game, query.Q,
             new KioskCardFilter(query.Set, query.Condition, query.Rarity, query.MinPrice, query.MaxPrice),
-            sort, (query.Page - 1) * query.PageSize, query.PageSize);
+            sort, (query.Page - 1) * query.PageSize, query.PageSize, query.Graded);
     }
 
     /// <summary>By name only: <c>Enum.TryParse</c> would also take any number.</summary>

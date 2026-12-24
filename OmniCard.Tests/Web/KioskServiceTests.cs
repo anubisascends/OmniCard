@@ -1,3 +1,5 @@
+using OmniCard.Shared.Slabs;
+using OmniCard.Tests.Fakes;
 using OmniCard.Web.Services.Sales;
 using OmniCard.Web.Services;
 using Microsoft.AspNetCore.Http;
@@ -103,6 +105,91 @@ public class KioskServiceTests : IDisposable
 
         var row = Assert.Single(Search("sol").Items);
         Assert.Equal("LP", row.Condition);
+    }
+
+    [Fact]
+    public void Search_LeavesSlabsOut()
+    {
+        var product = SeedProduct("Sol Ring", "C21", "sol");
+        _opts.Slab(SeedLot(product, _shop));
+        SeedLot(product, _shop, quantity: 2);
+        Assert.Equal(2, Assert.Single(Search("").Items).Available);
+    }
+
+    // ── Slabs ───────────────────────────────────────────────────────────────────────────────────
+
+    private PagedResult<KioskCardDto> Graded(string q = "", KioskCardFilter? filter = null, string? sort = null) =>
+        _kiosk.Search(_deviceA, CardGame.Mtg, q, sort, 0, 50, filter: filter, graded: true);
+
+    [Fact]
+    public void Slabs_AreAListOfTheirOwn_WhenAnAdminShowsThem()
+    {
+        var product = SeedProduct("Sol Ring", "C21");
+        SeedLot(product, _shop, quantity: 2);
+        var ten = _opts.Slab(SeedLot(product, _shop), "11111111");
+        _opts.Slab(SeedLot(product, _shop), "22222222", "9");
+        _opts.Slab(SeedLot(product, SeedContainer("Personal")), "33333333");
+        SeedListing(ten, SalesChannel.Manual, quantity: 1);
+
+        Assert.Empty(Graded().Items);
+        Assert.Equal(2, Assert.Single(_kiosk.GetGames(_deviceA)).CardCount);
+
+        _settings.Value.ShowSlabs = true;
+        Assert.Equal(("NM", 2), (Assert.Single(Search("").Items).Condition, Search("").Items[0].Available));
+        Assert.Equal(["PSA 10", "PSA 9"], Graded().Items.Select(i => i.Condition).Order());
+        Assert.All(Graded().Items, i => Assert.Equal(1, i.Available));
+        // The in-store listing's price; never the raw card's $5.
+        Assert.Equal([1m, null], Graded().Items.OrderBy(i => i.Condition).Select(i => i.Price));
+
+        Assert.Equal("PSA 9", Assert.Single(Graded(filter: new(null, "PSA 9", null, null, null)).Items).Condition);
+        Assert.Equal("PSA 10", Assert.Single(Graded("sol psa 10").Items).Condition);
+        Assert.Equal(["PSA 10", "PSA 9"], _kiosk.GetFilters(_deviceA, CardGame.Mtg, graded: true).Conditions.Order());
+        Assert.Equal(["NM"], _kiosk.GetFilters(_deviceA, CardGame.Mtg).Conditions);
+        Assert.Empty(Graded("11111111").Items); // customers don't learn certificate numbers
+    }
+
+    [Fact]
+    public void ASlab_IsHeldAndSoldAsItself_NotAsTheRawCard()
+    {
+        _settings.Value.ShowSlabs = true;
+        var product = SeedProduct("Sol Ring", "C21");
+        SeedLot(product, _shop, quantity: 2);
+        var slab = _opts.Slab(SeedLot(product, _shop));
+        SeedListing(slab, SalesChannel.Manual, quantity: 1);
+        var slabKey = Assert.Single(Graded().Items).Key;
+        var rawKey = Assert.Single(Search("").Items).Key;
+        Assert.NotEqual(rawKey, slabKey);
+
+        _kiosk.StartSession(_deviceA, "Ada");
+        _kiosk.AddHold(_deviceA, rawKey, 1);
+        var session = _kiosk.AddHold(_deviceA, slabKey, 1);
+        Assert.Equal(["NM", "PSA 10"], session.Items.Select(i => i.Condition).Order());
+        Assert.Throws<KioskException>(() => _kiosk.AddHold(_deviceA, slabKey, 1)); // there is only one
+
+        Assert.Equal("NM", Assert.Single(_kiosk.RemoveHold(_deviceA, slabKey, 1).Items).Condition);
+        _kiosk.AddHold(_deviceA, slabKey, 1);
+        _kiosk.RemoveHold(_deviceA, rawKey, 1);
+        _kiosk.Submit(_deviceA);
+
+        var list = Assert.Single(_kiosk.GetQueue());
+        var item = Assert.Single(list.Lines);
+        Assert.Equal(("Sol Ring (PSA 10 #12345678)", "PSA 10"), (item.Name, item.Condition));
+
+        var orderId = _kiosk.CreateOrder(list.Id, null, null).OrderId;
+        using var ctx = new OmniCardDbContext(_opts);
+        var line = Assert.Single(ctx.OrderLines.Where(l => l.OrderId == orderId));
+        Assert.Equal((slab, 1m), (line.LotId!.Value, line.UnitSalePrice));
+    }
+
+    [Fact]
+    public void ASlabKey_StopsWorking_WhenSlabsAreHiddenAgain()
+    {
+        _settings.Value.ShowSlabs = true;
+        _opts.Slab(SeedLot(SeedProduct("Sol Ring", "C21"), _shop));
+        var key = Assert.Single(Graded().Items).Key;
+        _settings.Value.ShowSlabs = false;
+        _kiosk.StartSession(_deviceA, "Ada");
+        Assert.Throws<KioskException>(() => _kiosk.AddHold(_deviceA, key, 1));
     }
 
     [Fact]

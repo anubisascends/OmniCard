@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { Alert, AppBar, Box, Button, CircularProgress, Stack, Toolbar, Typography } from '@mui/material';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import { useTranslation } from 'react-i18next';
@@ -11,8 +11,11 @@ import {
   CardGrid,
   CardTile,
   GameTabs,
+  KindTabs,
   NO_FILTERS,
   PAGE_SIZE,
+  SlabList,
+  SlabRow,
   useAsked,
   type BrowseCard,
   type BrowseSort,
@@ -50,6 +53,8 @@ export function BrowseApp() {
 function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) {
   const { t } = useTranslation();
   const [game, setGame] = useState<string | null>(null);
+  const [wantGraded, setWantGraded] = useState(false);
+  const graded = info.showSlabs && wantGraded;
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<BrowseSort>('name');
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -58,14 +63,15 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
 
   const games = useQuery({ queryKey: ['games'], queryFn: browseApi.games });
   const activeGame = game ?? games.data?.[0]?.id ?? null;
-  const options = useQuery({ queryKey: ['filters', activeGame], enabled: activeGame !== null, queryFn: () => browseApi.filters(activeGame!) });
+  const options = useQuery({ queryKey: ['filters', activeGame, graded], enabled: activeGame !== null, queryFn: () => browseApi.filters(activeGame!, graded) });
   const cards = useInfiniteQuery({
-    queryKey: ['cards', activeGame, asked, sort],
+    queryKey: ['cards', activeGame, graded, asked, sort],
     enabled: activeGame !== null,
     initialPageParam: 1,
     queryFn: ({ pageParam }) =>
       browseApi.cards({
         game: activeGame!,
+        graded: graded || undefined,
         ...asked,
         sortBy: sort === 'name' ? 'name' : 'price',
         sortDirection: sort === 'price-desc' ? 'desc' : 'asc',
@@ -73,7 +79,8 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
         pageSize: PAGE_SIZE,
       }),
     getNextPageParam: (last, pages) => (last.skip + last.items.length < last.total ? pages.length + 1 : undefined),
-    placeholderData: keepPreviousData,
+    // Raw cards never stand in for slabs while they load, or the other way round.
+    placeholderData: (previous, query) => (query?.queryKey[2] === graded ? previous : undefined),
   });
   const rows = useMemo(() => cards.data?.pages.flatMap((p) => p.items.map(toCard)) ?? [], [cards.data]);
   const error = games.error ?? cards.error;
@@ -99,6 +106,15 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
             setFilters(NO_FILTERS); // another game has other sets and rarities
           }}
         />
+        {info.showSlabs && (
+          <KindTabs
+            graded={graded}
+            onChange={(next) => {
+              setWantGraded(next);
+              setFilters(NO_FILTERS); // a grade isn't a condition
+            }}
+          />
+        )}
         <BrowseBar
           search={search}
           onSearch={setSearch}
@@ -109,6 +125,7 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
           onFilters={setFilters}
           options={options.data}
           showPrices={info.showPrices}
+          graded={graded}
         />
 
         {error && (
@@ -134,11 +151,19 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
             {games.data?.length === 0 ? t('kiosk.public.empty') : t('kiosk.app.browse.noResults')}
           </Typography>
         )}
-        <CardGrid>
-          {rows.map((card) => (
-            <CardTile key={card.key} card={card} showPrice={info.showPrices} onOpen={() => setDetail(card)} />
-          ))}
-        </CardGrid>
+        {graded ? (
+          <SlabList>
+            {rows.map((card) => (
+              <SlabRow key={card.key} card={card} showPrice={info.showPrices} onOpen={() => setDetail(card)} />
+            ))}
+          </SlabList>
+        ) : (
+          <CardGrid>
+            {rows.map((card) => (
+              <CardTile key={card.key} card={card} showPrice={info.showPrices} onOpen={() => setDetail(card)} />
+            ))}
+          </CardGrid>
+        )}
         {cards.hasNextPage && (
           <Box sx={{ textAlign: 'center' }}>
             <Button size="large" variant="outlined" onClick={() => void cards.fetchNextPage()} disabled={cards.isFetchingNextPage}>
@@ -151,7 +176,7 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
         </Typography>
       </Stack>
 
-      <CardDialog card={detail} showPrice={info.showPrices} onClose={() => setDetail(null)} />
+      <CardDialog card={detail} showPrice={info.showPrices} graded={graded} onClose={() => setDetail(null)} />
     </Box>
   );
 }

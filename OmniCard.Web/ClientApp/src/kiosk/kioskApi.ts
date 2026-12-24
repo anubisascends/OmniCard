@@ -63,8 +63,10 @@ export const kioskApi = {
   games: (otherSites = false) => request<KioskGameDto[]>(`/api/kiosk/games${otherSites ? '?otherSites=true' : ''}`),
   buyList: () => request<KioskBuyListEntryDto[]>('/api/kiosk/buy-list'),
   /** The sets, conditions and rarities the game's cards can be filtered by. */
-  filters: (game: string, otherSites = false) =>
-    request<BrowseFiltersDto>(`/api/kiosk/filters?${new URLSearchParams({ game, ...(otherSites ? { otherSites: 'true' } : {}) })}`),
+  filters: (game: string, otherSites = false, graded = false) =>
+    request<BrowseFiltersDto>(
+      `/api/kiosk/filters?${new URLSearchParams({ game, ...(otherSites ? { otherSites: 'true' } : {}), ...(graded ? { graded: 'true' } : {}) })}`,
+    ),
   cards: (opts: {
     game: string;
     q?: string;
@@ -72,6 +74,8 @@ export const kioskApi = {
     skip?: number;
     take?: number;
     otherSites?: boolean;
+    /** The slabs instead of the raw cards. */
+    graded?: boolean;
     set?: string;
     condition?: string;
     rarity?: string;

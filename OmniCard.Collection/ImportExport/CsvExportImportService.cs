@@ -9,6 +9,7 @@ using OmniCard.Shared.ImportExport;
 using OmniCard.Shared.Scanning;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Collection.ImportExport;
 
@@ -92,6 +93,9 @@ public class CsvExportImportService(
         csv.WriteField("Section");
         csv.WriteField("Quantity");
         csv.WriteField("Language");
+        csv.WriteField("GradingCompany");
+        csv.WriteField("Grade");
+        csv.WriteField("CertNumber");
         csv.NextRecord();
 
         foreach (var card in cards)
@@ -115,6 +119,9 @@ public class CsvExportImportService(
             csv.WriteField(card.Section ?? "");
             csv.WriteField(card.Quantity);
             csv.WriteField(card.Language);
+            csv.WriteField(card.GradingCompany is { } company ? GradingCompanies.Label(company) : "");
+            csv.WriteField(card.Grade ?? "");
+            csv.WriteField(card.CertNumber ?? "");
             csv.NextRecord();
         }
 
@@ -772,6 +779,7 @@ public class CsvExportImportService(
             Quantity = ParseQuantity(csv, "Quantity", issues),
             Language = ParseLanguage(csv, issues),
         };
+        ParseSlab(csv, card, issues);
 
         var containerName = csv.GetField("ContainerName");
         var containerTypeStr = csv.GetField("ContainerType");
@@ -782,6 +790,24 @@ public class CsvExportImportService(
         }
 
         return card;
+    }
+
+    /// <summary>A slab's columns (absent in older exports). A slab is one copy whatever the Quantity says.</summary>
+    private static void ParseSlab(CsvReader csv, CollectionCard card, List<string> issues)
+    {
+        var companyText = csv.GetField("GradingCompany")?.Trim();
+        if (string.IsNullOrEmpty(companyText)) return;
+        if (GradingCompanies.Parse(companyText) is not { } company)
+        {
+            issues.Add($"Unknown grading company '{companyText}' — imported as a raw card.");
+            return;
+        }
+        card.GradingCompany = company;
+        card.Grade = csv.GetField("Grade")?.Trim() is { Length: > 0 and <= SlabInfo.MaxGradeLength } grade ? grade : null;
+        card.GradeValue = SlabExtensions.ParseGradeValue(card.Grade);
+        card.CertNumber = Slabs.SlabCertParser.Parse(company, csv.GetField("CertNumber"));
+        if (card.Quantity > 1) issues.Add("A slab is a single copy — imported one.");
+        card.Quantity = 1;
     }
 
     private static CollectionCard ParseTcgPlayerRow(CsvReader csv, List<string> issues)

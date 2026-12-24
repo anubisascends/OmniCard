@@ -21,6 +21,8 @@ import EditIcon from '@mui/icons-material/Edit';
 import { ApiError, api } from '../api/client';
 import { CardImage } from '../components/CardImage';
 import { CardEditDrawer } from '../components/dialogs/CardEditDrawer';
+import { SlabCertDetails } from '../components/slabs/SlabCertDetails';
+import { SlabChip } from '../components/slabs/SlabChip';
 import { TcgPlayerButton } from '../components/TcgPlayerLink';
 import { usePermissions } from '../context/usePermissions';
 import { useFormatters } from '../i18n/format';
@@ -69,6 +71,15 @@ export function CardDetailPage() {
     ],
     [t('labels.cardPage.marketPrice'), card.marketPrice > 0 ? fmt.money(card.marketPrice) : t('labels.cardPage.unpriced')],
   ];
+  if (card.slab && !card.slab.cert)
+    rows.push([
+      t('slabs.section.title'),
+      <Stack direction="row" spacing={1} alignItems="center">
+        <SlabChip slab={card.slab} />
+        <span>{card.slab.certNumber ? t('slabs.certShort', { cert: card.slab.certNumber }) : t('slabs.noCert')}</span>
+      </Stack>,
+    ]);
+  if (card.slab?.cert) rows.push([t('slabs.section.title'), <SlabCertDetails cert={card.slab.cert} />]);
   if (card.listingStatus) rows.push([t('labels.cardPage.listing'), t(`common.listingStatus.${card.listingStatus}`, card.listingStatus)]);
 
   return (

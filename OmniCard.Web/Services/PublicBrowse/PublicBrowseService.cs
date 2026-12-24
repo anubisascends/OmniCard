@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using OmniCard.Api.Contracts;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Kiosk;
+using OmniCard.Shared.Slabs;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services.Kiosk;
 
@@ -23,24 +24,30 @@ public sealed class PublicBrowseService(IKioskSettingsService settingsService, K
     private readonly Snapshot<IReadOnlyList<PublicGameDto>> _games = new();
     private readonly ConcurrentDictionary<CardGame, Snapshot<GameCards>> _cards = new();
 
-    private sealed record GameCards(IReadOnlyList<KioskService.CardGroup> Groups, IReadOnlyDictionary<int, string> SiteNames, BrowseFiltersDto Filters);
+    private sealed record GameCards(IReadOnlyList<KioskService.CardGroup> Groups, IReadOnlyDictionary<int, string> SiteNames, BrowseFiltersDto Filters, BrowseFiltersDto GradedFilters);
 
     public bool Enabled => settingsService.Get().PublicBrowsing;
 
     public PublicBrowseInfoDto GetInfo()
     {
         var s = settingsService.Get();
-        return new PublicBrowseInfoDto(s.PublicTitle, s.PublicMessage, s.ShowPrices);
+        return new PublicBrowseInfoDto(s.PublicTitle, s.PublicMessage, s.ShowPrices, s.ShowSlabs);
     }
 
     public IReadOnlyList<PublicGameDto> GetGames() =>
         _games.Get(Key(settingsService.Get()), time,
             () => kiosk.GetGames().Select(g => new PublicGameDto(g.Id, g.DisplayName)).ToList());
 
-    public BrowseFiltersDto GetFilters(CardGame game) => Cards(game, settingsService.Get()).Filters;
+    public BrowseFiltersDto GetFilters(CardGame game, bool graded = false)
+    {
+        var cards = Cards(game, settingsService.Get());
+        return graded ? cards.GradedFilters : cards.Filters;
+    }
 
-    /// <summary>One page of a game's cards. <paramref name="sort"/> as for <see cref="KioskService.Sorted"/>.</summary>
-    public PagedResult<PublicCardDto> Search(CardGame game, string? q, KioskCardFilter filter, string sort, int skip, int take)
+    /// <summary>One page of a game's cards. <paramref name="sort"/> as for <see cref="KioskService.Sorted"/>;
+    /// <paramref name="graded"/> lists the slabs instead of the raw cards.</summary>
+    public PagedResult<PublicCardDto> Search(CardGame game, string? q, KioskCardFilter filter, string sort, int skip, int take,
+        bool graded = false)
     {
         var settings = settingsService.Get();
         var cards = Cards(game, settings);
@@ -53,7 +60,7 @@ public sealed class PublicBrowseService(IKioskSettingsService settingsService, K
 
         var words = KioskService.Words(q);
         var found = cards.Groups
-            .Where(g => KioskService.MatchesWords(g.Card, words) && filter.MatchesCard(g) && filter.MatchesPrice(g))
+            .Where(g => g.Card.IsSlab() == graded && KioskService.MatchesWords(g.Card, words) && filter.MatchesCard(g) && filter.MatchesPrice(g))
             .ToList();
         var items = KioskService.Sorted(found, sort).Skip(skip).Take(take)
             .Select(g => new PublicCardDto
@@ -65,7 +72,7 @@ public sealed class PublicBrowseService(IKioskSettingsService settingsService, K
                 SetName = g.Card.SetName,
                 CollectorNumber = g.Card.Number,
                 Rarity = g.Card.Rarity,
-                Condition = g.Card.Condition,
+                Condition = KioskService.ConditionOf(g.Card),
                 Language = g.Card.Language,
                 IsFoil = g.Card.IsFoil,
                 FoilType = g.Card.FoilType,
@@ -82,11 +89,13 @@ public sealed class PublicBrowseService(IKioskSettingsService settingsService, K
         _cards.GetOrAdd(game, _ => new()).Get(Key(settings), time, () =>
         {
             var groups = kiosk.PublicGroups(game);
-            return new GameCards(groups, kiosk.SiteNames(),
-                KioskCardFilter.Options(groups.Select(g => (g.Card.SetName, g.Card.SetCode, g.Card.Condition, g.Card.Rarity))));
+            return new GameCards(groups, kiosk.SiteNames(), Options(groups.Where(g => !g.Card.IsSlab())), Options(groups.Where(g => g.Card.IsSlab())));
         });
 
-    private static string Key(KioskSettings settings) => string.Join(',', settings.LocationIds);
+    private static BrowseFiltersDto Options(IEnumerable<KioskService.CardGroup> groups) =>
+        KioskCardFilter.Options(groups.Select(g => (g.Card.SetName, g.Card.SetCode, KioskService.ConditionOf(g.Card), g.Card.Rarity)));
+
+    private static string Key(KioskSettings settings) => $"{settings.ShowSlabs}:{string.Join(',', settings.LocationIds)}";
 
     /// <summary>Catalog art only: the server's own copy or an https CDN address. Anything else a card may carry (a scan,
     /// a file path) stays private.</summary>

@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using OmniCard.Shared.Slabs;
+using OmniCard.Tests.Fakes;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection;
 using OmniCard.Collection.Inventory;
@@ -165,6 +167,31 @@ public class ReturnServiceTests : IDisposable
         Assert.Equal(0, realized.TotalSold);
         Assert.Equal(0m, realized.TotalProceeds);
         Assert.Equal(0m, realized.TotalCost);
+    }
+
+    [Fact]
+    public async Task ASlab_ComesBackAsASlab_NotIntoARawStack()
+    {
+        var box = SeedLocation("Red Box");
+        var product = Single("Sol Ring");
+        var raw = SeedLot(product, 3, box, cost: 1m);
+        var slab = _opts.Slab(SeedLot(product, 1, box, cost: 80m));
+        var order = await Sell([(slab, 1, 200m)], ("Card", 220m));
+        using (var ctx = new OmniCardDbContext(_opts))
+            Assert.Contains("PSA 10 #12345678", ctx.OrderLines.Single().NameSnapshot);
+
+        var line = Assert.Single(_returns.Preview(order, SiteAccess.Unrestricted, Manager).Lines);
+        _returns.Return(order, new ReturnRequest
+        {
+            Lines = [new ReturnLineRequest { OrderLineId = line.OrderLineId, Quantity = 1, LocationId = box }],
+            Refunds = [new CounterPaymentRequest { Tender = "Card", Amount = 220m }],
+        }, SiteAccess.Unrestricted, Manager);
+
+        using var read = new OmniCardDbContext(_opts);
+        Assert.Equal(3, read.Lots.Single(l => l.Id == raw).Quantity);
+        var back = read.Lots.Single(l => l.Id != raw);
+        Assert.Equal((GradingCompany.Psa, "12345678", "10"), back.Label());
+        Assert.Equal((1, 10d, 80m), (back.Quantity, back.GradeValue, back.UnitCost));
     }
 
     [Fact]

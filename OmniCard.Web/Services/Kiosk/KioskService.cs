@@ -9,6 +9,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
+using OmniCard.Shared.Slabs;
 using OmniCard.Web.Api.Mapping;
 
 namespace OmniCard.Web.Services.Kiosk;
@@ -177,6 +178,7 @@ public sealed class KioskService(
             HasLocations = LocationsFor(ctx, settings, device.Id, otherSites: true).Count > 0,
             ShowPrices = settings.ShowPrices,
             ShowBuyList = settings.ShowBuyList,
+            ShowSlabs = settings.ShowSlabs,
             IdleTimeoutMinutes = settings.IdleTimeoutMinutes,
             WelcomeMessage = settings.WelcomeMessage,
             Session = GetSession(device.Id),
@@ -277,7 +279,7 @@ public sealed class KioskService(
         using var ctx = dbFactory.CreateDbContext();
         var locations = LocationsFor(ctx, settings, deviceId, otherSites);
         if (locations.Count == 0) return [];
-        return ExposedLots(ctx, locations)
+        return ExposedLots(ctx, locations, settings.ShowSlabs)
             .GroupBy(r => r.Game)
             .Select(g => new { Game = g.Key, Count = g.Sum(r => r.Quantity) })
             .ToList()
@@ -293,10 +295,11 @@ public sealed class KioskService(
     /// with nothing left to add are dropped unless this device's customer holds some of them. With
     /// <paramref name="otherSites"/> (when the device allows it) other sites' kiosk locations are searched
     /// too; their groups carry the site's name. <paramref name="filter"/> narrows by set, condition, rarity and
-    /// (while prices are shown) price.
+    /// (while prices are shown) price. <paramref name="graded"/> lists the slabs instead of the raw cards (nothing unless
+    /// <see cref="KioskSettings.ShowSlabs"/>).
     /// </summary>
     public PagedResult<KioskCardDto> Search(int deviceId, CardGame game, string? q, string? sort, int skip, int take,
-        bool otherSites = false, KioskCardFilter? filter = null)
+        bool otherSites = false, KioskCardFilter? filter = null, bool graded = false)
     {
         take = Math.Clamp(take, 1, 200);
         skip = Math.Max(0, skip);
@@ -308,9 +311,10 @@ public sealed class KioskService(
         if (locations.Count == 0) return new PagedResult<KioskCardDto>(0, skip, take, []);
         var homeSite = DeviceSite(ctx, deviceId).SiteId;
         var siteNames = ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
-        var query = ExposedLots(ctx, locations).Where(r => r.Game == game);
-        // The public browsing page (PublicBrowseService) matches the same words in memory: MatchesWords below.
-        foreach (var term in Words(q))
+        var query = ExposedLots(ctx, locations, settings.ShowSlabs).Where(r => r.Game == game && (r.GradingCompany != null) == graded);
+        // The public browsing page (PublicBrowseService) matches the same words in memory: MatchesWords below. So do
+        // slabs, which can also be searched by grade.
+        foreach (var term in graded ? [] : Words(q))
         {
             var pattern = $"%{EscapeLike(term)}%";
             query = query.Where(r => EF.Functions.Like(r.Name, pattern, "\\")
@@ -318,7 +322,12 @@ public sealed class KioskService(
                 || EF.Functions.Like(r.SetName, pattern, "\\")
                 || r.Number == term);
         }
-        var rows = query.ToList();
+        var rows = Load(ctx, query);
+        if (graded)
+        {
+            var words = Words(q);
+            rows = rows.Where(r => MatchesWords(ToCard(r), words)).ToList();
+        }
 
         var session = CurrentSession(ctx, deviceId, settings);
         var mine = session is null ? new Dictionary<int, int>() : HeldBySession(ctx, session.Id);
@@ -345,7 +354,7 @@ public sealed class KioskService(
             SetCode = g.Card.SetCode,
             Number = g.Card.Number,
             Rarity = g.Card.Rarity,
-            Condition = g.Card.Condition,
+            Condition = ConditionOf(g.Card),
             Language = g.Card.Language,
             IsFoil = g.Card.IsFoil,
             FoilType = g.Card.FoilType,
@@ -358,18 +367,19 @@ public sealed class KioskService(
     }
 
     /// <summary>What a kiosk's customers can filter one game's cards by: the sets, conditions and rarities on show.</summary>
-    public BrowseFiltersDto GetFilters(int deviceId, CardGame game, bool otherSites = false)
+    public BrowseFiltersDto GetFilters(int deviceId, CardGame game, bool otherSites = false, bool graded = false)
     {
         var settings = settingsService.Get();
         using var ctx = dbFactory.CreateDbContext();
         var locations = LocationsFor(ctx, settings, deviceId, otherSites);
         if (locations.Count == 0) return new BrowseFiltersDto([], [], []);
-        return KioskCardFilter.Options(ExposedLots(ctx, locations)
-            .Where(r => r.Game == game)
-            .Select(r => new { r.SetName, r.SetCode, r.Condition, r.Rarity })
+        var shown = ExposedLots(ctx, locations, settings.ShowSlabs).Where(r => r.Game == game && (r.GradingCompany != null) == graded);
+        return KioskCardFilter.Options(shown
+            .Select(r => new { r.SetName, r.SetCode, r.Condition, r.Rarity, r.GradingCompany, r.Grade })
             .Distinct()
             .AsEnumerable()
-            .Select(r => (r.SetName, r.SetCode, r.Condition, r.Rarity)));
+            .Select(r => (r.SetName, r.SetCode,
+                ConditionOf(new CollectionCard { Condition = r.Condition, GradingCompany = r.GradingCompany, Grade = r.Grade }), r.Rarity)));
     }
 
     /// <summary>Every card group of one game with a free copy in the kiosk locations of every site, with art and prices:
@@ -380,7 +390,7 @@ public sealed class KioskService(
         var settings = settingsService.Get();
         if (settings.LocationIds.Count == 0) return [];
         using var ctx = dbFactory.CreateDbContext();
-        var rows = ExposedLots(ctx, settings.LocationIds).Where(r => r.Game == game).ToList();
+        var rows = Load(ctx, ExposedLots(ctx, settings.LocationIds, settings.ShowSlabs).Where(r => r.Game == game));
         var groups = Group(rows, UnavailableCopies(ctx, settings), []);
         Enrich(groups, prices: true, art: true);
         return groups;
@@ -398,7 +408,7 @@ public sealed class KioskService(
     public KioskSessionDto AddHold(int deviceId, string key, int quantity)
     {
         if (quantity < 1) throw new KioskException(400, "bad-quantity", "Quantity must be at least 1.");
-        var (productId, condition, language, siteId) = ParseKey(key);
+        var (productId, condition, language, siteId, slabLotId) = ParseKey(key);
         var settings = settingsService.Get();
 
         lock (_sync)
@@ -410,9 +420,9 @@ public sealed class KioskService(
 
             // A key from before sites names no site: the kiosk's own site then.
             siteId ??= DeviceSite(ctx, deviceId).SiteId;
-            var lots = GroupLots(ctx, LocationsFor(ctx, settings, deviceId, otherSites: true), productId, condition, language)
-                .Where(r => r.SiteId == siteId)
-                .ToList();
+            var lots = Load(ctx, ExposedLots(ctx, LocationsFor(ctx, settings, deviceId, otherSites: true), settings.ShowSlabs)
+                .Where(r => r.ProductId == productId && r.Condition == condition && r.Language == language && r.SiteId == siteId
+                            && (slabLotId == null ? r.GradingCompany == null : r.GradingCompany != null && r.LotId == slabLotId)));
             if (lots.Count == 0)
                 throw new KioskException(404, "not-found", "That card is no longer available.");
 
@@ -428,9 +438,9 @@ public sealed class KioskService(
                     ? "Sorry, someone else just took the last copy."
                     : $"Only {available} more available.");
 
-            var card = ToCard(lots[0]);
-            enricher.Enrich([card], prices: true);
-            var price = card.MarketPrice;
+            var priced = new CardGroup(key, lots, available, 0);
+            Enrich([priced], prices: true);
+            var price = priced.Card.MarketPrice;
 
             var existing = ctx.KioskHolds.Where(h => h.SessionId == session.Id).ToList();
             var remaining = quantity;
@@ -456,7 +466,7 @@ public sealed class KioskService(
     public KioskSessionDto RemoveHold(int deviceId, string key, int quantity)
     {
         if (quantity < 1) throw new KioskException(400, "bad-quantity", "Quantity must be at least 1.");
-        var (productId, condition, language, siteId) = ParseKey(key);
+        var (productId, condition, language, siteId, slabLotId) = ParseKey(key);
         var settings = settingsService.Get();
 
         lock (_sync)
@@ -470,7 +480,7 @@ public sealed class KioskService(
                          join l in ctx.Lots on h.LotId equals l.Id
                          join c in ctx.StorageContainers on l.LocationId equals (int?)c.Id into cj
                          from c in cj.DefaultIfEmpty()
-                         where l.ProductId == productId
+                         where l.ProductId == productId && (slabLotId == null ? l.GradingCompany == null : l.Id == slabLotId)
                                && (l.Condition ?? DefaultCondition) == condition
                                && (l.Language ?? CardLanguages.English) == language
                                && (siteId == null || (c == null ? Site.DefaultSiteId : c.SiteId) == siteId)
@@ -582,11 +592,12 @@ public sealed class KioskService(
                 {
                     HoldId = x.Hold.Id,
                     LotId = x.Lot.Id,
-                    Name = x.Product.Name,
+                    // Staff pull one certain slab: its certificate is on the list.
+                    Name = x.Lot.IsSlab() ? $"{x.Product.Name} ({x.Lot.SlabLabel()})" : x.Product.Name,
                     SetName = x.Product.SetName ?? "",
                     SetCode = x.Product.SetCode ?? "",
                     Number = x.Product.CollectorNumber ?? "",
-                    Condition = x.Lot.Condition ?? DefaultCondition,
+                    Condition = x.Lot.IsSlab() ? x.Lot.GradeLabel() : x.Lot.Condition ?? DefaultCondition,
                     Language = x.Lot.Language ?? CardLanguages.English,
                     IsFoil = x.Product.Foil,
                     ImageUri = imageByLot.GetValueOrDefault(x.Lot.Id),
@@ -791,6 +802,10 @@ public sealed class KioskService(
         public string? FoilType { get; init; }
         public int Quantity { get; init; }
         public int SiteId { get; init; }
+        public GradingCompany? GradingCompany { get; init; }
+        public string? Grade { get; init; }
+        /// <summary>A slab's in-store listing price (<see cref="Load"/>); the market price is the raw card's.</summary>
+        public decimal? ListPrice { get; set; }
     }
 
     internal sealed record CardGroup(string Key, List<LotRow> Lots, int Available, int InMyList)
@@ -798,10 +813,10 @@ public sealed class KioskService(
         public CollectionCard Card { get; } = ToCard(Lots[0]);
     }
 
-    /// <summary>Lots stacked by printing + condition + language + site, without the groups that have nothing left
+    /// <summary>Lots stacked by printing + condition + language + site (a slab stands alone), without the groups that have nothing left
     /// (unless this customer holds some).</summary>
     private static List<CardGroup> Group(IEnumerable<LotRow> rows, Dictionary<int, int> used, Dictionary<int, int> mine) =>
-        rows.GroupBy(r => GroupKey(r.ProductId, r.Condition, r.Language, r.SiteId))
+        rows.GroupBy(r => GroupKey(r.ProductId, r.Condition, r.Language, r.SiteId, r.GradingCompany is null ? null : r.LotId))
             .Select(g => new CardGroup(g.Key, g.ToList(),
                 g.Sum(r => Math.Max(0, r.Quantity - used.GetValueOrDefault(r.LotId))),
                 g.Sum(r => mine.GetValueOrDefault(r.LotId))))
@@ -826,22 +841,27 @@ public sealed class KioskService(
         (q ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
     /// <summary>The kiosk's plain-word search on a loaded card: every word is in the name, set code or set name, or is
-    /// the collector number.</summary>
+    /// the collector number. A slab's grade ("PSA 10") counts too.</summary>
     internal static bool MatchesWords(CollectionCard card, IEnumerable<string> words) =>
         words.All(w => card.Name.Contains(w, StringComparison.OrdinalIgnoreCase)
             || card.SetCode.Contains(w, StringComparison.OrdinalIgnoreCase)
             || card.SetName.Contains(w, StringComparison.OrdinalIgnoreCase)
-            || string.Equals(card.Number, w, StringComparison.OrdinalIgnoreCase));
+            || string.Equals(card.Number, w, StringComparison.OrdinalIgnoreCase)
+            || (card.IsSlab() && card.GradeLabel().Contains(w, StringComparison.OrdinalIgnoreCase)));
 
-    /// <summary>Single-card lots in the kiosk's locations that can be sold (not missing, not traded away).</summary>
-    private static IQueryable<LotRow> ExposedLots(OmniCardDbContext ctx, IReadOnlyCollection<int> locationIds)
+    /// <summary>What customers see and filter by as the condition: a slab's grade.</summary>
+    internal static string ConditionOf(CollectionCard card) => card.IsSlab() ? card.GradeLabel() : card.Condition;
+
+    /// <summary>Single-card lots in the kiosk's locations that can be sold (not missing, not traded away), with the
+    /// <paramref name="slabs"/> or without. Read them with <see cref="Load"/>.</summary>
+    private static IQueryable<LotRow> ExposedLots(OmniCardDbContext ctx, IReadOnlyCollection<int> locationIds, bool slabs)
     {
         var ids = locationIds.ToList();
         return from l in ctx.Lots.AsNoTracking()
                where l.LocationId != null && ids.Contains(l.LocationId.Value) && l.Quantity > 0 && !l.IsMissing && !l.IsTraded
                join p in ctx.Products.AsNoTracking() on l.ProductId equals p.Id
                join c in ctx.StorageContainers.AsNoTracking() on l.LocationId equals (int?)c.Id
-               where p.Category == ProductCategory.Single
+               where p.Category == ProductCategory.Single && (slabs || l.GradingCompany == null)
                select new LotRow
                {
                    SiteId = c.SiteId,
@@ -860,13 +880,29 @@ public sealed class KioskService(
                    IsFoil = p.Foil,
                    FoilType = p.FoilType,
                    Quantity = l.Quantity,
+                   GradingCompany = l.GradingCompany,
+                   Grade = l.Grade,
                };
     }
 
-    private static List<LotRow> GroupLots(OmniCardDbContext ctx, IReadOnlyCollection<int> locationIds, int productId, string condition, string language) =>
-        ExposedLots(ctx, locationIds)
-            .Where(r => r.ProductId == productId && r.Condition == condition && r.Language == language)
-            .ToList();
+    /// <summary>The rows, slabs with their in-store listing price.</summary>
+    private static List<LotRow> Load(OmniCardDbContext ctx, IQueryable<LotRow> query)
+    {
+        var rows = query.ToList();
+        var slabs = rows.Where(r => r.GradingCompany is not null).ToList();
+        if (slabs.Count == 0) return rows;
+        var ids = slabs.Select(r => r.LotId).ToList();
+        var prices = ctx.Listings.AsNoTracking()
+            .Where(l => ids.Contains(l.LotId) && (l.Status == ListingStatus.Listed || l.Status == ListingStatus.Picked))
+            .OrderBy(l => l.Id)
+            .Select(l => new { l.LotId, l.ListedPrice })
+            .AsEnumerable()
+            .GroupBy(l => l.LotId)
+            .ToDictionary(g => g.Key, g => g.Last().ListedPrice);
+        foreach (var row in slabs)
+            row.ListPrice = prices.TryGetValue(row.LotId, out var price) ? price : null;
+        return rows;
+    }
 
     private static CollectionCard ToCard(LotRow r) => new()
     {
@@ -884,12 +920,19 @@ public sealed class KioskService(
         IsFoil = r.IsFoil,
         FoilType = r.FoilType,
         Quantity = r.Quantity,
+        GradingCompany = r.GradingCompany,
+        Grade = r.Grade,
     };
 
     private void Enrich(IEnumerable<CardGroup> groups, bool prices, bool art = false)
     {
-        var cards = groups.Select(g => g.Card).ToList();
-        if (cards.Count > 0 && (prices || art)) enricher.Enrich(cards, prices);
+        var all = groups.ToList();
+        var raw = all.Where(g => !g.Card.IsSlab()).Select(g => g.Card).ToList();
+        if (raw.Count > 0 && (prices || art)) enricher.Enrich(raw, prices);
+        var slabs = all.Where(g => g.Card.IsSlab()).ToList();
+        if (slabs.Count > 0 && art) enricher.Enrich(slabs.Select(g => g.Card).ToList(), prices: false);
+        if (prices)
+            foreach (var slab in slabs) slab.Card.MarketPrice = slab.Lots[0].ListPrice ?? 0m;
     }
 
     /// <summary>A device's site and whether its customers may search other sites (the default site when the
@@ -995,7 +1038,8 @@ public sealed class KioskService(
             : new Dictionary<int, string>();
 
         var groups = rows
-            .GroupBy(x => GroupKey(x.Product.Id, x.Lot.Condition ?? DefaultCondition, x.Lot.Language ?? CardLanguages.English, x.SiteId))
+            .GroupBy(x => GroupKey(x.Product.Id, x.Lot.Condition ?? DefaultCondition, x.Lot.Language ?? CardLanguages.English, x.SiteId,
+                x.Lot.IsSlab() ? x.Lot.Id : null))
             .Select(g =>
             {
                 var first = g.OrderBy(x => x.Hold.CreatedAt).First();
@@ -1022,12 +1066,12 @@ public sealed class KioskService(
             SetName = g.First.Product.SetName ?? "",
             SetCode = g.First.Product.SetCode ?? "",
             Number = g.First.Product.CollectorNumber ?? "",
-            Condition = g.First.Lot.Condition ?? DefaultCondition,
+            Condition = g.First.Lot.IsSlab() ? g.First.Lot.GradeLabel() : g.First.Lot.Condition ?? DefaultCondition,
             Language = g.First.Lot.Language ?? CardLanguages.English,
             IsFoil = g.First.Product.Foil,
             ImageUri = g.Card.ImageUri,
             Quantity = g.Quantity,
-            UnitPrice = settings.ShowPrices ? g.First.Hold.UnitPrice : null,
+            UnitPrice = settings.ShowPrices && g.First.Hold.UnitPrice > 0 ? g.First.Hold.UnitPrice : null,
             SiteName = g.First.SiteId != homeSite ? siteNames.GetValueOrDefault(g.First.SiteId) : null,
         }).ToList();
 
@@ -1042,22 +1086,28 @@ public sealed class KioskService(
         };
     }
 
-    internal static string GroupKey(int productId, string condition, string language, int siteId) =>
-        $"{productId}|{condition}|{language}|{siteId}";
+    internal static string GroupKey(int productId, string condition, string language, int siteId, int? slabLotId = null) =>
+        $"{productId}|{condition}|{language}|{siteId}" + (slabLotId is int lot ? $"|{lot}" : "");
 
-    /// <summary>A card group key; one from before sites has no site part (null = the kiosk's own site).</summary>
-    private static (int ProductId, string Condition, string Language, int? SiteId) ParseKey(string? key)
+    /// <summary>A card group key; one from before sites has no site part (null = the kiosk's own site), and only a slab's
+    /// names its lot.</summary>
+    private static (int ProductId, string Condition, string Language, int? SiteId, int? SlabLotId) ParseKey(string? key)
     {
         var parts = (key ?? "").Split('|');
-        if (parts.Length is not (3 or 4) || !int.TryParse(parts[0], out var productId))
+        if (parts.Length is not (3 or 4 or 5) || !int.TryParse(parts[0], out var productId))
             throw new KioskException(400, "bad-key", "Unknown card.");
-        int? siteId = null;
-        if (parts.Length == 4)
+        int? siteId = null, slabLotId = null;
+        if (parts.Length >= 4)
         {
             if (!int.TryParse(parts[3], out var site)) throw new KioskException(400, "bad-key", "Unknown card.");
             siteId = site;
         }
-        return (productId, parts[1], parts[2], siteId);
+        if (parts.Length == 5)
+        {
+            if (!int.TryParse(parts[4], out var lot)) throw new KioskException(400, "bad-key", "Unknown card.");
+            slabLotId = lot;
+        }
+        return (productId, parts[1], parts[2], siteId, slabLotId);
     }
 
     private static string EscapeLike(string term) =>

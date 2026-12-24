@@ -8,6 +8,7 @@ using OmniCard.Web.Services;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Trades;
+using OmniCard.Tests.Fakes;
 using OmniCard.Collection.Trades;
 using OmniCard.Web.Api.Controllers;
 
@@ -107,6 +108,26 @@ public class TradeSessionControllerTests : IDisposable
         var item = Assert.Single(record.OutgoingItems);
         Assert.Equal(lotId, item.LotId);
         Assert.Equal("Lightning Bolt", item.CardName);
+    }
+
+    [Fact]
+    public void AddOwned_Slab_ShowsItsGrade_AndIsNotValuedAsARawCard()
+    {
+        var lotId = SeedLot();
+        using (var ctx = _factory.CreateDbContext())
+        {
+            var lot = ctx.Lots.Include(l => l.Product).Single();
+            lot.Slab = SlabSeed.Details("12345678");
+            lot.Product.LastMarketPrice = 5m;
+            ctx.SaveChanges();
+        }
+
+        NewController(out _).AddOwned(new TradeSessionController.AddOwnedRequest(lotId));
+
+        var json = File.ReadAllText(Path.Combine(_paths.TradesDirectory, OnlyDraftId().ToString(), "trade.json"));
+        var item = Assert.Single(System.Text.Json.JsonSerializer.Deserialize<TradeSessionRecord>(json)!.OutgoingItems);
+        Assert.Equal("Lightning Bolt (PSA 10 #12345678)", item.CardName);
+        Assert.Null(item.EstimatedValue);
     }
 
     [Fact]

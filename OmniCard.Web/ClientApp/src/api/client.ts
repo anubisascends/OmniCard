@@ -298,6 +298,12 @@ import type {
   CustomerHoldDto,
   CustomerHoldSettingsDto,
   CustomerHoldStockDto,
+  AddSlabRequest,
+  AddSlabResultDto,
+  SlabInput,
+  SlabSettingsDto,
+  SlabTestResultDto,
+  VerifySlabResultDto,
 } from './types';
 
 /** Write-request bodies (mirror the Contracts upsert records). */
@@ -1049,6 +1055,26 @@ export const api = {
    *  loose lot (returns the new lot ids). */
   cardSplitSingles: (id: number) =>
     request<{ lotIds: number[] }>(`/api/collection/${id}/split-singles`, { method: 'POST' }),
+
+  // Graded cards (slabs)
+  slabSettings: () => request<SlabSettingsDto>('/api/slabs/settings'),
+  slabSaveSettings: (cacheDays: number) =>
+    request<SlabSettingsDto>('/api/slabs/settings', { method: 'PUT', body: JSON.stringify({ cacheDays }) }),
+  /** Saves the PSA token; the answer only holds its last characters. */
+  slabSaveToken: (token: string) =>
+    request<SlabSettingsDto>('/api/slabs/token', { method: 'PUT', body: JSON.stringify({ token }) }),
+  slabDeleteToken: () => request<SlabSettingsDto>('/api/slabs/token', { method: 'DELETE' }),
+  slabTest: () => request<SlabTestResultDto>('/api/slabs/test', { method: 'POST' }),
+  /** `code` is a scanned barcode, a QR link or a typed number; `refresh` asks the company again. */
+  slabVerify: (body: { company: string; code: string; refresh?: boolean }) =>
+    request<VerifySlabResultDto>('/api/slabs/verify', { method: 'POST', body: JSON.stringify(body) }),
+  slabImages: (company: string, code: string) =>
+    request<string[]>('/api/slabs/images', { method: 'POST', body: JSON.stringify({ company, code }) }),
+  slabAdd: (body: AddSlabRequest) => request<AddSlabResultDto>('/api/slabs', { method: 'POST', body: JSON.stringify(body) }),
+  slabSet: (lotId: number, body: SlabInput) =>
+    request<void>(`/api/slabs/lots/${lotId}`, { method: 'PUT', body: JSON.stringify(body) }),
+  slabRemove: (lotId: number) => request<void>(`/api/slabs/lots/${lotId}`, { method: 'DELETE' }),
+
   cardMove: (cardIds: number[], containerId: number, section?: string) =>
     request<void>('/api/collection/move', {
       method: 'POST',

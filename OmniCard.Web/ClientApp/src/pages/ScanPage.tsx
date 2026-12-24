@@ -86,6 +86,7 @@ import { holdScreenWakeLock, inMemoryCopy, withRetry } from '../lib/resilientUpl
 import { ScanSessionStore } from '../lib/scanSessionStore';
 import { BatchItemStore } from '../lib/batchItemStore';
 import { usePermissions } from '../context/usePermissions';
+import { AddSlabButton } from '../components/slabs/AddSlabButton';
 import { ScanBatchesPanel, invalidateScanBatches } from '../components/ScanBatchesPanel';
 import { RematchBatchDialog } from '../components/RematchBatchDialog';
 import { ScanZipUploadDialog } from '../components/ScanZipUploadDialog';
@@ -3640,7 +3641,10 @@ export function ScanPage({
       {/* In audit, batch and intake mode the wrapping page supplies its own header/banner. */}
       {!auditMode && !batch && !intake && (
         <>
-          <Typography variant="h4">{t('scan.title')}</Typography>
+          <Stack direction="row" spacing={2} alignItems="center" justifyContent="space-between">
+            <Typography variant="h4">{t('scan.title')}</Typography>
+            <AddSlabButton applyBuyList />
+          </Stack>
           <Typography variant="body2" color="text.secondary" sx={{ mt: -1 }}>
             {t('scan.intro')}
           </Typography>

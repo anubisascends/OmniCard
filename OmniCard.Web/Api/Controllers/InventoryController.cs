@@ -13,6 +13,7 @@ using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
 
 using OmniCard.Web.Services.Inventory;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -447,6 +448,9 @@ public sealed class InventoryController(
         var lot = ctx.Lots.FirstOrDefault(l => l.Id == id);
         if (lot is null)
             return NotFound();
+
+        if (lot.GradingCompany is not null && request.Quantity > 1)
+            return Conflict(new { error = SlabRules.OneCopyMessage });
 
         lot.Quantity = request.Quantity;
         lot.UnitCost = request.UnitCost;

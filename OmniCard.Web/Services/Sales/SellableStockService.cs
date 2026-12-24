@@ -13,6 +13,7 @@ using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
 using OmniCard.Web.Helpers;
 using OmniCard.Web.Services.Kiosk;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Web.Services.Sales;
 
@@ -126,6 +127,7 @@ public sealed partial class SellableStockService(
                     || EF.Functions.Like(r.Product.Brand ?? "", pattern, "\\")
                     || r.Product.CollectorNumber == term
                     || r.Product.Sku == term
+                    || r.Lot.CertNumber == term
                     || (upc != null && r.Product.Upc != null && EF.Functions.Like(r.Product.Upc, upc))
                     || (upc != null && ctx.ProductBarcodes.Any(b => b.ProductId == r.Product.Id && b.Key == codeKey)));
             }
@@ -229,7 +231,9 @@ public sealed partial class SellableStockService(
             if (available <= 0 && !keepEmpty) continue;
 
             var single = r.Product.Category == ProductCategory.Single;
-            decimal? marketPrice = single ? market.GetValueOrDefault(r.Lot.Id) : r.Product.LastMarketPrice;
+            // A slab isn't worth the raw card's price: its listing's price, else the cashier types one.
+            var slab = r.Lot.SlabLabel();
+            decimal? marketPrice = slab is not null ? null : single ? market.GetValueOrDefault(r.Lot.Id) : r.Product.LastMarketPrice;
             if (marketPrice <= 0) marketPrice = null;
             var shelf = single && rulePrices.TryGetValue(r.Lot.Id, out var rulePrice)
                 ? rulePrice
@@ -239,7 +243,7 @@ public sealed partial class SellableStockService(
             var price = listing?.ListedPrice ?? (single ? null : r.Product.SellPrice) ?? shelf ?? 0m;
 
             result.Add(new SellableStock(
-                r.Lot.Id, r.Product.Category, r.Product.Name, r.Product.SetName ?? "", r.Product.SetCode ?? "",
+                r.Lot.Id, r.Product.Category, slab is null ? r.Product.Name : $"{r.Product.Name} ({slab})", r.Product.SetName ?? "", r.Product.SetCode ?? "",
                 r.Product.CollectorNumber, single ? r.Lot.Condition : null, single && r.Product.Foil,
                 r.SiteId, available, price, marketPrice, listing,
                 single ? r.Lot.Language : null, single ? r.Product.FoilType : null,

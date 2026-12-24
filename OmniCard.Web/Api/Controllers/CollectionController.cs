@@ -16,6 +16,8 @@ using OmniCard.Shared.Tags;
 using OmniCard.Web.Helpers;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
+using OmniCard.Shared.Slabs;
+using OmniCard.Collection.Slabs;
 
 namespace OmniCard.Web.Api.Controllers;
 
@@ -147,6 +149,7 @@ public sealed class CollectionController(
         "marketprice" => "marketprice",
         "containername" => "containername",
         "section" => "section",
+        "grade" => "grade",
         _ => "name",
     };
 
@@ -168,6 +171,7 @@ public sealed class CollectionController(
             "isfoil" => c => c.IsFoil,
             "containername" => c => c.Container?.Name,
             "section" => c => c.Section,
+            "grade" => c => c.GradeValue,
             _ => c => c.Name,
         };
         var primary = desc ? rows.OrderByDescending(key) : rows.OrderBy(key);
@@ -208,6 +212,7 @@ public sealed class CollectionController(
             "quantity" => Dir(query, c => c.Quantity, desc),
             "containername" => Dir(query, c => c.Container != null ? c.Container.Name : null, desc),
             "section" => Dir(query, c => c.Section, desc),
+            "grade" => Dir(query, c => c.GradeValue, desc),
             _ => Dir(query, c => c.Name, desc),
         };
         var ordered = keyed.ThenBy(c => c.Name).ThenBy(c => c.SetCode).ThenBy(c => c.Number).ThenBy(c => c.Id);
@@ -219,7 +224,7 @@ public sealed class CollectionController(
     }
 
     /// <summary>One row per unique printing (stacked), quantities summed. A "printing" is identified
-    /// by name + set + collector number + foil — only genuinely identical cards collapse into one
+    /// by name + set + collector number + foil + language, and a slab by its certificate too — only genuinely identical cards collapse into one
     /// stack (different sets/printings/foils stay separate). Paginates the distinct printing keys first
     /// (cheap), then loads just that page's lots to build the representative rows — so it scales to the
     /// whole collection without materializing everything.</summary>
@@ -236,7 +241,7 @@ public sealed class CollectionController(
 
         // Distinct printing identity. Ordered so pagination is stable across requests.
         var keys = query
-            .Select(c => new { c.Name, c.SetCode, c.Number, c.IsFoil, c.Language })
+            .Select(c => new { c.Name, c.SetCode, c.Number, c.IsFoil, c.Language, c.GradingCompany, c.Grade, c.CertNumber })
             .Distinct();
         var total = keys.Count();
         IOrderedQueryable<T> KeyDir<T, TKey>(IQueryable<T> q, System.Linq.Expressions.Expression<Func<T, TKey>> k)
@@ -250,6 +255,7 @@ public sealed class CollectionController(
         };
         var pageKeys = orderedKeys
             .ThenBy(k => k.Name).ThenBy(k => k.SetCode).ThenBy(k => k.Number).ThenBy(k => k.IsFoil).ThenBy(k => k.Language)
+            .ThenBy(k => k.GradingCompany).ThenBy(k => k.Grade).ThenBy(k => k.CertNumber)
             .Skip(skip).Take(take)
             .ToList();
         if (pageKeys.Count == 0)
@@ -258,11 +264,11 @@ public sealed class CollectionController(
         // Load lots for the page's names (Contains on a scalar is EF-translatable), then narrow to the
         // exact page keys in memory — composite-key Contains doesn't translate to SQL.
         var pageNames = pageKeys.Select(k => k.Name).Distinct().ToList();
-        var pageKeySet = pageKeys.Select(k => (k.Name, k.SetCode, k.Number, k.IsFoil, k.Language)).ToHashSet();
+        var pageKeySet = pageKeys.Select(k => (k.Name, k.SetCode, k.Number, k.IsFoil, k.Language, k.GradingCompany, k.Grade, k.CertNumber)).ToHashSet();
         var members = query.Where(c => pageNames.Contains(c.Name)).ToList();
         var rows = members
-            .Where(c => pageKeySet.Contains((c.Name, c.SetCode, c.Number, c.IsFoil, c.Language)))
-            .GroupBy(c => (c.Name, c.SetCode, c.Number, c.IsFoil, c.Language))
+            .Where(c => pageKeySet.Contains(StackKey(c)))
+            .GroupBy(StackKey)
             .Select(g =>
             {
                 var rep = g.OrderBy(c => c.Id).First();
@@ -293,11 +299,14 @@ public sealed class CollectionController(
         return (total, sorted.Skip(skip).Take(take).ToList());
     }
 
-    /// <summary>Collapses lots into one row per printing (name + set + number + foil + language): the
+    private static (string, string, string, bool, string, GradingCompany?, string?, string?) StackKey(CollectionCard c) =>
+        (c.Name, c.SetCode, c.Number, c.IsFoil, c.Language, c.GradingCompany, c.Grade, c.CertNumber);
+
+    /// <summary>Collapses lots into one row per printing (name + set + number + foil + language; a slab stays apart): the
     /// lowest-id lot represents the stack, carrying the summed quantity and every lot id.</summary>
     internal static List<CollectionCard> StackRows(IEnumerable<CollectionCard> lots) =>
         lots
-            .GroupBy(c => (c.Name, c.SetCode, c.Number, c.IsFoil, c.Language))
+            .GroupBy(StackKey)
             .Select(g =>
             {
                 var rep = g.OrderBy(c => c.Id).First();
@@ -417,14 +426,16 @@ public sealed class CollectionController(
         card.Tags = tags.GetTagsForLot(id);
         // CollectionCardMapper doesn't carry Quantity; read it straight from the lot for the editor.
         // …nor the location, whose name the card page shows.
+        SlabVerificationResult? cert;
         using (var ctx = dbFactory.CreateDbContext())
         {
             card.Quantity = ctx.Lots.Where(l => l.Id == id).Select(l => l.Quantity).FirstOrDefault();
+            cert = SlabVerificationService.ReadResult(ctx.Lots.Where(l => l.Id == id).Select(l => l.SlabMetadataJson).FirstOrDefault());
             if (card.ContainerId is int containerId)
                 card.Container = ctx.StorageContainers.AsNoTracking().FirstOrDefault(c => c.Id == containerId);
         }
         var tcgUrl = TcgPlayerLink.ForCards([card], scryfallFactory)[card.Id].Url;
-        return DtoMapping.ToDto(card) with { TcgPlayerUrl = tcgUrl };
+        return DtoMapping.ToDto(card) with { TcgPlayerUrl = tcgUrl, Slab = DtoMapping.ToSlabDto(card, cert) };
     }
 
     /// <summary>Edit a card's condition / language / foil / quantity / cost.</summary>
@@ -435,6 +446,8 @@ public sealed class CollectionController(
     {
         var card = binderCards.GetCollectionCards([id]).FirstOrDefault();
         if (card is null) return NotFound();
+        if (card.IsSlab() && req.Quantity > 1)
+            return Conflict(new { error = SlabRules.OneCopyMessage });
 
         card.Condition = req.Condition;
         // Omitted (older clients) ⇒ keep the copy's language; otherwise normalize (unknown ⇒ English).

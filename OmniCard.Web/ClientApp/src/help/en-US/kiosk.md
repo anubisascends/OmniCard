@@ -24,6 +24,7 @@ Open [Administration ▸ Kiosk](/settings/kiosk). Only administrators can see it
 - **Browsable locations**: click **Add location** to choose a location. Customers can browse and hold every card in these locations. Click a location's **x** to remove it.
 - **Idle timeout (minutes)**: when a customer stops using the kiosk for this long, their unsent list is cleared and the cards are released. Lists already sent to the counter never expire.
 - **Show prices to customers**: shows each card's market price, and the list total, on the kiosk.
+- **Show graded cards (slabs)**: adds a **Graded cards** list of the slabs in the browsable locations, on the kiosk and the public browsing page. While it's off, slabs aren't shown. See [Show slabs to customers](help:slabs#show-slabs-to-customers).
 - **Show the Buy List to customers**: adds a **Cards we're looking for** button. See [What customers see](#what-customers-see).
 - **Welcome message**: optional text shown on the kiosk's welcome screen.
 - **Public browsing page**: lets people browse the same cards from home. See [Let customers browse from home](#let-customers-browse-from-home).
@@ -36,6 +37,7 @@ The kiosk never offers these copies, even when they're in a browsable location:
 - copies already on an open order
 - copies another customer is holding
 - cards marked missing or traded away
+- graded cards, unless **Show graded cards (slabs)** is on
 
 ## Set up a kiosk device
 
@@ -70,6 +72,7 @@ Turn on **Customers can search other sites** to let a kiosk's customers include 
 Customers type their name and tap **Start browsing**. They can:
 
 - switch between games, if the browsable locations hold more than one
+- switch between **Raw cards** and **Graded cards**, if graded cards are shown
 - search by card name, set code or set name
 - filter by **Set**, **Condition** and **Rarity** and, when prices are shown, by **Min price** and **Max price**
 - sort by **Name** or, when prices are shown, by price

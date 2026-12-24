@@ -34,6 +34,7 @@ To add cards:
   - **Printing**: **Any printing**, or only the printing you picked.
   - **Finish**.
   - **Priority**: **Normal**, **High** or **Grail**.
+  - **Also take graded copies (slabs)**: hold a graded copy too. Off, only raw copies are held. See [Graded cards](help:slabs#wanted-cards).
   - How many the customer wants.
 - **Paste a list**: one card per line, like a decklist (`4 Lightning Bolt`). A line with a set and number (`1 Sol Ring (C21) 263`) asks for that printing only. Lines that aren't recognized stay in the box so you can fix them.
 
@@ -43,6 +44,7 @@ Click a card's edit button to change it:
 
 - **Condition**: only copies in this condition or better are held.
 - **Highest price**: copies priced above it aren't held.
+- **Also take graded copies (slabs)**: the condition and highest price don't apply to slabs.
 - **Site**: only copies at that site are held (shown when you have more than one site).
 - **Wanted until**: the date after which the request stops matching.
 - **No longer wanted**: closes the request and releases any copies held for it.

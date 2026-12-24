@@ -178,4 +178,4 @@ public class InventoryWriteOff
 /// <summary>What a void needs to make a written-off lot again: the copy details the lot had.</summary>
 public sealed record WriteOffLotSnapshot(
     string? Condition, string? Language, string? Note, string? Source, DateTime AcquisitionDate, int? Page, int? Slot,
-    IReadOnlyList<int>? TagIds = null);
+    IReadOnlyList<int>? TagIds = null, Slabs.SlabInfo? Slab = null);

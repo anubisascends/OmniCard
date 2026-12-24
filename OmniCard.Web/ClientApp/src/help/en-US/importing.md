@@ -47,6 +47,7 @@ If OmniCard doesn't recognize the file, nothing is imported. Export the file aga
 - **Foil**: foil cards get the game's standard foil finish unless the file names a finish.
 - **Language**: a *Language* column is read if the file has one. Codes like `ja` and names like *Japanese* both work. A blank or unrecognized language is imported as English.
 - **Purchase price**: kept when the file includes it.
+- **Graded cards**: OmniCard's own export has the grading company, grade and certification number, and reads them back. A certification number you already have is skipped as a duplicate.
 
 ### Duplicates
 
@@ -55,7 +56,7 @@ With **Skip duplicates already in collection** ticked, OmniCard skips a row when
 Untick the option to add every row as new cards, even when you already own matching copies. That's useful when a file lists new copies of cards you already have.
 
 > [!WARNING]
-> If you import the same file twice with **Skip duplicates already in collection** unticked, every card is added twice.
+> If you import the same file twice with **Skip duplicates already in collection** unticked, every card is added twice. Graded cards with a certification number are the exception: the same slab is never added twice.
 
 ## Import a deck from Moxfield or Archidekt
 

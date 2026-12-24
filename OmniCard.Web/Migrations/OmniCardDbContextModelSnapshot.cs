@@ -90,6 +90,11 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("ImageUri")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("IncludeSlabs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("MatchName")
                         .IsRequired()
                         .HasMaxLength(300)
@@ -186,6 +191,11 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<string>("ImageUri")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("IncludeSlabs")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("MatchName")
                         .IsRequired()
@@ -1228,6 +1238,14 @@ namespace OmniCard.Web.Migrations
                     b.Property<DateTime>("AcquisitionDate")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("AutographGrade")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("CertNumber")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<string>("Condition")
                         .HasColumnType("nvarchar(max)");
 
@@ -1239,6 +1257,21 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<int?>("FulfilledTradeSessionId")
                         .HasColumnType("int");
+
+                    b.Property<string>("Grade")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<string>("GradeDescription")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<double?>("GradeValue")
+                        .HasColumnType("float");
+
+                    b.Property<string>("GradingCompany")
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
 
                     b.Property<bool>("IsMissing")
                         .HasColumnType("bit");
@@ -1271,6 +1304,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<int?>("Page")
                         .HasColumnType("int");
 
+                    b.Property<int?>("PopulationHigher")
+                        .HasColumnType("int");
+
                     b.Property<int>("ProductId")
                         .HasColumnType("int");
 
@@ -1288,11 +1324,23 @@ namespace OmniCard.Web.Migrations
                     b.Property<string>("Section")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("SlabMetadataJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("SlabSpecId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("SlabVerifiedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int?>("Slot")
                         .HasColumnType("int");
 
                     b.Property<string>("Source")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int?>("TotalPopulation")
+                        .HasColumnType("int");
 
                     b.Property<string>("TradeNote")
                         .HasColumnType("nvarchar(max)");
@@ -1305,6 +1353,9 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("decimal(18,4)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CertNumber")
+                        .HasFilter("CertNumber IS NOT NULL");
 
                     b.HasIndex("LocationId");
 
@@ -3502,6 +3553,9 @@ namespace OmniCard.Web.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
 
+                    b.Property<string>("SlabSnapshot")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int?>("SlotSnapshot")
                         .HasColumnType("int");
 
@@ -4419,6 +4473,41 @@ namespace OmniCard.Web.Migrations
                         .IsUnique();
 
                     b.ToTable("SiteAccessGrants");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Slabs.SlabCertCache", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CertNumber")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Company")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("nvarchar(16)");
+
+                    b.Property<DateTime>("FetchedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("Found")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ResultJson")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Company", "CertNumber")
+                        .IsUnique();
+
+                    b.ToTable("SlabCertCaches");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Storage.DeckBoxMissingCard", b =>

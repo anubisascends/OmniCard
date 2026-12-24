@@ -4,7 +4,7 @@ OmniCard Personal is OmniCard for one person on one PC. It keeps your collection
 
 ## What's different
 
-OmniCard Personal has the same collection, scanning, locations, binders, deck boxes, lists, trades, sales and eBay tools as OmniCard Server. These are left out because they only make sense with more than one person, or in a store:
+OmniCard Personal has the same collection, scanning, locations, binders, deck boxes, lists, trades, sales, eBay and [graded card](help:slabs) tools as OmniCard Server. These are left out because they only make sense with more than one person, or in a store:
 
 - **Users and roles.** You are the only user, and you can do everything. There is no sign-in and no account menu.
 - **Sites.** Everything is in one place.

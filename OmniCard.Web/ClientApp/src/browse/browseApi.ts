@@ -9,7 +9,7 @@ export class BrowseApiError extends Error {
   }
 }
 
-async function get<T>(path: string, params: Record<string, string | number | undefined> = {}): Promise<T> {
+async function get<T>(path: string, params: Record<string, string | number | boolean | undefined> = {}): Promise<T> {
   const sp = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== '') sp.set(k, String(v));
   const query = sp.size > 0 ? `?${sp}` : '';
@@ -23,9 +23,11 @@ async function get<T>(path: string, params: Record<string, string | number | und
 export const browseApi = {
   info: () => get<PublicBrowseInfoDto>('info'),
   games: () => get<PublicGameDto[]>('games'),
-  filters: (game: string) => get<BrowseFiltersDto>('filters', { game }),
+  filters: (game: string, graded: boolean) => get<BrowseFiltersDto>('filters', { game, graded: graded || undefined }),
   cards: (params: {
     game: string;
+    /** The slabs instead of the raw cards. */
+    graded?: boolean;
     q?: string;
     set?: string;
     condition?: string;

@@ -13,6 +13,7 @@ using OmniCard.Web.Services.TagRules;
 
 using OmniCard.Web.Services.Staff;
 using OmniCard.Shared.Security;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Web.Services.Sales;
 
@@ -433,7 +434,7 @@ public sealed class ReturnService(
             // Back into the copy's own lot when it's still there (same location, lane and copy details); else a new
             // lot like the one sold, at what it cost.
             var own = line.LotId is int lotId ? ctx.Lots.FirstOrDefault(l => l.Id == lotId) : null;
-            if (own is not null && own.LocationId == place.Location.Id && !own.IsTraded
+            if (own is not null && own.GradingCompany is null && line.SlabSnapshot is null && own.LocationId == place.Location.Id && !own.IsTraded
                 && StorageLane.NameKey(own.Section) == StorageLane.NameKey(place.Section)
                 && own.Condition == line.ConditionSnapshot && own.Language == line.LanguageSnapshot)
             {
@@ -452,6 +453,7 @@ public sealed class ReturnService(
                 Section = place.Section,
                 Condition = line.ConditionSnapshot,
                 Language = line.LanguageSnapshot,
+                Slab = SlabInfo.FromJson(line.SlabSnapshot),
             };
             // A single going back where it was sold from takes its old binder pocket while nothing else is in it.
             if (pick.Product.Category == ProductCategory.Single && place.Location.Id == line.LocationIdSnapshot

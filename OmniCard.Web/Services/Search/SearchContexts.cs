@@ -36,11 +36,11 @@ public enum SearchContext
 public static class SearchContexts
 {
     /// <summary>The copy's own is: flags in owned-card search (<c>CollectionQueryBuilder.OwnedIsFlags</c>).</summary>
-    private static readonly string[] OwnedFlags = ["foil", "nonfoil", "missing", "missingdb", "buylist", "bulk"];
+    private static readonly string[] OwnedFlags = ["foil", "nonfoil", "missing", "missingdb", "buylist", "bulk", "graded"];
 
     /// <summary>Copy fields a catalog search can't answer.</summary>
     private static readonly HashSet<string> CatalogExcluded = new(StringComparer.OrdinalIgnoreCase)
-        { "location", "site", "lane", "tag", "price", "date", "condition", "foil" };
+        { "location", "site", "lane", "tag", "price", "date", "condition", "foil", "grader", "grade", "cert" };
 
     public static SearchContext Parse(string? context) => (context ?? "").Trim().ToLowerInvariant() switch
     {

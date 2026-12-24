@@ -13,6 +13,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Lists;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
 using OmniCard.Shared.Tags;
 using OmniCard.Web.Api.Controllers;
@@ -122,7 +123,7 @@ public sealed class CustomerHoldService(
             if (!ctx.Customers.Any(c => c.Id == request.CustomerId)) throw new CustomerHoldException(404, "Customer not found.");
             RequireSite(ctx, request.SiteId);
             var same = ctx.CustomerBuyListItems.Where(i => i.CustomerId == request.CustomerId && i.Game == game
-                && i.SiteId == request.SiteId && i.MatchSpecificity == specificity && i.Finish == finish
+                && i.SiteId == request.SiteId && i.MatchSpecificity == specificity && i.Finish == finish && i.IncludeSlabs == request.IncludeSlabs
                 && (i.Status == CustomerBuyListItemStatus.Active || i.Status == CustomerBuyListItemStatus.PartiallyMatched));
             var existing = specificity == CustomerBuyListMatchSpecificity.ExactPrinting
                 ? same.FirstOrDefault(i => i.GameCardId == cardId)
@@ -152,6 +153,7 @@ public sealed class CustomerHoldService(
                 ImageUri = request.ImageUri,
                 MatchSpecificity = specificity,
                 Finish = finish,
+                IncludeSlabs = request.IncludeSlabs,
                 MinCondition = CustomerHoldMath.NormalizeCondition(request.MinCondition),
                 MaxPrice = CleanPrice(request.MaxPrice),
                 Priority = priority,
@@ -186,6 +188,7 @@ public sealed class CustomerHoldService(
             item.SiteId = request.SiteId;
             item.MatchSpecificity = ParseEnum(request.MatchSpecificity, CustomerBuyListMatchSpecificity.AnyPrinting);
             item.Finish = ParseEnum(request.Finish, CustomerBuyListFinish.Any);
+            item.IncludeSlabs = request.IncludeSlabs;
             item.MinCondition = CustomerHoldMath.NormalizeCondition(request.MinCondition);
             item.MaxPrice = CleanPrice(request.MaxPrice);
             item.Priority = ParseEnum(request.Priority, BuyListPriority.Normal);
@@ -272,6 +275,7 @@ public sealed class CustomerHoldService(
                 ImageUri = match.ImageUri,
                 MatchSpecificity = exact ? nameof(CustomerBuyListMatchSpecificity.ExactPrinting) : nameof(CustomerBuyListMatchSpecificity.AnyPrinting),
                 Finish = request.Finish,
+                IncludeSlabs = request.IncludeSlabs,
                 Priority = request.Priority,
                 DesiredQuantity = entry.Quantity,
             }, userName);
@@ -294,15 +298,17 @@ public sealed class CustomerHoldService(
         var lotIds = candidates.Select(c => c.LotId).ToList();
         var prices = PricesFor(lotIds);
         var places = Places(ctx, lotIds);
+        var snapshots = Snapshots(ctx, lotIds);
         return candidates
             .Select(c => c with { MarketPrice = prices.GetValueOrDefault(c.LotId)?.MarketPrice })
             .Where(c => CustomerHoldMath.Takes(item, c, now))
             .Select(c =>
             {
                 var place = places.GetValueOrDefault(c.LotId);
-                return new CustomerHoldStockDto(c.LotId, c.Name, place?.SetCode, place?.CollectorNumber, c.Condition, c.IsFoil,
+                return new CustomerHoldStockDto(c.LotId, snapshots[c.LotId].Name, place?.SetCode, place?.CollectorNumber,
+                    snapshots[c.LotId].Condition, c.IsFoil,
                     c.FreeCopies, c.SiteId, siteNames.GetValueOrDefault(c.SiteId), place?.LocationName,
-                    prices.GetValueOrDefault(c.LotId)?.Price);
+                    KnownPrice(prices, c.LotId));
             })
             .ToList();
     }
@@ -443,7 +449,7 @@ public sealed class CustomerHoldService(
                     select new
                     {
                         lot.Id, lot.Quantity, lot.Condition, Game = p.Game!.Value, GameCardId = p.GameCardId ?? "", p.Name, p.Foil,
-                        SiteId = c == null ? Site.DefaultSiteId : c.SiteId,
+                        SiteId = c == null ? Site.DefaultSiteId : c.SiteId, IsSlab = lot.GradingCompany != null,
                     }).ToList();
         if (rows.Count == 0) return [];
         var reserved = stock.ReservedCopies(ctx, ignoreHoldsOf);
@@ -452,7 +458,7 @@ public sealed class CustomerHoldService(
         return rows
             .OrderBy(r => order[r.Id])
             .Select(r => new HoldCandidate(r.Id, r.Game, r.GameCardId, r.Name, r.Foil, r.Condition, r.SiteId,
-                InventoryActions.Free(r.Quantity, reserved.GetValueOrDefault(r.Id), listed.GetValueOrDefault(r.Id))))
+                InventoryActions.Free(r.Quantity, reserved.GetValueOrDefault(r.Id), listed.GetValueOrDefault(r.Id)), IsSlab: r.IsSlab))
             .ToList();
     }
 
@@ -463,6 +469,7 @@ public sealed class CustomerHoldService(
         var pattern = EscapeLike(item.MatchName) + "%";
         return (from lot in ctx.Lots.AsNoTracking()
                 where lot.Quantity > 0 && !lot.IsMissing && !lot.IsTraded
+                      && (item.IncludeSlabs || lot.GradingCompany == null)
                 join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
                 where p.Category == ProductCategory.Single && p.Game == item.Game
                       && (p.GameCardId == item.GameCardId || (!exact && EF.Functions.Like(p.Name, pattern, "\\")))
@@ -475,14 +482,22 @@ public sealed class CustomerHoldService(
     private Dictionary<int, SellableStock> PricesFor(IReadOnlyCollection<int> lotIds) =>
         lotIds.Count == 0 ? [] : stock.FindMany(lotIds);
 
+    /// <summary>A copy's price, null when nobody knows it (a slab that isn't listed).</summary>
+    private static decimal? KnownPrice(Dictionary<int, SellableStock> prices, int lotId) =>
+        prices.GetValueOrDefault(lotId)?.Price is > 0 and var price ? price : null;
+
     private sealed record Snapshot(string Name, string? SetCode, string? CollectorNumber, string? Condition, bool IsFoil);
 
     private static Dictionary<int, Snapshot> Snapshots(OmniCardDbContext ctx, List<int> lotIds) =>
         (from lot in ctx.Lots.AsNoTracking()
          where lotIds.Contains(lot.Id)
          join p in ctx.Products.AsNoTracking() on lot.ProductId equals p.Id
-         select new { lot.Id, p.Name, p.SetCode, p.CollectorNumber, lot.Condition, p.Foil })
-        .ToDictionary(x => x.Id, x => new Snapshot(x.Name, x.SetCode, x.CollectorNumber, x.Condition, x.Foil));
+         select new { Lot = lot, p.Name, p.SetCode, p.CollectorNumber, p.Foil })
+        .ToDictionary(x => x.Lot.Id, x => new Snapshot(LotName(x.Name, x.Lot), x.SetCode, x.CollectorNumber,
+            x.Lot.IsSlab() ? null : x.Lot.Condition, x.Foil));
+
+    /// <summary>A slab is named with its grade and certificate, so staff pull the right one.</summary>
+    private static string LotName(string name, ISlabbed lot) => lot.IsSlab() ? $"{name} ({lot.SlabLabel()})" : name;
 
     // ── Holds ─────────────────────────────────────────────────────────────────────────────────
 
@@ -1019,7 +1034,7 @@ public sealed class CustomerHoldService(
                 Section = place?.Section,
                 Page = place?.Page,
                 Slot = place?.Slot,
-                UnitPrice = prices.GetValueOrDefault(m.LotId)?.Price,
+                UnitPrice = KnownPrice(prices, m.LotId),
                 Priority = (item?.Priority ?? BuyListPriority.Normal).ToString(),
                 DesiredQuantity = item?.DesiredQuantity ?? 0,
                 HoldStartedAt = Utc(m.HoldStartedAt),
@@ -1066,6 +1081,7 @@ public sealed class CustomerHoldService(
             ImageUri = i.ImageUri,
             MatchSpecificity = i.MatchSpecificity.ToString(),
             Finish = i.Finish.ToString(),
+            IncludeSlabs = i.IncludeSlabs,
             MinCondition = i.MinCondition,
             MaxPrice = i.MaxPrice,
             Priority = i.Priority.ToString(),

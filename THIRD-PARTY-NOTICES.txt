@@ -304,10 +304,11 @@ Copyright (c) Adam Ralph and contributors.
 Card data & imagery
 --------------------------------------------------------------------------------
 Card data, prices, and images are provided by third parties including Scryfall
-(https://scryfall.com) and TCGCSV (https://tcgcsv.com), and remain the property
-of their respective rights holders and the games' publishers. OmniCard is an
-independent tool and is not affiliated with, endorsed, or sponsored by any card
-game publisher.
+(https://scryfall.com) and TCGCSV (https://tcgcsv.com), and graded card
+certificates by PSA (https://www.psacard.com). They remain the property of their
+respective rights holders and the games' publishers. OmniCard is an independent
+tool and is not affiliated with, endorsed, or sponsored by any card game
+publisher or grading company.
 
 --------------------------------------------------------------------------------
 MIT License — standard text

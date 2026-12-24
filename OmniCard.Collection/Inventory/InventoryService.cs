@@ -198,7 +198,7 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
         // products (Task 1, Phase 3) use the persisted eBay-derived Product.LastMarketPrice.
         var bulkRules = bulk?.Rules ?? BulkRules.None;
         var totalMarket = lots.Sum(l => l.Quantity * (l.Product.Category == ProductCategory.Single
-            ? bulkRules.UnitValue(l.Product.RequiredGame(), l.Product.Foil, l.Product.FoilType, l.Product.MarketPrice)
+            ? bulkRules.UnitValue(l.Product.RequiredGame(), l.Product.Foil, l.Product.FoilType, l.Product.MarketPrice, l.GradingCompany is not null)
             : (l.Product.LastMarketPrice ?? 0m)));
 
         return new InventoryValuation(totalUnits, totalCost, totalMarket);

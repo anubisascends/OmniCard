@@ -31,6 +31,7 @@ On a phone the table becomes a list. Each card shows its picture, name, set and 
 | No. | Collector number. |
 | Rarity | Printed rarity. |
 | Cond | Condition: NM, LP, MP, HP or DMG. |
+| Grade | A badge such as *PSA 10* on a graded card. See [Graded cards](help:slabs). |
 | Lang | A language badge for non-English copies. Blank means English. |
 | Foil | A check mark for foil copies. |
 | Qty | How many copies the row holds. |
@@ -85,7 +86,7 @@ Group the list by one or more columns to see it in collapsible sections, such as
 2. Tick the columns to group by. The first one you tick is the outer group (**Level 1**), the next is grouped inside it, and so on.
 3. Use the up and down arrows to change which group sits inside which. Click **Don't group** to go back to a plain list.
 
-You can group by **Set**, **Rarity**, **Condition**, **Language**, **Foil**, **Site** (when you can see more than one site), **Location** and **Listing status**. When **All Games** is selected you can also group by **Game**.
+You can group by **Set**, **Rarity**, **Condition**, **Language**, **Foil**, **Site** (when you can see more than one site), **Location**, **Listing status**, **Grading company** and **Grade**. When **All Games** is selected you can also group by **Game**.
 
 ![The Collection grouped by Set and then Rarity](collection-grouped.png)
 
@@ -130,6 +131,8 @@ The top of the panel shows the card name, set, collector number, rarity and art.
 | Note | Free text, for example *signed, played, misprint*. |
 | Location | Where the card is stored. Click **Change** to pick another location. |
 | Tags | Your own labels. Pick an existing tag or type a new one and press Enter. |
+
+A graded card also shows its **Grading** details. **Mark as graded** adds them to a raw card. See [Graded cards](help:slabs).
 
 Moving a card with **Change** takes effect when you click **Save**. Tags you add here can be searched with `tag:`. See [Search syntax](help:search-syntax).
 
@@ -206,7 +209,7 @@ From the card details panel:
 
 1. Click **List for sale**.
 2. If the entry holds more than one copy, set **Quantity**. Listing fewer than you have splits those copies off into their own entry.
-3. Check the **Price**. It starts at the current market price.
+3. Check the **Price**. It starts at the current market price, or empty for a [graded card](help:slabs#prices-and-selling).
 4. Choose a **Channel**: Manual, TCGplayer or eBay.
 5. Add a **Note** if you like.
 6. Click **List for sale**.
@@ -251,7 +254,7 @@ For tags, choose **Add to existing** to add tags, or **Replace all** to overwrit
 
 ### Bulk list for sale
 
-Each selected card is listed as a whole entry at its current market price. Pick a **Channel**, add an optional **Note**, and click **List for sale**. Cards that are already listed are skipped, and the dialog tells you how many. Adjust individual prices afterwards on **Sales ▸ Listings**.
+Each selected card is listed as a whole entry at its current market price. Pick a **Channel**, add an optional **Note**, and click **List for sale**. Cards that are already listed and [graded cards](help:slabs#prices-and-selling) are skipped, and the dialog tells you how many. Adjust individual prices afterwards on **Sales ▸ Listings**.
 
 > [!NOTE]
 > Bulk listing records the listings in OmniCard. To publish a card to eBay, list it on its own from the card details panel with the eBay channel.
