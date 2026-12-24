@@ -47,6 +47,7 @@ import LabelIcon from '@mui/icons-material/Label';
 import StyleIcon from '@mui/icons-material/Style';
 import PaletteIcon from '@mui/icons-material/Palette';
 import CloudSyncIcon from '@mui/icons-material/CloudSync';
+import VerifiedIcon from '@mui/icons-material/Verified';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import BadgeIcon from '@mui/icons-material/Badge';
 import StoreMallDirectoryIcon from '@mui/icons-material/StoreMallDirectory';
@@ -171,6 +172,7 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', icon: <StyleIcon />, perm: ['decktypes.view'] },
   { key: 'appearance', labelKey: 'settings.tabs.appearance', keywordsKey: 'nav.keywords.appearance', icon: <PaletteIcon /> },
   { key: 'catalog', labelKey: 'settings.tabs.catalog', keywordsKey: 'nav.keywords.catalog', icon: <CloudSyncIcon />, perm: ['catalog.view'] },
+  { key: 'slabs', labelKey: 'settings.tabs.slabs', keywordsKey: 'nav.keywords.slabs', icon: <VerifiedIcon />, perm: SETTINGS },
   { key: 'ebay', labelKey: 'settings.tabs.ebay', icon: <StorefrontIcon />, perm: ['ebay.view'] },
   { key: 'roles', labelKey: 'settings.tabs.roles', keywordsKey: 'nav.keywords.roles', icon: <BadgeIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'sites', labelKey: 'settings.tabs.sites', icon: <StoreMallDirectoryIcon />, requiresAdmin: true, requiresStoreEdition: true },

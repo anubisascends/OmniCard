@@ -71,7 +71,12 @@
         "foil": "Foil",
         "noPrice": "Ask for price",
         "added": "Added {{name}} to your list",
-        "sessionEnded": "Your session ended. Please enter your name to start again."
+        "sessionEnded": "Your session ended. Please enter your name to start again.",
+        "kind": "Raw or graded cards",
+        "raw": "Raw cards",
+        "graded": "Graded cards",
+        "anyGrade": "Any grade",
+        "onList": "In your list"
       },
       "card": {
         "site": "Kept at",
@@ -83,7 +88,8 @@
         "price": "Price each",
         "addToList": "Add to my list",
         "removeOne": "Remove one",
-        "inList": "In your list: {{count}}"
+        "inList": "In your list: {{count}}",
+        "grade": "Grade"
       },
       "list": {
         "title": "My pick list",
@@ -173,6 +179,8 @@
       "showPrices": "Show prices to customers",
       "showBuyList": "Show the Buy List to customers",
       "showBuyListHelp": "Adds a \"Cards we're looking for\" button. Customers see the card, any wanted printing or finish, and its priority. They never see quantities, prices or notes.",
+      "showSlabs": "Show graded cards (slabs)",
+      "showSlabsHelp": "Adds a \"Graded cards\" list of the slabs in the locations above, on the kiosk and the public page. Customers see the grade and, if prices are shown, the slab's in-store listing price. A slab without one says \"Ask for price\".",
       "welcomeMessage": "Welcome message",
       "welcomeMessageHelp": "Optional text on the kiosk's welcome screen.",
       "public": {

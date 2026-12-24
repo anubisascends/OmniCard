@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using OmniCard.Shared.Slabs;
+using OmniCard.Tests.Fakes;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
@@ -106,6 +108,35 @@ public class CustomerHoldServiceTests : IDisposable
         Assert.Equal("PartiallyMatched", ItemOf(ann).Status);
         // Matching the same lot again doesn't hold another copy: the request is satisfied.
         Assert.Empty(_holds.MatchNewLots([lot]));
+    }
+
+    [Fact]
+    public void ASlab_IsNotHeldForSomeoneWantingTheCard()
+    {
+        Want(Customer("Ann"), "Lightning Bolt");
+        Assert.Empty(_holds.MatchNewLots([_opts.Slab(Lot(Card("Lightning Bolt"), Location("Case"), 1))]));
+    }
+
+    [Fact]
+    public void ASlab_IsHeldForARequestThatTakesSlabs_WhateverItsCondition()
+    {
+        var ann = Customer("Ann");
+        var item = Want(ann, "Lightning Bolt", desired: 2, slabs: true);
+        Assert.True(item.IncludeSlabs);
+        Assert.NotEqual(item.Id, Want(Customer("Bob"), "Lightning Bolt", priority: "Grail").Id); // raw copies only: never asked
+        _holds.Update(item.Id, new CustomerBuyListItemUpdateRequest
+            { IncludeSlabs = true, MinCondition = "NM", MaxPrice = 1m, DesiredQuantity = 2 }, All, "staff");
+
+        var lot = _opts.Slab(Lot(Card("Lightning Bolt"), Location("Case"), 1));
+        using (var ctx = new OmniCardDbContext(_opts))
+            ctx.Lots.Where(l => l.Id == lot).ExecuteUpdate(u => u.SetProperty(l => l.Condition, "HP"));
+
+        var stock = Assert.Single(_holds.StockFor(item.Id, All));
+        Assert.Equal(("Lightning Bolt (PSA 10 #12345678)", (string?)null), (stock.Name, stock.Condition));
+
+        var hold = Assert.Single(_holds.MatchNewLots([lot]));
+        Assert.Equal((item.Id, "Lightning Bolt (PSA 10 #12345678)", (decimal?)null), (hold.ItemId, hold.Name, hold.UnitPrice));
+        Assert.Equal(0, _stock.Available(lot));
     }
 
     [Fact]
@@ -438,7 +469,7 @@ public class CustomerHoldServiceTests : IDisposable
         _holds.Items(customerId, null, closed).Items.Single();
 
     private CustomerBuyListItemDto Want(int customerId, string name, string cardId = "bolt-m10", bool exact = false, int desired = 1,
-        string finish = "Any", string priority = "Normal") =>
+        string finish = "Any", string priority = "Normal", bool slabs = false) =>
         _holds.Add(new CustomerBuyListItemCreateRequest
         {
             CustomerId = customerId,
@@ -449,6 +480,7 @@ public class CustomerHoldServiceTests : IDisposable
             DesiredQuantity = desired,
             Finish = finish,
             Priority = priority,
+            IncludeSlabs = slabs,
         }, "staff");
 
     private int Customer(string name)

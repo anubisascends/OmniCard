@@ -31,6 +31,8 @@ export const GROUPABLE_FIELDS = [
   'containerName',
   'section',
   'listingStatus',
+  'gradingCompany',
+  'grade',
 ] as const;
 
 /**

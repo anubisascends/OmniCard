@@ -21,6 +21,8 @@ public sealed record CustomerBuyListItemDto
     public string? ImageUri { get; init; }
     public string MatchSpecificity { get; init; } = "AnyPrinting";
     public string Finish { get; init; } = "Any";
+    /// <summary>Graded copies (slabs) will do too.</summary>
+    public bool IncludeSlabs { get; init; }
     public string? MinCondition { get; init; }
     public decimal? MaxPrice { get; init; }
     public string Priority { get; init; } = "Normal";
@@ -51,6 +53,8 @@ public sealed record CustomerBuyListItemCreateRequest
     public string? ImageUri { get; init; }
     public string MatchSpecificity { get; init; } = "AnyPrinting";
     public string Finish { get; init; } = "Any";
+    /// <summary>Graded copies (slabs) will do too.</summary>
+    public bool IncludeSlabs { get; init; }
     public string? MinCondition { get; init; }
     public decimal? MaxPrice { get; init; }
     public string Priority { get; init; } = "Normal";
@@ -66,6 +70,8 @@ public sealed record CustomerBuyListItemUpdateRequest
     public int? SiteId { get; init; }
     public string MatchSpecificity { get; init; } = "AnyPrinting";
     public string Finish { get; init; } = "Any";
+    /// <summary>Graded copies (slabs) will do too.</summary>
+    public bool IncludeSlabs { get; init; }
     public string? MinCondition { get; init; }
     public decimal? MaxPrice { get; init; }
     public string Priority { get; init; } = "Normal";
@@ -84,6 +90,8 @@ public sealed record CustomerBuyListBulkRequest
     public int? SiteId { get; init; }
     public string Text { get; init; } = "";
     public string Finish { get; init; } = "Any";
+    /// <summary>Graded copies (slabs) will do too.</summary>
+    public bool IncludeSlabs { get; init; }
     public string Priority { get; init; } = "Normal";
 }
 

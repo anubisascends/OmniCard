@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using OmniCard.Shared.Slabs;
 using OmniCard.Api.Contracts;
 using OmniCard.Audit.Exporters;
 using OmniCard.Collection.Inventory;
@@ -180,6 +181,19 @@ public class DeckReturnServiceTests : IDisposable
         Assert.Contains(result.Lines, l => l.CardName == "Counterspell" && l.RejoinedStack && l.LotId == stack && l.Issue == "None");
         Assert.Contains(result.Lines, l => l.CardName == "Swords to Plowshares" && l.Issue == "NoOrigin" && l.DestinationId == _boxId);
         Assert.Contains(result.Lines, l => l.CardName == "Sol Ring" && l.Page == 2 && l.Slot == 5);
+    }
+
+    [Fact]
+    public void Deconstruct_KeepsASlabApartFromARawStack()
+    {
+        var stack = Lot("Counterspell", _boxId, quantity: 3);
+        var slab = _opts.Slab(Lot("Counterspell", _boxId));
+        _cards.MoveCardsToContainer([slab], _deckId);
+
+        Deconstruct(fallback: _boxId);
+
+        Assert.Equal(3, Get(stack)!.Quantity);
+        Assert.Equal((_boxId, "12345678"), (Get(slab)!.LocationId, Get(slab)!.CertNumber));
     }
 
     [Fact]

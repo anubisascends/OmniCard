@@ -105,24 +105,24 @@ public sealed class KioskController(KioskService kiosk, IKioskSettingsService se
         [FromQuery] string? game, [FromQuery] string? q, [FromQuery] string? sort,
         [FromQuery] int skip = 0, [FromQuery] int take = 48, [FromQuery] bool otherSites = false,
         [FromQuery] string? set = null, [FromQuery] string? condition = null, [FromQuery] string? rarity = null,
-        [FromQuery] decimal? minPrice = null, [FromQuery] decimal? maxPrice = null)
+        [FromQuery] decimal? minPrice = null, [FromQuery] decimal? maxPrice = null, [FromQuery] bool graded = false)
     {
         if (!settings.Get().Enabled)
             return new PagedResult<KioskCardDto>(0, skip, take, []);
         if (LocationsController.ParseGame(game) is not { } g)
             return BadRequest(new { error = "Pick a game.", code = "bad-game" });
         return kiosk.Search(Device.Id, g, q, sort, skip, take, otherSites,
-            new KioskCardFilter(set, condition, rarity, minPrice, maxPrice));
+            new KioskCardFilter(set, condition, rarity, minPrice, maxPrice), graded);
     }
 
     /// <summary>The sets, conditions and rarities one game's cards can be filtered by.</summary>
     [HttpGet("filters")]
     [KioskDevice]
-    public ActionResult<BrowseFiltersDto> Filters([FromQuery] string? game, [FromQuery] bool otherSites = false)
+    public ActionResult<BrowseFiltersDto> Filters([FromQuery] string? game, [FromQuery] bool otherSites = false, [FromQuery] bool graded = false)
     {
         if (LocationsController.ParseGame(game) is not { } g)
             return BadRequest(new { error = "Pick a game.", code = "bad-game" });
-        return settings.Get().Enabled ? kiosk.GetFilters(Device.Id, g, otherSites) : new BrowseFiltersDto([], [], []);
+        return settings.Get().Enabled ? kiosk.GetFilters(Device.Id, g, otherSites, graded) : new BrowseFiltersDto([], [], []);
     }
 
     /// <summary>The cards the owner wants to buy at this kiosk's site (its list plus the global one), for any

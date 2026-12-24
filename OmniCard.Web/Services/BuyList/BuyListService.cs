@@ -21,7 +21,7 @@ public sealed class BuyListException(string message, int statusCode = 400) : Exc
 /// but claims no copies (a card left out of an intake quote). <see cref="SiteId"/> is the site it's coming
 /// into: the global list and that site's own apply. Null (not known yet) lets every site's list flag it, and
 /// has no set-aside location.</summary>
-public sealed record BuyListCandidate(CardGame Game, string Name, string GameCardId, bool IsFoil, int Quantity, int? SiteId = null);
+public sealed record BuyListCandidate(CardGame Game, string Name, string GameCardId, bool IsFoil, int Quantity, int? SiteId = null, bool IsSlab = false);
 
 /// <summary>What the Buy List says about one candidate: <see cref="Hit"/> when any entry matches, and
 /// <see cref="Copies"/> of it still wanted, taken from the entries in <see cref="Takes"/>.</summary>
@@ -70,7 +70,7 @@ public sealed class BuyListService(
             .Select(e => ToDto(e, siteNames) with
             {
                 OwnedCopies = owned?.Where(o => o.Game == e.Game && BuyListMatcher.AppliesAt(e, o.SiteId)
-                        && BuyListMatcher.Matches(e, o.Name, o.GameCardId, o.IsFoil))
+                        && BuyListMatcher.Matches(e, o.Name, o.GameCardId, o.IsFoil, o.IsSlab))
                     .Sum(o => o.Quantity) ?? 0,
             })
             .ToList();
@@ -93,13 +93,13 @@ public sealed class BuyListService(
             .Where(c => !c.IsTraded && !c.IsMissing)
             .GroupBy(c => new
             {
-                c.Game, c.Name, c.GameCardId, c.IsFoil,
+                c.Game, c.Name, c.GameCardId, c.IsFoil, IsSlab = c.GradingCompany != null,
                 SiteId = c.Container == null ? Site.DefaultSiteId : c.Container.SiteId,
             })
-            .Select(g => new OwnedPrinting(g.Key.Game, g.Key.Name, g.Key.GameCardId, g.Key.IsFoil, g.Key.SiteId, g.Sum(c => c.Quantity)))
+            .Select(g => new OwnedPrinting(g.Key.Game, g.Key.Name, g.Key.GameCardId, g.Key.IsFoil, g.Key.IsSlab, g.Key.SiteId, g.Sum(c => c.Quantity)))
             .ToList();
 
-    private sealed record OwnedPrinting(CardGame Game, string Name, string GameCardId, bool IsFoil, int SiteId, int Quantity);
+    private sealed record OwnedPrinting(CardGame Game, string Name, string GameCardId, bool IsFoil, bool IsSlab, int SiteId, int Quantity);
 
     private static Dictionary<int, string> SiteNames(OmniCardDbContext ctx) =>
         ctx.Sites.AsNoTracking().ToDictionary(s => s.Id, s => s.Name);
@@ -134,7 +134,7 @@ public sealed class BuyListService(
         using var ctx = dbFactory.CreateDbContext();
         RequireSite(ctx, siteId);
         var same = ctx.BuyListEntries.Where(e => e.Game == game && e.SiteId == siteId
-            && e.PinPrinting == request.PinPrinting && e.Foil == request.Foil);
+            && e.PinPrinting == request.PinPrinting && e.Foil == request.Foil && e.IncludeSlabs == request.IncludeSlabs);
         var existing = request.PinPrinting
             ? same.FirstOrDefault(e => e.GameCardId == cardId)
             : same.FirstOrDefault(e => e.MatchName == matchName);
@@ -161,6 +161,7 @@ public sealed class BuyListService(
             ImageUri = request.ImageUri,
             PinPrinting = request.PinPrinting,
             Foil = request.Foil,
+            IncludeSlabs = request.IncludeSlabs,
             WantedQuantity = quantity,
             Priority = priority,
             Note = note,
@@ -184,6 +185,7 @@ public sealed class BuyListService(
         entry.SiteId = request.SiteId;
         entry.PinPrinting = request.PinPrinting;
         entry.Foil = request.Foil;
+        entry.IncludeSlabs = request.IncludeSlabs;
         entry.WantedQuantity = Math.Clamp(request.WantedQuantity, 0, BuyListEntry.MaxQuantity);
         entry.Priority = ParsePriority(request.Priority);
         entry.Note = CleanNote(request.Note);
@@ -313,7 +315,7 @@ public sealed class BuyListService(
         {
             var matches = entries.GetValueOrDefault(candidate.Game)?
                 .Where(e => BuyListMatcher.AppliesAt(e, candidate.SiteId)
-                    && BuyListMatcher.Matches(e, candidate.Name, candidate.GameCardId, candidate.IsFoil))
+                    && BuyListMatcher.Matches(e, candidate.Name, candidate.GameCardId, candidate.IsFoil, candidate.IsSlab))
                 .ToList() ?? [];
             if (matches.Count == 0)
             {
@@ -426,6 +428,7 @@ public sealed class BuyListService(
         ImageUri = e.ImageUri,
         PinPrinting = e.PinPrinting,
         Foil = e.Foil,
+        IncludeSlabs = e.IncludeSlabs,
         WantedQuantity = e.WantedQuantity,
         AcquiredQuantity = e.AcquiredQuantity,
         Priority = e.Priority.ToString(),

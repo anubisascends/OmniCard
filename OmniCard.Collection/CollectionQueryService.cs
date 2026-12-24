@@ -63,6 +63,7 @@ public sealed class CollectionQueryService(
                     Quantity = l.Quantity,
                     ContainerId = l.LocationId,
                     Section = l.Section,
+                    GradingCompany = l.GradingCompany,
                 };
 
             if (gameFilter.HasValue)
@@ -87,7 +88,7 @@ public sealed class CollectionQueryService(
 
             // Lightweight projection for price data (no full card materialization)
             var priceData = cardsQuery
-                .Select(c => new { c.ContainerId, c.GameCardId, c.IsFoil, c.FoilType, c.Game, c.Quantity })
+                .Select(c => new { c.ContainerId, c.GameCardId, c.IsFoil, c.FoilType, c.Game, c.Quantity, c.GradingCompany })
                 .ToList();
 
             // Batch price lookup grouped by (Game, IsFoil)
@@ -113,7 +114,7 @@ public sealed class CollectionQueryService(
                     g =>
                     {
                         var values = g.Select(c => (c.Quantity, Value: bulkRules.Evaluate(c.Game, c.IsFoil, c.FoilType,
-                            allPrices.GetValueOrDefault((c.GameCardId, c.IsFoil))))).ToList();
+                            allPrices.GetValueOrDefault((c.GameCardId, c.IsFoil)), c.GradingCompany is not null))).ToList();
                         return (Market: values.Sum(v => v.Value.UnitValue * v.Quantity),
                             BulkCards: values.Where(v => v.Value.IsBulk).Sum(v => v.Quantity),
                             BulkValue: values.Where(v => v.Value.IsBulk).Sum(v => v.Value.UnitValue * v.Quantity));

@@ -71,7 +71,11 @@ public class CustomerBuyListItem
 
     public CustomerBuyListFinish Finish { get; set; }
 
-    /// <summary>The worst condition taken (<c>NM</c>, <c>LP</c>, <c>MP</c>, <c>HP</c>, <c>DMG</c>); null = any.</summary>
+    /// <summary>The customer also takes graded copies (slabs). Off = raw copies only.</summary>
+    public bool IncludeSlabs { get; set; }
+
+    /// <summary>The worst condition taken (<c>NM</c>, <c>LP</c>, <c>MP</c>, <c>HP</c>, <c>DMG</c>); null = any. A slab
+    /// has a grade instead, so it always passes.</summary>
     public string? MinCondition { get; set; }
 
     /// <summary>The most the customer will pay for one copy; copies whose market price is above it aren't matched.

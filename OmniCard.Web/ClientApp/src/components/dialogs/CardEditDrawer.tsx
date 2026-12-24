@@ -42,6 +42,7 @@ import { LocationPickerDialog } from './LocationPickerDialog';
 import { ListForSaleDialog } from './ListForSaleDialog';
 import { PriceHistoryChart } from '../prices/PriceHistoryChart';
 
+import { SlabSection } from '../slabs/SlabSection';
 import { SelectField } from '../SelectField';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 
@@ -199,7 +200,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
             )}
             <Stack direction="row" spacing={1} sx={{ alignSelf: 'flex-start' }}>
               <Chip
-                label={t('dialogs.cardEdit.market', {
+                label={t(card.slab ? 'slabs.rawMarket' : 'dialogs.cardEdit.market', {
                   price: card.marketPrice ? fmt.money(card.marketPrice, 'USD') : t('dialogs.cardEdit.notAvailable'),
                 })}
               />
@@ -228,6 +229,16 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
                 )}
               </>
             )}
+            {(card.slab || can('collection.edit')) && (
+              <SlabSection
+                card={card}
+                readOnly={readOnly || !can('collection.edit')}
+                onChanged={() => {
+                  invalidate();
+                  qc.invalidateQueries({ queryKey: ['card', card.id] });
+                }}
+              />
+            )}
             <Divider />
 
             <SelectField
@@ -255,6 +266,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
               type="number"
               size="small"
               value={quantity}
+              disabled={!!card.slab}
               onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
               inputProps={{ min: 1 }}
             />
@@ -481,7 +493,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
       <ListForSaleDialog
         target={
           listOpen && card
-            ? { lotId: card.id, name: card.name, quantity: card.quantity, marketPrice: card.marketPrice }
+            ? { lotId: card.id, name: card.name, quantity: card.quantity, marketPrice: card.marketPrice, slab: card.slab }
             : null
         }
         onClose={() => setListOpen(false)}

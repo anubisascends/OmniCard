@@ -2,6 +2,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
+using OmniCard.Shared.Slabs;
 using OmniCard.Api.Contracts;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -251,6 +252,21 @@ public class RepriceServiceTests : IDisposable
         // 10 × 200 % × LP 90 % (the counter's table) = 18 → 18.99
         Assert.Equal(18.99m, stock.Find(ruled, counter)!.Price);
         Assert.False(_rules.ShelfPrices([plain]).ContainsKey(plain));
+    }
+
+    [Fact]
+    public void Slabs_AreNeverPricedFromTheRawCardsMarket()
+    {
+        Rule("Everything", "", percent: 100m);
+        _market[("ring", false)] = 10m;
+        var slab = _opts.Slab(Lot(Single("ring"), 1));
+        var raw = Lot(Single("ring"), 1);
+        Listing(slab, SalesChannel.Manual, 400m);
+
+        Assert.Equal([raw], _rules.ShelfPrices([slab, raw]).Keys);
+        var stock = new SellableStockService(_factory, cards: null, kiosk: null, pricing: _rules);
+        Assert.NotEqual(10m, stock.Find(slab, _ => 100m)?.Price);
+        Assert.DoesNotContain(_reprice.Preview(new RepriceScope(null, null)).Changes, c => c.OldPrice == 400m);
     }
 
     // ── Seeding ──────────────────────────────────────────────────────────────────────────────────────

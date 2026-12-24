@@ -470,6 +470,7 @@ public sealed class DeckReturnService(
 
         public bool CanMerge(InventoryLot returning, InventoryLot target) =>
             returning.Id != target.Id
+            && returning.GradingCompany is null && target.GradingCompany is null // a slab is one copy
             && returning.ProductId == target.ProductId
             && returning.Condition == target.Condition
             && returning.Language == target.Language

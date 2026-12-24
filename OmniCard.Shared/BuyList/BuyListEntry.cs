@@ -52,6 +52,9 @@ public class BuyListEntry
     /// <summary>True = foil copies only, false = non-foil only, null = either.</summary>
     public bool? Foil { get; set; }
 
+    /// <summary>Graded copies (slabs) count too. Off = raw copies only.</summary>
+    public bool IncludeSlabs { get; set; }
+
     /// <summary>Copies still wanted.</summary>
     public int WantedQuantity { get; set; } = 1;
 

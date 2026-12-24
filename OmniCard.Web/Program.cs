@@ -266,6 +266,11 @@ builder.Services.AddSingleton<IEbayCatalogService, OmniCard.eBay.EbayCatalogServ
 builder.Services.AddSingleton<IEbaySellerSetupService, OmniCard.eBay.EbaySellerSetupService>();
 builder.Services.AddSingleton<IEbaySyncService, OmniCard.eBay.EbaySyncService>();
 builder.Services.AddSingleton<IEbayListingService, OmniCard.eBay.EbayListingService>();
+// Slabs: certificates are checked with the grading company (PSA) through one provider each, and the answers kept.
+builder.Services.AddSingleton<OmniCard.Shared.Slabs.ISlabVerificationProvider, OmniCard.Collection.Slabs.PsaSlabVerificationProvider>();
+builder.Services.AddSingleton<OmniCard.Collection.Slabs.SlabSettingsService>();
+builder.Services.AddSingleton<OmniCard.Collection.Slabs.SlabVerificationService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Slabs.SlabService>();
 // eBay order sync (issue #308): orders, buyers, payouts, watchers/views, tracking push, offers. Polling is the source of
 // truth (EbaySyncCoordinator, a hosted service); eBay's notifications (EbayNotificationsController) only wake it.
 builder.Services.AddSingleton<IEbaySyncSettingsService, OmniCard.Collection.Sales.Ebay.EbaySyncSettingsService>();

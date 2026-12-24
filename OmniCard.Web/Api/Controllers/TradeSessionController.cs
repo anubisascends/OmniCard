@@ -10,6 +10,7 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Settings;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Trades;
 using OmniCard.Data.Catalogs;
 using OmniCard.Web.Helpers;
@@ -228,13 +229,13 @@ public sealed class TradeSessionController : ControllerBase
         var results = reps.Select(c => new
         {
             lotId = c.Id,
-            name = c.Name,
+            name = DisplayName(c),
             setName = c.SetName,
             setCode = c.SetCode,
             number = c.Number,
             isFoil = c.IsFoil,
             condition = c.Condition,
-            marketPrice = c.MarketPrice > 0m ? c.MarketPrice : (decimal?)null,
+            marketPrice = RawValue(c),
             imageUrl = CardImageUrl.Resolve(c.ScanImagePath, c.ImageUri, _paths.ScansDirectory),
         });
         return Ok(new { results });
@@ -347,16 +348,22 @@ public sealed class TradeSessionController : ControllerBase
             LotId = lotId,
             IsOffDatabase = false,
             Game = card.Game,
-            CardName = card.Name,
+            CardName = DisplayName(card),
             SetCode = card.SetCode,
             SetName = card.SetName,
             CollectorNumber = card.Number,
             Foil = card.IsFoil,
-            EstimatedValue = card.MarketPrice > 0m ? card.MarketPrice : null,
+            EstimatedValue = RawValue(card),
         });
         SaveDraft(id, record);
         added = true;
     }
+
+    /// <summary>A slab carries its grade in its name: a traded copy's lot is gone, so the name is what history keeps.</summary>
+    private static string DisplayName(CollectionCard card) => card.IsSlab() ? $"{card.Name} ({card.SlabLabel()})" : card.Name;
+
+    /// <summary>The market price, or null when unknown. The market price is the raw card's, so a slab has none.</summary>
+    private static decimal? RawValue(CollectionCard card) => card.MarketPrice > 0m && !card.IsSlab() ? card.MarketPrice : null;
 
     private string FolderFor(Guid id) => Path.Combine(_paths.TradesDirectory, id.ToString());
 

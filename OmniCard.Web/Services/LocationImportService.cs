@@ -9,6 +9,7 @@ using OmniCard.Shared.Games;
 using OmniCard.Shared.ImportExport;
 using OmniCard.Shared.Lists;
 using OmniCard.Shared.Matching;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
 
 namespace OmniCard.Web.Services;
@@ -110,6 +111,7 @@ public sealed class LocationImportService(
 
         var errors = preview.Issues.Select(i => new LocationImportIssueDto(i.Row, i.CardName, i.Message)).ToList();
         var substitutions = new List<LocationImportIssueDto>();
+        var certs = new HashSet<(GradingCompany?, string)>();
 
         for (var i = 0; i < preview.Cards.Count; i++)
         {
@@ -140,8 +142,14 @@ public sealed class LocationImportService(
                 continue;
             }
 
+            if (card.IsSlab() && card.CertNumber is { } cert && (!certs.Add((card.GradingCompany, cert)) || CertHeld(card)))
+                Error($"{card.SlabLabel()} is already in the collection or twice in the file.");
+
             if (!string.IsNullOrWhiteSpace(card.GameCardId))
             {
+                // A slab saved without a catalog card has an id of its own.
+                if (card.IsSlab() && card.GameCardId.StartsWith(SlabRules.UnlinkedIdPrefix, StringComparison.Ordinal))
+                    continue;
                 if (!HydrateFromCatalogId(gs, card))
                     Error($"Card ID '{card.GameCardId}' isn't in the {GameName(card.Game)} catalog. Check the ID column, or {LowerFirst(RefreshCatalogHint)}");
                 continue;
@@ -306,10 +314,26 @@ public sealed class LocationImportService(
             CustomerHolds: holds?.MatchNewLots(lotIds) ?? []), null);
     }
 
+    private bool CertHeld(CollectionCard card)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return Slabs.SlabService.CertHeld(ctx, card);
+    }
+
     /// <summary>One card per physical copy: a line of quantity N becomes N cards of quantity 1, each
-    /// written as its own lot.</summary>
+    /// written as its own lot. A slab is one copy already, and keeps its grading details.</summary>
     private static IEnumerable<CollectionCard> ToSingleCopies(CollectionCard line) =>
-        Enumerable.Range(0, Math.Max(1, line.Quantity)).Select(_ => new CollectionCard
+        line.IsSlab() ? [SlabCopy(line)] : Copies(line, Math.Max(1, line.Quantity));
+
+    private static CollectionCard SlabCopy(CollectionCard line)
+    {
+        var copy = Copies(line, 1).Single();
+        copy.CopySlabFrom(line);
+        return copy;
+    }
+
+    private static IEnumerable<CollectionCard> Copies(CollectionCard line, int count) =>
+        Enumerable.Range(0, count).Select(_ => new CollectionCard
         {
             Game = line.Game,
             GameCardId = line.GameCardId,
@@ -322,6 +346,7 @@ public sealed class LocationImportService(
             Color = line.Color,
             CardType = line.CardType,
             Condition = line.Condition,
+            Language = line.Language,
             IsFoil = line.IsFoil,
             FoilType = line.FoilType,
             PurchasePrice = line.PurchasePrice,

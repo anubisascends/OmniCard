@@ -160,6 +160,16 @@ export function KioskSettingsCard() {
             </Typography>
           </Box>
 
+          <Box>
+            <FormControlLabel
+              control={<Switch checked={draft.showSlabs} onChange={(e) => update({ showSlabs: e.target.checked })} />}
+              label={t('kiosk.settings.showSlabs')}
+            />
+            <Typography variant="caption" color="text.secondary" component="div">
+              {t('kiosk.settings.showSlabsHelp')}
+            </Typography>
+          </Box>
+
           <TextField
             label={t('kiosk.settings.welcomeMessage')}
             helperText={t('kiosk.settings.welcomeMessageHelp')}

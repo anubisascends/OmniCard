@@ -209,7 +209,7 @@ public sealed class InventoryWriteOffService(
             OccurredAt = occurredAt, CreatedByUserId = who.UserId, CreatedByName = who.Name, SetCode = product.SetCode,
             LocationId = location is null ? null : lot.LocationId, LocationName = location, Section = location is null ? null : lot.Section,
             LotSnapshot = JsonSerializer.Serialize(new WriteOffLotSnapshot(lot.Condition, lot.Language, lot.Note, lot.Source,
-                lot.AcquisitionDate, lot.Page, lot.Slot, tagIds.Count == 0 ? null : tagIds), Json),
+                lot.AcquisitionDate, lot.Page, lot.Slot, tagIds.Count == 0 ? null : tagIds, lot.Slab), Json),
         };
     }
 
@@ -300,7 +300,7 @@ public sealed class InventoryWriteOffService(
             var lot = writeOff.LotId is int lotId
                 ? ctx.Lots.FirstOrDefault(l => l.Id == lotId && l.ProductId == writeOff.ProductId && !l.IsMissing && !l.IsTraded)
                 : null;
-            if (lot is not null)
+            if (lot is not null && lot.GradingCompany is null && Snapshot(writeOff.LotSnapshot)?.Slab is null)
             {
                 if (!access.CanWrite(InventoryActions.SiteOf(ctx, lot.LocationId)))
                     throw new InventoryActionException(403, "Those copies' lot is now at a site you can't change.");
@@ -379,6 +379,7 @@ public sealed class InventoryWriteOffService(
             Condition = snapshot?.Condition,
             Language = snapshot?.Language,
             Note = snapshot?.Note,
+            Slab = snapshot?.Slab,
         };
         // A binder copy takes its old pocket back while nothing else is in it.
         if (location is { ContainerType: ContainerType.Binder } && snapshot is { Page: int page, Slot: int slot }

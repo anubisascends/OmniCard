@@ -86,6 +86,26 @@ export function GameTabs({
   );
 }
 
+/** Raw cards or slabs: two lists, so a slab is never taken for a raw copy. */
+export function KindTabs({ graded, onChange }: { graded: boolean; onChange: (graded: boolean) => void }) {
+  const { t } = useTranslation();
+  return (
+    <ToggleButtonGroup
+      exclusive
+      value={graded}
+      onChange={(_, v: boolean | null) => v !== null && onChange(v)}
+      aria-label={t('kiosk.app.browse.kind')}
+    >
+      <ToggleButton value={false} sx={{ px: 3 }}>
+        {t('kiosk.app.browse.raw')}
+      </ToggleButton>
+      <ToggleButton value={true} sx={{ px: 3 }}>
+        {t('kiosk.app.browse.graded')}
+      </ToggleButton>
+    </ToggleButtonGroup>
+  );
+}
+
 /** Search, sort and the set / condition / rarity / price filters. */
 export function BrowseBar({
   search,
@@ -97,6 +117,7 @@ export function BrowseBar({
   onFilters,
   options,
   showPrices,
+  graded = false,
   children,
 }: {
   search: string;
@@ -108,6 +129,8 @@ export function BrowseBar({
   onFilters: (filters: BrowseFilters) => void;
   options?: BrowseFiltersDto;
   showPrices: boolean;
+  /** Slabs: filtered by grade instead of condition. */
+  graded?: boolean;
   /** More controls after the sort. */
   children?: ReactNode;
 }) {
@@ -175,12 +198,12 @@ export function BrowseBar({
           ))}
         </SelectField>
         <SelectField
-          label={t('kiosk.app.card.condition')}
+          label={graded ? t('kiosk.app.card.grade') : t('kiosk.app.card.condition')}
           value={filters.condition}
           onChange={(e) => set({ condition: e.target.value })}
           sx={{ minWidth: 200 }}
         >
-          <MenuItem value="">{t('kiosk.app.browse.anyCondition')}</MenuItem>
+          <MenuItem value="">{graded ? t('kiosk.app.browse.anyGrade') : t('kiosk.app.browse.anyCondition')}</MenuItem>
           {options?.conditions.map((c) => (
             <MenuItem key={c} value={c}>
               {t(`common.conditions.${c}`, { defaultValue: c })}
@@ -277,7 +300,62 @@ export function CardTile({
   );
 }
 
-/** Condition, foil and language — plus, for copies kept at another site, which site. */
+/** The slabs, one to a row: they differ in grade and price, not in looks. */
+export function SlabList({ children }: { children: ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <Stack spacing={1} role="list" aria-label={t('kiosk.app.browse.graded')}>
+      {children}
+    </Stack>
+  );
+}
+
+export function SlabRow({
+  card,
+  showPrice,
+  onOpen,
+  children,
+}: {
+  card: BrowseCard;
+  showPrice: boolean;
+  onOpen: () => void;
+  /** At the end of the row, outside its clickable area (the kiosk's Add button). */
+  children?: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  return (
+    <Card variant="outlined" role="listitem" sx={{ display: 'flex', flexDirection: { xs: 'column', sm: 'row' }, alignItems: { sm: 'center' } }}>
+      <CardActionArea onClick={onOpen} sx={{ p: 1, display: 'flex', justifyContent: 'flex-start', gap: 2, minWidth: 0 }}>
+        <CardImage
+          src={card.imageUri ?? undefined}
+          alt={card.name}
+          foil={card.isFoil}
+          loading="lazy"
+          wrapperSx={{ flexShrink: 0 }}
+          sx={{ width: 64, aspectRatio: '0.716', objectFit: 'contain', borderRadius: 0.5 }}
+        />
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, lineHeight: 1.2 }}>
+            {card.name}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" noWrap>
+            {[card.setName || card.setCode, card.number].filter(Boolean).join(' · ')}
+          </Typography>
+          <CardChips card={card} />
+        </Box>
+        {showPrice && (
+          <Typography variant="h6" sx={{ whiteSpace: 'nowrap' }}>
+            {card.price != null ? fmt.money(card.price) : t('kiosk.app.browse.noPrice')}
+          </Typography>
+        )}
+      </CardActionArea>
+      {children}
+    </Card>
+  );
+}
+
+/** Condition (a slab's grade), foil and language — plus, for copies kept at another site, which site. */
 export function CardChips({ card }: { card: { condition: string; language: string; isFoil: boolean; siteName?: string | null } }) {
   const { t } = useTranslation();
   return (
@@ -293,12 +371,15 @@ export function CardChips({ card }: { card: { condition: string; language: strin
 export function CardDialog({
   card,
   showPrice,
+  graded = false,
   onClose,
   note,
   actions,
 }: {
   card: BrowseCard | null;
   showPrice: boolean;
+  /** It's a slab: its condition is a grade. */
+  graded?: boolean;
   onClose: () => void;
   /** Below the availability (the kiosk's "in your list"). */
   note?: ReactNode;
@@ -308,10 +389,10 @@ export function CardDialog({
   const fmt = useFormatters();
   if (!card) return null;
   const rows: [string, ReactNode][] = [
-    [t('kiosk.app.card.set'), `${card.setName} (${card.setCode})`],
+    [t('kiosk.app.card.set'), card.setCode ? `${card.setName} (${card.setCode})` : card.setName],
     [t('kiosk.app.card.number'), card.number],
     [t('kiosk.app.card.rarity'), card.rarity],
-    [t('kiosk.app.card.condition'), t(`common.conditions.${card.condition}`, { defaultValue: card.condition })],
+    [graded ? t('kiosk.app.card.grade') : t('kiosk.app.card.condition'), t(`common.conditions.${card.condition}`, { defaultValue: card.condition })],
     [t('kiosk.app.card.language'), languageName(t, card.language)],
     ...(card.siteName ? [[t('kiosk.app.card.site'), card.siteName] as [string, string]] : []),
   ];

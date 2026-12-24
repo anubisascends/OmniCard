@@ -72,7 +72,7 @@ public class AnalyticsService : IAnalyticsService
                     var price = lot.Product.GameCardId is { Length: > 0 } id
                         ? prices.GetValueOrDefault(id)
                         : 0m;
-                    var value = bulkRules.Evaluate(gameGroup.Key, lot.Product.Foil, lot.Product.FoilType, price);
+                    var value = bulkRules.Evaluate(gameGroup.Key, lot.Product.Foil, lot.Product.FoilType, price, lot.GradingCompany is not null);
                     marketByLotId[lot.Id] = value.UnitValue * lot.Quantity;
                     if (!value.IsBulk) continue;
                     bulkUnits += lot.Quantity;

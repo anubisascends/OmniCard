@@ -67,6 +67,8 @@
         "containerName": "Location",
         "section": "Lane",
         "listingStatus": "Listing status",
+        "gradingCompany": "Grading company",
+        "grade": "Grade",
         "channel": "Channel"
       }
     },
@@ -153,6 +155,8 @@
       "title_one": "List {{count}} card for sale",
       "title_other": "List {{count}} cards for sale",
       "description": "Each card is listed as a whole lot at its current market price. Adjust individual prices afterwards on Sales ▸ Listings.",
+      "slabs_one": "{{count}} selected slab will be skipped. List slabs one at a time, at their own price.",
+      "slabs_other": "{{count}} selected slabs will be skipped. List slabs one at a time, at their own price.",
       "alreadyListed_one": "{{count}} selected card is already listed for sale and will be skipped.",
       "alreadyListed_other": "{{count}} selected cards are already listed for sale and will be skipped.",
       "listing": "Listing…"

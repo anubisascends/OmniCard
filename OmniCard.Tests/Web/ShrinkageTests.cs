@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using OmniCard.Shared.Slabs;
+using OmniCard.Tests.Fakes;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection;
 using OmniCard.Collection.Inventory;
@@ -191,6 +193,23 @@ public class ShrinkageTests : IDisposable
         Assert.Equal((binder, 1, 4, "LP", "ja", 900m), (back.LocationId!.Value, back.Page!.Value, back.Slot!.Value, back.Condition, back.Language, back.UnitCost!.Value));
         Assert.Equal(tag, check.LotTags.Single(t => t.LotId == back.Id).TagId);
         Assert.Equal(back.Id, check.InventoryWriteOffs.Single().RestoredLotId);
+    }
+
+    [Fact]
+    public void Void_OfASlab_BringsTheSlabBack()
+    {
+        var product = Product("Black Lotus", ProductCategory.Single);
+        var shelf = Location("Case");
+        var raw = Lot(product, shelf, quantity: 1, cost: 900m);
+        var slab = _opts.Slab(Lot(product, shelf, quantity: 1, cost: 9000m), grade: "8.5");
+        var w = _writeOffs.WriteOff(new WriteOffRequest(slab, 1, "Stolen", null, null, null), All, Me);
+        _writeOffs.Void(w.Id, "Found it", All, Me);
+
+        using var check = new OmniCardDbContext(_opts);
+        Assert.Equal(1, check.Lots.Single(l => l.Id == raw).Quantity);
+        var back = check.Lots.Single(l => l.Id != raw);
+        Assert.Equal((GradingCompany.Psa, "12345678", "8.5"), back.Label());
+        Assert.Equal(8.5, back.GradeValue);
     }
 
     [Fact]

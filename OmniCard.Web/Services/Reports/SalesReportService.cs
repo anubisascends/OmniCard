@@ -457,7 +457,7 @@ public sealed class SalesReportService(
         // Bucket totals count bulk singles at the bulk rate; the oldest-copies list keeps each card's own price.
         var bulkRules = bulk?.Rules ?? BulkRules.None;
         var valueUnit = lots.ToDictionary(l => l.Id, l => l.Product.Category == ProductCategory.Single
-            ? bulkRules.UnitValue(l.Product.RequiredGame(), l.Product.Foil, l.Product.FoilType, market.GetValueOrDefault(l.Id))
+            ? bulkRules.UnitValue(l.Product.RequiredGame(), l.Product.Foil, l.Product.FoilType, market.GetValueOrDefault(l.Id), l.GradingCompany is not null)
             : market.GetValueOrDefault(l.Id));
         var today = LocalDate(_clock.GetUtcNow().UtcDateTime);
 

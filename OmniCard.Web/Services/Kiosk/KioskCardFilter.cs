@@ -11,7 +11,7 @@ public sealed record KioskCardFilter(string? Set, string? Condition, string? Rar
     public KioskCardFilter WithoutPrices() => this with { MinPrice = null, MaxPrice = null };
 
     internal bool MatchesCard(KioskService.CardGroup group) =>
-        Is(Set, SetKey(group.Card.SetName, group.Card.SetCode)) && Is(Condition, group.Card.Condition) && Is(Rarity, group.Card.Rarity);
+        Is(Set, SetKey(group.Card.SetName, group.Card.SetCode)) && Is(Condition, KioskService.ConditionOf(group.Card)) && Is(Rarity, group.Card.Rarity);
 
     /// <summary>Needs the group's price loaded. A card without a price matches no price range.</summary>
     internal bool MatchesPrice(KioskService.CardGroup group)

@@ -8,6 +8,7 @@ using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Scanning;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
 using OmniCard.CardMatching.Search;
 
@@ -75,6 +76,16 @@ public static class CollectionQueryBuilder
                 FlagReason = l.FlagReason,
                 IsTraded = l.IsTraded,
                 TradeNote = l.TradeNote,
+                GradingCompany = l.GradingCompany,
+                CertNumber = l.CertNumber,
+                Grade = l.Grade,
+                GradeValue = l.GradeValue,
+                GradeDescription = l.GradeDescription,
+                AutographGrade = l.AutographGrade,
+                SlabSpecId = l.SlabSpecId,
+                TotalPopulation = l.TotalPopulation,
+                PopulationHigher = l.PopulationHigher,
+                SlabVerifiedAt = l.SlabVerifiedAt,
             };
 
         if (gameFilter.HasValue)
@@ -170,7 +181,7 @@ public static class CollectionQueryBuilder
             foreach (var card in loaded)
                 card.OnBuyList = entries.Any(e => e.Game == card.Game
                     && BuyListMatcher.AppliesAt(e, card.Container?.SiteId ?? Shared.Sites.Site.DefaultSiteId)
-                    && BuyListMatcher.Matches(e, card.Name, card.GameCardId, card.IsFoil));
+                    && BuyListMatcher.Matches(e, card.Name, card.GameCardId, card.IsFoil, card.IsSlab()));
         }
 
         if (UsesField(filter, "price") || UsesBulk(filter))
@@ -213,13 +224,16 @@ public static class CollectionQueryBuilder
     /// <summary>The ownership <c>is:</c> flags, read from the lot (see <see cref="BuildIsExpression"/>) or,
     /// for <c>buylist</c>, the unified store (see <see cref="BuildBuyListExpression"/>).</summary>
     private static readonly HashSet<string> OwnedIsFlags = new(StringComparer.OrdinalIgnoreCase)
-        { "foil", "nonfoil", "missing", "missingdb", BuyListFlag, BulkFlag };
+        { "foil", "nonfoil", "missing", "missingdb", BuyListFlag, BulkFlag, GradedFlag, "slab" };
 
     private const string BuyListFlag = "buylist";
 
     /// <summary><c>is:bulk</c> — the copy counts as bulk at its market price (<see cref="Shared.Pricing.BulkRules"/>);
     /// answered in memory, like <c>price:</c>.</summary>
     public const string BulkFlag = "bulk";
+
+    /// <summary><c>is:graded</c> (or <c>is:slab</c>) — the copy is a slab.</summary>
+    public const string GradedFlag = "graded";
 
     /// <summary>Whether <paramref name="f"/> is answered from the game catalog rather than the collection.</summary>
     private static bool IsCatalogField(FieldFilter f, CardGame? gameFilter, IReadOnlyDictionary<CardGame, ICardGameService> gameServices)
@@ -309,7 +323,7 @@ public static class CollectionQueryBuilder
     private static readonly HashSet<string> CollectionFields =
     [
         "name", "set", "cn", "type", "rarity", "color", "foil", "condition", "cond", "lang", "language",
-        "location", "loc", "site", "lane", "tag", "date", "price",
+        "location", "loc", "site", "lane", "tag", "date", "price", "grader", "grade", "cert",
     ];
 
     private static LinqExpression BuildFieldExpression(System.Linq.Expressions.ParameterExpression param, FieldFilter filter, OmniCardDbContext context,
@@ -347,6 +361,11 @@ public static class CollectionQueryBuilder
                 filter.Op == ComparisonOp.Contains ? ComparisonOp.Exact : filter.Op, filter.Value),
             "tag" => BuildTagExpression(param, context, filter.Op, filter.Value),
             "date" => BuildDateExpression(param, filter.Op, filter.Value),
+            "grader" => BuildGraderExpression(param, filter.Op, filter.Value),
+            "grade" => BuildGradeExpression(param, filter.Op, filter.Value),
+            // cert:12345678 — the exact number on the label.
+            "cert" => BuildNullableStringExpression(param, nameof(CollectionCard.CertNumber),
+                filter.Op == ComparisonOp.NotEqual ? ComparisonOp.NotEqual : ComparisonOp.Exact, filter.Value),
             // Only reached without game services (no catalog to price from): nothing can match.
             "price" => LinqExpression.Constant(false),
             // A field no game recognized (tried above) falls back to a name search.
@@ -624,7 +643,46 @@ public static class CollectionQueryBuilder
             "missingdb" => LinqExpression.Equal(
                 LinqExpression.Property(param, nameof(CollectionCard.FlagReason)),
                 LinqExpression.Constant((FlagReason?)FlagReason.MissingFromDatabase, typeof(FlagReason?))),
+            GradedFlag or "slab" => LinqExpression.NotEqual(
+                LinqExpression.Property(param, nameof(CollectionCard.GradingCompany)),
+                LinqExpression.Constant(null, typeof(GradingCompany?))),
             _ => null,
+        };
+    }
+
+    /// <summary><c>grader:psa</c> — who graded the slab; an unknown company matches nothing.</summary>
+    private static LinqExpression BuildGraderExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)
+    {
+        LinqExpression match = GradingCompanies.Parse(value) is { } company
+            ? LinqExpression.Equal(LinqExpression.Property(param, nameof(CollectionCard.GradingCompany)),
+                LinqExpression.Constant((GradingCompany?)company, typeof(GradingCompany?)))
+            : LinqExpression.Constant(false);
+        return op == ComparisonOp.NotEqual ? LinqExpression.Not(match) : match;
+    }
+
+    /// <summary><c>grade:10</c>, <c>grade&gt;=9</c> compare the number; <c>grade:authentic</c> looks in the grade's
+    /// words. Raw cards match only <c>grade!=</c>.</summary>
+    private static LinqExpression BuildGradeExpression(System.Linq.Expressions.ParameterExpression param, ComparisonOp op, string value)
+    {
+        if (SlabExtensions.ParseGradeValue(value) is not { } number)
+        {
+            var text = LinqExpression.OrElse(
+                BuildNullableStringExpression(param, nameof(CollectionCard.Grade), ComparisonOp.Contains, value),
+                BuildNullableStringExpression(param, nameof(CollectionCard.GradeDescription), ComparisonOp.Contains, value));
+            return op == ComparisonOp.NotEqual ? LinqExpression.Not(text) : text;
+        }
+
+        var prop = LinqExpression.Property(param, nameof(CollectionCard.GradeValue));
+        var graded = LinqExpression.NotEqual(prop, LinqExpression.Constant(null, typeof(double?)));
+        var target = QueryValue.Of<double?>(number);
+        return op switch
+        {
+            ComparisonOp.NotEqual => LinqExpression.Not(LinqExpression.AndAlso(graded, LinqExpression.Equal(prop, target))),
+            ComparisonOp.LessThan => LinqExpression.AndAlso(graded, LinqExpression.LessThan(prop, target)),
+            ComparisonOp.LessOrEqual => LinqExpression.AndAlso(graded, LinqExpression.LessThanOrEqual(prop, target)),
+            ComparisonOp.GreaterThan => LinqExpression.AndAlso(graded, LinqExpression.GreaterThan(prop, target)),
+            ComparisonOp.GreaterOrEqual => LinqExpression.AndAlso(graded, LinqExpression.GreaterThanOrEqual(prop, target)),
+            _ => LinqExpression.AndAlso(graded, LinqExpression.Equal(prop, target)),
         };
     }
 
@@ -640,6 +698,7 @@ public static class CollectionQueryBuilder
             && e.Game == c.Game
             && (e.SiteId == null || e.SiteId == (c.Container == null ? Shared.Sites.Site.DefaultSiteId : c.Container.SiteId))
             && (e.Foil == null || e.Foil == c.IsFoil)
+            && (e.IncludeSlabs || c.GradingCompany == null)
             && (e.GameCardId == c.GameCardId
                 || (!e.PinPrinting
                     && (c.Name == e.MatchName || c.Name.StartsWith(e.MatchName + " (") || c.Name.StartsWith(e.MatchName + " - ")))));

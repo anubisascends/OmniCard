@@ -15,6 +15,7 @@ using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services.Sales;
 using OmniCard.Web.Services.TagRules;
+using OmniCard.Shared.Slabs;
 
 namespace OmniCard.Web.Services.Pricing;
 
@@ -129,7 +130,7 @@ public sealed class PricingRuleService(
         if (rule.Applies == PricingTarget.Singles)
         {
             var ids = CollectionQueryBuilder.BuildFilteredQuery(ctx, rule.Query, rule.Game, null, null, _games, siteIds)
-                .Where(c => !c.IsTraded && c.Quantity > 0)
+                .Where(c => !c.IsTraded && c.Quantity > 0 && c.GradingCompany == null)
                 .Select(c => c.Id).ToList();
             count = ids.Count;
             sample = SingleItems(ctx, ids.Take(PreviewSampleSize).ToList());
@@ -164,7 +165,7 @@ public sealed class PricingRuleService(
     }
 
     /// <summary>Per item (parallel to <paramref name="items"/>), the rule that matched it (null = none) and its
-    /// price (null when that rule has no base price for the item).</summary>
+    /// price (null when that rule has no base price for the item). Slabs match no rule.</summary>
     public IReadOnlyList<(PricingRule? Rule, RulePrice? Price)> Price(IReadOnlyList<PricedItem> items)
     {
         var result = new (PricingRule?, RulePrice?)[items.Count];
@@ -175,7 +176,8 @@ public sealed class PricingRuleService(
         if (rules.Count == 0) return result;
 
         var condition = ConditionPercent();
-        foreach (var game in items.Select((item, index) => (item, index)).GroupBy(x => x.item.Card.Game))
+        // A slab sells for its grade, which the raw card's catalog price knows nothing about: only by hand.
+        foreach (var game in items.Select((item, index) => (item, index)).Where(x => !x.item.Card.IsSlab()).GroupBy(x => x.item.Card.Game))
         {
             var gameRules = rules.Where(r => r.Game == game.Key).ToList();
             if (gameRules.Count == 0) continue;

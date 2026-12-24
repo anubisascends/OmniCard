@@ -37,6 +37,9 @@ public class OrderLine
     /// location goes back into it while it's free. Follows the binder's page edits; a merge clears it.</summary>
     public int? PageSnapshot { get; set; }
     public int? SlotSnapshot { get; set; }
+    /// <summary>The grading details of a slab when it was sold (<see cref="Slabs.SlabInfo"/> as JSON), so a return
+    /// brings the slab back; null for a raw card.</summary>
+    public string? SlabSnapshot { get; set; }
     /// <summary>A discount on this line, in money, for the whole line (not per copy).</summary>
     public decimal DiscountAmount { get; set; }
     /// <summary>This line's share of the order's cart discount, written when a counter sale completes.</summary>

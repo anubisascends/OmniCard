@@ -4,6 +4,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.CardMatching;
 using OmniCard.Shared.Games;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Tags;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Services.BuyList;
@@ -28,17 +29,17 @@ public sealed class ScanCommitService(
     /// <summary><see cref="Commit"/>, plus the Buy List: copies still wanted count down and go to the
     /// game's set-aside location, a stack splitting when only some of it is wanted. A copy stays in
     /// <paramref name="containerId"/> when <paramref name="canWriteLocation"/> refuses the set-aside
-    /// location (null allows everything).</summary>
+    /// location (null allows everything). With <paramref name="slab"/> only entries that take slabs count.</summary>
     /// <exception cref="UnknownScanGameException">An item names an unknown game (nothing is written).</exception>
     /// <exception cref="LocationGameMismatchException">The location is a deck box for another game.</exception>
     public ScanCommitOutcome CommitWithBuyList(int containerId, IReadOnlyList<ScanCommitItem> items, Func<int, bool>? canWriteLocation = null,
-        string? lane = null)
+        string? lane = null, SlabInfo? slab = null)
     {
         // The location's site: its want list applies (with the global one), and only its set-aside location.
         var site = buyList.SiteOfLocation(containerId) ?? Site.DefaultSiteId;
         var candidates = items
             .Select(i => new BuyListCandidate(LocationsController.ParseGame(i.Game) ?? throw new UnknownScanGameException(i.Game),
-                i.Name, i.GameCardId, i.IsFoil, Math.Max(1, i.Quantity), site))
+                i.Name, i.GameCardId, i.IsFoil, Math.Max(1, i.Quantity), site, IsSlab: slab is not null))
             .ToList();
         var allocations = buyList.Allocate(candidates);
         var setAside = candidates.Select(c => c.Game).Distinct().ToDictionary(g => g, g => buyList.SetAsideLocation(g, site));
@@ -73,8 +74,8 @@ public sealed class ScanCommitService(
 
         // The chosen location first: it is the one a mismatch can refuse, and nothing has been written yet.
         var lotIds = new List<int>(items.Count);
-        if (stay.Count > 0) lotIds.AddRange(Commit(containerId, stay, lane));
-        foreach (var (locationId, group) in moved) lotIds.AddRange(Commit(locationId, group));
+        if (stay.Count > 0) lotIds.AddRange(Commit(containerId, stay, lane, slab));
+        foreach (var (locationId, group) in moved) lotIds.AddRange(Commit(locationId, group, slab: slab));
 
         buyList.Consume(allocations);
         var matched = allocations.Sum(a => a.Copies);
@@ -85,10 +86,11 @@ public sealed class ScanCommitService(
 
     /// <summary>Create one lot per item in <paramref name="containerId"/>, tag each, and teach the
     /// matcher from the confirmed identities. Returns the created lot ids in input order. Each copy goes into
-    /// its own <see cref="ScanCommitItem.Lane"/>, else <paramref name="lane"/>, else its automatic lane.</summary>
+    /// its own <see cref="ScanCommitItem.Lane"/>, else <paramref name="lane"/>, else its automatic lane.
+    /// <paramref name="slab"/> makes the (single) card a graded one.</summary>
     /// <exception cref="UnknownScanGameException">An item names an unknown game (nothing is written).</exception>
     /// <exception cref="LocationGameMismatchException">The location is a deck box for another game.</exception>
-    public IReadOnlyList<int> Commit(int containerId, IReadOnlyList<ScanCommitItem> items, string? lane = null)
+    public IReadOnlyList<int> Commit(int containerId, IReadOnlyList<ScanCommitItem> items, string? lane = null, SlabInfo? slab = null)
     {
         var cards = new List<CollectionCard>(items.Count);
         // One catalog lookup per printing, however many copies of it the commit holds.
@@ -103,6 +105,11 @@ public sealed class ScanCommitService(
             {
                 FillCatalogAttributes(card);
                 attributes[(card.Game, card.GameCardId)] = (card.Color, card.CardType);
+            }
+            if (slab is not null)
+            {
+                card.CopySlabFrom(slab);
+                card.SlabMetadataJson = slab.MetadataJson;
             }
             cards.Add(card);
         }

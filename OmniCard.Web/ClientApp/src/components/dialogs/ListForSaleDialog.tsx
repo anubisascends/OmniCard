@@ -17,6 +17,8 @@ import {
 } from '@mui/material';
 import { api } from '../../api/client';
 
+import type { SlabDto } from '../../api/types';
+import { SlabChip } from '../slabs/SlabChip';
 import { SelectField } from '../SelectField';
 const CHANNELS = ['Manual', 'TcgPlayer', 'Ebay'];
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
@@ -29,6 +31,8 @@ export interface ListForSaleTarget {
   marketPrice: number;
   /** A sealed-product lot: listed in store or on TCGplayer (eBay listing from here is for singles). */
   sealed?: boolean;
+  /** A graded copy: `marketPrice` is the raw card's, so no price is suggested, and eBay gets its grade. */
+  slab?: SlabDto | null;
 }
 
 /**
@@ -81,8 +85,8 @@ export function ListForSaleDialog({
     setQuantity(1);
     setChannel('Manual');
     setNote('');
-    setPrice(target!.marketPrice);
-    setPriceText(target!.marketPrice.toFixed(2));
+    setPrice(target!.slab ? 0 : target!.marketPrice);
+    setPriceText(target!.slab ? '' : target!.marketPrice.toFixed(2));
     setTitle('');
     setDescription('');
     setCondition('NM');
@@ -158,7 +162,7 @@ export function ListForSaleDialog({
 
   const ebayNotReady = isEbay && ebayStatus.data != null && !ebayStatus.data.connected;
   const listDisabled =
-    price < 0 || list.isPending || ebayError != null || ebayNotReady || (isEbay && draft.isLoading);
+    price < 0 || (target?.slab != null && !(price > 0)) || list.isPending || ebayError != null || ebayNotReady || (isEbay && draft.isLoading);
 
   return (
     <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
@@ -204,6 +208,7 @@ export function ListForSaleDialog({
               htmlInput: { inputMode: 'decimal' },
             }}
             autoFocus={!target || target.quantity <= 1}
+            helperText={target?.slab ? t('slabs.listPriceHelp') : undefined}
           />
           <SelectField label={t('common.labels.channel')} value={channel} onChange={(e) => setChannel(e.target.value)}>
             {CHANNELS.filter((c) => !(target?.sealed && c === 'Ebay')).map((c) => (
@@ -236,15 +241,21 @@ export function ListForSaleDialog({
                 multiline
                 minRows={2}
               />
-              <SelectField
-                label={t('sales.listForSale.ebay.condition')}
-                value={condition}
-                onChange={(e) => setCondition(e.target.value)}
-              >
-                {CONDITIONS.map((c) => (
-                  <MenuItem key={c} value={c}>{t(`common.conditions.${c}`, c)}</MenuItem>
-                ))}
-              </SelectField>
+              {target?.slab ? (
+                <Typography variant="body2" color="text.secondary">
+                  {t('slabs.ebayGraded')} <SlabChip slab={target.slab} />
+                </Typography>
+              ) : (
+                <SelectField
+                  label={t('sales.listForSale.ebay.condition')}
+                  value={condition}
+                  onChange={(e) => setCondition(e.target.value)}
+                >
+                  {CONDITIONS.map((c) => (
+                    <MenuItem key={c} value={c}>{t(`common.conditions.${c}`, c)}</MenuItem>
+                  ))}
+                </SelectField>
+              )}
               <SelectField
                 label={t('sales.listForSale.ebay.listingType')}
                 value={listingType}

@@ -9,6 +9,7 @@ import { CardTable } from '../components/CardTable';
 import { SearchBox } from '../components/SearchBox';
 import { DecklistCheckDialog } from '../components/dialogs/DecklistCheckDialog';
 import { PriceMoversDialog } from '../components/prices/PriceMoversDialog';
+import { AddSlabButton } from '../components/slabs/AddSlabButton';
 import { SavedViewPicker } from '../components/views/SavedViewPicker';
 import { useSavedViews } from '../components/views/useSavedViews';
 
@@ -25,9 +26,15 @@ export function CollectionPage() {
 
   return (
     <Stack spacing={2} sx={{ height: { xs: 'auto', sm: 'calc(100vh - 120px)' } }}>
-      <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={2}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        alignItems={{ sm: 'center' }}
+        justifyContent="space-between"
+        spacing={{ xs: 1, sm: 2 }}
+      >
         <Typography variant="h4">{t('collection.title')}</Typography>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent={{ sm: 'flex-end' }}>
+          <AddSlabButton />
           <Button variant="outlined" startIcon={<ShowChartIcon />} onClick={() => setMoversOpen(true)}>
             {t('collection.prices.movers')}
           </Button>

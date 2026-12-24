@@ -45,6 +45,7 @@ import { useFormatters } from '../../i18n/format';
 import { CardImage } from '../CardImage';
 import { GameSelector } from '../GameSelector';
 import { SelectField } from '../SelectField';
+import { IncludeSlabsCheckbox } from '../slabs/IncludeSlabsCheckbox';
 import { useRefreshHolds } from './holdBits';
 
 export const PRIORITIES: BuyListPriority[] = ['Normal', 'High', 'Grail'];
@@ -77,6 +78,7 @@ function conditionsText(
       : t('sales.customerBuyLists.anyPrinting'),
     item.finish !== 'Any' ? t(`sales.customerBuyLists.finish.${item.finish}`) : null,
     item.minCondition ? t('sales.customerBuyLists.minCondition', { condition: item.minCondition }) : null,
+    item.includeSlabs ? t('slabs.wanted.chip') : null,
     item.maxPrice != null ? t('sales.customerBuyLists.maxPrice', { price: money(item.maxPrice) }) : null,
   ]
     .filter(Boolean)
@@ -229,6 +231,7 @@ function ItemEditor({ item, onClose }: { item: CustomerBuyListItemDto; onClose: 
   const [desired, setDesired] = useState(item.desiredQuantity);
   const [spec, setSpec] = useState<CustomerBuyListMatchSpecificity>(item.matchSpecificity);
   const [finish, setFinish] = useState<CustomerBuyListFinish>(item.finish);
+  const [includeSlabs, setIncludeSlabs] = useState(item.includeSlabs);
   const [minCondition, setMinCondition] = useState(item.minCondition ?? '');
   const [maxPrice, setMaxPrice] = useState(item.maxPrice != null ? String(item.maxPrice) : '');
   const [priority, setPriority] = useState<BuyListPriority>(item.priority);
@@ -242,6 +245,7 @@ function ItemEditor({ item, onClose }: { item: CustomerBuyListItemDto; onClose: 
         siteId,
         matchSpecificity: spec,
         finish,
+        includeSlabs,
         minCondition: minCondition || null,
         maxPrice: maxPrice === '' ? null : Number(maxPrice),
         priority,
@@ -308,6 +312,7 @@ function ItemEditor({ item, onClose }: { item: CustomerBuyListItemDto; onClose: 
               ))}
             </SelectField>
           </Stack>
+          <IncludeSlabsCheckbox checked={includeSlabs} onChange={setIncludeSlabs} helperText={t('slabs.wanted.customerHelp')} />
           <Stack direction="row" spacing={2}>
             <TextField
               type="number"
@@ -427,11 +432,12 @@ export function CustomerBuyListBulkDialog({
   const [game, setGame] = useState(defaultGame ?? 'Mtg');
   const [text, setText] = useState('');
   const [finish, setFinish] = useState<CustomerBuyListFinish>('Any');
+  const [includeSlabs, setIncludeSlabs] = useState(false);
   const [priority, setPriority] = useState<BuyListPriority>('Normal');
   const [siteId, setSiteId] = useState<number | null>(null);
   const [result, setResult] = useState<CustomerBuyListBulkResultDto | null>(null);
   const run = useMutation({
-    mutationFn: () => api.customerBuyListBulk({ customerId, game, siteId, text, finish, priority }),
+    mutationFn: () => api.customerBuyListBulk({ customerId, game, siteId, text, finish, includeSlabs, priority }),
     onSuccess: (r) => {
       refresh();
       setResult(r);
@@ -501,6 +507,7 @@ export function CustomerBuyListBulkDialog({
               </SelectField>
             )}
           </Stack>
+          <IncludeSlabsCheckbox checked={includeSlabs} onChange={setIncludeSlabs} />
           {result && (
             <Alert severity={result.unresolved.length > 0 ? 'warning' : 'success'}>
               {t('sales.customerBuyLists.bulk.result', { added: result.added, merged: result.merged })}

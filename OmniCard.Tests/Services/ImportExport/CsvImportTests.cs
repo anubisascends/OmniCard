@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
+using OmniCard.Shared.Slabs;
+using OmniCard.Tests.Fakes;
 using OmniCard.Data;
 using OmniCard.Collection;
 using OmniCard.Shared.Audit;
@@ -92,6 +94,23 @@ public class CsvImportTests : IDisposable
         Assert.Single(preview.Cards);
         Assert.Equal("Lightning Bolt", preview.Cards[0].Name);
         Assert.Equal(CardGame.Mtg, preview.Cards[0].Game);
+    }
+
+    [Fact]
+    public void AppNative_SlabsRoundTrip()
+    {
+        var path = Path.Combine(_tempDir, "slabs.csv");
+        var slab = new CollectionCard
+        {
+            Game = CardGame.Mtg, GameCardId = "abc", Name = "Black Lotus", SetCode = "LEA", Condition = "NM", Quantity = 1,
+            GradingCompany = GradingCompany.Bgs, CertNumber = "0001234567", Grade = "9.5", GradeValue = 9.5,
+        };
+        var raw = new CollectionCard { Game = CardGame.Mtg, GameCardId = "abc", Name = "Black Lotus", SetCode = "LEA", Condition = "NM", Quantity = 1 };
+        CreateService().ExportAppNative(path, [slab, raw]);
+
+        var cards = CreateService().PreviewImport(path).Cards;
+        Assert.Equal((GradingCompany.Bgs, "0001234567", "9.5", 9.5), (cards[0].GradingCompany, cards[0].CertNumber, cards[0].Grade, cards[0].GradeValue));
+        Assert.False(cards[1].IsSlab());
     }
 
     [Fact]

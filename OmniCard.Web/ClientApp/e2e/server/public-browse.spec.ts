@@ -139,10 +139,64 @@ test.describe('public browsing page', () => {
     await guest.context.close();
   });
 
+  test('graded cards are a list of their own once an admin shows them', async ({ page, browser, baseURL }) => {
+    const { name } = pokemon.bulbasaur;
+    const box = unique('E2E Graded Shelf');
+    const shown = await addCardToNewBox(page, box, pokemon.bulbasaur, 'Bulbasaur', 1);
+    const cert = `777${String(Date.now() % 100_000).padStart(5, '0')}`;
+    const slab = await page.request.post('/api/slabs', {
+      data: { containerId: shown, game: pokemon.game, name: 'Venusaur', company: 'CGC', certNumber: cert, grade: '9.5' },
+    });
+    expect(slab.ok(), `POST /api/slabs: ${slab.status()}`).toBe(true);
+    await setKiosk(page, { locationIds: [shown], showPrices: true, publicBrowsing: true, enabled: true, showSlabs: false });
+
+    const guest = await visitor(browser, baseURL!);
+    const view = guest.page;
+    await view.goto('/browse');
+    const card = view.getByRole('button').filter({ hasText: name });
+    await expect(card).toBeVisible(firstLoad);
+    await expect(view.getByRole('button', { name: 'Graded cards' })).toHaveCount(0);
+
+    await openLoaded(page, '/app/settings/kiosk', '/api/kiosk-settings');
+    const main = page.getByRole('main');
+    await main.getByLabel('Show graded cards (slabs)').check();
+    await main.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(main.getByText('Kiosk settings saved.')).toBeVisible();
+
+    await view.reload();
+    await expect(card).toBeVisible(firstLoad);
+    await expect(view.getByText('Venusaur')).toHaveCount(0); // raw cards only
+    await view.getByRole('button', { name: 'Graded cards' }).click();
+    const row = view.getByRole('list', { name: 'Graded cards' }).getByRole('listitem');
+    await expect(row).toHaveCount(1);
+    await expect(row).toContainText('Venusaur');
+    await expect(row).toContainText('CGC 9.5');
+    await expect(row).toContainText('Ask for price');
+    await expect(view.getByText(cert)).toHaveCount(0);
+    await view.getByRole('combobox', { name: 'Grade' }).click();
+    await view.getByRole('option', { name: 'CGC 9.5' }).click();
+    await expect(row).toHaveCount(1);
+
+    // The kiosk has the same list, with Add; staff get the certificate to pull the right slab.
+    const customer = unique('Grace');
+    await view.request.post('/api/kiosk/enroll', { data: { login: 'Admin', password: 'admin', deviceName: unique('E2E Device') } });
+    await view.goto('/kiosk');
+    await view.getByLabel('Your name').fill(customer);
+    await view.getByRole('button', { name: 'Start browsing' }).click();
+    await view.getByRole('button', { name: 'Graded cards' }).click();
+    await row.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(row.getByRole('button', { name: 'In your list' })).toBeDisabled();
+    await view.request.post('/api/kiosk/session/submit');
+    const queue = await (await page.request.get('/api/kiosk-queue')).text();
+    expect(queue).toContain(`Venusaur (CGC 9.5 #${cert})`);
+    expect(guest.violations).toEqual([]);
+    await guest.context.close();
+  });
+
   test.afterAll(async ({ browser }) => {
     // Leave the page off, as it was.
     const page = await browser.newPage();
-    await setKiosk(page, { publicBrowsing: false, publicTitle: null, publicMessage: null, locationIds: [] });
+    await setKiosk(page, { publicBrowsing: false, publicTitle: null, publicMessage: null, locationIds: [], showSlabs: false });
     await page.close();
   });
 });

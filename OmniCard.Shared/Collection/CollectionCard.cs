@@ -5,11 +5,12 @@ using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Scanning;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
 
 namespace OmniCard.Shared.Collection;
 
-public class CollectionCard : INotifyPropertyChanged
+public class CollectionCard : INotifyPropertyChanged, ISlabbed
 {
     public int Id { get; set; }
     public CardGame Game { get; set; }
@@ -67,6 +68,21 @@ public class CollectionCard : INotifyPropertyChanged
     public bool IsTraded { get; set; }
     public string? TradeNote { get; set; }
 
+    // Grading details, mirroring InventoryLot's (null GradingCompany = a raw card).
+    public GradingCompany? GradingCompany { get; set; }
+    public string? CertNumber { get; set; }
+    public string? Grade { get; set; }
+    public double? GradeValue { get; set; }
+    public string? GradeDescription { get; set; }
+    public string? AutographGrade { get; set; }
+    public int? SlabSpecId { get; set; }
+    public int? TotalPopulation { get; set; }
+    public int? PopulationHigher { get; set; }
+    public DateTime? SlabVerifiedAt { get; set; }
+    /// <summary>The verified certificate, only carried in with a new slab (lists don't load it).</summary>
+    [NotMapped]
+    public string? SlabMetadataJson { get; set; }
+
     /// <summary>User-defined tags on this physical copy. Populated in a separate pass after the
     /// base query, same as <see cref="ListingStatus"/> — there's no scalar tags column to
     /// project directly. Reassigning (not mutating in place) notifies bound tile badges.</summary>
@@ -118,10 +134,10 @@ public class CollectionCard : INotifyPropertyChanged
     public decimal BulkUnitValue { get; set; }
 
     /// <summary>Marks the copy bulk or not by <paramref name="rules"/> at its current <see cref="MarketPrice"/>.
-    /// Singles only; traded copies are never bulk.</summary>
+    /// Singles only; traded copies and slabs are never bulk.</summary>
     public void ApplyBulk(Pricing.BulkRules rules)
     {
-        var value = IsTraded ? default : rules.Evaluate(Game, IsFoil, FoilType, MarketPrice);
+        var value = IsTraded ? default : rules.Evaluate(Game, IsFoil, FoilType, MarketPrice, this.IsSlab());
         IsBulk = value.IsBulk;
         BulkUnitValue = value.IsBulk ? value.UnitValue : 0m;
     }

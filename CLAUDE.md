@@ -91,7 +91,7 @@ Answer this first: **"Does a personal collector need this, does a store need thi
 |---|---|---|---|
 | **Personal** | Useful only to one collector on one PC | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces | Backup, Move to OmniCard Server |
 | **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk + public browsing page, Intake, Pre-orders, Rewards |
-| **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Sets, Lists, Trades, Inventory, Orders, Listings, Customers, Ship, eBay |
+| **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Sets, Lists, Trades, Slabs, Inventory, Orders, Listings, Customers, Ship, eBay |
 
 Selling (Orders, Listings, Customers, Ship, eBay, the sales reports) is **Both** by decision: collectors sell too.
 
@@ -128,6 +128,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - `LocationGameGuard.ValidateIncoming`; section through `LanePlacer.SectionFor` (catch `LocationRuleException` → 409).
 - `TagRuleService.ApplyToNewLots(newLotIds)`, then `CustomerHoldService.MatchNewLots(lotIds, access)` and return the holds as `customerHolds`.
 - Changing a lot's location: `DeckOrigin.BeforeMove` first (`ForSplit` for split-off copies). Copy `Language` wherever `Condition` is copied.
+- A slab (`lot.IsSlab()`) is one copy: never merge it, stack it or set its quantity above 1; compare with `IsSlab()` before joining lots, carry it with `CopySlabFrom`/`Slab` (order lines and write-offs keep a snapshot), and never price it from the raw card's market price (`slabs.md`).
 - Buying or scanning in on purpose: claim Buy List copies (`ScanCommitService.CommitWithBuyList` / `BuyListService.Allocate`).
 
 **Selling, money + stock** (`sales.md`, `counter.md`, `inventory.md`, `pricing-and-reports.md`)
@@ -180,6 +181,7 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 | `locations.md` | Location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins |
 | `buying-and-holds.md` | Intake, Buy List, customer buy lists + holds, purchasing |
 | `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, pick reports |
+| `slabs.md` | Graded cards: grading fields on a lot, PSA certificate look-ups + cache, what must treat slabs apart |
 | `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk, public browsing page |
 | `counter.md` | Counter checkout + gift cards, customer tabs, register POS, departments + tax, staff controls, rewards |
 | `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, custom SQL, register shifts |

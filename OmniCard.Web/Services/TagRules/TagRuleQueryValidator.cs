@@ -14,6 +14,8 @@ namespace OmniCard.Web.Services.TagRules;
 /// </summary>
 public static class TagRuleQueryValidator
 {
+    private const string NoSlabs = "Rules can't use a slab's grade — they look at raw cards.";
+
     private static readonly Dictionary<string, string> Disallowed = new(StringComparer.OrdinalIgnoreCase)
     {
         ["location"] = "Rules can't use location (loc:) — a scanned card's location isn't known until it's saved.",
@@ -24,6 +26,9 @@ public static class TagRuleQueryValidator
         ["usd"] = "Rules can't use prices — prices change after a tag is applied.",
         ["eur"] = "Rules can't use prices — prices change after a tag is applied.",
         ["tix"] = "Rules can't use prices — prices change after a tag is applied.",
+        ["grader"] = NoSlabs,
+        ["grade"] = NoSlabs,
+        ["cert"] = NoSlabs,
         ["date"] = "Rules can't use date: — use year: for a printing's release year.",
     };
 
@@ -103,7 +108,8 @@ public static class TagRuleQueryValidator
             if (v.Equals(CollectionQueryBuilder.BulkFlag, StringComparison.OrdinalIgnoreCase))
                 return allowed.Contains("price") ? null : "Rules can't use is:bulk — prices change after a tag is applied.";
             if (v.Equals("missing", StringComparison.OrdinalIgnoreCase) || v.Equals("missingdb", StringComparison.OrdinalIgnoreCase)
-                || v.Equals("buylist", StringComparison.OrdinalIgnoreCase))
+                || v.Equals("buylist", StringComparison.OrdinalIgnoreCase)
+                || v.Equals("graded", StringComparison.OrdinalIgnoreCase) || v.Equals("slab", StringComparison.OrdinalIgnoreCase))
                 return $"Rules can't use is:{v}.";
             return game == CardGame.Mtg && ScryfallCardFilter.IsFlags.Contains(v) ? null : $"Unknown flag 'is:{v}'.";
         }

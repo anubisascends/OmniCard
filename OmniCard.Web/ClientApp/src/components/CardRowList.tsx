@@ -9,6 +9,7 @@ import { LanguageChip } from '../lib/cardLanguages';
 import { useFormatters } from '../i18n/format';
 import { LONG_PRESS_SX, useLongPress } from '../lib/responsive';
 import type { CardHover } from './CardHoverPreview';
+import { SlabChip } from './slabs/SlabChip';
 import { HeldChip } from './customerHolds/HeldChip';
 
 type Row = CardDto & { group?: CardGroupDto };
@@ -144,6 +145,7 @@ export function CardRowList({
                 <Typography variant="caption" color="text.secondary" noWrap sx={{ minWidth: 0 }}>
                   {[row.setCode?.toUpperCase(), row.number && `#${row.number}`, row.condition].filter(Boolean).join(' · ')}
                 </Typography>
+                <SlabChip slab={row.slab} small />
                 <LanguageChip language={row.language} />
                 {row.isFoil && <Chip size="small" label={t('common.labels.foil')} sx={{ height: 18, fontSize: 11 }} />}
                 {row.listingStatus && (

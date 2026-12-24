@@ -21,7 +21,9 @@ using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
+using OmniCard.Tests.Fakes;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Services;
@@ -164,6 +166,29 @@ public sealed class PublicBrowseTests : IAsyncLifetime
         Assert.Equal(["NM", "LP"], filters.Conditions);
         Assert.Equal(["common", "rare"], filters.Rarities);
         Assert.Equal("Mtg", Assert.Single((await _http.GetFromJsonAsync<List<PublicGameDto>>("/api/public/browse/games"))!).Id);
+    }
+
+    [Fact]
+    public async Task Slabs_AreListedApart_OnceTheyAreShown_WithoutTheirCertificate()
+    {
+        var product = SeedProduct("Alpha", price: "3");
+        SeedLot(product, _shop);
+        _opts.Slab(SeedLot(product, _shop), "87654321", "9.5", GradingCompany.Bgs);
+
+        Assert.Empty((await Get(Cards + "&graded=true")).Items);
+        Assert.False((await _http.GetFromJsonAsync<PublicBrowseInfoDto>("/api/public/browse/info"))!.ShowSlabs);
+
+        _settings.Value.ShowSlabs = true; // applies at once, no waiting for the kept cards to expire
+        Assert.True((await _http.GetFromJsonAsync<PublicBrowseInfoDto>("/api/public/browse/info"))!.ShowSlabs);
+        Assert.Equal("NM", Assert.Single((await Get(Cards)).Items).Condition);
+        var slab = Assert.Single((await Get(Cards + "&graded=true&condition=BGS%209.5&q=alpha%20bgs")).Items);
+        Assert.Equal(("BGS 9.5", 1, (decimal?)null), (slab.Condition, slab.AvailableQuantity, slab.DisplayPrice));
+        Assert.DoesNotContain("87654321", await _http.GetStringAsync(Cards + "&graded=true"));
+        Assert.Empty((await Get(Cards + "&graded=true&q=87654321")).Items);
+
+        var filters = await _http.GetFromJsonAsync<BrowseFiltersDto>("/api/public/browse/filters?game=Mtg&graded=true");
+        Assert.Equal(["BGS 9.5"], filters!.Conditions);
+        Assert.Equal(HttpStatusCode.BadRequest, (await _http.GetAsync(Cards + "&condition=BGS%209.5")).StatusCode);
     }
 
     [Fact]

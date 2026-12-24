@@ -44,6 +44,7 @@ import { usePermissions } from '../context/usePermissions';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
+import { IncludeSlabsCheckbox } from '../components/slabs/IncludeSlabsCheckbox';
 const BUY_LIST_PRIORITIES: BuyListPriority[] = ['Normal', 'High', 'Grail'];
 
 /** "any" | "foil" | "nonfoil" ⇄ the entry's nullable foil flag, for a select. */
@@ -281,6 +282,7 @@ function EntryRow({
             {entry.foil != null && (
               <Chip size="small" variant="outlined" label={t(entry.foil ? 'buyList.row.foilOnly' : 'buyList.row.nonFoilOnly')} />
             )}
+            {entry.includeSlabs && <Chip size="small" variant="outlined" label={t('slabs.wanted.chip')} />}
             {entry.acquiredQuantity > 0 && (
               <Chip size="small" variant="outlined" color="success" label={t('buyList.row.acquired', { count: entry.acquiredQuantity })} />
             )}
@@ -340,6 +342,7 @@ function EntryDialog({ entry, onClose, onSaved }: { entry: BuyListEntryDto; onCl
   const [wanted, setWanted] = useState(entry.wantedQuantity);
   const [pin, setPin] = useState(entry.pinPrinting);
   const [finish, setFinish] = useState(foilChoice(entry.foil));
+  const [includeSlabs, setIncludeSlabs] = useState(entry.includeSlabs);
   const [priority, setPriority] = useState(entry.priority);
   const [note, setNote] = useState(entry.note ?? '');
   const { sites, multiSite } = useSite();
@@ -351,6 +354,7 @@ function EntryDialog({ entry, onClose, onSaved }: { entry: BuyListEntryDto; onCl
         wantedQuantity: wanted,
         pinPrinting: pin,
         foil: foilFromChoice(finish),
+        includeSlabs,
         priority,
         note: note.trim() || null,
       }),
@@ -398,6 +402,7 @@ function EntryDialog({ entry, onClose, onSaved }: { entry: BuyListEntryDto; onCl
             <MenuItem value="foil">{t('buyList.edit.finishFoil')}</MenuItem>
             <MenuItem value="nonfoil">{t('buyList.edit.finishNonFoil')}</MenuItem>
           </SelectField>
+          <IncludeSlabsCheckbox checked={includeSlabs} onChange={setIncludeSlabs} />
           <SelectField label={t('buyList.edit.priority')} value={priority} onChange={(e) => setPriority(e.target.value as BuyListPriority)}>
             {BUY_LIST_PRIORITIES.map((p) => (
               <MenuItem key={p} value={p}>

@@ -9,6 +9,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Lists;
 using OmniCard.Shared.Matching;
 using OmniCard.Shared.Settings;
+using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
 using OmniCard.Tests.Fakes;
 using OmniCard.Web.Services;
@@ -123,6 +124,69 @@ public class LocationImportServiceTests : IDisposable
 
         using var ctx = new OmniCardDbContext(_opts);
         Assert.DoesNotContain(ctx.StorageContainers, c => c.Name == "Blue Binder");
+    }
+
+    [Fact]
+    public void Csv_KeepsTheLanguage()
+    {
+        ImportCsv(NativeHeader.TrimEnd('\n') + ",Language\n" +
+            "Mtg,bolt-2x2,Lightning Bolt,Double Masters 2022,2X2,117,common,LP,False,,,2024-01-01T00:00:00Z,,,,,,1,ja\n");
+
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal("ja", ctx.Lots.Single().Language);
+    }
+
+    private string SlabCsv(params (string Id, string Cert)[] slabs)
+    {
+        var path = CsvFile("");
+        new CsvExportImportService(null, null, NullLogger<CsvExportImportService>.Instance).ExportAppNative(path, slabs.Select(s =>
+        {
+            var card = new OmniCard.Shared.Collection.CollectionCard
+            {
+                Game = CardGame.Mtg, GameCardId = s.Id, Name = "Lightning Bolt", SetCode = "2X2", Number = "117", Condition = "NM", Quantity = 1,
+            };
+            card.CopySlabFrom(SlabSeed.Details(s.Cert));
+            return card;
+        }));
+        return File.ReadAllText(path);
+    }
+
+    [Fact]
+    public void Csv_Slabs_KeepTheirGrade_AndNeedNoCatalogCard()
+    {
+        var outcome = ImportCsv(SlabCsv(("bolt-2x2", "11111111"), ("slab:psa-22222222", "22222222")));
+
+        Assert.Null(outcome.Failure);
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal([(GradingCompany.Psa, "11111111", "10"), (GradingCompany.Psa, "22222222", "10")],
+            ctx.Lots.OrderBy(l => l.CertNumber).AsEnumerable().Select(l => l.Label()));
+    }
+
+    [Fact]
+    public void Csv_CertificateTwiceInTheFileOrAlreadyOwned_ImportsNothing()
+    {
+        Assert.Single(ImportCsv(SlabCsv(("bolt-2x2", "11111111"), ("bolt-2x2", "11111111"))).Failure!.Errors);
+        Assert.Empty(Lots());
+
+        Assert.Null(ImportCsv(SlabCsv(("bolt-2x2", "11111111"))).Failure);
+        Assert.Contains("already in the collection", Assert.Single(ImportCsv(SlabCsv(("bolt-2x2", "11111111"))).Failure!.Errors).Message);
+        Assert.Single(Lots());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ImportPage_NeverAddsACertificateTwice(bool skipDuplicates)
+    {
+        var binder = new WebBinderCardService(_factory, new StubDataPath());
+        var file = CsvFile(SlabCsv(("bolt-2x2", "11111111"), ("bolt-2x2", "11111111"), ("bolt-2x2", "33333333")));
+        var cards = new CsvExportImportService(null, null, NullLogger<CsvExportImportService>.Instance).PreviewImport(file).Cards;
+
+        binder.ImportCollectionCardLots(cards, skipDuplicates);
+        binder.ImportCollectionCardLots(cards, skipDuplicates);
+
+        using var ctx = new OmniCardDbContext(_opts);
+        Assert.Equal(["11111111", "33333333"], ctx.Lots.Select(l => l.CertNumber!).OrderBy(c => c));
     }
 
     [Fact]

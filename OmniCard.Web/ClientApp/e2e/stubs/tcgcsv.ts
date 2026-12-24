@@ -3,6 +3,7 @@
  * (`CatalogSources:TcgCsv`, see OmniCard.Web's CatalogSourceRedirect). It answers
  * `/tcgplayer/<category>/groups` and `/tcgplayer/<category>/<group>/{products,prices}` from
  * e2e/data/tcgcsv/…json (made by e2e/tools/make-tcgcsv-fixture.ts) and 404s everything else.
+ * It also stands in for PSA's certificate API (`CatalogSources:Psa`): see e2e/stubs/psa.ts.
  * Started by playwright.config.ts as a web server: `node e2e/stubs/tcgcsv.ts <port>`.
  */
 import { createServer } from 'node:http';
@@ -10,11 +11,14 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { answerPsa } from './psa.ts';
+
 const root = fileURLToPath(new URL('../data/tcgcsv/', import.meta.url));
 const port = Number(process.argv[2] ?? 5057);
 
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://stub');
+  if (answerPsa(req, res, pathname)) return;
   // Only what the real service serves, so a path can never climb out of the fixture folder.
   const ok = req.method === 'GET' && /^\/tcgplayer\/\d+\/(groups|\d+\/(products|prices))$/.test(pathname);
   if (ok) {

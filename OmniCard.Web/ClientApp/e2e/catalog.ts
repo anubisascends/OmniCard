@@ -20,6 +20,9 @@ export const pokemon = {
   charizardEx: { name: 'Charizard ex - 006/165', number: '006/165', set: 'MEW' },
   /** Pikachu (60/64, JU): priced as 1st Edition / Unlimited. */
   junglePikachu: { name: 'Pikachu', number: '60/64', set: 'JU' },
+  /** Clefable (036/165, MEW): only for the wanted-card tests (Buy List, customer requests), which flag every copy
+   *  that comes in anywhere on the server. */
+  clefable: { name: 'Clefable', number: '036/165', set: 'MEW' },
   /** How many cards the fixture holds in all. */
   cardCount: 13,
 } as const;

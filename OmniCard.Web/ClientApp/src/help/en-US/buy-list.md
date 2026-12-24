@@ -38,6 +38,7 @@ A global card applies everywhere, and its **in collection** count includes every
    - **Printing**: **Any printing**, or only the printing you picked.
    - **Finish**: **Any finish**, **Foil only** or **Non-foil only**.
    - **Priority**: **Normal**, **High** or **Grail**.
+   - **Also take graded copies (slabs)**: a graded copy counts too. Off, only raw copies do. See [Graded cards](help:slabs#wanted-cards).
    - **Note for staff**: shown in scans and intakes. Customers never see it.
 4. Select **Add to Buy List**. The dialog stays open for the next card.
 
