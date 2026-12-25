@@ -58,6 +58,10 @@ public static class FoilTypes
     // printing is "Foil".
     private static readonly IReadOnlyList<string> Digimon = ["Foil", "Other"];
 
+    // Dragon Ball Super CCG sells its special printings (SPR, gold-stamped, pre-release) as their own products; a
+    // card's foil printing is "Foil".
+    private static readonly IReadOnlyList<string> DragonBallSuper = ["Foil", "Gold Stamped", "Silver Foil", "Other"];
+
     private static readonly IReadOnlyList<string> OnePiece =
         ["Foil", "Alternate Art", "Manga", "Parallel", "Other"];
 
@@ -78,6 +82,7 @@ public static class FoilTypes
         CardGame.Gundam => Gundam,
         CardGame.Sorcery => Sorcery,
         CardGame.Digimon => Digimon,
+        CardGame.DragonBallSuper => DragonBallSuper,
         _ => ["Foil"],
     };
 

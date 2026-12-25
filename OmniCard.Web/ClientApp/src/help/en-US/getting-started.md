@@ -31,6 +31,7 @@ OmniCard supports these games:
 | Gundam Card Game | English catalog from TCGplayer |
 | Sorcery: Contested Realm | English catalog from TCGplayer |
 | Digimon Card Game | English catalog from TCGplayer |
+| Dragon Ball Super CCG | English catalog from TCGplayer. This is the original game, now called *Masters*; Fusion World is a different game and isn't included |
 
 ## Sign in
 

@@ -53,7 +53,7 @@ public sealed class WebScanMatchingService : IScanMatcher
     // The Digimon reader's numbers carry no confidence of their own: the catalog lookup and the art check decide.
     private const double DigimonReadConfidence = 0.9;
 
-    /// <summary>The OCR input for a Digimon (or Gundam) card's voted number reads, or null when nothing was read.</summary>
+    /// <summary>The OCR input for a Digimon or Gundam card's voted number reads, or null when nothing was read.</summary>
     private static OcrMatchResult? DigimonOcr(IReadOnlyList<string> numbers) =>
         numbers.Count == 0 ? null : new OcrMatchResult
         {
@@ -457,15 +457,19 @@ public sealed class WebScanMatchingService : IScanMatcher
                     return await RefineLorcanaAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
                 case CardGame.FleshAndBlood:
                     return await RefineFleshAndBloodAsync(imageBytes, gameService, hash, edgeHash, setFilter, current, languageEvidence);
+                case CardGame.DragonBallSuper:
+                    return await RefineDragonBallSuperAsync(imageBytes, gameService, hash, artHashes, edgeHash, setFilter, current);
                 case CardGame.Digimon or CardGame.Gundam:
                     {
                         // The number names the card ("BT1-065" at the right end of Digimon's name bar, "GD03-083" on
                         // Gundam's top-right tab); the image picks the printing (alternate arts, parallels and promos
                         // share it). The reads come by vote and the service takes the first the catalog holds whose
                         // art looks like the scan; a read counts only when it decided.
-                        var numbers = game == CardGame.Gundam
-                            ? await _ocrService.ReadGundamNumbersAsync(imageBytes)
-                            : await _ocrService.ReadDigimonNumbersAsync(imageBytes);
+                        var numbers = game switch
+                        {
+                            CardGame.Gundam => await _ocrService.ReadGundamNumbersAsync(imageBytes),
+                            _ => await _ocrService.ReadDigimonNumbersAsync(imageBytes),
+                        };
                         if (DigimonOcr(numbers) is not { } ocr)
                             return current;
                         var (ocrMatch, fromRead) = await RunGatedAsync(() =>
@@ -1010,6 +1014,37 @@ public sealed class WebScanMatchingService : IScanMatcher
     }
 
     /// <summary>
+    /// Dragon Ball Super CCG: the number on the bottom-right tab names the card, the image its printing. It is read
+    /// upright first, then turned: a Z-Extra is printed sideways, so it scans on its side, and any card may be fed
+    /// upside down. The tab only reads the right way round, so the first turn that shows a number is the card's.
+    /// </summary>
+    private async Task<CardMatch?> RefineDragonBallSuperAsync(byte[] imageBytes, ICardGameService gameService, ulong hash,
+        ulong[]? artHashes, ulong? edgeHash, IReadOnlySet<string>? setFilter, CardMatch? current)
+    {
+        foreach (var rot in (int[])[0, 270, 90, 180])
+        {
+            var bytes = rot == 0 ? imageBytes : RotateImage(imageBytes, rot);
+            var read = await _ocrService.ReadDragonBallSuperNumberAsync(bytes);
+            if (read.Numbers.Count == 0) continue;
+            var ocr = new OcrMatchResult
+            {
+                CollectorNumber = read.Numbers[0],
+                CollectorNumberConfidence = read.IsSure ? 0.99 : DigimonReadConfidence,
+                CollectorTexts = read.Numbers,
+            };
+            var turnedHash = rot == 0 ? hash : _hashService.ComputeHash(new MemoryStream(bytes));
+            var (match, fromRead) = await RunGatedAsync(() =>
+            {
+                var m = gameService.FindClosestMatch(turnedHash, rot == 0 ? artHashes : null, ocr,
+                    EffectiveFilter(setFilter, DigimonReadConfidence), null, scanEdgeHash: rot == 0 ? edgeHash : null);
+                return (m, gameService.LastMatchDiagnostics?.DecisionPhase == OcrCollectorNumberPhase);
+            });
+            if (fromRead) return match;
+        }
+        return current;
+    }
+
+    /// <summary>
     /// Image-only match of a landscape card fed sideways (a Star Wars: Unlimited Leader or Base): the scan arrives
     /// portrait-framed with the card turned 90°, so its 0° hash is nothing like the catalog's landscape art. Tries
     /// both quarter turns and keeps the most confident hit that <paramref name="isLandscape"/> accepts — a portrait
@@ -1210,7 +1245,8 @@ public sealed class WebScanMatchingService : IScanMatcher
     private static bool IsEdgeHashGame(CardGame game) =>
         game is CardGame.OnePiece or CardGame.Riftbound or CardGame.Pokemon or CardGame.YuGiOh or CardGame.FinalFantasy
             or CardGame.Cyberpunk or CardGame.Lorcana or CardGame.StarWarsUnlimited or CardGame.UnionArena
-            or CardGame.FleshAndBlood or CardGame.Gundam or CardGame.Sorcery or CardGame.Digimon;
+            or CardGame.FleshAndBlood or CardGame.Gundam or CardGame.Sorcery or CardGame.Digimon
+            or CardGame.DragonBallSuper;
 
     /// <summary>Lazily loads the MTG set-symbol hashes into the OCR service (needed for symbol
     /// detection). Cheap no-op after the first call.</summary>

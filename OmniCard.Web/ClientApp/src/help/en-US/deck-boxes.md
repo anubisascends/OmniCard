@@ -114,6 +114,7 @@ OmniCard uses two special tags to understand your deck. Add them in a card's det
 | Gundam Card Game | Standard |
 | Sorcery: Contested Realm | Constructed |
 | Digimon Card Game | Standard |
+| Dragon Ball Super CCG | Standard |
 
 A few things to know about the built-in rules:
 
@@ -127,6 +128,7 @@ A few things to know about the built-in rules:
 - In Gundam Card Game, a Standard deck is exactly 50 cards. Copies are counted by card number (for example *GD01-070*), so a parallel (such as R+ or LR+) or a promo version of the same number counts as the same card, up to four. Keep your 10-card resource deck out of the deck box, or it counts toward the 50. The two-color limit isn't checked.
 - In Sorcery: Contested Realm, tag your Avatar `commander` and keep your spellbook and atlas in the same deck box. The Avatar counts toward the deck size, so a Constructed deck is at least 91 cards in all (the Avatar, 60 spells and 30 Sites). Copies are counted by card name, so a Box Topper or other variant printing counts as the same card, up to four. The lower limits for Exceptional (3), Elite (2) and Unique (1) cards and the separate spellbook and atlas sizes aren't checked.
 - In Digimon Card Game, keep your Digi-Egg deck in the same deck box as your 50-card deck, so a Standard deck is 50 to 55 cards in all. Copies are counted by card number (for example *BT1-010*), so an alternate art or an event version of the same number counts as the same card, up to four. That only Digi-Eggs go in the egg deck, and no more than five, isn't checked.
+- In Dragon Ball Super CCG, tag your Leader `commander`. It counts toward the deck size, so a Standard deck is 51 to 61 cards in all (the Leader and a main deck of 50 to 60). Copies are counted by card number (for example *BT14-041*), so a pre-release, second-edition or alternate-art version of the same number counts as the same card, up to four. Keep your Z-Deck and side deck out of the deck box, or they count toward the size. Colors and the size of the Z-Deck aren't checked.
 - The checks cover deck size, copy limits and commanders only. They don't check banned lists or card legality in a format.
 
 ### Customize deck types

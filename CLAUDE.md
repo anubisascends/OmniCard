@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 OmniCard is a web app (ASP.NET Core backend + React/TypeScript SPA, .NET 10) for scanning and managing trading card collections. It identifies physical cards from uploaded images / phone-camera photos using perceptual image hashing + OCR, then tracks them across storage locations, sealed-product inventory, and sales/fulfillment (including eBay listing). It is LAN-accessible and IIS-hostable; matching runs server-side. The old WPF desktop app and TWAIN scanner projects are **retired** — everything runs through `OmniCard.Web`.
 
-Games: MTG (Scryfall) and, via TCGCSV, One Piece, Riftbound, Pokémon, Yu-Gi-Oh!, Final Fantasy, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam, Sorcery, Digimon.
+Games: MTG (Scryfall) and, via TCGCSV, One Piece, Riftbound, Pokémon, Yu-Gi-Oh!, Final Fantasy, Cyberpunk, Lorcana, Star Wars: Unlimited, Union Arena, Flesh and Blood, Gundam, Sorcery, Digimon, Dragon Ball Super (the CCG / Masters, not Fusion World).
 
 ## Commands
 
