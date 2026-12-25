@@ -1,6 +1,5 @@
 using OmniCard.Web.Api.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Filters;
 using OmniCard.Api.Contracts;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Web.Services;
@@ -11,25 +10,29 @@ namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
 /// The customer kiosk's API (the <c>/kiosk</c> app). Deliberately NOT an <see cref="Infrastructure.ApiControllerBase"/>:
-/// kiosks carry no staff sign-in, only the kiosk device cookie (<see cref="KioskAuth"/>). <c>status</c>,
+/// kiosks carry no staff sign-in, only the kiosk device cookie (<see cref="KioskAuth"/>); a signed-in
+/// customer's own account is <see cref="KioskAccountController"/>. <c>status</c>,
 /// <c>enroll</c> and <c>unenroll</c> are reachable without it; everything else needs an enrolled,
 /// unrevoked device and acts only on that device's own customer session.
 /// </summary>
 [ServerEditionOnly]
 [ApiController]
 [Route("api/kiosk")]
-public sealed class KioskController(KioskService kiosk, IKioskSettingsService settings, UserService users, BuyListService buyList) : ControllerBase
+public sealed class KioskController(KioskService kiosk, IKioskSettingsService settings, UserService users, BuyListService buyList,
+    KioskCustomerService accounts) : ControllerBase
 {
-    private const string DeviceItem = "kiosk-device";
-
-    private KioskDevice Device => (KioskDevice)HttpContext.Items[DeviceItem]!;
+    private KioskDevice Device => KioskDeviceAttribute.DeviceOf(HttpContext);
 
     /// <summary>What to draw: the enrollment screen, "closed", the welcome screen or the customer's session.</summary>
     [HttpGet("status")]
     public async Task<ActionResult<KioskStatusDto>> Status()
     {
         var device = await ResolveDeviceAsync();
-        return device is null ? new KioskStatusDto { Enrolled = false } : kiosk.GetStatus(device);
+        return device is null ? new KioskStatusDto { Enrolled = false } : kiosk.GetStatus(device) with
+        {
+            PinByEmail = accounts.PinByEmail,
+            CustomerSignedIn = accounts.Resolve(device.Id, KioskCustomerCookie.Read(HttpContext), touch: false) is not null,
+        };
     }
 
     /// <summary>Turns this device into a kiosk. Needs an administrator's credentials.</summary>
@@ -69,6 +72,7 @@ public sealed class KioskController(KioskService kiosk, IKioskSettingsService se
     public IActionResult EndSession()
     {
         kiosk.EndSession(Device.Id);
+        accounts.SignOut(Device.Id);
         return NoContent();
     }
 
@@ -90,7 +94,12 @@ public sealed class KioskController(KioskService kiosk, IKioskSettingsService se
 
     [HttpPost("session/submit")]
     [KioskDevice]
-    public ActionResult<KioskSubmitResultDto> Submit() => Run(() => kiosk.Submit(Device.Id));
+    public ActionResult<KioskSubmitResultDto> Submit() => Run(() =>
+    {
+        var result = kiosk.Submit(Device.Id);
+        accounts.SignOut(Device.Id); // done here: the next person starts signed out
+        return result;
+    });
 
     /// <summary>The games on show at this kiosk's site (plus other sites' with <paramref name="otherSites"/>,
     /// when the kiosk allows it).</summary>
@@ -154,25 +163,5 @@ public sealed class KioskController(KioskService kiosk, IKioskSettingsService se
     {
         var user = await users.AuthenticateAsync(request.Login ?? "", request.Password ?? "");
         return user is { } u && (u.IsAdmin || u.IsSystem) ? u : null;
-    }
-
-    /// <summary>Requires an enrolled, unrevoked kiosk device (else 401 <c>not-enrolled</c>) and stashes it
-    /// for the action.</summary>
-    [AttributeUsage(AttributeTargets.Method)]
-    private sealed class KioskDeviceAttribute : Attribute, IAsyncAuthorizationFilter
-    {
-        public async Task OnAuthorizationAsync(AuthorizationFilterContext context)
-        {
-            var http = context.HttpContext;
-            var device = await KioskAuth.DeviceIdAsync(http) is int id
-                ? http.RequestServices.GetRequiredService<KioskService>().GetActiveDevice(id)
-                : null;
-            if (device is null)
-            {
-                context.Result = new UnauthorizedObjectResult(new { error = "This device isn't set up as a kiosk.", code = "not-enrolled" });
-                return;
-            }
-            http.Items[DeviceItem] = device;
-        }
     }
 }

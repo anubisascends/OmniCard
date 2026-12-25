@@ -275,6 +275,7 @@ import type {
   KioskQueueCountDto,
   KioskQueueEntryDto,
   KioskSettingsDto,
+  EmailSettingsDto,
   OpenProductDto,
   OpenProductRequest,
   OpeningDto,
@@ -1343,6 +1344,9 @@ export const api = {
   rewardLevelDelete: (id: number) => request<void>(`/api/rewards/levels/${id}`, { method: 'DELETE' }),
   rewardLevelReorder: (ids: number[]) =>
     request<RewardLevelDto[]>('/api/rewards/levels/order', { method: 'PUT', body: JSON.stringify({ ids }) }),
+  customerKioskPinSet: (id: number, pin: string | null) =>
+    request<{ pin: string }>(`/api/customers/${id}/kiosk-pin`, { method: 'PUT', body: JSON.stringify({ pin }) }),
+  customerKioskPinClear: (id: number) => request<void>(`/api/customers/${id}/kiosk-pin`, { method: 'DELETE' }),
   customerRewards: (id: number) => request<CustomerRewardsDto>(`/api/customers/${id}/rewards`),
   customerPointsAdjust: (id: number, points: number, reason: string) =>
     request<CustomerRewardsDto>(`/api/customers/${id}/rewards/adjust`, { method: 'POST', body: JSON.stringify({ points, reason }) }),
@@ -2218,6 +2222,12 @@ export const api = {
   kioskCancel: (id: number) => request<void>(`/api/kiosk-queue/${id}/cancel`, { method: 'POST' }),
   kioskCreateOrder: (id: number, body: { customerId?: number | null; customerName?: string | null }) =>
     request<KioskCreateOrderResultDto>(`/api/kiosk-queue/${id}/order`, { method: 'POST', body: JSON.stringify(body) }),
+  emailSettings: () => request<EmailSettingsDto>('/api/email-settings'),
+  /** `password`: null keeps the saved one. */
+  emailSettingsUpdate: (body: Omit<EmailSettingsDto, 'hasPassword' | 'configured'> & { password: string | null }) =>
+    request<EmailSettingsDto>('/api/email-settings', { method: 'PUT', body: JSON.stringify(body) }),
+  emailTest: (to: string) =>
+    request<{ sent: boolean; error?: string | null }>('/api/email-settings/test', { method: 'POST', body: JSON.stringify({ to }) }),
   kioskSettings: () => request<KioskSettingsDto>('/api/kiosk-settings'),
   kioskSettingsUpdate: (body: KioskSettingsDto) =>
     request<KioskSettingsDto>('/api/kiosk-settings', { method: 'PUT', body: JSON.stringify(body) }),

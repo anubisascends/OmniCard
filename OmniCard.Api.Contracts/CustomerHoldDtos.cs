@@ -31,6 +31,10 @@ public sealed record CustomerBuyListItemDto
     public int HeldQuantity { get; init; }
     public string Status { get; init; } = "Active";
     public string? Notes { get; init; }
+    /// <summary>What the customer wrote at a kiosk.</summary>
+    public string? CustomerNote { get; init; }
+    /// <summary>The customer added it themselves at a kiosk.</summary>
+    public bool AddedAtKiosk { get; init; }
     public DateTime? ExpiresAt { get; init; }
     public bool Expired { get; init; }
     public DateTime CreatedAt { get; init; }

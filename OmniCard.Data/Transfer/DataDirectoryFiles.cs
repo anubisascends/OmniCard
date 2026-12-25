@@ -52,6 +52,8 @@ public static class DataDirectoryFiles
             ["launcher.json"] = TransferRule.Never,
             ["datapath.json"] = TransferRule.Never,
             ["restore-pending.json"] = TransferRule.Never,
+            // The mail server's password can't be carried, so neither is the rest.
+            ["email-settings.json"] = TransferRule.Never,
             // eBay notifications are tied to this install's public address and verification token.
             ["ebay-sync-settings.json"] = TransferRule.Never,
         };

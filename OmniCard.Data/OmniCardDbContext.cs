@@ -77,6 +77,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<KioskDevice> KioskDevices => Set<KioskDevice>();
     public DbSet<KioskSession> KioskSessions => Set<KioskSession>();
     public DbSet<KioskHold> KioskHolds => Set<KioskHold>();
+    public DbSet<CustomerKioskPin> CustomerKioskPins => Set<CustomerKioskPin>();
     public DbSet<IntakeRecord> Intakes => Set<IntakeRecord>();
     public DbSet<IntakeLine> IntakeLines => Set<IntakeLine>();
     public DbSet<StoreCreditEntry> StoreCreditEntries => Set<StoreCreditEntry>();
@@ -1238,6 +1239,14 @@ public class OmniCardDbContext : DbContext
                 .OnDelete(DeleteBehavior.Cascade);
         });
 
+        modelBuilder.Entity<CustomerKioskPin>(e =>
+        {
+            e.HasKey(p => p.CustomerId);
+            e.Property(p => p.CustomerId).ValueGeneratedNever();
+            e.Property(p => p.PinHash).IsRequired().HasMaxLength(256);
+            e.HasOne<Customer>().WithOne().HasForeignKey<CustomerKioskPin>(p => p.CustomerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // Intake (buying singles): append-only audit rows, written once when a quote is accepted.
         modelBuilder.Entity<IntakeRecord>(e =>
         {
@@ -1321,6 +1330,8 @@ public class OmniCardDbContext : DbContext
             e.Property(i => i.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(i => i.Notes).HasMaxLength(CustomerBuyListItem.MaxNoteLength);
             e.Property(i => i.IncludeSlabs).HasDefaultValue(false);
+            e.Property(i => i.CustomerNote).HasMaxLength(CustomerBuyListItem.MaxNoteLength);
+            e.Property(i => i.AddedAtKiosk).HasDefaultValue(false);
             e.Property(i => i.CreatedByName).HasMaxLength(256);
             e.HasIndex(i => i.CustomerId);
             e.HasIndex(i => new { i.Game, i.Status });

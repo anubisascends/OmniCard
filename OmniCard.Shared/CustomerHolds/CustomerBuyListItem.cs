@@ -44,6 +44,9 @@ public class CustomerBuyListItem
     public const int MaxNoteLength = 500;
     public const int MaxQuantity = 999;
 
+    /// <summary>The most copies of one card a customer can ask for themselves at a kiosk.</summary>
+    public const int MaxKioskQuantity = 20;
+
     public int Id { get; set; }
 
     public int CustomerId { get; set; }
@@ -91,8 +94,14 @@ public class CustomerBuyListItem
 
     public CustomerBuyListItemStatus Status { get; set; }
 
-    /// <summary>Staff note (budget, what the customer said).</summary>
+    /// <summary>Staff note (budget, what the customer said). Never shown to the customer: see <see cref="CustomerNote"/>.</summary>
     public string? Notes { get; set; }
+
+    /// <summary>What the customer wrote themselves at a kiosk (shown to them and to staff).</summary>
+    public string? CustomerNote { get; set; }
+
+    /// <summary>The customer added it themselves at a kiosk.</summary>
+    public bool AddedAtKiosk { get; set; }
 
     /// <summary>When the request lapses (it stops matching after this); null = never.</summary>
     public DateTime? ExpiresAt { get; set; }

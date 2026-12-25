@@ -25,6 +25,26 @@ public sealed class KioskSettings
     /// <summary>Let customers browse slabs too, in a list of their own (kiosk and public page). Off until turned on.</summary>
     public bool ShowSlabs { get; set; }
 
+    public const int MinCustomerTimeoutSeconds = 30;
+    public const int MaxCustomerTimeoutSeconds = 900;
+    public const int MaxBuyListItems = 500;
+
+    /// <summary>Let customers sign in to their account at a kiosk with a PIN: rewards, address and
+    /// buy list.</summary>
+    public bool CustomerAccounts { get; set; } = true;
+
+    /// <summary>Let new customers make their own account at a kiosk, without staff. Needs <see cref="CustomerAccounts"/>.</summary>
+    public bool AllowSignUp { get; set; } = true;
+
+    /// <summary>A signed-in customer who stops using the kiosk for this long is signed out.</summary>
+    public int CustomerTimeoutSeconds { get; set; } = 120;
+
+    /// <summary>Let signed-in customers change their own address.</summary>
+    public bool AllowAddressEdit { get; set; } = true;
+
+    /// <summary>The most open requests a customer can have before the kiosk takes no more from them.</summary>
+    public int MaxActiveBuyListItems { get; set; } = 50;
+
     /// <summary>Optional text on the kiosk's welcome screen.</summary>
     public string? WelcomeMessage { get; set; }
 

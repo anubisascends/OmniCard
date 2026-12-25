@@ -505,6 +505,12 @@ builder.Services.AddScoped(sp => new RequestSiteAccess(
 builder.Services.AddSingleton<IKioskSettingsService, KioskSettingsService>();
 builder.Services.AddSingleton<IKioskCardEnricher, KioskCardEnricher>();
 builder.Services.AddSingleton<KioskService>();
+// Customers' own accounts at the kiosk (/api/kiosk/account). Singletons: sessions and the sign-in limits live in memory.
+builder.Services.AddSingleton<KioskCatalog>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Email.SmtpEmailService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Email.IEmailService>(sp =>
+    sp.GetRequiredService<OmniCard.Web.Services.Email.SmtpEmailService>());
+builder.Services.AddSingleton<KioskCustomerService>();
 // The public browsing page (/browse, /api/public/browse): the kiosk's cards, read-only and signed out, behind a per-address
 // rate limit (PublicBrowse:RequestsPerMinute). Off until an admin turns it on in Settings ▸ Kiosk.
 builder.Services.AddPublicBrowse();

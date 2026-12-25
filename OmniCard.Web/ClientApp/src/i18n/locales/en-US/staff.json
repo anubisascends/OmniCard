@@ -80,7 +80,10 @@
         "WriteOff": "Removed from inventory",
         "PointsAdjust": "Reward points adjusted",
         "RewardLevel": "Reward level changed",
-        "WriteOffVoid": "Write-off voided"
+        "WriteOffVoid": "Write-off voided",
+        "KioskPin": "Kiosk PIN",
+        "KioskAddress": "Address changed at kiosk",
+        "KioskSignUp": "Signed up at kiosk"
       }
     }
   }

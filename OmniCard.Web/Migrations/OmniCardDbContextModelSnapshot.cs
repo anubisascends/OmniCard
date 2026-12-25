@@ -151,6 +151,11 @@ namespace OmniCard.Web.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AddedAtKiosk")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("CollectorNumber")
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
@@ -164,6 +169,10 @@ namespace OmniCard.Web.Migrations
 
                     b.Property<int>("CustomerId")
                         .HasColumnType("int");
+
+                    b.Property<string>("CustomerNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("DesiredQuantity")
                         .HasColumnType("int");
@@ -2006,6 +2015,30 @@ namespace OmniCard.Web.Migrations
                     b.HasIndex("OpeningId");
 
                     b.ToTable("ProductOpeningOutputs");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Kiosk.CustomerKioskPin", b =>
+                {
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("PinHash")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("SetAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("CustomerId");
+
+                    b.ToTable("CustomerKioskPins");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Kiosk.KioskDevice", b =>
@@ -5235,6 +5268,15 @@ namespace OmniCard.Web.Migrations
                     b.HasOne("OmniCard.Shared.Inventory.ProductOpening", null)
                         .WithMany("Outputs")
                         .HasForeignKey("OpeningId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Kiosk.CustomerKioskPin", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sales.Customer", null)
+                        .WithOne()
+                        .HasForeignKey("OmniCard.Shared.Kiosk.CustomerKioskPin", "CustomerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

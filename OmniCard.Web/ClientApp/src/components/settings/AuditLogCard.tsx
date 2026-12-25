@@ -45,6 +45,9 @@ const KIND_COLORS: Record<string, 'default' | 'warning' | 'error' | 'info' | 'su
   PinCleared: 'default',
   RegisterEnrolled: 'default',
   RegisterRevoked: 'default',
+  KioskPin: 'info',
+  KioskAddress: 'default',
+  KioskSignUp: 'info',
 };
 
 /**

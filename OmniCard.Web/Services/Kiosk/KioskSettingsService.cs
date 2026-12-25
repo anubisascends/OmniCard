@@ -49,6 +49,9 @@ public sealed class KioskSettingsService : IKioskSettingsService
     {
         s.IdleTimeoutMinutes = Math.Clamp(s.IdleTimeoutMinutes,
             KioskSettings.MinIdleTimeoutMinutes, KioskSettings.MaxIdleTimeoutMinutes);
+        s.CustomerTimeoutSeconds = Math.Clamp(s.CustomerTimeoutSeconds,
+            KioskSettings.MinCustomerTimeoutSeconds, KioskSettings.MaxCustomerTimeoutSeconds);
+        s.MaxActiveBuyListItems = Math.Clamp(s.MaxActiveBuyListItems, 1, KioskSettings.MaxBuyListItems);
         s.LocationIds = (s.LocationIds ?? []).Where(id => id > 0).Distinct().ToList();
         s.WelcomeMessage = Text(s.WelcomeMessage, KioskSettings.MaxWelcomeMessageLength);
         s.PublicTitle = Text(s.PublicTitle, KioskSettings.MaxPublicTitleLength);

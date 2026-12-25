@@ -26,6 +26,7 @@ Open [Administration ▸ Kiosk](/settings/kiosk). Only administrators can see it
 - **Show prices to customers**: shows each card's market price, and the list total, on the kiosk.
 - **Show graded cards (slabs)**: adds a **Graded cards** list of the slabs in the browsable locations, on the kiosk and the public browsing page. While it's off, slabs aren't shown. See [Show slabs to customers](help:slabs#show-slabs-to-customers).
 - **Show the Buy List to customers**: adds a **Cards we're looking for** button. See [What customers see](#what-customers-see).
+- **Customer accounts**: lets customers sign in to their own account. See [Customer accounts](#customer-accounts).
 - **Welcome message**: optional text shown on the kiosk's welcome screen.
 - **Public browsing page**: lets people browse the same cards from home. See [Let customers browse from home](#let-customers-browse-from-home).
 
@@ -92,6 +93,96 @@ Each card shows how many copies are still available. Copies of the same printing
 ![The Cards we're looking for screen on the kiosk](kiosk-buy-list.png)
 
 **Start over** clears the list and releases the cards. If nobody touches the kiosk for most of the idle timeout, it asks "Are you still there?" and clears the list a minute later.
+
+## Customer accounts
+
+A customer can sign in at the kiosk to see their rewards and address and to keep their own buy list. They can still browse and send a pick list without signing in.
+
+### New customers create their own account
+
+A new customer taps **New here? Create an account** on the welcome screen or under **Sign in**. They enter:
+
+- their name
+- an email address, a phone number or both: they sign in with either one
+- a PIN of 4 to 6 digits, twice
+
+![Creating an account on the kiosk](kiosk-sign-up.png)
+
+They're signed in right away and appear in [Sales ▸ Customers](/sales/customers), with the note "Signed up at the customer kiosk." You don't have to do anything.
+
+> [!NOTE]
+> An email address or phone number that is already on file can't be used, even if that customer has no PIN yet. Otherwise anyone who knows a customer's email could open their account. Those customers [set a PIN with an emailed code](#customers-already-on-file-set-their-own-pin), or get one from you. A family that shares a phone number can each sign up with their own email address and leave the phone number out.
+
+A form nobody finishes closes after 90 seconds. One kiosk takes up to 20 new accounts an hour.
+
+### Customers already on file set their own PIN
+
+Someone you already have in **Sales ▸ Customers** can set their first PIN, or replace one they forgot, without staff. This needs a [mail server](#set-up-email) and an email address in their record.
+
+1. They tap **Sign in**, then **No PIN yet, or forgot it?**
+2. They enter their email address and tap **Send code**.
+3. They type the 6-digit code from the email and a new PIN, twice.
+
+![Setting a PIN with a code from an email](kiosk-pin-code.png)
+
+They're signed in right away. The code works for 10 minutes, on that kiosk only, and stops working after 5 wrong tries. An address can get 5 codes an hour. If several customers share the address, the email has a code for each of them by name.
+
+The kiosk always says "If that address is on file, a code is on its way", so nobody can use it to find out who your customers are. A customer whose record has only a phone number, or an old email address, gets their PIN from you.
+
+#### Set up email
+
+Open [Administration ▸ Kiosk](/settings/kiosk) and find the **Email** card. You need the details of a mailbox the store sends from. Your email provider lists them under "SMTP".
+
+![The Email settings](kiosk-email.png)
+
+1. Enter the **Mail server (SMTP)**, the **Port** (usually 587), the **Mail user name** and the **Mail password**.
+2. Enter the address to **Send from**, and your **Store name**, which customers see as the sender.
+3. Click **Save email settings**.
+4. Enter your own address under **Send a test to** and click **Send test**.
+
+> [!TIP]
+> Gmail and Outlook usually want an app password, which you create in your account's security settings, not your normal one.
+
+The password is stored encrypted and never shown again. If a customer says no code arrives, send yourself a test first.
+
+### Give a customer a PIN
+
+1. Open [Sales ▸ Customers](/sales/customers). The customer needs an email address or a phone number: they sign in with it.
+2. Click the PIN icon in their row. It's colored when they have a PIN already.
+3. Type a **New PIN** of 4 to 6 digits, or leave it empty to have one made up. Then click **Set PIN** or **Reset PIN**.
+4. Tell the customer the PIN. It isn't shown again, but you can always set a new one.
+
+**Remove PIN** takes the customer's PIN away. With [email](#set-up-email) set up, they can still set a new one by code; to stop that, remove their email address too. A new PIN also unlocks an account and signs it out everywhere.
+
+> [!NOTE]
+> After 5 wrong PINs in a row, that customer can't sign in for 15 minutes. After 10 failed sign-ins on one kiosk, nobody can sign in there for a few minutes. A failed sign-in never says whether the email address or phone number is on file. Creating an account does, so those tries count toward the 10.
+
+### What a signed-in customer can do
+
+They tap **Sign in** at the top of the kiosk, then **My account**:
+
+- **Account** shows their reward level, points, how far the next level is, and their address. They can change the address and their PIN.
+- **My buy list** shows the cards they want and what became of each. **Looking for it** means none has come in. **One came in: we're checking it** means a copy is waiting for staff to confirm. **On hold for you!** means it's at the counter.
+
+![A customer's account on the kiosk](kiosk-account.png)
+
+To ask for a card, they search every card under **Add a card**, in stock or not. They can also tap **Add to my buy list** on a card while browsing. They choose the printing, how many (up to 20), the finish, the lowest condition, a highest price and a note.
+
+These requests are the same as the ones staff add in [Customer buy lists](help:customer-holds). There they're marked **Added at kiosk** and show the customer's note. Customers never see your own notes, a request's priority, or their store credit.
+
+### Signing out
+
+Customers tap **Sign out**. If they walk away, the kiosk asks "Still there?" and signs them out 15 seconds later. **Start over** and sending a pick list sign them out too. Being signed out doesn't clear the pick list.
+
+### Settings
+
+In [Administration ▸ Kiosk](/settings/kiosk), under **Customer accounts**:
+
+- **Enable customer account access**: when off, the kiosk has no **Sign in** button.
+- **New customers can create their own account**: when off, only staff can set up an account.
+- **Customers can change their address**: when off, they ask at the counter.
+- **Sign out after (seconds)**: how long a signed-in customer can leave the kiosk untouched.
+- **Open buy list cards per customer**: the kiosk takes no more cards from a customer with this many open requests. Staff can still add more.
 
 ## Let customers browse from home
 

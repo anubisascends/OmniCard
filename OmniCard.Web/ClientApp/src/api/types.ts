@@ -1324,6 +1324,8 @@ export interface CustomerDto {
   /** Cards still wanted on their buy list, and copies held for them now. */
   buyListOpen?: number;
   holdsActive?: number;
+  /** They can sign in at a kiosk. */
+  kioskPinSet?: boolean;
   /** The buyer's eBay user name (set by the eBay order sync). */
   ebayUsername?: string | null;
   /** eBay orders not cancelled, and what was paid for them less refunds (list reads only). */
@@ -3399,6 +3401,73 @@ export interface KioskStatusDto {
   /** Customers here may also search other sites' kiosk locations. */
   canSearchOtherSites: boolean;
   session?: KioskSessionDto | null;
+  /** Customers can sign in to their account here, and whether one is now. */
+  customerAccounts: boolean;
+  customerSignedIn: boolean;
+  /** New customers can make their own account here. */
+  customerSignUp: boolean;
+  /** Customers on file can set or reset their PIN with an emailed code. */
+  pinByEmail: boolean;
+}
+
+/** A customer's own account, as they see it at the kiosk. */
+export interface KioskCustomerAccountDto {
+  name: string;
+  /** Null while the store runs no reward program. */
+  rewards?: { level?: RewardLevelRefDto | null; points: number; next?: RewardProgressDto | null } | null;
+  address: KioskAddressDto;
+  canEditAddress: boolean;
+  buyListActive: number;
+  buyListMax: number;
+  /** Copies waiting at the counter for them. */
+  onHold: number;
+  timeoutSeconds: number;
+}
+
+export interface KioskAddressDto {
+  addressLine1?: string | null;
+  addressLine2?: string | null;
+  city?: string | null;
+  state?: string | null;
+  postalCode?: string | null;
+  country?: string | null;
+}
+
+export interface KioskCatalogCardDto {
+  game: string;
+  cardId: string;
+  name: string;
+  setCode: string;
+  setName: string;
+  number: string;
+  rarity: string;
+  imageUri?: string | null;
+}
+
+export interface KioskWantRequest {
+  matchSpecificity: CustomerBuyListMatchSpecificity;
+  finish: CustomerBuyListFinish;
+  minCondition?: string | null;
+  maxPrice?: number | null;
+  desiredQuantity: number;
+  note?: string | null;
+}
+
+/** A card on the customer's buy list. `Matched`: a copy came in and staff are checking it; `OnHold`: it's waiting. */
+export interface KioskWantDto extends KioskWantRequest {
+  id: number;
+  game: string;
+  gameName: string;
+  name: string;
+  setCode?: string | null;
+  setName?: string | null;
+  number?: string | null;
+  imageUri?: string | null;
+  fulfilledQuantity: number;
+  onHoldQuantity: number;
+  status: 'Active' | 'Matched' | 'OnHold' | 'Expired' | 'Fulfilled';
+  /** On an add: it was on the list already, so its quantity went up instead. */
+  merged: boolean;
 }
 
 export type BuyListPriority = 'Normal' | 'High' | 'Grail';
@@ -3594,6 +3663,18 @@ export interface KioskCreateOrderResultDto {
   customerId: number;
 }
 
+/** The store's mail server. The password never comes back, only whether one is saved. */
+export interface EmailSettingsDto {
+  host?: string | null;
+  port: number;
+  useTls: boolean;
+  username?: string | null;
+  fromAddress?: string | null;
+  fromName?: string | null;
+  hasPassword: boolean;
+  configured: boolean;
+}
+
 export interface KioskSettingsDto {
   enabled: boolean;
   locationIds: number[];
@@ -3602,6 +3683,13 @@ export interface KioskSettingsDto {
   showBuyList: boolean;
   /** Customers may also browse slabs, on the kiosk and the public page. */
   showSlabs: boolean;
+  /** Customers can sign in to their account at a kiosk with a PIN; how long before it signs them out, and what they may do. */
+  customerAccounts: boolean;
+  /** New customers can make their own account at a kiosk. */
+  allowSignUp: boolean;
+  customerTimeoutSeconds: number;
+  allowAddressEdit: boolean;
+  maxActiveBuyListItems: number;
   welcomeMessage?: string | null;
   /** Anyone may browse the same locations, read-only, at /browse without signing in. */
   publicBrowsing: boolean;
@@ -5046,6 +5134,9 @@ export interface CustomerBuyListItemDto {
   heldQuantity: number;
   status: CustomerBuyListItemStatus;
   notes?: string | null;
+  /** What the customer wrote at a kiosk, and whether they added it there themselves. */
+  customerNote?: string | null;
+  addedAtKiosk: boolean;
   expiresAt?: string | null;
   expired: boolean;
   createdAt: string;

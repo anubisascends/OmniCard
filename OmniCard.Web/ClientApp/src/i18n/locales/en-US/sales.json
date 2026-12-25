@@ -701,7 +701,9 @@
         "none": "No free copies in stock match this request.",
         "free": "Free",
         "hold": "Hold for customer"
-      }
+      },
+      "addedAtKiosk": "Added at kiosk",
+      "customerNote": "Customer: {{note}}"
     },
     "ebay": {
       "pending": "Waiting for payout",
@@ -781,6 +783,22 @@
       "sent_one": "Offer sent to {{count}} buyer.",
       "sent_other": "Offer sent to {{count}} buyers.",
       "send": "Send offer"
+    },
+    "kioskPin": {
+      "buttonSet": "Kiosk PIN: set",
+      "buttonNotSet": "Kiosk PIN: not set",
+      "title": "Kiosk PIN — {{name}}",
+      "isSet": "This customer has a kiosk PIN.",
+      "notSet": "This customer has no kiosk PIN yet.",
+      "intro": "With it and their email or phone number, the customer signs in at the kiosk to see their rewards and address and keep their buy list. A new PIN replaces the old one, unlocks the account and signs it out.",
+      "noLogin": "Add an email address or phone number to this customer first: they sign in with it.",
+      "pin": "New PIN",
+      "pinHelp": "4 to 6 digits. Leave it empty to make one up.",
+      "set": "Set PIN",
+      "reset": "Reset PIN",
+      "remove": "Remove PIN",
+      "tell": "Tell the customer their new PIN:",
+      "once": "It isn't shown again. They can change it at the kiosk."
     }
   }
 }

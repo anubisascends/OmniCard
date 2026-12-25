@@ -22,9 +22,9 @@ public static class DashboardSqlValidator
 {
     public const int MaxLength = 20_000;
 
-    /// <summary>Tables no SQL widget may read (password hashes, setup keys).</summary>
+    /// <summary>Tables no SQL widget may read (password hashes, setup keys, customers' kiosk PINs).</summary>
     public static readonly IReadOnlySet<string> DeniedTables =
-        new HashSet<string>(["Users"], StringComparer.OrdinalIgnoreCase);
+        new HashSet<string>(["Users", "CustomerKioskPins"], StringComparer.OrdinalIgnoreCase);
 
     private static readonly HashSet<TableHintKind> AllowedHints =
     [

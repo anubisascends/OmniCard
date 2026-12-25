@@ -115,6 +115,121 @@
         "body": "Your list will be cleared in {{seconds}} seconds.",
         "stay": "I'm still here",
         "leave": "Clear my list"
+      },
+      "account": {
+        "signIn": "Sign in",
+        "signOut": "Sign out",
+        "mine": "My account",
+        "signInTitle": "Sign in to your account",
+        "signInBody": "See your rewards, check your address and keep a list of cards you're looking for.",
+        "signInForCard": "Sign in to put {{name}} on your buy list.",
+        "login": "Email or phone number",
+        "pin": "PIN",
+        "newHere": "New here? Create an account",
+        "signUp": {
+          "title": "Create your account",
+          "body": "Keep a list of cards you're looking for, and we'll hold them for you when they come in. You sign in with your email or phone number and a PIN.",
+          "forCard": "Create an account to put {{name}} on your buy list.",
+          "name": "Your full name",
+          "email": "Email address",
+          "phone": "Phone number",
+          "loginHelp": "Enter an email address, a phone number or both.",
+          "pin": "Choose a PIN",
+          "repeatPin": "PIN again",
+          "pinDiffers": "The two PINs aren't the same yet.",
+          "onFile": "That email address or phone number is already on file. Sign in with your PIN, or ask at the counter to get one.",
+          "submit": "Create account",
+          "haveAccount": "I have an account"
+        },
+        "pinByEmail": {
+          "open": "No PIN yet, or forgot it?",
+          "title": "Set your PIN",
+          "body": "Enter the email address we have on file and we'll send you a code.",
+          "send": "Send code",
+          "sent": "If that address is on file, a code is on its way. It works for 10 minutes. No email? Check your spam folder or ask at the counter.",
+          "code": "Code from the email",
+          "badCode": "That code is wrong or no longer works. Check the email or send a new code.",
+          "again": "Send a new code",
+          "save": "Set PIN",
+          "onFile": "That email address or phone number is already on file. Sign in with your PIN, or set one with a code by email."
+        },
+        "badLogin": "Invalid credentials or PIN. After several wrong tries, wait 15 minutes or ask at the counter.",
+        "tooMany": "Too many tries on this kiosk. Wait a few minutes or ask at the counter.",
+        "noPin": "Bought from us before but have no PIN, or forgot it? Ask at the counter.",
+        "signedOut": "You've been signed out.",
+        "tabs": {
+          "account": "Account",
+          "buyList": "My buy list"
+        },
+        "rewards": "Rewards",
+        "points_one": "{{points}} point",
+        "points_other": "{{points}} points",
+        "topLevel": "You're on the highest level.",
+        "address": "Address",
+        "editAddress": "Edit address",
+        "noAddress": "No address on file",
+        "changePin": "Change PIN",
+        "currentPin": "Current PIN",
+        "newPin": "New PIN",
+        "repeatPin": "New PIN again",
+        "pinHelp": "4 to 6 digits.",
+        "pinDiffers": "The two new PINs aren't the same yet.",
+        "pinChanged": "Your PIN has been changed.",
+        "onHold_one": "{{count}} card is on hold for you at the counter.",
+        "onHold_other": "{{count}} cards are on hold for you at the counter.",
+        "showList": "Show",
+        "addToBuyList": "Add to my buy list",
+        "want": {
+          "body": "We'll watch for this card and hold one for you when it comes in.",
+          "printing": "Printing",
+          "anyPrinting": "Any printing",
+          "onlyThis": "Only {{printing}}",
+          "onlyThisCard": "Only this printing",
+          "quantity": "How many?",
+          "finish": "Finish",
+          "finishes": {
+            "Any": "Any finish",
+            "NonFoil": "Non-foil",
+            "Foil": "Foil"
+          },
+          "condition": "Condition",
+          "orBetter": "{{condition}} or better",
+          "maxPrice": "Highest price (optional)",
+          "upTo": "up to {{price}}",
+          "note": "Note for the store (optional)",
+          "added": "{{name}} is on your buy list.",
+          "raised": "{{name}} was on your buy list already: now {{quantity}} wanted."
+        },
+        "find": {
+          "title": "Add a card",
+          "body": "Search every card, in stock or not, and tap the one you want.",
+          "search": "Card name or number",
+          "full_one": "Your list is full ({{count}} card). Remove one to add another.",
+          "full_other": "Your list is full ({{count}} cards). Remove one to add another."
+        },
+        "list": {
+          "title": "Cards I'm looking for",
+          "count": "{{count}} of {{max}}",
+          "empty": "Your list is empty. Search above, or tap a card while browsing.",
+          "had": "{{had}} of {{count}} received",
+          "edit": "Edit {{name}}",
+          "remove": "Remove {{name}}",
+          "removeConfirm": "Take {{name}} off your buy list?",
+          "removeHeld": "Take {{name}} off your buy list? The copy on hold for you will be let go.",
+          "status": {
+            "Active": "Looking for it",
+            "Matched": "One came in: we're checking it",
+            "OnHold": "On hold for you!",
+            "Expired": "No longer looking",
+            "Fulfilled": "Received"
+          }
+        },
+        "idle": {
+          "title": "Still there?",
+          "body_one": "You'll be signed out in {{count}} second.",
+          "body_other": "You'll be signed out in {{count}} seconds.",
+          "stay": "Tap to stay signed in"
+        }
       }
     },
     "public": {
@@ -164,6 +279,30 @@
         "created": "Order #{{id}} created."
       }
     },
+    "email": {
+      "title": "Email",
+      "intro": "The mail server OmniCard sends from. With one set up, customers already on file can set or reset their own kiosk PIN: they get a code at the email address in Sales ▸ Customers.",
+      "configured": "Set up",
+      "notConfigured": "Not set up",
+      "host": "Mail server (SMTP)",
+      "hostHelp": "For example smtp.gmail.com. Leave it empty to send no email.",
+      "port": "Port",
+      "useTls": "Encrypted connection (STARTTLS)",
+      "noTls": "The user name, password and codes are sent readable. Turn this off only for a mail server on your own network.",
+      "username": "Mail user name",
+      "password": "Mail password",
+      "passwordHelp": "Many providers want an app password here, not your normal one.",
+      "passwordSaved": "A password is saved. Leave this empty to keep it. If you change the server or user name, enter it again.",
+      "fromAddress": "Send from (email address)",
+      "fromName": "Store name",
+      "fromNameHelp": "Shown to customers as the sender.",
+      "save": "Save email settings",
+      "saved": "Email settings saved.",
+      "testTo": "Send a test to",
+      "test": "Send test",
+      "testSent": "The mail server accepted the test message. Check that it arrived.",
+      "testFailed": "The test wasn't sent: {{error}}"
+    },
     "settings": {
       "title": "Customer kiosk",
       "intro": "Customers browse the locations below on a kiosk device and put cards on a pick list for staff to pull (Sales ▸ Kiosk). To set up a device, open {{url}} on it and sign in with an administrator account.",
@@ -204,7 +343,19 @@
       "revoked": "Revoked",
       "revoke": "Revoke",
       "revokeConfirm": "Revoke {{name}}? The device stops working as a kiosk right away, and its customer's unsent list is cleared.",
-      "deleteDevice": "Delete"
+      "deleteDevice": "Delete",
+      "accounts": {
+        "title": "Customer accounts",
+        "enabled": "Enable customer account access",
+        "enabledHelp": "Customers sign in with their email or phone number and a PIN. They see their reward level, points and address, and keep their own buy list.",
+        "allowSignUp": "New customers can create their own account",
+        "allowSignUpHelp": "They enter their name, an email or phone number and a PIN on the kiosk, and are added to Sales ▸ Customers. Someone already on file sets their PIN with an emailed code, or gets it from you.",
+        "allowAddressEdit": "Customers can change their address",
+        "timeout": "Sign out after (seconds)",
+        "timeoutHelp": "A signed-in customer who stops touching the kiosk for this long is signed out, after a 15-second warning. 30 to 900.",
+        "maxItems": "Open buy list cards per customer",
+        "maxItemsHelp": "The kiosk takes no more cards from a customer with this many open requests. Staff can still add more."
+      }
     }
   }
 }

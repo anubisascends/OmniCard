@@ -89,6 +89,15 @@ test.describe('OmniCard Personal', () => {
     await expect(page.getByRole('switch', { name: 'Low stock' })).toHaveCount(0);
   });
 
+  test('Customers have no kiosk PIN', async ({ page, request }) => {
+    const name = unique('E2E Personal buyer');
+    expect((await request.post('/api/customers', { data: { name, email: 'buyer@example.com' } })).ok()).toBe(true);
+    await page.goto('/app/sales/customers');
+    const row = page.getByRole('row').filter({ hasText: name });
+    await expect(row).toBeVisible();
+    await expect(row.getByRole('button', { name: /Kiosk PIN/ })).toHaveCount(0);
+  });
+
   test('the Dashboard P&L has no shrinkage line', async ({ page }) => {
     await page.goto('/app/');
     const main = page.getByRole('main');

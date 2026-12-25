@@ -12,7 +12,6 @@ import {
   DialogContent,
   DialogTitle,
   FormControlLabel,
-  LinearProgress,
   Link,
   MenuItem,
   Paper,
@@ -30,13 +29,14 @@ import {
 import LockIcon from '@mui/icons-material/Lock';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import type { CustomerDto, CustomerRewardsDto, RewardProgressDto } from '../../api/types';
+import type { CustomerDto, CustomerRewardsDto } from '../../api/types';
 import { usePermissions } from '../../context/usePermissions';
 import { useFormatters } from '../../i18n/format';
 import { useIsPhone } from '../../lib/responsive';
 import { OrderDetailDrawer } from '../dialogs/OrderDetailDrawer';
 import { SelectField } from '../SelectField';
 import { RewardLevelBadge } from './RewardLevelBadge';
+import { RewardProgress } from './RewardProgress';
 import { usePointsText } from './useRewards';
 
 /** A customer's rewards: level, points and what they're worth, how far the next level is, the history (sales open
@@ -96,7 +96,7 @@ export function CustomerRewardsDialog({ customer, onClose }: { customer: Custome
                 </Box>
               </Stack>
               {data.next ? (
-                <LevelProgress next={data.next} />
+                <RewardProgress next={data.next} />
               ) : (
                 data.level &&
                 !data.levelLocked && (
@@ -163,32 +163,6 @@ export function CustomerRewardsDialog({ customer, onClose }: { customer: Custome
       </Dialog>
       <OrderDetailDrawer orderId={openOrderId} onClose={() => setOpenOrderId(null)} />
     </>
-  );
-}
-
-function LevelProgress({ next }: { next: RewardProgressDto }) {
-  const { t } = useTranslation();
-  const fmt = useFormatters();
-  const spend = next.qualificationType === 'LifetimeSpend' || next.qualificationType === 'RollingSpend';
-  const show = (n: number) => (spend ? fmt.money(n) : fmt.number(n));
-  const share = next.threshold > 0 ? Math.min(100, Math.max(0, (next.current / next.threshold) * 100)) : 100;
-  const label = t('rewards.customer.next', { level: next.level.name });
-  return (
-    <Box>
-      <Stack direction="row" justifyContent="space-between" spacing={1} sx={{ mb: 0.5 }}>
-        <Typography variant="body2" fontWeight={600}>
-          {label}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {t(spend ? 'rewards.customer.progressSpend' : 'rewards.customer.progressPoints', {
-            current: show(next.current),
-            threshold: show(next.threshold),
-          })}
-          {next.qualificationDays ? ` ${t('rewards.customer.inDays', { count: next.qualificationDays })}` : ''}
-        </Typography>
-      </Stack>
-      <LinearProgress variant="determinate" value={share} aria-label={label} sx={{ height: 8, borderRadius: 4 }} />
-    </Box>
   );
 }
 
