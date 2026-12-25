@@ -1,11 +1,16 @@
 import type {
   BrowseFiltersDto,
+  KioskAddressDto,
   KioskBuyListEntryDto,
   KioskCardDto,
+  KioskCatalogCardDto,
+  KioskCustomerAccountDto,
   KioskGameDto,
   KioskSessionDto,
   KioskStatusDto,
   KioskSubmitResultDto,
+  KioskWantDto,
+  KioskWantRequest,
   PagedResult,
 } from '../api/types';
 
@@ -43,6 +48,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+const put = <T>(path: string, body: unknown) => request<T>(path, { method: 'PUT', body: JSON.stringify(body) });
 const post = <T>(path: string, body?: unknown) =>
   request<T>(path, { method: 'POST', body: body === undefined ? undefined : JSON.stringify(body) });
 
@@ -85,5 +91,22 @@ export const kioskApi = {
     const sp = new URLSearchParams();
     for (const [k, v] of Object.entries(opts)) if (v !== undefined && v !== '') sp.set(k, String(v));
     return request<PagedResult<KioskCardDto>>(`/api/kiosk/cards?${sp}`);
+  },
+  /** The signed-in customer's own account. The server knows who that is from a cookie; no call names a customer. A
+   *  `signed-out` answer means the session ended. */
+  account: {
+    signIn: (login: string, pin: string) => post<KioskCustomerAccountDto>('/api/kiosk/account/sign-in', { login, pin }),
+    signOut: () => post<void>('/api/kiosk/account/sign-out'),
+    get: () => request<KioskCustomerAccountDto>('/api/kiosk/account'),
+    ping: () => post<void>('/api/kiosk/account/ping'),
+    updateAddress: (address: KioskAddressDto) => put<KioskCustomerAccountDto>('/api/kiosk/account/address', address),
+    changePin: (currentPin: string, newPin: string) => put<void>('/api/kiosk/account/pin', { currentPin, newPin }),
+    games: () => request<{ game: string; name: string }[]>('/api/kiosk/account/games'),
+    cards: (game: string, q: string) => request<KioskCatalogCardDto[]>(`/api/kiosk/account/cards?${new URLSearchParams({ game, q })}`),
+    buyList: () => request<KioskWantDto[]>('/api/kiosk/account/buy-list'),
+    addWant: (want: KioskWantRequest & { key?: string; game?: string; cardId?: string; name?: string }) =>
+      post<KioskWantDto>('/api/kiosk/account/buy-list', want),
+    updateWant: (id: number, want: KioskWantRequest) => put<KioskWantDto>(`/api/kiosk/account/buy-list/${id}`, want),
+    removeWant: (id: number) => request<void>(`/api/kiosk/account/buy-list/${id}`, { method: 'DELETE' }),
   },
 };

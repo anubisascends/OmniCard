@@ -5,8 +5,8 @@ import { openLoaded, unique } from '../helpers';
 import { expect, test } from '../fixtures';
 
 /**
- * The public browsing page (/browse) as a visitor without an account sees it. The kiosk settings are one per
- * server, so these run one after another and nothing else in the suite changes them.
+ * The public browsing page (/browse) as a visitor without an account sees it, and the kiosk with its customer accounts.
+ * The kiosk settings are one per server, so these run one after another and nothing else in the suite changes them.
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -193,10 +193,135 @@ test.describe('public browsing page', () => {
     await guest.context.close();
   });
 
+  test('a customer signs in at the kiosk with a PIN from staff, and keeps their account and buy list', async ({ page, browser, baseURL }) => {
+    const shown = await addCardToNewBox(page, unique('E2E Account Shelf'), pokemon.bulbasaur, 'Bulbasaur', 1);
+    await setKiosk(page, { locationIds: [shown], enabled: true, customerAccounts: true, allowAddressEdit: true });
+    const name = unique('Ivy');
+    const email = `${name.replace(/\W/g, '').toLowerCase()}@example.com`;
+    const made = await page.request.post('/api/customers', { data: { name, email } });
+    expect(made.ok(), await made.text()).toBe(true);
+    const { id } = (await made.json()) as { id: number };
+
+    // Sales ▸ Customers: staff give them a PIN, shown once.
+    await openLoaded(page, '/app/sales/customers', '/api/customers');
+    const row = page.getByRole('row').filter({ hasText: name });
+    await row.getByRole('button', { name: 'Kiosk PIN: not set' }).click();
+    const pinDialog = page.getByRole('dialog', { name: `Kiosk PIN — ${name}` });
+    await pinDialog.getByRole('button', { name: 'Set PIN' }).click();
+    const pin = (await pinDialog.getByTestId('kiosk-pin').textContent())!.trim();
+    expect(pin).toMatch(/^\d{6}$/);
+    await pinDialog.getByRole('button', { name: 'Done' }).click();
+    await expect(row.getByRole('button', { name: 'Kiosk PIN: set' })).toBeVisible();
+
+    const guest = await visitor(browser, baseURL!);
+    const view = guest.page;
+    await view.clock.install();
+    await view.request.post('/api/kiosk/enroll', { data: { login: 'Admin', password: 'admin', deviceName: unique('E2E Device') } });
+    await view.goto('/kiosk');
+
+    // A wrong PIN and an unknown login say the same.
+    const signIn = view.getByRole('dialog', { name: 'Sign in to your account' });
+    const signInAs = async (login: string, withPin: string) => {
+      await signIn.getByLabel('Email or phone number').fill(login);
+      await signIn.getByLabel('PIN', { exact: true }).fill(withPin);
+      await signIn.getByRole('button', { name: 'Sign in' }).click();
+    };
+    await view.getByRole('button', { name: 'Sign in' }).click();
+    for (const login of [email, `nobody-${email}`]) {
+      await signInAs(login, '1357');
+      await expect(signIn.getByText(/^Invalid credentials or PIN\./)).toBeVisible();
+      await expect(signIn.getByLabel('PIN', { exact: true })).toHaveValue('');
+    }
+    await signInAs(email, pin);
+    const account = view.getByRole('dialog', { name: `Hi, ${name}` });
+    await expect(account.getByText('No address on file')).toBeVisible();
+
+    // The address.
+    await account.getByRole('button', { name: 'Edit address' }).click();
+    const address = view.getByRole('dialog', { name: 'Edit address' });
+    await address.getByLabel('Address line 1').fill('12 Fern Way');
+    await address.getByLabel('City').fill('Pallet');
+    await address.getByRole('button', { name: 'Save' }).click();
+    await expect(account.getByText('12 Fern Way')).toBeVisible();
+
+    // The buy list: a card from the catalog, changed, then one on show. The low price keeps other specs' cards from
+    // being held for this customer.
+    await account.getByRole('tab', { name: 'My buy list' }).click();
+    await account.getByLabel('Card name or number').fill('Charizard');
+    await account.getByRole('button').filter({ hasText: pokemon.charizardEx.name }).click();
+    const want = view.getByRole('dialog', { name: pokemon.charizardEx.name });
+    await want.getByRole('button', { name: 'One more' }).click();
+    await want.getByLabel('Highest price (optional)').fill('0.01');
+    await want.getByLabel('Note for the store (optional)').fill('A gift');
+    await want.getByRole('button', { name: 'Add to my buy list' }).click();
+    const wanted = account.getByRole('listitem').filter({ hasText: pokemon.charizardEx.name });
+    await expect(wanted).toContainText('Looking for it');
+    await expect(wanted).toContainText('0 of 2 received');
+    await wanted.getByRole('button', { name: `Edit ${pokemon.charizardEx.name}` }).click();
+    await want.getByRole('button', { name: 'One more' }).click();
+    await want.getByRole('button', { name: 'Save' }).click();
+    await expect(wanted).toContainText('0 of 3 received');
+    await account.getByRole('button', { name: 'Close' }).click();
+
+    // Signed in, their name is filled in; browsing, a card on show goes on the same list.
+    await expect(view.getByLabel('Your name')).toHaveValue(name);
+    await view.getByRole('button', { name: 'Start browsing' }).click();
+    await view.getByRole('button').filter({ hasText: pokemon.bulbasaur.name }).click();
+    await view.getByRole('dialog').getByRole('button', { name: 'Add to my buy list' }).click();
+    const shownWant = view.getByRole('dialog').filter({ hasText: 'Highest price' });
+    await shownWant.getByLabel('Highest price (optional)').fill('0.01');
+    await shownWant.getByRole('button', { name: 'Add to my buy list' }).click();
+    await expect(view.getByText(`${pokemon.bulbasaur.name} is on your buy list.`)).toBeVisible();
+
+    // Staff see who added it and what they wrote; the kiosk's session opens nothing of theirs.
+    const listed = await (await page.request.get(`/api/customers/${id}/buy-list`)).text();
+    expect(listed).toContain('A gift');
+    expect(listed).toContain('"addedAtKiosk":true');
+    expect((await view.request.get(`/api/customers/${id}`)).status()).toBe(401);
+    const own = await view.request.get('/api/kiosk/account');
+    expect(own.headers()['cache-control']).toContain('no-store');
+
+    // Left alone it asks, stays when tapped, and signs out by itself the next time, leaving nothing behind.
+    await view.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
+    const idle = view.getByRole('dialog', { name: 'Still there?' });
+    await view.clock.runFor(107_000);
+    await idle.getByRole('button', { name: 'Tap to stay signed in' }).click();
+    await expect(idle).toHaveCount(0);
+    await expect(view.getByRole('button', { name: 'My account' })).toBeVisible();
+    await view.clock.runFor(125_000);
+    await expect(view.getByText("You've been signed out.")).toBeVisible();
+    await expect(view.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await expect.poll(async () => (await view.request.get('/api/kiosk/account')).status()).toBe(401);
+
+    // Sign Out by hand.
+    await view.getByRole('button', { name: 'Sign in' }).click();
+    await signInAs(email, pin);
+    await account.getByRole('tab', { name: 'My buy list' }).click();
+    await account.getByRole('button', { name: `Remove ${pokemon.bulbasaur.name}` }).click();
+    await view.getByRole('dialog').last().getByRole('button', { name: 'Remove', exact: true }).click();
+    await expect(account.getByRole('listitem')).toHaveCount(1);
+    await account.getByRole('button', { name: 'Sign out' }).click();
+    await expect(view.getByText('12 Fern Way')).toHaveCount(0);
+    await expect(view.getByRole('button', { name: 'My account' })).toHaveCount(0);
+
+    // An admin turns accounts off: the button goes.
+    await openLoaded(page, '/app/settings/kiosk', '/api/kiosk-settings');
+    const main = page.getByRole('main');
+    await main.getByLabel('Enable customer account access').uncheck();
+    await main.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(main.getByText('Kiosk settings saved.')).toBeVisible();
+    await view.reload();
+    await expect(view.getByRole('button', { name: 'My list' })).toBeVisible();
+    await expect(view.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
+
+    expect(guest.violations).toEqual([]);
+    await guest.context.close();
+  });
+
   test.afterAll(async ({ browser }) => {
     // Leave the page off, as it was.
     const page = await browser.newPage();
-    await setKiosk(page, { publicBrowsing: false, publicTitle: null, publicMessage: null, locationIds: [], showSlabs: false });
+    await setKiosk(page, { publicBrowsing: false, publicTitle: null, publicMessage: null, locationIds: [], showSlabs: false, customerAccounts: true });
     await page.close();
   });
 });

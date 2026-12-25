@@ -29,6 +29,11 @@ public sealed class CustomerHoldException(int statusCode, string message) : Exce
     public int StatusCode { get; } = statusCode;
 }
 
+/// <summary>A card a customer adds to their own list at a kiosk.</summary>
+/// <param name="MaxOpen">Open requests the customer may have.</param>
+/// <param name="Note">The customer's own words.</param>
+public sealed record KioskWant(int MaxOpen, string? Note);
+
 /// <summary>
 /// Customer buy lists and the copies held for them. Cards coming into stock are matched to open requests
 /// (<see cref="MatchNewLots"/>, called by every card-in path next to the tag rules) and flagged as pending holds; staff
@@ -102,7 +107,8 @@ public sealed class CustomerHoldService(
 
     /// <summary>Adds a card to a customer's list. The same card asked for the same way (printing, finish) and still
     /// open gets its quantity raised instead.</summary>
-    public CustomerBuyListItemDto Add(CustomerBuyListItemCreateRequest request, string? userName)
+    /// <param name="kiosk">Set when the customer adds it themselves at a kiosk: lower limits, and their own note.</param>
+    public CustomerBuyListItemDto Add(CustomerBuyListItemCreateRequest request, string? userName, KioskWant? kiosk = null)
     {
         if (LocationsController.ParseGame(request.Game) is not { } game)
             throw new CustomerHoldException(400, $"Unknown game '{request.Game}'");
@@ -112,7 +118,8 @@ public sealed class CustomerHoldService(
         if (name.Length > CustomerBuyListItem.MaxNameLength) throw new CustomerHoldException(400, "That card name is too long.");
         var specificity = ParseEnum(request.MatchSpecificity, CustomerBuyListMatchSpecificity.AnyPrinting);
         var finish = ParseEnum(request.Finish, CustomerBuyListFinish.Any);
-        var quantity = Math.Clamp(request.DesiredQuantity, 1, CustomerBuyListItem.MaxQuantity);
+        var maxQuantity = kiosk is null ? CustomerBuyListItem.MaxQuantity : CustomerBuyListItem.MaxKioskQuantity;
+        var quantity = Math.Clamp(request.DesiredQuantity, 1, maxQuantity);
         var priority = ParseEnum(request.Priority, BuyListPriority.Normal);
         var matchName = BuyListMatcher.BaseName(name);
         var now = Now;
@@ -125,12 +132,16 @@ public sealed class CustomerHoldService(
             var same = ctx.CustomerBuyListItems.Where(i => i.CustomerId == request.CustomerId && i.Game == game
                 && i.SiteId == request.SiteId && i.MatchSpecificity == specificity && i.Finish == finish && i.IncludeSlabs == request.IncludeSlabs
                 && (i.Status == CustomerBuyListItemStatus.Active || i.Status == CustomerBuyListItemStatus.PartiallyMatched));
+            // Asking again at a kiosk for something that lapsed starts a new request: a lapsed one takes no copies.
+            if (kiosk is not null) same = same.Where(i => i.ExpiresAt == null || i.ExpiresAt > now);
             var existing = specificity == CustomerBuyListMatchSpecificity.ExactPrinting
                 ? same.FirstOrDefault(i => i.GameCardId == cardId)
                 : same.FirstOrDefault(i => i.MatchName == matchName);
             if (existing is not null)
             {
-                existing.DesiredQuantity = Math.Min(existing.DesiredQuantity + quantity, CustomerBuyListItem.MaxQuantity);
+                // Staff may have written down more than a kiosk allows: never lower it.
+                existing.DesiredQuantity = Math.Max(existing.DesiredQuantity, Math.Min(existing.DesiredQuantity + quantity, maxQuantity));
+                if (kiosk is not null) existing.CustomerNote = CleanNote(kiosk.Note) ?? existing.CustomerNote;
                 if (priority > existing.Priority) existing.Priority = priority;
                 existing.Notes = CleanNote(request.Notes) ?? existing.Notes;
                 existing.UpdatedAt = now;
@@ -139,9 +150,15 @@ public sealed class CustomerHoldService(
                 return ItemDtos(ctx, [existing])[0] with { Merged = true };
             }
 
+            if (kiosk is not null && ctx.CustomerBuyListItems.Count(i => i.CustomerId == request.CustomerId
+                    && (i.Status == CustomerBuyListItemStatus.Active || i.Status == CustomerBuyListItemStatus.PartiallyMatched)) >= kiosk.MaxOpen)
+                throw new CustomerHoldException(409, $"Your list is full ({kiosk.MaxOpen} cards). Remove one to add another.");
+
             var item = new CustomerBuyListItem
             {
                 CustomerId = request.CustomerId,
+                CustomerNote = CleanNote(kiosk?.Note),
+                AddedAtKiosk = kiosk is not null,
                 Game = game,
                 SiteId = request.SiteId,
                 Name = name,
@@ -241,6 +258,116 @@ public sealed class CustomerHoldService(
             ctx.SaveChanges();
             return HoldDtos(ctx, Cascade(ctx, held), access);
         }
+    }
+
+    // ── The customer's own list, at a kiosk ──────────────────────────────────────────────────────
+
+    /// <summary>What a customer sees of their own list: open requests, then the latest fulfilled ones. No staff notes,
+    /// priorities or places.</summary>
+    public IReadOnlyList<KioskWantDto> Own(int customerId)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            Reconcile(ctx);
+            var open = OwnOpen(ctx, customerId).AsNoTracking().OrderByDescending(i => i.CreatedAt).ThenByDescending(i => i.Id).ToList();
+            var had = ctx.CustomerBuyListItems.AsNoTracking()
+                .Where(i => i.CustomerId == customerId && i.Status == CustomerBuyListItemStatus.Fulfilled)
+                .OrderByDescending(i => i.UpdatedAt).ThenByDescending(i => i.Id).Take(HistoryTake).ToList();
+            return OwnDtos(ctx, [.. open, .. had]);
+        }
+    }
+
+    public KioskWantDto AddOwn(CustomerBuyListItemCreateRequest request, KioskWant kiosk, string addedBy)
+    {
+        lock (_lock)
+        {
+            var added = Add(request, addedBy, kiosk);
+            using var ctx = dbFactory.CreateDbContext();
+            return OwnDtos(ctx, [ctx.CustomerBuyListItems.AsNoTracking().First(i => i.Id == added.Id)])[0] with { Merged = added.Merged };
+        }
+    }
+
+    /// <summary>The customer changes what they want. Another customer's request (or a closed one) is "not found"; what
+    /// staff set (site, priority, slabs, end date, their note) stays.</summary>
+    public KioskWantDto UpdateOwn(int customerId, int id, KioskWantRequest request, string userName)
+    {
+        lock (_lock)
+        {
+            using var ctx = dbFactory.CreateDbContext();
+            var item = OwnOpen(ctx, customerId).FirstOrDefault(i => i.Id == id) ?? throw new CustomerHoldException(404, "That card isn't on your list.");
+            var taken = item.FulfilledQuantity + (ActiveHolds(ctx, [id]).Sum(m => (int?)m.Quantity) ?? 0);
+            var desired = Math.Clamp(request.DesiredQuantity, 1, Math.Max(CustomerBuyListItem.MaxKioskQuantity, item.DesiredQuantity));
+            if (desired < taken)
+                throw new CustomerHoldException(409, $"You already have {taken} of these or they're on hold for you. Ask at the counter to change that.");
+            item.CustomerNote = CleanNote(request.Note);
+            ctx.SaveChanges();
+            Update(id, new CustomerBuyListItemUpdateRequest
+            {
+                SiteId = item.SiteId,
+                MatchSpecificity = request.MatchSpecificity ?? item.MatchSpecificity.ToString(),
+                Finish = request.Finish ?? item.Finish.ToString(),
+                IncludeSlabs = item.IncludeSlabs,
+                MinCondition = request.MinCondition,
+                MaxPrice = request.MaxPrice,
+                Priority = item.Priority.ToString(),
+                DesiredQuantity = desired,
+                Notes = item.Notes,
+                ExpiresAt = Utc(item.ExpiresAt),
+            }, SiteAccess.Unrestricted, userName);
+            using var after = dbFactory.CreateDbContext();
+            return OwnDtos(after, [after.CustomerBuyListItems.AsNoTracking().First(i => i.Id == id)])[0];
+        }
+    }
+
+    /// <summary>The customer takes a card off their own list; copies held for it go to the next customer waiting.</summary>
+    public void RemoveOwn(int customerId, int id, string userName)
+    {
+        lock (_lock)
+        {
+            using (var ctx = dbFactory.CreateDbContext())
+                if (!OwnOpen(ctx, customerId).Any(i => i.Id == id)) throw new CustomerHoldException(404, "That card isn't on your list.");
+            Remove(id, SiteAccess.Unrestricted, userName);
+        }
+    }
+
+    private static IQueryable<CustomerBuyListItem> OwnOpen(OmniCardDbContext ctx, int customerId) =>
+        ctx.CustomerBuyListItems.Where(i => i.CustomerId == customerId
+            && (i.Status == CustomerBuyListItemStatus.Active || i.Status == CustomerBuyListItemStatus.PartiallyMatched));
+
+    private List<KioskWantDto> OwnDtos(OmniCardDbContext ctx, IReadOnlyList<CustomerBuyListItem> items)
+    {
+        var now = Now;
+        var holds = ActiveHolds(ctx, items.Select(i => i.Id).ToList()).AsNoTracking().ToList().ToLookup(m => m.ItemId);
+        return items.Select(i =>
+        {
+            var confirmed = holds[i.Id].Where(m => m.Status != CustomerHoldStatus.PendingHold).Sum(m => m.Quantity);
+            return new KioskWantDto
+            {
+                Id = i.Id,
+                Game = DtoMapping.GameId(i.Game),
+                GameName = DtoMapping.GameDisplayName(i.Game),
+                Name = i.Name,
+                SetCode = i.SetCode,
+                SetName = i.SetName,
+                Number = i.CollectorNumber,
+                ImageUri = i.ImageUri,
+                MatchSpecificity = i.MatchSpecificity.ToString(),
+                Finish = i.Finish.ToString(),
+                MinCondition = i.MinCondition,
+                MaxPrice = i.MaxPrice,
+                DesiredQuantity = i.DesiredQuantity,
+                FulfilledQuantity = i.FulfilledQuantity,
+                OnHoldQuantity = confirmed,
+                // A flagged copy isn't promised yet: staff may still turn it down.
+                Status = i.Status == CustomerBuyListItemStatus.Fulfilled ? "Fulfilled"
+                    : confirmed > 0 ? "OnHold"
+                    : holds[i.Id].Any() ? "Matched"
+                    : i.ExpiresAt is DateTime e && e <= now ? "Expired"
+                    : "Active",
+                Note = i.CustomerNote,
+            };
+        }).ToList();
     }
 
     /// <summary>Puts a pasted list on a customer's buy list: a line naming a set and number asks for that printing,
@@ -1090,6 +1217,8 @@ public sealed class CustomerHoldService(
             HeldQuantity = held.GetValueOrDefault(i.Id),
             Status = i.Status.ToString(),
             Notes = i.Notes,
+            CustomerNote = i.CustomerNote,
+            AddedAtKiosk = i.AddedAtKiosk,
             ExpiresAt = Utc(i.ExpiresAt),
             Expired = i.ExpiresAt is DateTime e && e <= now,
             CreatedAt = Utc(i.CreatedAt)!.Value,

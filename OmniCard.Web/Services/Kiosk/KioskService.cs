@@ -181,8 +181,25 @@ public sealed class KioskService(
             ShowSlabs = settings.ShowSlabs,
             IdleTimeoutMinutes = settings.IdleTimeoutMinutes,
             WelcomeMessage = settings.WelcomeMessage,
+            CustomerAccounts = settings.Enabled && settings.CustomerAccounts,
             Session = GetSession(device.Id),
         };
+    }
+
+    /// <summary>Which printing a card on show here is, from its <paramref name="key"/>, or null when it isn't on show (any
+    /// more). For a customer putting it on their buy list.</summary>
+    public KioskCatalogCardDto? CatalogCard(int deviceId, string key)
+    {
+        var (productId, _, _, _, _) = ParseKey(key);
+        var settings = settingsService.Get();
+        using var ctx = dbFactory.CreateDbContext();
+        var row = ExposedLots(ctx, LocationsFor(ctx, settings, deviceId, otherSites: true), settings.ShowSlabs)
+            .FirstOrDefault(r => r.ProductId == productId);
+        if (row is null) return null;
+        var card = ToCard(row);
+        enricher.Enrich([card], prices: false);
+        return new KioskCatalogCardDto(DtoMapping.GameId(row.Game), row.GameCardId, row.Name, row.SetCode, row.SetName, row.Number,
+            row.Rarity, card.ImageUri);
     }
 
     /// <summary>The customer browsing on this device, or null (none, or idle past the timeout).</summary>

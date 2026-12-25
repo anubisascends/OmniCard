@@ -1343,6 +1343,9 @@ export const api = {
   rewardLevelDelete: (id: number) => request<void>(`/api/rewards/levels/${id}`, { method: 'DELETE' }),
   rewardLevelReorder: (ids: number[]) =>
     request<RewardLevelDto[]>('/api/rewards/levels/order', { method: 'PUT', body: JSON.stringify({ ids }) }),
+  customerKioskPinSet: (id: number, pin: string | null) =>
+    request<{ pin: string }>(`/api/customers/${id}/kiosk-pin`, { method: 'PUT', body: JSON.stringify({ pin }) }),
+  customerKioskPinClear: (id: number) => request<void>(`/api/customers/${id}/kiosk-pin`, { method: 'DELETE' }),
   customerRewards: (id: number) => request<CustomerRewardsDto>(`/api/customers/${id}/rewards`),
   customerPointsAdjust: (id: number, points: number, reason: string) =>
     request<CustomerRewardsDto>(`/api/customers/${id}/rewards/adjust`, { method: 'POST', body: JSON.stringify({ points, reason }) }),

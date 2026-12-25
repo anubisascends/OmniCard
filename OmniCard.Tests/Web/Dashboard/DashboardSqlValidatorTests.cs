@@ -31,6 +31,7 @@ public class DashboardSqlValidatorTests
     [InlineData("SELECT 1\nGO\nSELECT 2")]
     [InlineData("SELECT * INTO Copy FROM Lots")]
     [InlineData("SELECT * FROM Users")]
+    [InlineData("SELECT PinHash FROM CustomerKioskPins")]
     [InlineData("SELECT PasswordHash FROM dbo.[users]")]
     [InlineData("SELECT * FROM Lots l JOIN Users u ON u.Id = l.Id")]
     [InlineData("WITH x AS (SELECT * FROM Users) SELECT * FROM x")]

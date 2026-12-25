@@ -1400,6 +1400,8 @@ public sealed record CustomerDto
     /// <summary>Cards on the customer's buy list still wanted, and copies held for them now (list reads only).</summary>
     public int BuyListOpen { get; init; }
     public int HoldsActive { get; init; }
+    /// <summary>The customer has a kiosk PIN; the PIN itself is never given out.</summary>
+    public bool KioskPinSet { get; init; }
     /// <summary>The buyer's eBay user name (set by the eBay order sync; the customer's key there).</summary>
     public string? EbayUsername { get; init; }
     /// <summary>eBay orders not cancelled and what was paid for them less refunds (list reads only).</summary>
@@ -3157,6 +3159,10 @@ public sealed record KioskStatusDto
     public bool CanSearchOtherSites { get; init; }
     /// <summary>The customer currently browsing on this device, if any.</summary>
     public KioskSessionDto? Session { get; init; }
+    /// <summary>Customers can sign in to their account here.</summary>
+    public bool CustomerAccounts { get; init; }
+    /// <summary>A customer is signed in on this device now (<c>GET /api/kiosk/account</c> says who).</summary>
+    public bool CustomerSignedIn { get; init; }
 }
 
 /// <summary>An administrator's credentials, required to enroll a kiosk or to take a device out of kiosk mode.</summary>
@@ -3291,6 +3297,13 @@ public sealed record KioskSettingsDto
     public bool ShowBuyList { get; init; } = true;
     /// <summary>Customers may also browse slabs, on the kiosk and the public page.</summary>
     public bool ShowSlabs { get; init; }
+    /// <summary>Customers can sign in to their account at a kiosk with their PIN.</summary>
+    public bool CustomerAccounts { get; init; } = true;
+    /// <summary>Seconds without a touch before a signed-in customer is signed out.</summary>
+    public int CustomerTimeoutSeconds { get; init; } = 120;
+    public bool AllowAddressEdit { get; init; } = true;
+    /// <summary>Open buy list requests a customer can have before the kiosk takes no more from them.</summary>
+    public int MaxActiveBuyListItems { get; init; } = 50;
     public string? WelcomeMessage { get; init; }
     /// <summary>Anyone may browse the same locations, read-only, at <c>/browse</c> without signing in.</summary>
     public bool PublicBrowsing { get; init; }

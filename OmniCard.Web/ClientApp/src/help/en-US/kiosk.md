@@ -26,6 +26,7 @@ Open [Administration ▸ Kiosk](/settings/kiosk). Only administrators can see it
 - **Show prices to customers**: shows each card's market price, and the list total, on the kiosk.
 - **Show graded cards (slabs)**: adds a **Graded cards** list of the slabs in the browsable locations, on the kiosk and the public browsing page. While it's off, slabs aren't shown. See [Show slabs to customers](help:slabs#show-slabs-to-customers).
 - **Show the Buy List to customers**: adds a **Cards we're looking for** button. See [What customers see](#what-customers-see).
+- **Customer accounts**: lets customers sign in to their own account. See [Customer accounts](#customer-accounts).
 - **Welcome message**: optional text shown on the kiosk's welcome screen.
 - **Public browsing page**: lets people browse the same cards from home. See [Let customers browse from home](#let-customers-browse-from-home).
 
@@ -92,6 +93,48 @@ Each card shows how many copies are still available. Copies of the same printing
 ![The Cards we're looking for screen on the kiosk](kiosk-buy-list.png)
 
 **Start over** clears the list and releases the cards. If nobody touches the kiosk for most of the idle timeout, it asks "Are you still there?" and clears the list a minute later.
+
+## Customer accounts
+
+A customer can sign in at the kiosk to see their rewards and address and to keep their own buy list. They can still browse and send a pick list without signing in.
+
+### Give a customer a PIN
+
+1. Open [Sales ▸ Customers](/sales/customers). The customer needs an email address or a phone number: they sign in with it.
+2. Click the PIN icon in their row. It's colored when they have a PIN already.
+3. Type a **New PIN** of 4 to 6 digits, or leave it empty to have one made up. Then click **Set PIN** or **Reset PIN**.
+4. Tell the customer the PIN. It isn't shown again, but you can always set a new one.
+
+**Remove PIN** takes the customer's kiosk access away. A new PIN also unlocks an account and signs it out everywhere.
+
+> [!NOTE]
+> After 5 wrong PINs in a row, that customer can't sign in for 15 minutes. After 10 failed sign-ins on one kiosk, nobody can sign in there for a few minutes. The kiosk never says whether an email address or phone number is on file.
+
+### What a signed-in customer can do
+
+They tap **Sign in** at the top of the kiosk, then **My account**:
+
+- **Account** shows their reward level, points, how far the next level is, and their address. They can change the address and their PIN.
+- **My buy list** shows the cards they want and what became of each. **Looking for it** means none has come in. **One came in: we're checking it** means a copy is waiting for staff to confirm. **On hold for you!** means it's at the counter.
+
+![A customer's account on the kiosk](kiosk-account.png)
+
+To ask for a card, they search every card under **Add a card**, in stock or not. They can also tap **Add to my buy list** on a card while browsing. They choose the printing, how many (up to 20), the finish, the lowest condition, a highest price and a note.
+
+These requests are the same as the ones staff add in [Customer buy lists](help:customer-holds). There they're marked **Added at kiosk** and show the customer's note. Customers never see your own notes, a request's priority, or their store credit.
+
+### Signing out
+
+Customers tap **Sign out**. If they walk away, the kiosk asks "Still there?" and signs them out 15 seconds later. **Start over** and sending a pick list sign them out too. Being signed out doesn't clear the pick list.
+
+### Settings
+
+In [Administration ▸ Kiosk](/settings/kiosk), under **Customer accounts**:
+
+- **Enable customer account access**: when off, the kiosk has no **Sign in** button.
+- **Customers can change their address**: when off, they ask at the counter.
+- **Sign out after (seconds)**: how long a signed-in customer can leave the kiosk untouched.
+- **Open buy list cards per customer**: the kiosk takes no more cards from a customer with this many open requests. Staff can still add more.
 
 ## Let customers browse from home
 

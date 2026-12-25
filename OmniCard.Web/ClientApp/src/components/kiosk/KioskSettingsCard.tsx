@@ -170,6 +170,45 @@ export function KioskSettingsCard() {
             </Typography>
           </Box>
 
+          <Divider />
+          <Box>
+            <Typography variant="subtitle1">{t('kiosk.settings.accounts.title')}</Typography>
+            <FormControlLabel
+              control={<Switch checked={draft.customerAccounts} onChange={(e) => update({ customerAccounts: e.target.checked })} />}
+              label={t('kiosk.settings.accounts.enabled')}
+            />
+            <Typography variant="caption" color="text.secondary" component="div">
+              {t('kiosk.settings.accounts.enabledHelp')}
+            </Typography>
+          </Box>
+          {draft.customerAccounts && (
+            <>
+              <FormControlLabel
+                control={<Switch checked={draft.allowAddressEdit} onChange={(e) => update({ allowAddressEdit: e.target.checked })} />}
+                label={t('kiosk.settings.accounts.allowAddressEdit')}
+              />
+              <TextField
+                type="number"
+                label={t('kiosk.settings.accounts.timeout')}
+                helperText={t('kiosk.settings.accounts.timeoutHelp')}
+                value={draft.customerTimeoutSeconds}
+                onChange={(e) => update({ customerTimeoutSeconds: Number(e.target.value) || 0 })}
+                inputProps={{ min: 30, max: 900 }}
+                sx={{ maxWidth: 320 }}
+              />
+              <TextField
+                type="number"
+                label={t('kiosk.settings.accounts.maxItems')}
+                helperText={t('kiosk.settings.accounts.maxItemsHelp')}
+                value={draft.maxActiveBuyListItems}
+                onChange={(e) => update({ maxActiveBuyListItems: Number(e.target.value) || 0 })}
+                inputProps={{ min: 1, max: 500 }}
+                sx={{ maxWidth: 320 }}
+              />
+            </>
+          )}
+          <Divider />
+
           <TextField
             label={t('kiosk.settings.welcomeMessage')}
             helperText={t('kiosk.settings.welcomeMessageHelp')}

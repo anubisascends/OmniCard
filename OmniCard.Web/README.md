@@ -1525,6 +1525,12 @@ the same Vite build (`ClientApp/kiosk.html` → `wwwroot/app/kiosk.html`, `src/k
   the kiosk and the public page), welcome message, and the public browsing page's switch,
   title and message (below). Devices:
   `GET /api/kiosk-settings/devices`, `POST …/devices/{id}/revoke`, `DELETE …/devices/{id}`.
+- **Customer accounts** (`/api/kiosk/account`): a customer signs in on an enrolled kiosk with their email or phone and
+  a PIN staff set in **Sales ▸ Customers** (`PUT|DELETE /api/customers/{id}/kiosk-pin`), and sees their rewards, address
+  and own buy list. PIN hashes are in `CustomerKioskPins` (migration `AddKioskCustomerAccounts`), which SQL reports and
+  widgets can't read. Sessions are in memory, so a restart signs customers out. Settings in `kiosk-settings.json`:
+  `CustomerAccounts` (on), `CustomerTimeoutSeconds` (120), `AllowAddressEdit` (on), `MaxActiveBuyListItems` (50). Serve
+  OmniCard over HTTPS so PINs aren't sent in the clear.
 - Tables `KioskDevices`, `KioskSessions`, `KioskHolds` (migration `AddKiosk`). Permissions: **Sales ·
   Kiosk ▸ View pick-list queue** (`sales.kiosk.view`) and **Fulfill pick lists** (`sales.kiosk.fulfill`).
   Not site-scoped (like the rest of Sales): the browsable locations are the admin's explicit choice.

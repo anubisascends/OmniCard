@@ -324,6 +324,7 @@ Next time, pick your template from the **Template** list. To remove a template y
 - **Delete a customer**: click the trash button and confirm. A customer who still has store credit or reward points can't be deleted.
 - **Tax exempt**: tick **Tax exempt** when editing a customer who pays no tax (a reseller, for example). Their [counter sales](help:counter) charge no tax.
 - **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Click a sale in the **Reason** column to open its order. Credit is added when you buy their cards for trade at [intake](help:intake), and spent at the [counter](help:counter) or on an order's payments; with the **Adjust store credit and reward points** permission you can also add or take off credit, with a reason.
+- **Kiosk PIN**: click the PIN icon to give the customer a PIN for the [customer kiosk](help:kiosk#customer-accounts), reset it or remove it.
 - **Level** and **Points**: with a [reward program](help:rewards), click the points or the badge button to see the customer's rewards, adjust their points or set their level.
 - **Buy list**: click the bookmark button on their row to open the cards the customer is looking for, and the copies held for them. See [Customer buy lists and holds](help:customer-holds).
 - **Gifts**: click the gift button on their row to see what was given to them from inventory (gifts, giveaways and prizes), with what it cost and was worth. See [Remove from inventory](help:open-product#remove-from-inventory).

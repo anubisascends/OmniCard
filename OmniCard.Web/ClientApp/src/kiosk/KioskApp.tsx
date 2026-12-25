@@ -9,8 +9,9 @@ import { EnrollScreen, ExitKioskDialog } from './AdminScreens';
 import { WelcomeScreen } from './WelcomeScreen';
 import { BrowseScreen } from './BrowseScreen';
 import { Centered } from './Centered';
-
-export const STATUS_KEY = ['kiosk-status'];
+import { KioskAccountProvider } from './KioskAccountProvider';
+import { useKioskAccount } from './accountContext';
+import { STATUS_KEY } from './statusKey';
 
 /** Taps on the corner logo within this window that open the (admin-only) "Exit kiosk mode" dialog. */
 const EXIT_TAPS = 5;
@@ -23,8 +24,36 @@ const EXIT_TAP_WINDOW_MS = 3000;
  */
 export function KioskApp() {
   const { t } = useTranslation();
-  const qc = useQueryClient();
   const status = useQuery({ queryKey: STATUS_KEY, queryFn: kioskApi.status });
+
+  if (status.isLoading) {
+    return (
+      <Box sx={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
+        <CircularProgress />
+      </Box>
+    );
+  }
+  if (status.isError || !status.data) {
+    return (
+      <Centered>
+        <Typography variant="h5">{t('kiosk.app.error')}</Typography>
+        <Button variant="contained" size="large" onClick={() => void status.refetch()}>
+          {t('common.actions.retry')}
+        </Button>
+      </Centered>
+    );
+  }
+  return (
+    <KioskAccountProvider status={status.data}>
+      <KioskScreens status={status.data} />
+    </KioskAccountProvider>
+  );
+}
+
+function KioskScreens({ status: s }: { status: KioskStatusDto }) {
+  const { t } = useTranslation();
+  const qc = useQueryClient();
+  const { forget } = useKioskAccount();
   const [submitted, setSubmitted] = useState<KioskSubmitResultDto | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [exitOpen, setExitOpen] = useState(false);
@@ -48,25 +77,6 @@ export function KioskApp() {
     }
   };
 
-  if (status.isLoading) {
-    return (
-      <Box sx={{ display: 'grid', placeItems: 'center', height: '100vh' }}>
-        <CircularProgress />
-      </Box>
-    );
-  }
-  if (status.isError || !status.data) {
-    return (
-      <Centered>
-        <Typography variant="h5">{t('kiosk.app.error')}</Typography>
-        <Button variant="contained" size="large" onClick={() => void status.refetch()}>
-          {t('common.actions.retry')}
-        </Button>
-      </Centered>
-    );
-  }
-
-  const s = status.data;
   const logo = (
     <Box
       onClick={onLogoTap}
@@ -100,7 +110,7 @@ export function KioskApp() {
         <Typography color="text.secondary">
           {s.enabled ? t('kiosk.app.noLocations') : t('kiosk.app.closed.body')}
         </Typography>
-        <Button onClick={() => void status.refetch()}>{t('common.actions.refresh')}</Button>
+        <Button onClick={() => void qc.invalidateQueries({ queryKey: STATUS_KEY })}>{t('common.actions.refresh')}</Button>
       </Centered>
     );
   } else if (submitted) {
@@ -115,9 +125,13 @@ export function KioskApp() {
         onSessionLost={sessionLost}
         onSubmitted={(result) => {
           setSubmitted(result);
+          forget(); // the server signed the customer out with it
           setSession(null);
         }}
-        onLeave={() => setSession(null)}
+        onLeave={() => {
+          forget();
+          setSession(null);
+        }}
       />
     );
   } else {

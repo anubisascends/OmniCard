@@ -8,6 +8,7 @@ using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.Intake;
+using OmniCard.Web.Services.Kiosk;
 using OmniCard.Web.Services.Rewards;
 
 namespace OmniCard.Web.Api.Controllers;
@@ -20,9 +21,11 @@ public sealed class CustomersController(
     ICustomerService customers,
     IDbContextFactory<OmniCardDbContext> dbFactory,
     StoreCreditService storeCredit,
-    RewardService? rewards = null) : ApiControllerBase
+    RewardService? rewards = null,
+    KioskCustomerService? kioskAccounts = null) : ApiControllerBase
 {
     private RewardService Rewards => rewards ?? throw new InvalidOperationException("Rewards aren't registered.");
+    private KioskCustomerService KioskAccounts => kioskAccounts ?? throw new InvalidOperationException("Kiosk accounts aren't registered.");
     private RewardActor Actor => new(AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "");
 
     private Dictionary<int, RewardLevelRefDto> RewardLevels()
@@ -47,6 +50,13 @@ public sealed class CustomersController(
         return (wants, holds);
     }
 
+    /// <summary>The customers who can sign in at a kiosk.</summary>
+    private HashSet<int> KioskPins()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.CustomerKioskPins.AsNoTracking().Select(p => p.CustomerId).ToHashSet();
+    }
+
     /// <summary>Per customer: eBay orders not cancelled, and what the buyer paid for them less refunds.</summary>
     private Dictionary<int, (int Orders, decimal Spend)> EbaySpend()
     {
@@ -69,6 +79,7 @@ public sealed class CustomersController(
         var levels = RewardLevels();
         var (wants, holds) = BuyListCounts();
         var ebay = EbaySpend();
+        var pins = KioskPins();
         return customers.GetAll()
             .Select(c => DtoMapping.ToDto(c) with
             {
@@ -76,6 +87,7 @@ public sealed class CustomersController(
                 RewardLevel = c.RewardLevelId is int level ? levels.GetValueOrDefault(level) : null,
                 BuyListOpen = wants.GetValueOrDefault(c.Id),
                 HoldsActive = holds.GetValueOrDefault(c.Id),
+                KioskPinSet = pins.Contains(c.Id),
             })
             .ToList();
     }
@@ -90,6 +102,7 @@ public sealed class CustomersController(
         {
             StoreCredit = storeCredit.Balance(id),
             RewardLevel = c.RewardLevelId is int level ? RewardLevels().GetValueOrDefault(level) : null,
+            KioskPinSet = KioskPins().Contains(id),
         };
     }
 
@@ -113,6 +126,40 @@ public sealed class CustomersController(
     [RequirePermission(Permissions.SalesCustomersCredit)]
     public ActionResult<CustomerRewardsDto> SetRewardLevel(int id, [FromBody] RewardLevelSetRequest request) =>
         RunRewards(() => Rewards.SetLevel(id, request.LevelId, request.Locked, Actor));
+
+    /// <summary>Give the customer a new kiosk PIN: the one sent, or one made up. The answer is the only time it is shown.</summary>
+    [HttpPut("{id:int}/kiosk-pin")]
+    [ServerEditionOnly]
+    [RequirePermission(Permissions.SalesCustomersEdit)]
+    public ActionResult<CustomerKioskPinDto> SetKioskPin(int id, [FromBody] CustomerKioskPinRequest request)
+    {
+        Response.Headers.CacheControl = "no-store";
+        try
+        {
+            return new CustomerKioskPinDto(KioskAccounts.SetPin(id, request.Pin, Actor.UserId, Actor.Name));
+        }
+        catch (KioskException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
+
+    /// <summary>Take the customer's kiosk PIN away.</summary>
+    [HttpDelete("{id:int}/kiosk-pin")]
+    [ServerEditionOnly]
+    [RequirePermission(Permissions.SalesCustomersEdit)]
+    public IActionResult ClearKioskPin(int id)
+    {
+        try
+        {
+            KioskAccounts.ClearPin(id, Actor.UserId, Actor.Name);
+            return NoContent();
+        }
+        catch (KioskException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message });
+        }
+    }
 
     private ActionResult<CustomerRewardsDto> RunRewards(Func<CustomerRewardsDto> action)
     {

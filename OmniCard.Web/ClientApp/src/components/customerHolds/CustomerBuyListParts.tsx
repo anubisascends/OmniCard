@@ -163,6 +163,7 @@ export function CustomerBuyListTable({
                           .filter(Boolean)
                           .join(' · ')}
                       </Typography>
+                      {i.addedAtKiosk && <Chip size="small" variant="outlined" label={t('sales.customerBuyLists.addedAtKiosk')} />}
                     </Box>
                   </Stack>
                 </TableCell>
@@ -186,6 +187,11 @@ export function CustomerBuyListTable({
                 </TableCell>
                 <TableCell>
                   <Typography variant="caption">{i.notes}</Typography>
+                  {i.customerNote && (
+                    <Typography variant="caption" component="div">
+                      {t('sales.customerBuyLists.customerNote', { note: i.customerNote })}
+                    </Typography>
+                  )}
                 </TableCell>
                 <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   {open && (
@@ -359,6 +365,9 @@ function ItemEditor({ item, onClose }: { item: CustomerBuyListItemDto; onClose: 
             helperText={t('sales.customerBuyLists.edit.expiresHint')}
             slotProps={{ inputLabel: { shrink: true } }}
           />
+          {item.customerNote && (
+            <Typography variant="body2">{t('sales.customerBuyLists.customerNote', { note: item.customerNote })}</Typography>
+          )}
           <TextField label={t('common.labels.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} multiline minRows={2} />
           <FormControlLabel
             control={<Checkbox checked={cancelled} onChange={(e) => setCancelled(e.target.checked)} />}

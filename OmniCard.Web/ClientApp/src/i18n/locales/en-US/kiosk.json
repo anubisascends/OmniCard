@@ -115,6 +115,93 @@
         "body": "Your list will be cleared in {{seconds}} seconds.",
         "stay": "I'm still here",
         "leave": "Clear my list"
+      },
+      "account": {
+        "signIn": "Sign in",
+        "signOut": "Sign out",
+        "mine": "My account",
+        "signInTitle": "Sign in to your account",
+        "signInBody": "See your rewards, check your address and keep a list of cards you're looking for.",
+        "signInForCard": "Sign in to put {{name}} on your buy list.",
+        "login": "Email or phone number",
+        "pin": "PIN",
+        "badLogin": "Invalid credentials or PIN. After several wrong tries, wait 15 minutes or ask at the counter.",
+        "tooMany": "Too many tries on this kiosk. Wait a few minutes or ask at the counter.",
+        "noPin": "No PIN yet, or forgot it? Ask at the counter.",
+        "signedOut": "You've been signed out.",
+        "tabs": {
+          "account": "Account",
+          "buyList": "My buy list"
+        },
+        "rewards": "Rewards",
+        "points_one": "{{points}} point",
+        "points_other": "{{points}} points",
+        "topLevel": "You're on the highest level.",
+        "address": "Address",
+        "editAddress": "Edit address",
+        "noAddress": "No address on file",
+        "changePin": "Change PIN",
+        "currentPin": "Current PIN",
+        "newPin": "New PIN",
+        "repeatPin": "New PIN again",
+        "pinHelp": "4 to 6 digits.",
+        "pinDiffers": "The two new PINs aren't the same yet.",
+        "pinChanged": "Your PIN has been changed.",
+        "onHold_one": "{{count}} card is on hold for you at the counter.",
+        "onHold_other": "{{count}} cards are on hold for you at the counter.",
+        "showList": "Show",
+        "addToBuyList": "Add to my buy list",
+        "want": {
+          "body": "We'll watch for this card and hold one for you when it comes in.",
+          "printing": "Printing",
+          "anyPrinting": "Any printing",
+          "onlyThis": "Only {{printing}}",
+          "onlyThisCard": "Only this printing",
+          "quantity": "How many?",
+          "finish": "Finish",
+          "finishes": {
+            "Any": "Any finish",
+            "NonFoil": "Non-foil",
+            "Foil": "Foil"
+          },
+          "condition": "Condition",
+          "orBetter": "{{condition}} or better",
+          "maxPrice": "Highest price (optional)",
+          "upTo": "up to {{price}}",
+          "note": "Note for the store (optional)",
+          "added": "{{name}} is on your buy list.",
+          "raised": "{{name}} was on your buy list already: now {{quantity}} wanted."
+        },
+        "find": {
+          "title": "Add a card",
+          "body": "Search every card, in stock or not, and tap the one you want.",
+          "search": "Card name or number",
+          "full_one": "Your list is full ({{count}} card). Remove one to add another.",
+          "full_other": "Your list is full ({{count}} cards). Remove one to add another."
+        },
+        "list": {
+          "title": "Cards I'm looking for",
+          "count": "{{count}} of {{max}}",
+          "empty": "Your list is empty. Search above, or tap a card while browsing.",
+          "had": "{{had}} of {{count}} received",
+          "edit": "Edit {{name}}",
+          "remove": "Remove {{name}}",
+          "removeConfirm": "Take {{name}} off your buy list?",
+          "removeHeld": "Take {{name}} off your buy list? The copy on hold for you will be let go.",
+          "status": {
+            "Active": "Looking for it",
+            "Matched": "One came in: we're checking it",
+            "OnHold": "On hold for you!",
+            "Expired": "No longer looking",
+            "Fulfilled": "Received"
+          }
+        },
+        "idle": {
+          "title": "Still there?",
+          "body_one": "You'll be signed out in {{count}} second.",
+          "body_other": "You'll be signed out in {{count}} seconds.",
+          "stay": "Tap to stay signed in"
+        }
       }
     },
     "public": {
@@ -204,7 +291,17 @@
       "revoked": "Revoked",
       "revoke": "Revoke",
       "revokeConfirm": "Revoke {{name}}? The device stops working as a kiosk right away, and its customer's unsent list is cleared.",
-      "deleteDevice": "Delete"
+      "deleteDevice": "Delete",
+      "accounts": {
+        "title": "Customer accounts",
+        "enabled": "Enable customer account access",
+        "enabledHelp": "Customers sign in with their email or phone number and a PIN you give them in Sales ▸ Customers. They see their reward level, points and address, and keep their own buy list.",
+        "allowAddressEdit": "Customers can change their address",
+        "timeout": "Sign out after (seconds)",
+        "timeoutHelp": "A signed-in customer who stops touching the kiosk for this long is signed out, after a 15-second warning. 30 to 900.",
+        "maxItems": "Open buy list cards per customer",
+        "maxItemsHelp": "The kiosk takes no more cards from a customer with this many open requests. Staff can still add more."
+      }
     }
   }
 }

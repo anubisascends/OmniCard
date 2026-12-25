@@ -35,6 +35,7 @@ import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import RedeemIcon from '@mui/icons-material/Redeem';
 import BookmarkAddedIcon from '@mui/icons-material/BookmarkAdded';
+import PinIcon from '@mui/icons-material/Pin';
 import WorkspacePremiumIcon from '@mui/icons-material/WorkspacePremium';
 import { CustomerGiftsDialog } from '../components/inventory/CustomerGiftsDialog';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -47,6 +48,7 @@ import { ImportOrdersDialog } from '../components/dialogs/ImportOrdersDialog';
 import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
 import { KioskQueue } from '../components/kiosk/KioskQueue';
+import { KioskPinDialog } from '../components/kiosk/KioskPinDialog';
 import { StoreCreditDialog } from '../components/intake/StoreCreditDialog';
 import { CustomerRewardsDialog } from '../components/rewards/CustomerRewardsDialog';
 import { RewardLevelBadge } from '../components/rewards/RewardLevelBadge';
@@ -419,6 +421,7 @@ function CustomersTable() {
   const [giftsFor, setGiftsFor] = useState<CustomerDto | null>(null);
   const [rewardsFor, setRewardsFor] = useState<CustomerDto | null>(null);
   const [buyListFor, setBuyListFor] = useState<number | null>(null);
+  const [pinFor, setPinFor] = useState<CustomerDto | null>(null);
   const program = useRewardStatus();
   // Points and levels stay in sight while someone has them, even after the program is turned off.
   const showRewards = program.enabled || (data ?? []).some((c) => c.rewardLevel || c.points);
@@ -426,6 +429,7 @@ function CustomersTable() {
   const { isPersonal } = useEdition();
   const canSeeGifts = !isPersonal && canAny('inventory.writeoff', 'inventory.view', 'reports.read');
   const canSeeBuyLists = canAny('sales.holds.view');
+  const canSetPins = !isPersonal && canAny('sales.customers.edit');
 
   const del = useMutation({
     mutationFn: (id: number) => api.customerDelete(id),
@@ -532,6 +536,18 @@ function CustomersTable() {
                       </IconButton>
                     </Tooltip>
                   )}
+                  {canSetPins && (
+                    <Tooltip title={t(c.kioskPinSet ? 'sales.kioskPin.buttonSet' : 'sales.kioskPin.buttonNotSet')}>
+                      <IconButton
+                        size="small"
+                        color={c.kioskPinSet ? 'primary' : 'default'}
+                        aria-label={t(c.kioskPinSet ? 'sales.kioskPin.buttonSet' : 'sales.kioskPin.buttonNotSet')}
+                        onClick={() => setPinFor(c)}
+                      >
+                        <PinIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  )}
                   {canSeeGifts && (
                     <Tooltip title={t('inventory.gifts.button')}>
                       <IconButton size="small" aria-label={t('inventory.gifts.button')} onClick={() => setGiftsFor(c)}>
@@ -565,6 +581,7 @@ function CustomersTable() {
       <CustomerDialog open={dialogOpen} initial={editing} onClose={() => setDialogOpen(false)} />
       <StoreCreditDialog customer={creditFor} onClose={() => setCreditFor(null)} />
       <CustomerRewardsDialog customer={rewardsFor} onClose={() => setRewardsFor(null)} />
+      <KioskPinDialog customer={pinFor} onClose={() => setPinFor(null)} />
       <CustomerGiftsDialog customer={giftsFor} onClose={() => setGiftsFor(null)} />
       <CustomerBuyListDialog customerId={buyListFor} onClose={() => setBuyListFor(null)} />
     </Stack>

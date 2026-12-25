@@ -86,6 +86,7 @@ public class SqliteQueryValidatorTests : IDisposable
     [Theory]
     [InlineData("SELECT PasswordHash FROM Users", "Users table")]
     [InlineData("SELECT * FROM Users", "Users table")]
+    [InlineData("SELECT PinHash FROM CustomerKioskPins", "CustomerKioskPins table")]
     [InlineData("SELECT COUNT(*) FROM Users", "Users table")]
     [InlineData("SELECT t.Name FROM Tags t WHERE EXISTS (SELECT 1 FROM Users u WHERE u.Username = 'boss')", "Users table")]
     public async Task Runner_RefusesTheSecretsTable(string sql, string expected)

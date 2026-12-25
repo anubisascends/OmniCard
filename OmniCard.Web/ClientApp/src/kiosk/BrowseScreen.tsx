@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Alert,
@@ -26,6 +26,7 @@ import RemoveIcon from '@mui/icons-material/Remove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import ShoppingBasketIcon from '@mui/icons-material/ShoppingBasket';
 import CloseIcon from '@mui/icons-material/Close';
+import BookmarkAddIcon from '@mui/icons-material/BookmarkAdd';
 import { useTranslation } from 'react-i18next';
 import type { KioskCardDto, KioskSessionDto, KioskSessionItemDto, KioskStatusDto, KioskSubmitResultDto } from '../api/types';
 import { CardImage } from '../components/CardImage';
@@ -46,7 +47,10 @@ import {
   useAsked,
   type BrowseSort,
 } from './browseParts';
+import { AccountButtons } from './KioskAccountProvider';
+import { useKioskAccount } from './accountContext';
 import { kioskApi, KioskApiError } from './kioskApi';
+import { useIdle } from './useIdle';
 
 /**
  * Browsing for one customer: pick a game, search by name/set, tap a card for details, add copies to the
@@ -73,6 +77,7 @@ export function BrowseScreen({
 }) {
   const { t } = useTranslation();
   const qc = useQueryClient();
+  const { enabled: accounts, want } = useKioskAccount();
   const [game, setGame] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState(NO_FILTERS);
@@ -160,6 +165,7 @@ export function BrowseScreen({
           <Typography variant="h6" sx={{ flexGrow: 1 }} noWrap>
             {t('kiosk.app.browse.greeting', { name: session.customerName })}
           </Typography>
+          <AccountButtons />
           <Button color="inherit" onClick={() => setConfirmLeave(true)}>
             {t('kiosk.app.browse.startOver')}
           </Button>
@@ -291,6 +297,11 @@ export function BrowseScreen({
         actions={
           liveDetail && (
             <>
+              {accounts && !graded && (
+                <Button size="large" startIcon={<BookmarkAddIcon />} onClick={() => want(liveDetail)} sx={{ mr: 'auto' }}>
+                  {t('kiosk.app.account.addToBuyList')}
+                </Button>
+              )}
               {detailInList > 0 && (
                 <Button
                   size="large"
@@ -496,75 +507,36 @@ function ListDrawer({
  */
 function IdleGuard({ timeoutMinutes, onLost, onLeave }: { timeoutMinutes: number; onLost: () => void; onLeave: () => void }) {
   const { t } = useTranslation();
-  const lastActivity = useRef(Date.now());
-  const lastPing = useRef(Date.now());
-  const [warning, setWarning] = useState<number | null>(null); // seconds left
-  const warnAfterMs = Math.max(30_000, (timeoutMinutes - 1) * 60_000);
-  const graceSeconds = 60;
-
-  const onLostRef = useRef(onLost);
-  onLostRef.current = onLost;
-  const onLeaveRef = useRef(onLeave);
-  onLeaveRef.current = onLeave;
-
-  const ping = () => {
-    lastPing.current = Date.now();
-    kioskApi
-      .ping()
-      .then((session) => {
-        if (!session) onLostRef.current();
-      })
-      .catch(() => {
-        /* offline for a moment — the next ping retries */
-      });
-  };
-
-  useEffect(() => {
-    const touch = () => {
-      lastActivity.current = Date.now();
-    };
-    const events = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
-    events.forEach((e) => window.addEventListener(e, touch, { passive: true }));
-    const timer = window.setInterval(() => {
-      const now = Date.now();
-      const idleMs = now - lastActivity.current;
-      if (idleMs >= warnAfterMs) {
-        const left = graceSeconds - Math.floor((idleMs - warnAfterMs) / 1000);
-        if (left <= 0) {
-          setWarning(null);
-          onLeaveRef.current();
-        } else {
-          setWarning(left);
-        }
-        return;
-      }
-      setWarning(null);
-      if (lastActivity.current > lastPing.current && now - lastPing.current >= 30_000) ping();
-    }, 1000);
-    return () => {
-      events.forEach((e) => window.removeEventListener(e, touch));
-      window.clearInterval(timer);
-    };
-  }, [warnAfterMs]);
+  const { left, stay } = useIdle({
+    warnAfterMs: Math.max(30_000, (timeoutMinutes - 1) * 60_000),
+    graceSeconds: 60,
+    pingEveryMs: 30_000,
+    onPing: () =>
+      void kioskApi
+        .ping()
+        .then((session) => {
+          if (!session) onLost();
+        })
+        .catch(() => {
+          /* offline for a moment — the next ping retries */
+        }),
+    onExpire: onLeave,
+  });
 
   return (
-    <Dialog open={warning !== null}>
+    <Dialog open={left !== null}>
       <DialogTitle>{t('kiosk.app.idle.title')}</DialogTitle>
       <DialogContent>
-        <Typography>{t('kiosk.app.idle.body', { seconds: warning ?? 0 })}</Typography>
+        <Typography>{t('kiosk.app.idle.body', { seconds: left ?? 0 })}</Typography>
       </DialogContent>
       <DialogActions>
-        <Button color="error" onClick={() => onLeaveRef.current()}>
+        <Button color="error" onClick={onLeave}>
           {t('kiosk.app.idle.leave')}
         </Button>
         <Button
           variant="contained"
           size="large"
-          onClick={() => {
-            lastActivity.current = Date.now();
-            setWarning(null);
-            ping();
-          }}
+          onClick={stay}
         >
           {t('kiosk.app.idle.stay')}
         </Button>

@@ -151,6 +151,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<bool>("AddedAtKiosk")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("CollectorNumber")
                         .HasMaxLength(64)
                         .HasColumnType("TEXT")
@@ -166,6 +171,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
 
                     b.Property<int>("CustomerId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("CustomerNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<int>("DesiredQuantity")
                         .HasColumnType("INTEGER");
@@ -2085,6 +2095,31 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.HasIndex("OpeningId");
 
                     b.ToTable("ProductOpeningOutputs");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Kiosk.CustomerKioskPin", b =>
+                {
+                    b.Property<int>("CustomerId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("FailedAttempts")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime?>("LockedUntil")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PinHash")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime>("SetAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("CustomerId");
+
+                    b.ToTable("CustomerKioskPins");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Kiosk.KioskDevice", b =>
@@ -5353,6 +5388,15 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.HasOne("OmniCard.Shared.Inventory.ProductOpening", null)
                         .WithMany("Outputs")
                         .HasForeignKey("OpeningId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Kiosk.CustomerKioskPin", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sales.Customer", null)
+                        .WithOne()
+                        .HasForeignKey("OmniCard.Shared.Kiosk.CustomerKioskPin", "CustomerId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

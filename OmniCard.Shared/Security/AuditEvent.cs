@@ -70,9 +70,15 @@ public static class AuditKinds
     /// <summary>A customer's reward level set (or locked) by hand.</summary>
     public const string RewardLevel = "RewardLevel";
 
+    /// <summary>A customer's kiosk PIN set or removed by staff, or locked after wrong tries.</summary>
+    public const string KioskPin = "KioskPin";
+    /// <summary>A customer changed their own address at a kiosk.</summary>
+    public const string KioskAddress = "KioskAddress";
+
     public static readonly IReadOnlyList<string> All =
     [
         PriceOverride, Discount, Void, Refund, StoreCreditAdjust, GiftCardAdjust, RegisterClose, CashMovement, Reprice,
         PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff, WriteOffVoid, PointsAdjust, RewardLevel,
+        KioskPin, KioskAddress,
     ];
 }
