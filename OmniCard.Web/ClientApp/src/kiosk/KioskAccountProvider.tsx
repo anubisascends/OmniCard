@@ -20,6 +20,8 @@ import type { KioskCustomerAccountDto, KioskStatusDto } from '../api/types';
 import { ACCOUNT_KEY, KioskAccountContext, useKioskAccount, type AccountTab, type KioskAccount, type WantedCard } from './accountContext';
 import { AccountDialog } from './AccountDialog';
 import { WantDialog } from './WantDialog';
+import { AbandonedGuard } from './AbandonedGuard';
+import { PinByEmailDialog } from './PinByEmailDialog';
 import { PinField } from './PinField';
 import { kioskApi, KioskApiError } from './kioskApi';
 import { STATUS_KEY } from './statusKey';
@@ -29,7 +31,7 @@ import { useIdle } from './useIdle';
 const GRACE_SECONDS = 15;
 
 /**
- * The customer signed in to their account at this kiosk, if any: the sign-in and account screens, and signing out by
+ * The customer signed in to their account at this kiosk, if any: the sign-in, sign-up and account screens, and signing out by
  * itself when nobody touches the kiosk. The account is apart from the pick list: it signs out sooner, and leaves the
  * list as it is.
  */
@@ -38,7 +40,10 @@ export function KioskAccountProvider({ status, children }: { status: KioskStatus
   const qc = useQueryClient();
   const enabled = status.enrolled && status.customerAccounts;
   const signedIn = enabled && status.customerSignedIn;
-  const [signingIn, setSigningIn] = useState(false);
+  const canSignUp = enabled && status.customerSignUp;
+  const [entry, setEntry] = useState<'signIn' | 'signUp' | 'pin' | null>(null);
+  const [pinEmail, setPinEmail] = useState('');
+  const pinByEmail = enabled && status.pinByEmail;
   const [tab, setTab] = useState<AccountTab | null>(null);
   const [wanted, setWanted] = useState<WantedCard | null>(null);
   const [notice, setNotice] = useState<{ text: string; severity: 'info' | 'success' } | null>(null);
@@ -56,7 +61,7 @@ export function KioskAccountProvider({ status, children }: { status: KioskStatus
   function forget() {
     setTab(null);
     setWanted(null);
-    setSigningIn(false);
+    setEntry(null);
     setSignedIn(false);
     // Also stops answers still on their way from being kept.
     qc.removeQueries({ queryKey: [ACCOUNT_KEY] });
@@ -78,44 +83,76 @@ export function KioskAccountProvider({ status, children }: { status: KioskStatus
     void kioskApi.account.signOut().catch(() => undefined);
   }
 
+  function entered(next: KioskCustomerAccountDto) {
+    qc.removeQueries({ queryKey: [ACCOUNT_KEY] });
+    qc.setQueryData([ACCOUNT_KEY, 'me'], next);
+    setSignedIn(true);
+    setEntry(null);
+    setPinEmail('');
+    setNotice(null);
+    if (!wanted) setTab('account');
+  }
+
+  const askForPin = pinByEmail
+    ? (email: string) => {
+        setPinEmail(email.includes('@') ? email.trim() : '');
+        setEntry('pin');
+      }
+    : undefined;
+
+  function cancelEntry() {
+    setEntry(null);
+    setPinEmail('');
+    setWanted(null);
+  }
+
   const value = useMemo<KioskAccount>(
     () => ({
       enabled,
       signedIn,
       account,
-      openSignIn: () => setSigningIn(true),
+      canSignUp,
+      openSignIn: () => setEntry('signIn'),
+      openSignUp: () => setEntry('signUp'),
       openAccount: (next = 'account') => setTab(next),
       want: (card) => {
         setWanted(card);
-        if (!signedIn) setSigningIn(true);
+        if (!signedIn) setEntry('signIn');
       },
       signOut,
       forget,
     }),
     // The functions only use setters and the query client.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enabled, signedIn, account],
+    [enabled, canSignUp, signedIn, account],
   );
 
   return (
     <KioskAccountContext.Provider value={value}>
       {children}
-      {signingIn && !signedIn && (
-        <SignInDialog
-          forCard={wanted?.name}
-          onClose={() => {
-            setSigningIn(false);
-            setWanted(null);
-          }}
-          onSignedIn={(next) => {
-            qc.removeQueries({ queryKey: [ACCOUNT_KEY] });
-            qc.setQueryData([ACCOUNT_KEY, 'me'], next);
-            setSignedIn(true);
-            setSigningIn(false);
-            setNotice(null);
-            if (!wanted) setTab('account');
-          }}
-        />
+      {entry && enabled && !signedIn && (
+        <>
+          {entry !== 'pin' && <AbandonedGuard onAbandoned={cancelEntry} />}
+          {entry === 'pin' ? (
+            <PinByEmailDialog email={pinEmail} onClose={cancelEntry} onSignedIn={entered} />
+          ) : entry === 'signUp' && canSignUp ? (
+            <SignUpDialog
+              forCard={wanted?.name}
+              onClose={cancelEntry}
+              onSignIn={() => setEntry('signIn')}
+              onPinByEmail={askForPin}
+              onSignedIn={entered}
+            />
+          ) : (
+            <SignInDialog
+              forCard={wanted?.name}
+              onClose={cancelEntry}
+              onPinByEmail={askForPin}
+              onSignUp={canSignUp ? () => setEntry('signUp') : undefined}
+              onSignedIn={entered}
+            />
+          )}
+        </>
       )}
       {signedIn && tab && <AccountDialog tab={tab} onTab={setTab} onClose={() => setTab(null)} onLost={lost} />}
       {signedIn && wanted && (
@@ -173,13 +210,123 @@ export function AccountButtons() {
   );
 }
 
-function SignInDialog({
+/** A new customer makes their own account, without staff. */
+function SignUpDialog({
   forCard,
   onClose,
+  onSignIn,
+  onPinByEmail,
   onSignedIn,
 }: {
   forCard?: string;
   onClose: () => void;
+  onSignIn: () => void;
+  /** Missing when no mail server is set up. */
+  onPinByEmail?: (email: string) => void;
+  onSignedIn: (account: KioskCustomerAccountDto) => void;
+}) {
+  const { t } = useTranslation();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [pin, setPin] = useState('');
+  const [again, setAgain] = useState('');
+  const signUp = useMutation({
+    mutationFn: () => kioskApi.account.signUp({ name: name.trim(), email: email.trim(), phone: phone.trim(), pin }),
+    gcTime: 0,
+    onSuccess: onSignedIn,
+  });
+  const code = signUp.error instanceof KioskApiError ? signUp.error.code : undefined;
+  const ready = name.trim() && (email.trim() || phone.trim()) && pin.length >= 4 && again === pin && !signUp.isPending;
+
+  return (
+    <Dialog open onClose={onClose} maxWidth="sm" fullWidth aria-labelledby="kiosk-sign-up">
+      <Box
+        component="form"
+        autoComplete="off"
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (ready) signUp.mutate();
+        }}
+        sx={{ display: 'flex', flexDirection: 'column', minHeight: 0 }}
+      >
+        <DialogTitle id="kiosk-sign-up">{t('kiosk.app.account.signUp.title')}</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} sx={{ pt: 1 }}>
+            <Typography color="text.secondary">
+              {forCard ? t('kiosk.app.account.signUp.forCard', { name: forCard }) : t('kiosk.app.account.signUp.body')}
+            </Typography>
+            <TextField
+              label={t('kiosk.app.account.signUp.name')}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              autoComplete="off"
+              autoFocus
+              inputProps={{ maxLength: 80, spellCheck: false }}
+            />
+            <TextField
+              label={t('kiosk.app.account.signUp.email')}
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="off"
+              inputProps={{ maxLength: 256, inputMode: 'email', autoCapitalize: 'none', spellCheck: false }}
+            />
+            <TextField
+              label={t('kiosk.app.account.signUp.phone')}
+              helperText={t('kiosk.app.account.signUp.loginHelp')}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              autoComplete="off"
+              inputProps={{ maxLength: 30, inputMode: 'tel' }}
+            />
+            <PinField label={t('kiosk.app.account.signUp.pin')} value={pin} onChange={setPin} helperText={t('kiosk.app.account.pinHelp')} />
+            <PinField label={t('kiosk.app.account.signUp.repeatPin')} value={again} onChange={setAgain} />
+            {again !== '' && again !== pin && <Alert severity="info">{t('kiosk.app.account.signUp.pinDiffers')}</Alert>}
+            {signUp.isError && (
+              // The form can be taller than the screen: bring the answer into view.
+              <Alert severity="warning" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>
+                {code === 'on-file'
+                  ? t(onPinByEmail ? 'kiosk.app.account.pinByEmail.onFile' : 'kiosk.app.account.signUp.onFile')
+                  : code === 'too-many'
+                    ? t('kiosk.app.account.tooMany')
+                    : signUp.error.message}
+                {code === 'on-file' && onPinByEmail && (
+                  <Button color="inherit" variant="outlined" onClick={() => onPinByEmail(email)} sx={{ display: 'flex', mt: 1 }}>
+                    {t('kiosk.app.account.pinByEmail.title')}
+                  </Button>
+                )}
+              </Alert>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ p: 2, flexWrap: 'wrap' }}>
+          <Button onClick={onSignIn} sx={{ mr: 'auto' }}>
+            {t('kiosk.app.account.signUp.haveAccount')}
+          </Button>
+          <Button onClick={onClose}>{t('common.actions.cancel')}</Button>
+          <Button type="submit" size="large" variant="contained" disabled={!ready}>
+            {t('kiosk.app.account.signUp.submit')}
+          </Button>
+        </DialogActions>
+      </Box>
+    </Dialog>
+  );
+}
+
+function SignInDialog({
+  forCard,
+  onClose,
+  onPinByEmail,
+  onSignUp,
+  onSignedIn,
+}: {
+  forCard?: string;
+  onClose: () => void;
+  /** Missing when no mail server is set up. */
+  onPinByEmail?: (email: string) => void;
+  /** Missing when customers can't make their own account. */
+  onSignUp?: () => void;
   onSignedIn: (account: KioskCustomerAccountDto) => void;
 }) {
   const { t } = useTranslation();
@@ -227,9 +374,18 @@ function SignInDialog({
                     : signIn.error.message}
               </Alert>
             )}
-            <Typography variant="body2" color="text.secondary">
-              {t('kiosk.app.account.noPin')}
-            </Typography>
+            {onPinByEmail ? (
+              <Button onClick={() => onPinByEmail(login)}>{t('kiosk.app.account.pinByEmail.open')}</Button>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                {t('kiosk.app.account.noPin')}
+              </Typography>
+            )}
+            {onSignUp && (
+              <Button variant="outlined" onClick={onSignUp}>
+                {t('kiosk.app.account.newHere')}
+              </Button>
+            )}
           </Stack>
         </DialogContent>
         <DialogActions sx={{ p: 2 }}>

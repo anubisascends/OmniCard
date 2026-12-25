@@ -1526,11 +1526,17 @@ the same Vite build (`ClientApp/kiosk.html` → `wwwroot/app/kiosk.html`, `src/k
   title and message (below). Devices:
   `GET /api/kiosk-settings/devices`, `POST …/devices/{id}/revoke`, `DELETE …/devices/{id}`.
 - **Customer accounts** (`/api/kiosk/account`): a customer signs in on an enrolled kiosk with their email or phone and
-  a PIN staff set in **Sales ▸ Customers** (`PUT|DELETE /api/customers/{id}/kiosk-pin`), and sees their rewards, address
-  and own buy list. PIN hashes are in `CustomerKioskPins` (migration `AddKioskCustomerAccounts`), which SQL reports and
+  a PIN, and sees their rewards, address and own buy list. New customers create their own account there
+  (`POST /api/kiosk/account/sign-up`); someone already on file sets their PIN with an emailed
+  code (needs the mail server below), or staff set it in **Sales ▸ Customers**
+  (`PUT|DELETE /api/customers/{id}/kiosk-pin`). PIN hashes are in `CustomerKioskPins` (migration `AddKioskCustomerAccounts`), which SQL reports and
   widgets can't read. Sessions are in memory, so a restart signs customers out. Settings in `kiosk-settings.json`:
-  `CustomerAccounts` (on), `CustomerTimeoutSeconds` (120), `AllowAddressEdit` (on), `MaxActiveBuyListItems` (50). Serve
+  `CustomerAccounts` (on), `AllowSignUp` (on), `CustomerTimeoutSeconds` (120), `AllowAddressEdit` (on), `MaxActiveBuyListItems` (50). Serve
   OmniCard over HTTPS so PINs aren't sent in the clear.
+- **Email** (`GET|PUT /api/email-settings`, `POST …/test`, admin only; the **Email** card in Administration ▸ Kiosk): the
+  SMTP server that sends customers their kiosk PIN codes. STARTTLS (usually port 587); implicit TLS (port 465) isn't
+  supported. Settings are in `email-settings.json`; the password is encrypted with the other credentials in
+  `web-credentials.dat`. Nothing is sent until it is set up. A code that couldn't be sent is a warning in the server log.
 - Tables `KioskDevices`, `KioskSessions`, `KioskHolds` (migration `AddKiosk`). Permissions: **Sales ·
   Kiosk ▸ View pick-list queue** (`sales.kiosk.view`) and **Fulfill pick lists** (`sales.kiosk.fulfill`).
   Not site-scoped (like the rest of Sales): the browsable locations are the admin's explicit choice.

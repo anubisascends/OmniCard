@@ -82,7 +82,8 @@
         "RewardLevel": "Reward level changed",
         "WriteOffVoid": "Write-off voided",
         "KioskPin": "Kiosk PIN",
-        "KioskAddress": "Address changed at kiosk"
+        "KioskAddress": "Address changed at kiosk",
+        "KioskSignUp": "Signed up at kiosk"
       }
     }
   }

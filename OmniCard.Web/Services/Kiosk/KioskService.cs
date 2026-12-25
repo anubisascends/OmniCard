@@ -182,6 +182,7 @@ public sealed class KioskService(
             IdleTimeoutMinutes = settings.IdleTimeoutMinutes,
             WelcomeMessage = settings.WelcomeMessage,
             CustomerAccounts = settings.Enabled && settings.CustomerAccounts,
+            CustomerSignUp = settings.Enabled && settings.CustomerAccounts && settings.AllowSignUp,
             Session = GetSession(device.Id),
         };
     }

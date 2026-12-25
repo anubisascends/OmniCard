@@ -209,7 +209,8 @@ People with the **Read the audit log** permission see this section. It records w
 - **Price changed** and **Discount**: a price changed at the counter, and discounts given with a manager's approval or over the **Discount limit**.
 - **Void** and **Refund**: voided sales, returns that gave money back and refunds on cancelled pre-orders.
 - **Store credit adjusted**, **Gift card adjusted** and **Reward points adjusted**: balances changed by hand.
-- **Kiosk PIN** and **Address changed at kiosk**: a customer's [kiosk PIN](help:kiosk#customer-accounts) set, changed, removed or locked after wrong tries, and customers changing their own address. The entry never holds the PIN or the address.
+- **Signed up at kiosk**: a new customer [created their own account](help:kiosk#new-customers-create-their-own-account) at the kiosk.
+- **Kiosk PIN** and **Address changed at kiosk**: a customer's [kiosk PIN](help:kiosk#customer-accounts) set (by you or with an emailed code), changed, removed or locked after wrong tries, and customers changing their own address. The entry never holds the PIN or the address.
 - **Reward level changed**: a customer's [reward level](help:rewards#a-customers-points) set by hand.
 - **Register closed** (with what the drawer was over or short) and **Cash in/out**.
 - **Reprice**: each applied [reprice](help:pricing-rules), by hand or automatic.

@@ -30,6 +30,7 @@ public sealed class KioskController(KioskService kiosk, IKioskSettingsService se
         var device = await ResolveDeviceAsync();
         return device is null ? new KioskStatusDto { Enrolled = false } : kiosk.GetStatus(device) with
         {
+            PinByEmail = accounts.PinByEmail,
             CustomerSignedIn = accounts.Resolve(device.Id, KioskCustomerCookie.Read(HttpContext), touch: false) is not null,
         };
     }

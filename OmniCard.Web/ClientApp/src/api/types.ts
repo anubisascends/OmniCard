@@ -3404,6 +3404,10 @@ export interface KioskStatusDto {
   /** Customers can sign in to their account here, and whether one is now. */
   customerAccounts: boolean;
   customerSignedIn: boolean;
+  /** New customers can make their own account here. */
+  customerSignUp: boolean;
+  /** Customers on file can set or reset their PIN with an emailed code. */
+  pinByEmail: boolean;
 }
 
 /** A customer's own account, as they see it at the kiosk. */
@@ -3659,6 +3663,18 @@ export interface KioskCreateOrderResultDto {
   customerId: number;
 }
 
+/** The store's mail server. The password never comes back, only whether one is saved. */
+export interface EmailSettingsDto {
+  host?: string | null;
+  port: number;
+  useTls: boolean;
+  username?: string | null;
+  fromAddress?: string | null;
+  fromName?: string | null;
+  hasPassword: boolean;
+  configured: boolean;
+}
+
 export interface KioskSettingsDto {
   enabled: boolean;
   locationIds: number[];
@@ -3669,6 +3685,8 @@ export interface KioskSettingsDto {
   showSlabs: boolean;
   /** Customers can sign in to their account at a kiosk with a PIN; how long before it signs them out, and what they may do. */
   customerAccounts: boolean;
+  /** New customers can make their own account at a kiosk. */
+  allowSignUp: boolean;
   customerTimeoutSeconds: number;
   allowAddressEdit: boolean;
   maxActiveBuyListItems: number;

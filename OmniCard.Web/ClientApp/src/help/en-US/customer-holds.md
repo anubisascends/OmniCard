@@ -16,7 +16,7 @@ Customer buy lists and holds are part of OmniCard Server. OmniCard Personal does
 While a copy is held, nothing else can take it. It can't be listed for sale, put on another order or held on the kiosk.
 
 > [!TIP]
-> Customers can add cards themselves at the [customer kiosk](help:kiosk#customer-accounts) once you give them a PIN. Those requests are marked **Added at kiosk** and work like the ones you add.
+> Customers can add cards themselves at the [customer kiosk](help:kiosk#customer-accounts) once they have an account there. Those requests are marked **Added at kiosk** and work like the ones you add.
 
 > [!NOTE]
 > Customer buy lists are separate from the store's own [Buy List](help:buy-list). The Buy List is cards the store wants to buy. A customer's buy list is cards to hold for that person.

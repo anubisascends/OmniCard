@@ -22,7 +22,10 @@ export interface KioskAccount {
   signedIn: boolean;
   /** The signed-in customer, once loaded. */
   account: KioskCustomerAccountDto | null;
+  /** New customers can make their own account here. */
+  canSignUp: boolean;
   openSignIn: () => void;
+  openSignUp: () => void;
   openAccount: (tab?: AccountTab) => void;
   /** Ask what the customer wants of a card and put it on their buy list, signing in first if need be. */
   want: (card: WantedCard) => void;

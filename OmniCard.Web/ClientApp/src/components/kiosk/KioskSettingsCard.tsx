@@ -26,6 +26,7 @@ import AddIcon from '@mui/icons-material/Add';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
 import type { KioskDeviceDto, KioskSettingsDto } from '../../api/types';
+import { EmailSettingsCard } from './EmailSettingsCard';
 import { useFormatters } from '../../i18n/format';
 import { LocationPickerDialog } from '../dialogs/LocationPickerDialog';
 import { SelectField } from '../SelectField';
@@ -183,6 +184,15 @@ export function KioskSettingsCard() {
           </Box>
           {draft.customerAccounts && (
             <>
+              <Box>
+                <FormControlLabel
+                  control={<Switch checked={draft.allowSignUp} onChange={(e) => update({ allowSignUp: e.target.checked })} />}
+                  label={t('kiosk.settings.accounts.allowSignUp')}
+                />
+                <Typography variant="caption" color="text.secondary" component="div">
+                  {t('kiosk.settings.accounts.allowSignUpHelp')}
+                </Typography>
+              </Box>
               <FormControlLabel
                 control={<Switch checked={draft.allowAddressEdit} onChange={(e) => update({ allowAddressEdit: e.target.checked })} />}
                 label={t('kiosk.settings.accounts.allowAddressEdit')}
@@ -271,6 +281,8 @@ export function KioskSettingsCard() {
           </Stack>
         </Stack>
       </Paper>
+
+      <EmailSettingsCard />
 
       <Paper variant="outlined" sx={{ p: 2 }}>
         <Typography variant="h6" gutterBottom>

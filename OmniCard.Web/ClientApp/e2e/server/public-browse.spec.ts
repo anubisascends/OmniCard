@@ -3,6 +3,7 @@ import { addCardToNewBox } from '../cardFlows';
 import { pokemon } from '../catalog';
 import { openLoaded, unique } from '../helpers';
 import { expect, test } from '../fixtures';
+import { startMailServer } from '../stubs/smtp';
 
 /**
  * The public browsing page (/browse) as a visitor without an account sees it, and the kiosk with its customer accounts.
@@ -288,7 +289,7 @@ test.describe('public browsing page', () => {
     await idle.getByRole('button', { name: 'Tap to stay signed in' }).click();
     await expect(idle).toHaveCount(0);
     await expect(view.getByRole('button', { name: 'My account' })).toBeVisible();
-    await view.clock.runFor(125_000);
+    await view.clock.runFor(122_000);
     await expect(view.getByText("You've been signed out.")).toBeVisible();
     await expect(view.getByRole('button', { name: 'Sign in' })).toBeVisible();
     await expect.poll(async () => (await view.request.get('/api/kiosk/account')).status()).toBe(401);
@@ -318,10 +319,150 @@ test.describe('public browsing page', () => {
     await guest.context.close();
   });
 
+  test('a new customer makes their own account at the kiosk, without staff', async ({ page, browser, baseURL }) => {
+    await setKiosk(page, { enabled: true, customerAccounts: true, allowSignUp: true });
+    const name = unique('E2E Newcomer');
+    const email = `${name.replace(/\W+/g, '-').toLowerCase()}@example.com`;
+    const guest = await visitor(browser, baseURL!);
+    const view = guest.page;
+    await view.clock.install();
+    await view.request.post('/api/kiosk/enroll', { data: { login: 'Admin', password: 'admin', deviceName: unique('E2E Device') } });
+    await view.goto('/kiosk');
+
+    const signUp = view.getByRole('dialog', { name: 'Create your account' });
+    const newHere = view.getByRole('button', { name: 'New here? Create an account' });
+    const create = signUp.getByRole('button', { name: 'Create account' });
+    const fill = async (withEmail: string) => {
+      await signUp.getByLabel('Your full name').fill(name);
+      await signUp.getByLabel('Email address').fill(withEmail);
+      await signUp.getByLabel('Choose a PIN').fill('8306');
+      await signUp.getByLabel('PIN again').fill('8306');
+    };
+
+    // Left half filled in, it closes and forgets what was typed.
+    await newHere.click();
+    await fill(email);
+    await view.clock.runFor(95_000);
+    await expect(signUp).toHaveCount(0);
+
+    // From the sign-in screen too. The PINs must agree.
+    await view.getByRole('button', { name: 'Sign in' }).click();
+    await view.getByRole('dialog', { name: 'Sign in to your account' }).getByRole('button', { name: 'New here? Create an account' }).click();
+    await expect(signUp.getByLabel('Your full name')).toHaveValue('');
+    await fill(email);
+    await signUp.getByLabel('PIN again').fill('8307');
+    await expect(create).toBeDisabled();
+    await signUp.getByLabel('PIN again').fill('8306');
+    await create.click();
+    const account = view.getByRole('dialog', { name: `Hi, ${name}` });
+    await expect(account).toBeVisible();
+    await account.getByRole('button', { name: 'Sign out' }).click();
+    await expect(account).toHaveCount(0);
+
+    // Staff have the customer; the same email can't be used again.
+    const customers = (await (await page.request.get('/api/customers')).json()) as { name: string; email: string }[];
+    expect(customers.filter((c) => c.email === email).map((c) => c.name)).toEqual([name]);
+    await newHere.click();
+    await fill(email.toUpperCase());
+    await create.click();
+    await expect(signUp.getByText(/is already on file/)).toBeVisible();
+    await signUp.getByRole('button', { name: 'Cancel' }).click();
+
+    // An admin turns it off: signing in stays.
+    await openLoaded(page, '/app/settings/kiosk', '/api/kiosk-settings');
+    const main = page.getByRole('main');
+    await main.getByLabel('New customers can create their own account').uncheck();
+    await main.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(main.getByText('Kiosk settings saved.')).toBeVisible();
+    await view.reload();
+    await expect(view.getByRole('button', { name: 'Sign in' })).toBeVisible();
+    await expect(newHere).toHaveCount(0);
+
+    expect(guest.violations).toEqual([]);
+    await guest.context.close();
+  });
+
+  test('a customer already on file sets their PIN with a code sent to their email', async ({ page, browser, baseURL }) => {
+    await setKiosk(page, { enabled: true, customerAccounts: true, allowSignUp: true });
+    const name = unique('E2E Regular');
+    const email = `${name.replace(/\W+/g, '-').toLowerCase()}@example.com`;
+    const made = await page.request.post('/api/customers', { data: { name, email } });
+    expect(made.ok(), await made.text()).toBe(true);
+    const guest = await visitor(browser, baseURL!);
+    const view = guest.page;
+    await view.request.post('/api/kiosk/enroll', { data: { login: 'Admin', password: 'admin', deviceName: unique('E2E Device') } });
+    const mail = await startMailServer();
+    try {
+      // Without a mail server the kiosk sends them to the counter.
+      await view.goto('/kiosk');
+      const signIn = view.getByRole('dialog', { name: 'Sign in to your account' });
+      await view.getByRole('button', { name: 'Sign in' }).click();
+      await expect(signIn.getByText(/Ask at the counter\.$/)).toBeVisible();
+      await expect(signIn.getByRole('button', { name: 'No PIN yet, or forgot it?' })).toHaveCount(0);
+
+      // An admin sets one up and tests it.
+      await openLoaded(page, '/app/settings/kiosk', '/api/email-settings');
+      const main = page.getByRole('main');
+      await main.getByLabel('Mail server (SMTP)').fill('127.0.0.1');
+      await main.getByLabel('Port').fill(String(mail.port));
+      await main.getByLabel('Encrypted connection (STARTTLS)').uncheck();
+      await main.getByLabel('Send from (email address)').fill('shop@example.com');
+      await main.getByLabel('Store name').fill('E2E Shop');
+      await main.getByRole('button', { name: 'Save email settings' }).click();
+      await expect(main.getByText('Email settings saved.')).toBeVisible();
+      await main.getByLabel('Send a test to').fill('owner@example.com');
+      await main.getByRole('button', { name: 'Send test' }).click();
+      await expect(main.getByText('The mail server accepted the test message. Check that it arrived.')).toBeVisible();
+      expect(mail.messages.map((m) => m.to)).toEqual(['owner@example.com']);
+
+      // They try to sign up, are told they're on file, and get a code instead.
+      await view.reload();
+      await view.getByRole('button', { name: 'New here? Create an account' }).click();
+      const signUp = view.getByRole('dialog', { name: 'Create your account' });
+      await signUp.getByLabel('Your full name').fill(name);
+      await signUp.getByLabel('Email address').fill(email);
+      await signUp.getByLabel('Choose a PIN').fill('8306');
+      await signUp.getByLabel('PIN again').fill('8306');
+      await signUp.getByRole('button', { name: 'Create account' }).click();
+      await signUp.getByRole('button', { name: 'Set your PIN' }).click();
+      const setPin = view.getByRole('dialog', { name: 'Set your PIN' });
+      await expect(setPin.getByLabel('Email address')).toHaveValue(email);
+      await setPin.getByRole('button', { name: 'Send code' }).click();
+      await expect(setPin.getByText(/^If that address is on file, a code is on its way\./)).toBeVisible();
+      await expect.poll(() => mail.messages.length).toBe(2);
+      expect(mail.messages[1].to).toBe(email);
+      const code = /^\d{6}(?=\r?$)/m.exec(mail.messages[1].text)![0];
+
+      await setPin.getByLabel('Code from the email').fill(code === '000000' ? '000001' : '000000');
+      await setPin.getByLabel('New PIN', { exact: true }).fill('8306');
+      await setPin.getByLabel('New PIN again').fill('8306');
+      await setPin.getByRole('button', { name: 'Set PIN' }).click();
+      await expect(setPin.getByText(/^That code is wrong or no longer works\./)).toBeVisible();
+      await setPin.getByLabel('Code from the email').fill(code);
+      await setPin.getByRole('button', { name: 'Set PIN' }).click();
+      const account = view.getByRole('dialog', { name: `Hi, ${name}` });
+      await expect(account).toBeVisible();
+      await account.getByRole('button', { name: 'Sign out' }).click();
+
+      // An address that isn't on file looks the same on screen, and gets nothing.
+      await view.getByRole('button', { name: 'Sign in' }).click();
+      await signIn.getByRole('button', { name: 'No PIN yet, or forgot it?' }).click();
+      await setPin.getByLabel('Email address').fill(`nobody-${email}`);
+      await setPin.getByRole('button', { name: 'Send code' }).click();
+      await expect(setPin.getByText(/^If that address is on file, a code is on its way\./)).toBeVisible();
+      expect(mail.messages).toHaveLength(2);
+      expect(guest.violations).toEqual([]);
+    } finally {
+      await page.request.put('/api/email-settings', { data: { host: null, port: 587, useTls: true, password: '' } });
+      await mail.close();
+      await guest.context.close();
+    }
+  });
+
   test.afterAll(async ({ browser }) => {
     // Leave the page off, as it was.
     const page = await browser.newPage();
-    await setKiosk(page, { publicBrowsing: false, publicTitle: null, publicMessage: null, locationIds: [], showSlabs: false, customerAccounts: true });
+    await setKiosk(page, { publicBrowsing: false, publicTitle: null, publicMessage: null, locationIds: [], showSlabs: false, customerAccounts: true, allowSignUp: true });
     await page.close();
   });
 });

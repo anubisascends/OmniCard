@@ -9,6 +9,7 @@ using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services.CustomerHolds;
+using OmniCard.Web.Services.Email;
 using OmniCard.Web.Services.Rewards;
 using OmniCard.Web.Services.Sales;
 using OmniCard.Web.Services.Staff;
@@ -32,6 +33,14 @@ public sealed record KioskCustomerSession(string Token, int DeviceId, int Custom
 /// <see cref="PinPolicy.LockFor"/>, and <see cref="MaxDeviceFailures"/> failures on one kiosk pause sign-in there. The
 /// limit is per kiosk, not per address: only an enrolled device gets this far, and a proxy can give them all one
 /// address.</para>
+///
+/// <para><b>Signing up</b> only ever makes a new customer. An email or phone already on file is refused, PIN or no PIN:
+/// nothing here proves whose it is, so letting it in would hand that customer's account to whoever types it. The refusal
+/// does tell that it is on file, so it counts as a failed try on the kiosk.</para>
+///
+/// <para><b>A PIN by email.</b> A customer on file proves who they are with a code sent to the address on file, never to
+/// one they give. Asking for a code answers at once and the same whether or not the address is on file (the mail goes out
+/// in the background, so not even the time tells).</para>
 /// </summary>
 public sealed class KioskCustomerService(
     IDbContextFactory<OmniCardDbContext> dbFactory,
@@ -41,10 +50,26 @@ public sealed class KioskCustomerService(
     CounterSettingsService counterSettings,
     KioskService kiosk,
     KioskCatalog catalog,
+    IEmailService email,
+    ILogger<KioskCustomerService> logger,
     TimeProvider time)
 {
     public const int MaxDeviceFailures = 10;
     public static readonly TimeSpan DeviceFailureWindow = TimeSpan.FromMinutes(5);
+
+    /// <summary>The most accounts made on one kiosk in <see cref="SignUpWindow"/>, so nobody fills the customer list.</summary>
+    public const int MaxDeviceSignUps = 20;
+    public static readonly TimeSpan SignUpWindow = TimeSpan.FromHours(1);
+
+    public const int MaxNameLength = 80;
+
+    public static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(10);
+    /// <summary>Wrong codes before the customer must ask for a new one.</summary>
+    public const int MaxCodeTries = 5;
+    /// <summary>Codes asked for in <see cref="CodeWindow"/>: for one address (so nobody's inbox is filled), and on one kiosk.</summary>
+    public const int MaxCodesPerAddress = 5;
+    public const int MaxCodesPerDevice = 20;
+    public static readonly TimeSpan CodeWindow = TimeSpan.FromHours(1);
 
     /// <summary>The kiosk signs the customer out itself; the server waits this much longer, for one whose page is gone.</summary>
     public static readonly TimeSpan TimeoutGrace = TimeSpan.FromSeconds(30);
@@ -52,6 +77,7 @@ public sealed class KioskCustomerService(
     private const string SignInFailed = "Invalid credentials or PIN.";
     private const int MaxCandidates = 10;
     private const int MinPhoneDigits = 7;
+    private const int MaxLoginLength = 256;
 
     // Checked when nobody has the login, so that answer takes as long as a wrong PIN.
     private static readonly string DummyHash = PasswordHasher.Hash("no such customer");
@@ -59,6 +85,15 @@ public sealed class KioskCustomerService(
     private readonly object _sync = new();
     private readonly Dictionary<string, KioskCustomerSession> _sessions = [];
     private readonly Dictionary<int, List<DateTime>> _deviceFailures = [];
+    private readonly Dictionary<int, List<DateTime>> _deviceSignUps = [];
+    private readonly Dictionary<int, PinCodes> _codes = [];
+    private readonly List<(int DeviceId, string Email, DateTime At)> _codesSent = [];
+
+    /// <summary>The codes last asked for on a kiosk: one per customer with that address (none when it isn't on file).</summary>
+    private sealed record PinCodes(string EmailKey, Dictionary<string, int> CustomerByCode, DateTime Expires)
+    {
+        public int Tries { get; set; }
+    }
 
     private DateTime Now => time.GetUtcNow().UtcDateTime;
 
@@ -91,13 +126,187 @@ public sealed class KioskCustomerService(
             row.FailedAttempts = 0;
             row.LockedUntil = null;
             ctx.SaveChanges();
-
-            foreach (var old in _sessions.Values.Where(s => s.DeviceId == device.Id || Lapsed(s)).ToList())
-                _sessions.Remove(old.Token);
-            var session = new KioskCustomerSession(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), device.Id, row.CustomerId, now);
-            _sessions[session.Token] = session;
-            return session;
+            return StartSession(device, row.CustomerId, now);
         }
+    }
+
+    /// <summary>Makes a new customer with a PIN and signs them in. Never touches a customer already on file.</summary>
+    public KioskCustomerSession SignUp(KioskDevice device, KioskCustomerSignUpRequest request)
+    {
+        var settings = settingsService.Get();
+        if (!On(settings) || !settings.AllowSignUp)
+            throw new KioskException(409, "sign-up-off", "Ask at the counter for an account.");
+
+        var name = (request.Name ?? "").Trim();
+        if (name.Length == 0) throw new KioskException(400, "bad-name", "Enter your name.");
+        if (name.Length > MaxNameLength || name.Any(char.IsControl)) throw new KioskException(400, "bad-name", "That name can't be used.");
+        var email = Blank(request.Email);
+        var phone = Blank(request.Phone);
+        if (email is null && phone is null)
+            throw new KioskException(400, "no-login", "Enter your email address or phone number: you sign in with it.");
+        if (email is not null && !IsEmail(email)) throw new KioskException(400, "bad-email", "That email address doesn't look right.");
+        if (phone is not null && !IsPhone(phone)) throw new KioskException(400, "bad-phone", "That phone number doesn't look right.");
+        var pin = request.Pin?.Trim() ?? "";
+        if (PinPolicy.Problem(pin, PinPolicy.MaxCustomerLength) is { } problem) throw new KioskException(400, "weak-pin", problem);
+
+        lock (_sync)
+        {
+            RequireDeviceTries(device.Id);
+            var now = Now;
+            if (!_deviceSignUps.TryGetValue(device.Id, out var signUps)) _deviceSignUps[device.Id] = signUps = [];
+            signUps.RemoveAll(at => now - at >= SignUpWindow);
+            if (signUps.Count >= MaxDeviceSignUps)
+                throw new KioskException(429, "too-many", "Too many tries. Wait a few minutes or ask at the counter.");
+
+            using var ctx = dbFactory.CreateDbContext();
+            var (emailKey, phoneKey) = (EmailKey(email), PhoneKey(phone));
+            var onFile = ctx.Customers.Where(c => c.Email != null || c.Phone != null).Select(c => new { c.Email, c.Phone }).AsEnumerable()
+                .Any(c => (emailKey is not null && EmailKey(c.Email) == emailKey) || (phoneKey is not null && PhoneKey(c.Phone) == phoneKey));
+            if (onFile)
+            {
+                FailedOn(device.Id, now);
+                throw new KioskException(409, "on-file",
+                    "That email address or phone number is already on file. Sign in with your PIN, or ask at the counter for one.");
+            }
+
+            var customer = new Customer { Name = name, Email = email, Phone = phone, Notes = "Signed up at the customer kiosk.", CreatedAt = now };
+            using (var tx = ctx.Database.BeginTransaction())
+            {
+                ctx.Customers.Add(customer);
+                ctx.SaveChanges();
+                Store(ctx, customer.Id, pin);
+                AuditLog.Add(ctx, AuditKinds.KioskSignUp, AuditActor.Of(null, KioskName(device)), $"{name} signed up at a kiosk.",
+                    siteId: device.SiteId, customerId: customer.Id, at: now);
+                ctx.SaveChanges();
+                tx.Commit();
+            }
+            signUps.Add(now);
+            return StartSession(device, customer.Id, now);
+        }
+    }
+
+    /// <summary>Customers on file can set their PIN with an emailed code: accounts are on and a mail server is set up.</summary>
+    public bool PinByEmail => On(settingsService.Get()) && email.Configured;
+
+    /// <summary>Emails a code to the customers with this address, one each, all in one message.</summary>
+    public void SendPinCode(KioskDevice device, string? address)
+    {
+        RequirePinByEmail();
+        address = Blank(address);
+        if (address is null || !IsEmail(address)) throw new KioskException(400, "bad-email", "That email address doesn't look right.");
+        var key = EmailKey(address)!;
+        List<(string Name, string Code)> codes = [];
+        string? to = null;
+        lock (_sync)
+        {
+            RequireDeviceTries(device.Id);
+            var now = Now;
+            _codesSent.RemoveAll(s => now - s.At >= CodeWindow);
+            if (_codesSent.Count(s => s.Email == key) >= MaxCodesPerAddress || _codesSent.Count(s => s.DeviceId == device.Id) >= MaxCodesPerDevice)
+                throw new KioskException(429, "too-many", "Too many tries. Wait a few minutes or ask at the counter.");
+            _codesSent.Add((device.Id, key, now));
+
+            using var ctx = dbFactory.CreateDbContext();
+            var walkIn = counterSettings.WalkInCustomerId(ctx);
+            var customers = ctx.Customers.Where(c => c.Email != null).Select(c => new { c.Id, c.Name, c.Email }).AsEnumerable()
+                .Where(c => c.Id != walkIn && EmailKey(c.Email) == key).OrderBy(c => c.Id).Take(MaxCandidates).ToList();
+            var pending = new PinCodes(key, [], now + CodeLife);
+            foreach (var c in customers)
+            {
+                string code;
+                do code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
+                while (!pending.CustomerByCode.TryAdd(code, c.Id));
+                codes.Add((c.Name, code));
+                to = c.Email!.Trim();
+            }
+            _codes[device.Id] = pending;
+        }
+        if (to is not null) _ = Task.Run(() => MailCodesAsync(to, codes));
+    }
+
+    private async Task MailCodesAsync(string to, List<(string Name, string Code)> codes)
+    {
+        try
+        {
+            var store = email.Get().FromName;
+            var text = new StringBuilder("Someone at our customer kiosk asked to set the PIN for your account.\r\n\r\n");
+            if (codes.Count == 1) text.Append("Your code:\r\n\r\n").Append(codes[0].Code).Append("\r\n");
+            else
+            {
+                text.Append("Several accounts use this email address. Enter the code of the one you want:\r\n");
+                foreach (var (name, code) in codes) text.Append("\r\n").Append(name).Append(":\r\n").Append(code).Append("\r\n");
+            }
+            text.Append($"\r\nType it on the kiosk within {CodeLife.TotalMinutes:0} minutes. Don't give it to anyone, staff included.\r\n");
+            text.Append("If this wasn't you, ignore this message: your account hasn't changed.\r\n");
+            if (store is not null) text.Append("\r\n").Append(store).Append("\r\n");
+            await email.SendAsync(to, store is null ? "Your kiosk code" : $"Your {store} kiosk code", text.ToString());
+        }
+        catch (Exception ex)
+        {
+            // The customer isn't told: that would say the address is on file. An admin finds it here, or with the test button.
+            logger.LogWarning(ex, "A kiosk PIN code couldn't be emailed.");
+        }
+    }
+
+    /// <summary>Sets the PIN of the customer the code was sent to, and signs them in. Works for a forgotten PIN too: like a
+    /// new PIN from staff it unlocks the account and signs it out elsewhere.</summary>
+    public KioskCustomerSession SetPinByCode(KioskDevice device, string? code, string? pin)
+    {
+        RequirePinByEmail();
+        pin = pin?.Trim() ?? "";
+        if (PinPolicy.Problem(pin, PinPolicy.MaxCustomerLength) is { } problem) throw new KioskException(400, "weak-pin", problem);
+        lock (_sync)
+        {
+            RequireDeviceTries(device.Id);
+            var now = Now;
+            using var ctx = dbFactory.CreateDbContext();
+            Customer? customer = null;
+            if (_codes.TryGetValue(device.Id, out var pending) && pending.Expires > now
+                && pending.CustomerByCode.TryGetValue((code ?? "").Trim(), out var id))
+            {
+                customer = ctx.Customers.AsNoTracking().FirstOrDefault(c => c.Id == id);
+                // The address may have been changed since the code went out.
+                if (EmailKey(customer?.Email) != pending.EmailKey) customer = null;
+            }
+            if (customer is null)
+            {
+                FailedOn(device.Id, now);
+                if (pending is not null && (pending.Expires <= now || ++pending.Tries >= MaxCodeTries)) _codes.Remove(device.Id);
+                throw new KioskException(400, "bad-code", "That code is wrong or no longer works.");
+            }
+            CheckNewPin(ctx, customer, pin); // refused: the code still works for another PIN
+            Store(ctx, customer.Id, pin);
+            AuditLog.Add(ctx, AuditKinds.KioskPin, AuditActor.Of(null, KioskName(device)),
+                $"{customer.Name} set their kiosk PIN with an emailed code.", siteId: device.SiteId, customerId: customer.Id, at: now);
+            ctx.SaveChanges();
+            _codes.Remove(device.Id);
+            EndSessionsOf(customer.Id);
+            return StartSession(device, customer.Id, now);
+        }
+    }
+
+    private void RequirePinByEmail()
+    {
+        if (!PinByEmail) throw new KioskException(409, "pin-by-email-off", "Ask at the counter for a PIN.");
+    }
+
+    private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static bool IsEmail(string email) =>
+        email.Length <= MaxLoginLength && !email.Any(c => char.IsControl(c) || char.IsWhiteSpace(c))
+        && email.Split('@') is [{ Length: > 0 }, { Length: > 2 } domain] && domain.IndexOf('.') > 0 && !domain.EndsWith('.');
+
+    private static bool IsPhone(string phone) =>
+        phone.Length <= 30 && phone.All(c => char.IsAsciiDigit(c) || " +-().".Contains(c)) && PhoneKey(phone) is not null;
+
+    /// <summary>Signs the customer in on the kiosk, in place of anyone signed in there.</summary>
+    private KioskCustomerSession StartSession(KioskDevice device, int customerId, DateTime now)
+    {
+        foreach (var old in _sessions.Values.Where(s => s.DeviceId == device.Id || Lapsed(s)).ToList())
+            _sessions.Remove(old.Token);
+        var session = new KioskCustomerSession(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), device.Id, customerId, now);
+        _sessions[session.Token] = session;
+        return session;
     }
 
     /// <summary>The session of a request's token on this kiosk, or null when it ended. <paramref name="touch"/> restarts
@@ -183,7 +392,7 @@ public sealed class KioskCustomerService(
         return ctx.CustomerKioskPins.Where(p => ids.Contains(p.CustomerId)).ToList();
     }
 
-    private static string? LoginKey(string? login) => login is null || login.Length > 256 ? null
+    private static string? LoginKey(string? login) => login is null || login.Length > MaxLoginLength ? null
         : login.Contains('@') ? EmailKey(login) : PhoneKey(login);
 
     private static string? EmailKey(string? email) =>

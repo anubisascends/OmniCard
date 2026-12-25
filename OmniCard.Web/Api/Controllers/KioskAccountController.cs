@@ -8,7 +8,7 @@ using OmniCard.Web.Services.Kiosk;
 namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
-/// A customer's own account at a kiosk. Needs an enrolled kiosk and, but for signing in and out, a customer signed in on
+/// A customer's own account at a kiosk. Needs an enrolled kiosk and, but for signing in, up and out and for setting a PIN by email, a customer signed in on
 /// it (<see cref="KioskCustomerAttribute"/>). The customer always comes from that session: no route, query or body here
 /// names one. The session is no staff sign-in, so it opens nothing outside <c>/api/kiosk</c>.
 /// </summary>
@@ -26,6 +26,29 @@ public sealed class KioskAccountController(KioskCustomerService accounts, KioskC
     public ActionResult<KioskCustomerAccountDto> SignInCustomer([FromBody] KioskCustomerSignInRequest request) => Run(() =>
     {
         var session = accounts.SignIn(Device, request.Login, request.Pin);
+        KioskCustomerCookie.Write(HttpContext, session.Token);
+        return accounts.Account(session.CustomerId);
+    });
+
+    /// <summary>A new customer makes their own account and is signed in to it.</summary>
+    [HttpPost("sign-up")]
+    public ActionResult<KioskCustomerAccountDto> SignUpCustomer([FromBody] KioskCustomerSignUpRequest request) => Run(() =>
+    {
+        var session = accounts.SignUp(Device, request);
+        KioskCustomerCookie.Write(HttpContext, session.Token);
+        return accounts.Account(session.CustomerId);
+    });
+
+    /// <summary>Emails a code to a customer on file, to set their PIN with. Answers the same for an address that isn't.</summary>
+    [HttpPost("pin-code")]
+    public IActionResult SendPinCode([FromBody] KioskPinCodeRequest request) =>
+        RunEmpty(() => accounts.SendPinCode(Device, request.Email));
+
+    /// <summary>Sets the PIN with the emailed code and signs the customer in.</summary>
+    [HttpPost("pin-code/use")]
+    public ActionResult<KioskCustomerAccountDto> UsePinCode([FromBody] KioskPinByCodeRequest request) => Run(() =>
+    {
+        var session = accounts.SetPinByCode(Device, request.Code, request.NewPin);
         KioskCustomerCookie.Write(HttpContext, session.Token);
         return accounts.Account(session.CustomerId);
     });

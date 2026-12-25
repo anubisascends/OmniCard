@@ -29,6 +29,7 @@ using OmniCard.Tests.Fakes;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.CustomerHolds;
+using OmniCard.Web.Services.Email;
 using OmniCard.Web.Services.Kiosk;
 using OmniCard.Web.Services.Rewards;
 using OmniCard.Web.Services.Sales;
@@ -45,6 +46,7 @@ public sealed class KioskAccountTests : IAsyncLifetime
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "omnicard-kioskacct-" + Guid.NewGuid().ToString("N"));
     private readonly Settings _settings = new();
     private readonly Clock _clock = new();
+    private readonly Mailbox _mail = new();
     private DbContextOptions<OmniCardDbContext> _opts = null!;
     private WebApplication _app = null!;
     private int _ann, _bob;
@@ -81,6 +83,7 @@ public sealed class KioskAccountTests : IAsyncLifetime
         builder.Services.AddSingleton<KioskService>();
         builder.Services.AddSingleton<KioskCatalog>();
         builder.Services.AddSingleton<KioskCustomerService>();
+        builder.Services.AddSingleton<IEmailService>(_mail);
         _app = builder.Build();
         _app.UseAuthentication();
         _app.UseAuthorization();
@@ -223,6 +226,217 @@ public sealed class KioskAccountTests : IAsyncLifetime
         using (var ctx = Db()) _app.Services.GetRequiredService<CounterSettingsService>().SetWalkIn(ctx.Customers.Single(c => c.Id == walkIn));
         Assert.Throws<KioskException>(() => Accounts.SetPin(walkIn, null, 1, "boss"));
     }
+
+    // ── Signing up ───────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ANewCustomer_SignsUp_AndCanSignInAgain()
+    {
+        var response = await _kiosk.SignUp(" Cy Fox ", "Cy@Example.com", "(555) 010-7777", "8306");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        Assert.Equal("Cy Fox", (await _kiosk.Account())!.Name); // signed in already
+
+        using (var ctx = Db())
+        {
+            var cy = ctx.Customers.Single(c => c.Name == "Cy Fox");
+            Assert.Equal(("Cy@Example.com", "(555) 010-7777"), (cy.Email, cy.Phone));
+            var logged = ctx.AuditEvents.Single(e => e.Kind == AuditKinds.KioskSignUp);
+            Assert.Equal(cy.Id, logged.CustomerId);
+            Assert.DoesNotContain("8306", logged.Summary);
+        }
+        await _kiosk.Send(HttpMethod.Post, "/sign-out");
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignIn("5550107777", "8306")).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignIn("cy@example.com", "8306")).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("ANN@example.com ", null)]        // has a PIN
+    [InlineData("new@example.com", "5550101234")] // her phone, another email
+    [InlineData("nopin@example.com", null)]       // a customer without a PIN
+    public async Task SigningUp_NeverReachesACustomerOnFile(string? email, string? phone)
+    {
+        Customer("No Pin", "nopin@example.com", null);
+        var response = await _kiosk.SignUp("Someone", email, phone, "8306");
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        Assert.Equal("on-file", await Code(response));
+        Assert.Equal("signed-out", await Code(await _kiosk.Get("")));
+        using var ctx = Db();
+        Assert.Equal(3, ctx.Customers.Count());
+        Assert.Equal(2, ctx.CustomerKioskPins.Count());
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignIn("ann@example.com", Pin)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("", "cy@example.com", null, "8306", "bad-name")]
+    [InlineData("Cy", null, " ", "8306", "no-login")]
+    [InlineData("Cy", "cy.example.com", null, "8306", "bad-email")]
+    [InlineData("Cy", "cy@example", null, "8306", "bad-email")]
+    [InlineData("Cy", "cy@a@example.com", null, "8306", "bad-email")]
+    [InlineData("Cy", null, "12345", "8306", "bad-phone")]
+    [InlineData("Cy", null, "555 010 7777 call me", "8306", "bad-phone")]
+    [InlineData("Cy", "cy@example.com", null, "1234", "weak-pin")]
+    [InlineData("Cy", "cy@example.com", null, null, "weak-pin")]
+    public async Task ASignUpWithSomethingWrong_MakesNoCustomer(string? name, string? email, string? phone, string? pin, string code)
+    {
+        Assert.Equal(code, await Code(await _kiosk.SignUp(name, email, phone, pin)));
+        using var ctx = Db();
+        Assert.Equal(2, ctx.Customers.Count());
+    }
+
+    [Fact]
+    public async Task SignUp_CanBeTurnedOff_AndNeedsAKiosk()
+    {
+        _settings.Value.AllowSignUp = false;
+        Assert.Equal("sign-up-off", await Code(await _kiosk.SignUp("Cy", "cy@example.com", null, "8306")));
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignIn("ann@example.com", Pin)).StatusCode);
+        _settings.Value.AllowSignUp = true;
+        _settings.Value.CustomerAccounts = false;
+        Assert.Equal("sign-up-off", await Code(await _kiosk.SignUp("Cy", "cy@example.com", null, "8306")));
+        _settings.Value.CustomerAccounts = true;
+        Assert.Equal("not-enrolled", await Code(await new Kiosk(_app.GetTestClient()).SignUp("Cy", "cy@example.com", null, "8306")));
+    }
+
+    [Fact]
+    public async Task SignUps_AreLimitedPerKiosk()
+    {
+        // Asking whose email is on file counts as failed sign-ins do.
+        for (var i = 0; i < KioskCustomerService.MaxDeviceFailures; i++) await _kiosk.SignUp("Cy", "ann@example.com", null, "8306");
+        Assert.Equal("too-many", await Code(await _kiosk.SignUp("Cy", "cy@example.com", null, "8306")));
+        _clock.Advance(KioskCustomerService.DeviceFailureWindow);
+
+        for (var i = 0; i < KioskCustomerService.MaxDeviceSignUps; i++)
+            Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignUp("Cy", $"cy{i}@example.com", null, "8306")).StatusCode);
+        Assert.Equal("too-many", await Code(await _kiosk.SignUp("Cy", "last@example.com", null, "8306")));
+        _clock.Advance(KioskCustomerService.SignUpWindow);
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignUp("Cy", "last@example.com", null, "8306")).StatusCode);
+    }
+
+    // ── A PIN by email ───────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task ACustomerWithoutAPin_SetsOneWithTheEmailedCode()
+    {
+        var cy = Customer("Cy Fox", "Cy@Example.com", null);
+        Assert.Equal(HttpStatusCode.NoContent, (await _kiosk.AskCode(" cy@example.com ")).StatusCode);
+        var (to, text) = await _mail.Next();
+        Assert.Equal("Cy@Example.com", to); // the address on file
+        var code = Codes(text).Single();
+
+        // A weak PIN doesn't use the code up.
+        Assert.Equal("weak-pin", await Code(await _kiosk.UseCode(code, "1234")));
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.UseCode(code, "8306")).StatusCode);
+        Assert.Equal("Cy Fox", (await _kiosk.Account())!.Name);
+        using (var ctx = Db())
+        {
+            var logged = ctx.AuditEvents.Single(e => e.CustomerId == cy);
+            Assert.Equal(AuditKinds.KioskPin, logged.Kind);
+            Assert.DoesNotContain(code, logged.Summary);
+        }
+        Assert.Equal("bad-code", await Code(await _kiosk.UseCode(code, "9042"))); // once only
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignIn("cy@example.com", "8306")).StatusCode);
+    }
+
+    [Fact]
+    public async Task AForgottenPin_IsReplaced_AndTheAccountUnlockedAndSignedOutElsewhere()
+    {
+        var other = await EnrollAsync();
+        await other.SignIn("ann@example.com", Pin);
+        for (var i = 0; i < 5; i++) await _kiosk.SignIn("ann@example.com", "1357");
+        await _kiosk.AskCode("ann@example.com");
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.UseCode(Codes((await _mail.Next()).Text).Single(), "8306")).StatusCode);
+        Assert.Equal("signed-out", await Code(await other.Get("")));
+        Assert.Equal("bad-login", await Code(await other.SignIn("ann@example.com", Pin)));
+        Assert.Equal(HttpStatusCode.OK, (await other.SignIn("ann@example.com", "8306")).StatusCode);
+    }
+
+    [Fact]
+    public async Task AnAddressNotOnFile_GetsTheSameAnswer_AndNoMail()
+    {
+        var known = await _kiosk.AskCode("ann@example.com");
+        await _mail.Next();
+        var unknown = await _kiosk.AskCode("nobody@example.com");
+        Assert.Equal((known.StatusCode, await known.Content.ReadAsStringAsync()), (unknown.StatusCode, await unknown.Content.ReadAsStringAsync()));
+        Assert.Equal("bad-code", await Code(await _kiosk.UseCode("123456", "8306")));
+        await _kiosk.AskCode("bob@example.com");
+        Assert.Equal("bob@example.com", (await _mail.Next()).To); // nothing went out in between
+    }
+
+    [Fact]
+    public async Task AFamilySharingAnAddress_GetsACodeEach()
+    {
+        var kid = Customer("Kim Lee", "ann@example.com", null);
+        await _kiosk.AskCode("ann@example.com");
+        var text = (await _mail.Next()).Text;
+        var codes = Codes(text);
+        Assert.Equal(2, codes.Count);
+        Assert.True(text.IndexOf("Ann Lee") < text.IndexOf(codes[0]) && text.IndexOf("Kim Lee") < text.IndexOf(codes[1]));
+        Assert.Equal("weak-pin", await Code(await _kiosk.UseCode(codes[1], Pin))); // Ann's
+        await _kiosk.UseCode(codes[1], "9042");
+        Assert.Equal("Kim Lee", (await _kiosk.Account())!.Name);
+        using var ctx = Db();
+        Assert.Contains(ctx.CustomerKioskPins, p => p.CustomerId == kid);
+    }
+
+    [Fact]
+    public async Task ACode_WorksOnItsKiosk_ForTenMinutes_AndFiveTries()
+    {
+        async Task<string> Ask()
+        {
+            await _kiosk.AskCode("ann@example.com");
+            return Codes((await _mail.Next()).Text).Single();
+        }
+        static string Wrong(string code) => code == "000000" ? "000001" : "000000";
+
+        var code = await Ask();
+        Assert.Equal("bad-code", await Code(await (await EnrollAsync()).UseCode(code, "8306")));
+        _clock.Advance(KioskCustomerService.CodeLife);
+        Assert.Equal("bad-code", await Code(await _kiosk.UseCode(code, "8306")));
+
+        code = await Ask();
+        for (var i = 0; i < KioskCustomerService.MaxCodeTries; i++) Assert.Equal("bad-code", await Code(await _kiosk.UseCode(Wrong(code), "8306")));
+        Assert.Equal("bad-code", await Code(await _kiosk.UseCode(code, "8306")));
+
+        // The address on the record changed after the code went out.
+        _clock.Advance(KioskCustomerService.DeviceFailureWindow);
+        code = await Ask();
+        using (var ctx = Db())
+        {
+            ctx.Customers.Single(c => c.Id == _ann).Email = "ann.lee@example.com";
+            ctx.SaveChanges();
+        }
+        Assert.Equal("bad-code", await Code(await _kiosk.UseCode(code, "8306")));
+        Assert.Equal(HttpStatusCode.OK, (await _kiosk.SignIn("ann.lee@example.com", Pin)).StatusCode); // the old PIN stands
+    }
+
+    [Fact]
+    public async Task CodesAreLimitedPerAddress_OnEveryKiosk()
+    {
+        for (var i = 0; i < KioskCustomerService.MaxCodesPerAddress; i++)
+            Assert.Equal(HttpStatusCode.NoContent, (await _kiosk.AskCode("ann@example.com")).StatusCode);
+        var other = await EnrollAsync();
+        Assert.Equal("too-many", await Code(await other.AskCode("ANN@example.com")));
+        Assert.Equal(HttpStatusCode.NoContent, (await other.AskCode("bob@example.com")).StatusCode);
+        _clock.Advance(KioskCustomerService.CodeWindow);
+        Assert.Equal(HttpStatusCode.NoContent, (await other.AskCode("ann@example.com")).StatusCode);
+    }
+
+    [Fact]
+    public async Task WithoutAMailServer_OrAccounts_OrAnAddress_NoCodeIsSent()
+    {
+        Assert.Equal("bad-email", await Code(await _kiosk.AskCode("5550101234")));
+        Assert.True(Accounts.PinByEmail);
+        _mail.Configured = false;
+        Assert.False(Accounts.PinByEmail);
+        Assert.Equal("pin-by-email-off", await Code(await _kiosk.AskCode("ann@example.com")));
+        _mail.Configured = true;
+        _settings.Value.CustomerAccounts = false;
+        Assert.Equal("pin-by-email-off", await Code(await _kiosk.AskCode("ann@example.com")));
+    }
+
+    private static List<string> Codes(string text) =>
+        System.Text.RegularExpressions.Regex.Matches(text, @"^\d{6}\r?$", System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Select(m => m.Value.Trim()).ToList();
 
     // ── The session ──────────────────────────────────────────────────────────────────────────────
 
@@ -559,6 +773,10 @@ public sealed class KioskAccountTests : IAsyncLifetime
         public int DeviceId { get; set; }
 
         public Task<HttpResponseMessage> SignIn(string? login, string? pin) => Send(HttpMethod.Post, "/sign-in", new KioskCustomerSignInRequest(login, pin));
+        public Task<HttpResponseMessage> SignUp(string? name, string? email, string? phone, string? pin) =>
+            Send(HttpMethod.Post, "/sign-up", new KioskCustomerSignUpRequest(name, email, phone, pin));
+        public Task<HttpResponseMessage> AskCode(string? email) => Send(HttpMethod.Post, "/pin-code", new KioskPinCodeRequest(email));
+        public Task<HttpResponseMessage> UseCode(string? code, string? pin) => Send(HttpMethod.Post, "/pin-code/use", new KioskPinByCodeRequest(code, pin));
         public Task<HttpResponseMessage> Get(string path) => Send(HttpMethod.Get, path);
         public async Task<KioskCustomerAccountDto?> Account() => await (await Get("")).Content.ReadFromJsonAsync<KioskCustomerAccountDto>();
         public Task<HttpResponseMessage> Send(HttpMethod method, string path, object? body = null) => SendTo(method, "/api/kiosk/account" + path, body);
@@ -578,6 +796,16 @@ public sealed class KioskAccountTests : IAsyncLifetime
                 }
             return response;
         }
+    }
+
+    private sealed class Mailbox : IEmailService
+    {
+        private readonly System.Threading.Channels.Channel<(string To, string Text)> _sent =
+            System.Threading.Channels.Channel.CreateUnbounded<(string, string)>();
+        public bool Configured { get; set; } = true;
+        public EmailSettings Get() => new() { Host = "mail", FromAddress = "shop@example.com", FromName = "The Shop" };
+        public Task SendAsync(string to, string subject, string text, CancellationToken ct = default) => _sent.Writer.WriteAsync((to, text), ct).AsTask();
+        public async Task<(string To, string Text)> Next() => await _sent.Reader.ReadAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(20));
     }
 
     private sealed class Settings : IKioskSettingsService

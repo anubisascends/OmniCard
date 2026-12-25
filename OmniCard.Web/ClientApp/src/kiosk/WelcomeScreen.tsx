@@ -27,7 +27,8 @@ export function WelcomeScreen({
   const { t } = useTranslation();
   const [name, setName] = useState('');
   // Someone signed in needn't type their name, and it leaves the box with them.
-  const accountName = useKioskAccount().account?.name.slice(0, MAX_NAME).trim();
+  const { account, signedIn, canSignUp, openSignUp } = useKioskAccount();
+  const accountName = account?.name.slice(0, MAX_NAME).trim();
   useEffect(() => {
     if (!accountName) return;
     setName((typed) => typed || accountName);
@@ -87,6 +88,7 @@ export function WelcomeScreen({
             {t('kiosk.app.welcome.start')}
           </Button>
           {status.showBuyList && <BuyListButton />}
+          {canSignUp && !signedIn && <Button onClick={openSignUp}>{t('kiosk.app.account.newHere')}</Button>}
         </Stack>
       </Centered>
     </>

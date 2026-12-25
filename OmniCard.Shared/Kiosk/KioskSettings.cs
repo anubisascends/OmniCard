@@ -29,9 +29,12 @@ public sealed class KioskSettings
     public const int MaxCustomerTimeoutSeconds = 900;
     public const int MaxBuyListItems = 500;
 
-    /// <summary>Let customers sign in to their account at a kiosk (with the PIN staff gave them): rewards, address and
+    /// <summary>Let customers sign in to their account at a kiosk with a PIN: rewards, address and
     /// buy list.</summary>
     public bool CustomerAccounts { get; set; } = true;
+
+    /// <summary>Let new customers make their own account at a kiosk, without staff. Needs <see cref="CustomerAccounts"/>.</summary>
+    public bool AllowSignUp { get; set; } = true;
 
     /// <summary>A signed-in customer who stops using the kiosk for this long is signed out.</summary>
     public int CustomerTimeoutSeconds { get; set; } = 120;

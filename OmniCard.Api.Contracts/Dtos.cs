@@ -3161,6 +3161,10 @@ public sealed record KioskStatusDto
     public KioskSessionDto? Session { get; init; }
     /// <summary>Customers can sign in to their account here.</summary>
     public bool CustomerAccounts { get; init; }
+    /// <summary>New customers can make their own account here.</summary>
+    public bool CustomerSignUp { get; init; }
+    /// <summary>Customers on file can set or reset their PIN with a code sent to their email address.</summary>
+    public bool PinByEmail { get; init; }
     /// <summary>A customer is signed in on this device now (<c>GET /api/kiosk/account</c> says who).</summary>
     public bool CustomerSignedIn { get; init; }
 }
@@ -3299,6 +3303,8 @@ public sealed record KioskSettingsDto
     public bool ShowSlabs { get; init; }
     /// <summary>Customers can sign in to their account at a kiosk with their PIN.</summary>
     public bool CustomerAccounts { get; init; } = true;
+    /// <summary>New customers can make their own account at a kiosk.</summary>
+    public bool AllowSignUp { get; init; } = true;
     /// <summary>Seconds without a touch before a signed-in customer is signed out.</summary>
     public int CustomerTimeoutSeconds { get; init; } = 120;
     public bool AllowAddressEdit { get; init; } = true;

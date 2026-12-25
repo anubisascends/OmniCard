@@ -96,6 +96,11 @@ export const kioskApi = {
    *  `signed-out` answer means the session ended. */
   account: {
     signIn: (login: string, pin: string) => post<KioskCustomerAccountDto>('/api/kiosk/account/sign-in', { login, pin }),
+    signUp: (request: { name: string; email: string; phone: string; pin: string }) =>
+      post<KioskCustomerAccountDto>('/api/kiosk/account/sign-up', request),
+    /** Answers the same whether or not the address is on file. */
+    sendPinCode: (email: string) => post<void>('/api/kiosk/account/pin-code', { email }),
+    usePinCode: (code: string, newPin: string) => post<KioskCustomerAccountDto>('/api/kiosk/account/pin-code/use', { code, newPin }),
     signOut: () => post<void>('/api/kiosk/account/sign-out'),
     get: () => request<KioskCustomerAccountDto>('/api/kiosk/account'),
     ping: () => post<void>('/api/kiosk/account/ping'),

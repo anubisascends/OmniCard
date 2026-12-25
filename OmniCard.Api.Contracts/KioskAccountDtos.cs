@@ -7,6 +7,15 @@ namespace OmniCard.Api.Contracts;
 /// <summary>Sign in at a kiosk. <see cref="Login"/> is the email address or phone number on file.</summary>
 public sealed record KioskCustomerSignInRequest(string? Login, string? Pin);
 
+/// <summary>A new customer makes their own account: a name, an email address or phone number (or both), and a PIN.</summary>
+public sealed record KioskCustomerSignUpRequest(string? Name, string? Email, string? Phone, string? Pin);
+
+/// <summary>Send a code to a customer's email address, to set their PIN with. The answer never says whether it is on file.</summary>
+public sealed record KioskPinCodeRequest(string? Email);
+
+/// <summary>Set the PIN with the code from the email.</summary>
+public sealed record KioskPinByCodeRequest(string? Code, string? NewPin);
+
 /// <summary>The signed-in customer. <see cref="Rewards"/> is null while the store runs no reward program.</summary>
 public sealed record KioskCustomerAccountDto
 {
