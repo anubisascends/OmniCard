@@ -3554,16 +3554,21 @@ public sealed record IntakePageDto(IReadOnlyList<IntakeSummaryDto> Items, int To
 // Store credit
 // ---------------------------------------------------------------------------------------------------
 
+/// <summary>One movement of store credit. <see cref="Type"/>: <c>TradeInBuylist</c> | <c>ReturnRefund</c> |
+/// <c>ManualAdjustment</c> | <c>OrderRedemption</c> | <c>OrderVoidReversal</c>.</summary>
 public sealed record StoreCreditEntryDto(
-    int Id, decimal Amount, DateTime CreatedAt, string CreatedByName, string Reason, int? IntakeId, int? OrderId = null);
+    int Id, string Type, decimal Amount, decimal BalanceAfter, DateTime CreatedAt, string CreatedByName, string Reason, int? IntakeId, int? OrderId = null);
 
-public sealed record StoreCreditDto(decimal Balance, IReadOnlyList<StoreCreditEntryDto> Entries);
+/// <summary>The balance and a page of the ledger; <see cref="Total"/> = entries on every page.</summary>
+public sealed record StoreCreditDto(decimal Balance, IReadOnlyList<StoreCreditEntryDto> Entries, int Total);
 
 /// <summary>Manually credit (positive) or debit (negative) a customer's store credit, with a reason.</summary>
 public sealed record StoreCreditAdjustRequest
 {
     public decimal Amount { get; init; }
     public string Reason { get; init; } = "";
+    /// <summary><c>ManualAdjustment</c>, or for credit given <c>TradeInBuylist</c> or <c>ReturnRefund</c>.</summary>
+    public string Type { get; init; } = "ManualAdjustment";
 }
 
 // --- Dashboard widgets ---

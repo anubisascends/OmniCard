@@ -288,7 +288,7 @@ public class ReturnServiceTests : IDisposable
 
         _returns.Return(order, ToCredit(44m), SiteAccess.Unrestricted, Manager);
         Assert.Equal(44m, _credit.Balance(customer));
-        Assert.Equal(order, _credit.Entries(customer).First().OrderId);
+        Assert.Equal((order, StoreCreditType.ReturnRefund), (_credit.Entries(customer).First().OrderId, _credit.Entries(customer).First().Type));
 
         // A walk-in sale has no one to give credit to.
         var walkIn = await Sell([(a, 1, 40m)], ("Cash", 44m));
@@ -347,6 +347,7 @@ public class ReturnServiceTests : IDisposable
         Assert.True(voided.IsVoid);
         Assert.Equal(245m, voided.RefundTotal);
         Assert.Equal(50m, _credit.Balance(customer));
+        Assert.Equal(StoreCreditType.OrderVoidReversal, _credit.Entries(customer).First().Type);
         Assert.Equal(0m, _giftCards.Balance(card));
         Assert.Equal([-50m, -195m], voided.Refunds.Select(r => r.Amount));
         using (var ctx = new OmniCardDbContext(_opts))

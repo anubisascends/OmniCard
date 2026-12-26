@@ -464,7 +464,7 @@ function CustomersTable() {
               <TableCell>{t('common.labels.email')}</TableCell>
               <TableCell>{t('common.labels.phone')}</TableCell>
               <TableCell>{t('common.labels.location')}</TableCell>
-              <TableCell align="right">{t('sales.customers.storeCredit')}</TableCell>
+              {!isPersonal && <TableCell align="right">{t('sales.customers.storeCredit')}</TableCell>}
               {showRewards && <TableCell>{t('rewards.customer.columnLevel')}</TableCell>}
               {showRewards && <TableCell align="right">{t('rewards.customer.columnPoints')}</TableCell>}
               {showEbay && <TableCell>{t('sales.customers.ebay')}</TableCell>}
@@ -483,11 +483,13 @@ function CustomersTable() {
                 <TableCell>{c.email}</TableCell>
                 <TableCell>{c.phone}</TableCell>
                 <TableCell>{[c.city, c.state].filter(Boolean).join(', ')}</TableCell>
-                <TableCell align="right">
-                  <Link component="button" variant="body2" onClick={() => setCreditFor(c)}>
-                    {fmt.money(c.storeCredit ?? 0)}
-                  </Link>
-                </TableCell>
+                {!isPersonal && (
+                  <TableCell align="right">
+                    <Link component="button" variant="body2" onClick={() => setCreditFor(c)}>
+                      {fmt.money(c.storeCredit ?? 0)}
+                    </Link>
+                  </TableCell>
+                )}
                 {showRewards && <TableCell>{c.rewardLevel && <RewardLevelBadge level={c.rewardLevel} />}</TableCell>}
                 {showRewards && (
                   <TableCell align="right">

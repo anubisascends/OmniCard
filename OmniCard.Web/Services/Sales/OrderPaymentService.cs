@@ -91,9 +91,7 @@ public sealed class OrderPaymentService(
                     var balance = StoreCreditService.Balance(ctx, order.CustomerId);
                     if (balance < amount)
                         throw new CheckoutException(409, $"The customer only has {balance:0.00} in store credit.");
-                    var entry = StoreCreditService.NewEntry(order.CustomerId, -amount, $"Order #{order.Id}", userId, userName, intakeId: null);
-                    entry.OrderId = order.Id;
-                    ctx.StoreCreditEntries.Add(entry);
+                    StoreCreditService.Post(ctx, order.CustomerId, -amount, StoreCreditType.OrderRedemption, $"Order #{order.Id}", userId, userName, order.Id);
                     break;
                 }
                 case PaymentTender.GiftCard:
@@ -171,9 +169,7 @@ public sealed class OrderPaymentService(
             {
                 case PaymentTender.StoreCredit:
                 {
-                    var entry = StoreCreditService.NewEntry(order.CustomerId, payment.Amount, $"Payment taken off order #{order.Id}", userId, userName, intakeId: null);
-                    entry.OrderId = order.Id;
-                    ctx.StoreCreditEntries.Add(entry);
+                    StoreCreditService.Post(ctx, order.CustomerId, payment.Amount, StoreCreditType.OrderVoidReversal, $"Payment taken off order #{order.Id}", userId, userName, order.Id);
                     break;
                 }
                 case PaymentTender.GiftCard when payment.GiftCardId is int cardId:

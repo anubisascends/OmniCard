@@ -7,6 +7,7 @@ using OmniCard.Shared.Cards;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.Intake;
 using OmniCard.Shared.Sites;
+using OmniCard.Shared.Sales;
 using OmniCard.Shared.Storage;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Services.BuyList;
@@ -292,26 +293,21 @@ public sealed class IntakeService(
             };
         }).ToList();
 
-        // The record, its lines and the store credit land together; the ledger lock keeps the credit
-        // consistent with any concurrent manual adjustment.
-        decimal? balance = storeCredit.Locked(() =>
+        // The record and its lines land together.
+        using (var tx = db.Database.BeginTransaction())
         {
-            using var tx = db.Database.BeginTransaction();
             db.Intakes.Add(record);
             db.SaveChanges();
             foreach (var line in recordLines) line.IntakeId = record.Id;
             db.IntakeLines.AddRange(recordLines);
-            if (totals.TradePaid > 0)
-                db.StoreCreditEntries.Add(StoreCreditService.NewEntry(request.CustomerId!.Value, totals.TradePaid,
-                    $"Intake #{record.Id}", userId, userName, record.Id));
             db.SaveChanges();
             tx.Commit();
-            return request.CustomerId is int id ? StoreCreditService.Balance(db, id) : (decimal?)null;
-        });
+        }
 
         // Then the cards themselves, costed at what was paid per copy, each location's lots written together.
-        // A failure here undoes the record, its credit and any lots already written, so the audit never
-        // shows a buy whose cards aren't in inventory.
+        // A failure here undoes the record and any lots already written, so the audit never shows a buy whose
+        // cards aren't in inventory. The store credit comes last: once in the ledger, an entry is never taken out.
+        decimal? balance = null;
         var lotIds = new int[parts.Count];
         try
         {
@@ -327,11 +323,19 @@ public sealed class IntakeService(
                 }).ToList());
                 for (var i = 0; i < indexes.Count; i++) lotIds[indexes[i]] = created[i];
             }
+            if (request.CustomerId is int sellerId)
+                balance = storeCredit.Locked(() =>
+                {
+                    if (totals.TradePaid <= 0) return StoreCreditService.Balance(db, sellerId);
+                    var after = StoreCreditService.Post(db, sellerId, totals.TradePaid, StoreCreditType.TradeInBuylist,
+                        $"Intake #{record.Id}", userId, userName, intakeId: record.Id);
+                    db.SaveChanges();
+                    return after;
+                });
         }
         catch (Exception ex)
         {
             db.ChangeTracker.Clear();
-            db.StoreCreditEntries.Where(e => e.IntakeId == record.Id).ExecuteDelete();
             db.Intakes.Where(i => i.Id == record.Id).ExecuteDelete();
             var written = lotIds.Where(id => id != 0).ToList();
             db.Lots.Where(l => written.Contains(l.Id)).ExecuteDelete();

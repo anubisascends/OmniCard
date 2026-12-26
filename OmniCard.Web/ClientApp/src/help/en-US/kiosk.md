@@ -161,14 +161,14 @@ The password is stored encrypted and never shown again. If a customer says no co
 
 They tap **Sign in** at the top of the kiosk, then **My account**:
 
-- **Account** shows their reward level, points, how far the next level is, and their address. They can change the address and their PIN.
+- **Account** shows their reward level, points, how far the next level is, their store credit, and their address. They can change the address and their PIN. **Show history** lists the last 20 changes to their store credit: the date, what it was for, the amount and the balance after it. They can only look: credit is added and spent at the counter.
 - **My buy list** shows the cards they want and what became of each. **Looking for it** means none has come in. **One came in: we're checking it** means a copy is waiting for staff to confirm. **On hold for you!** means it's at the counter.
 
 ![A customer's account on the kiosk](kiosk-account.png)
 
 To ask for a card, they search every card under **Add a card**, in stock or not. They can also tap **Add to my buy list** on a card while browsing. They choose the printing, how many (up to 20), the finish, the lowest condition, a highest price and a note.
 
-These requests are the same as the ones staff add in [Customer buy lists](help:customer-holds). There they're marked **Added at kiosk** and show the customer's note. Customers never see your own notes, a request's priority, or their store credit.
+These requests are the same as the ones staff add in [Customer buy lists](help:customer-holds). There they're marked **Added at kiosk** and show the customer's note. Customers never see your own notes, a request's priority, or the reasons staff enter for store credit.
 
 ### Signing out
 

@@ -22,7 +22,7 @@ public sealed record KioskCustomerSession(string Token, int DeviceId, int Custom
 
 /// <summary>
 /// Customers' accounts at the kiosk: the PIN they sign in with, who is signed in on which device, and what they may see
-/// and change (rewards, address, buy list).
+/// and change (rewards, store credit, address, buy list).
 ///
 /// <para><b>Sessions</b> live in memory under a random token (the app is one process), so signing out, a new PIN,
 /// deleting the customer or turning accounts off ends them at once, and a restart signs everybody out. A token works
@@ -62,6 +62,9 @@ public sealed class KioskCustomerService(
     public static readonly TimeSpan SignUpWindow = TimeSpan.FromHours(1);
 
     public const int MaxNameLength = 80;
+
+    /// <summary>How many of the latest store credit entries a customer sees.</summary>
+    public const int StoreCreditHistoryLength = 20;
 
     public static readonly TimeSpan CodeLife = TimeSpan.FromMinutes(10);
     /// <summary>Wrong codes before the customer must ask for a new one.</summary>
@@ -520,10 +523,20 @@ public sealed class KioskCustomerService(
             .Where(m => m.CustomerId == customerId && (m.Status == CustomerHoldStatus.OnHold || m.Status == CustomerHoldStatus.Contacted))
             .Sum(m => (int?)m.Quantity) ?? 0;
         var r = rewards.Get(customerId);
+        var credit = (from e in ctx.StoreCreditEntries.AsNoTracking()
+                      where e.CustomerId == customerId
+                      join o in ctx.Orders on e.OrderId equals (int?)o.Id into orders
+                      from o in orders.DefaultIfEmpty()
+                      orderby e.Id descending
+                      select new { e.Type, e.Amount, e.BalanceAfter, e.CreatedAt, e.OrderId, OrderNumber = o == null ? null : o.OrderNumber })
+            .Take(StoreCreditHistoryLength).ToList();
         return new KioskCustomerAccountDto
         {
             Name = c.Name,
             Rewards = r.Enabled ? new KioskRewardsDto(r.Level, r.Balance, r.Next) : null,
+            StoreCreditBalance = c.StoreCreditBalance,
+            StoreCreditHistory = credit.Select(e => new KioskStoreCreditEntryDto(e.Type.ToString(), e.Amount, e.BalanceAfter,
+                DateTime.SpecifyKind(e.CreatedAt, DateTimeKind.Utc), e.OrderId is int order ? e.OrderNumber ?? $"#{order}" : null)).ToList(),
             Address = new KioskAddressDto
             {
                 AddressLine1 = c.AddressLine1,

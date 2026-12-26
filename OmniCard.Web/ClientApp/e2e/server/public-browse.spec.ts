@@ -202,6 +202,10 @@ test.describe('public browsing page', () => {
     const made = await page.request.post('/api/customers', { data: { name, email } });
     expect(made.ok(), await made.text()).toBe(true);
     const { id } = (await made.json()) as { id: number };
+    const credited = await page.request.post(`/api/customers/${id}/credit`, {
+      data: { amount: 25, reason: 'Staff words', type: 'TradeInBuylist' },
+    });
+    expect(credited.ok(), await credited.text()).toBe(true);
 
     // Sales ▸ Customers: staff give them a PIN, shown once.
     await openLoaded(page, '/app/sales/customers', '/api/customers');
@@ -236,6 +240,15 @@ test.describe('public browsing page', () => {
     await signInAs(email, pin);
     const account = view.getByRole('dialog', { name: `Hi, ${name}` });
     await expect(account.getByText('No address on file')).toBeVisible();
+
+    // Their store credit and where it came from, without what staff wrote.
+    const credit = account.getByRole('region', { name: 'Store credit' });
+    await expect(credit.getByText('$25.00', { exact: true })).toBeVisible();
+    await credit.getByRole('button', { name: 'Show history' }).click();
+    const entry = credit.getByRole('listitem').filter({ hasText: 'Trade-in' });
+    await expect(entry).toContainText('+$25.00');
+    await expect(entry).toContainText('Balance $25.00');
+    await expect(account.getByText('Staff words')).toHaveCount(0);
 
     // The address.
     await account.getByRole('button', { name: 'Edit address' }).click();

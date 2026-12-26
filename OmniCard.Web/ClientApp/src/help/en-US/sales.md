@@ -323,13 +323,30 @@ Next time, pick your template from the **Template** list. To remove a template y
 - **Edit a customer**: click the pencil button on their row.
 - **Delete a customer**: click the trash button and confirm. A customer who still has store credit or reward points can't be deleted.
 - **Tax exempt**: tick **Tax exempt** when editing a customer who pays no tax (a reseller, for example). Their [counter sales](help:counter) charge no tax.
-- **Store credit**: click the amount in the **Store credit** column to see the customer's balance and every change. Click a sale in the **Reason** column to open its order. Credit is added when you buy their cards for trade at [intake](help:intake), and spent at the [counter](help:counter) or on an order's payments; with the **Adjust store credit and reward points** permission you can also add or take off credit, with a reason.
+- **Store credit**: click the amount in the **Store credit** column. See [Store credit](#store-credit).
 - **Kiosk PIN**: click the PIN icon to give the customer a PIN for the [customer kiosk](help:kiosk#customer-accounts), reset it or remove it.
 - **Level** and **Points**: with a [reward program](help:rewards), click the points or the badge button to see the customer's rewards, adjust their points or set their level.
 - **Buy list**: click the bookmark button on their row to open the cards the customer is looking for, and the copies held for them. See [Customer buy lists and holds](help:customer-holds).
 - **Gifts**: click the gift button on their row to see what was given to them from inventory (gifts, giveaways and prizes), with what it cost and was worth. See [Remove from inventory](help:open-product#remove-from-inventory).
 
 Customers are also created automatically when you import orders from a CSV file.
+
+### Store credit
+
+Store credit is money a customer has with your store. It belongs to that customer: only a sale in their name can use it. A [gift card](help:counter#gift-cards) can be used by whoever has its number, and [reward points](help:rewards) are earned by buying.
+
+A customer gets credit when you buy their cards for trade at [intake](help:intake), or when you refund a return as **Store credit**. They spend it at the [counter](help:counter), at the [register](help:register) or on an order's payments. When a payment or sale paid with credit is voided, the credit comes back by itself. Customers signed in at the [kiosk](help:kiosk) can see their balance and latest changes.
+
+Click a customer's amount in the **Store credit** column to see the balance and the **History**: the date, type, amount, **Balance after**, reason and who did it. Search it, or pick a type to see only those changes. Click a sale in the **Reason** column to open its order.
+
+To change the balance by hand you need the **Adjust store credit and reward points** permission:
+
+1. Pick **Add** or **Deduct**.
+2. When adding, pick what it's **For**: **Manual adjustment**, **Trade-in / buylist** or **Return / refund**.
+3. Enter the **Amount** and a **Reason**, then click **Add credit** or **Deduct credit**.
+
+> [!NOTE]
+> Changes can't be edited or removed. To correct a mistake, make another one the other way. You can't deduct more than the customer has.
 
 ## Troubleshooting
 

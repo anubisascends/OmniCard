@@ -3415,6 +3415,9 @@ export interface KioskCustomerAccountDto {
   name: string;
   /** Null while the store runs no reward program. */
   rewards?: { level?: RewardLevelRefDto | null; points: number; next?: RewardProgressDto | null } | null;
+  storeCreditBalance: number;
+  /** The last changes, newest first. */
+  storeCreditHistory: KioskStoreCreditEntryDto[];
   address: KioskAddressDto;
   canEditAddress: boolean;
   buyListActive: number;
@@ -3422,6 +3425,15 @@ export interface KioskCustomerAccountDto {
   /** Copies waiting at the counter for them. */
   onHold: number;
   timeoutSeconds: number;
+}
+
+export interface KioskStoreCreditEntryDto {
+  type: StoreCreditType;
+  amount: number;
+  balanceAfter: number;
+  at: string;
+  /** The order's number, if it was one. */
+  order?: string | null;
 }
 
 export interface KioskAddressDto {
@@ -3915,9 +3927,13 @@ export interface IntakePageDto {
   total: number;
 }
 
+export type StoreCreditType = 'TradeInBuylist' | 'ReturnRefund' | 'ManualAdjustment' | 'OrderRedemption' | 'OrderVoidReversal';
+
 export interface StoreCreditEntryDto {
   id: number;
+  type: StoreCreditType;
   amount: number;
+  balanceAfter: number;
   createdAt: string;
   createdByName: string;
   reason: string;
@@ -3928,7 +3944,17 @@ export interface StoreCreditEntryDto {
 
 export interface StoreCreditDto {
   balance: number;
+  /** One page, newest first. */
   entries: StoreCreditEntryDto[];
+  /** Entries on every page. */
+  total: number;
+}
+
+export interface StoreCreditQuery {
+  page?: number;
+  pageSize?: number;
+  search?: string;
+  type?: StoreCreditType | '';
 }
 
 /** One game's catalog: `setCount` 0 = no card data downloaded yet. */

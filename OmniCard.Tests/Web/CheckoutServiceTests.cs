@@ -284,7 +284,7 @@ public class CheckoutServiceTests : IDisposable
         Assert.Equal(0m, result.CustomerCredit);
         Assert.Equal(0m, _credit.Balance(customer));
         var spend = _credit.Entries(customer).First();
-        Assert.Equal(-50m, spend.Amount);
+        Assert.Equal((StoreCreditType.OrderRedemption, -50m, 0m), (spend.Type, spend.Amount, spend.BalanceAfter));
         Assert.Equal(cart.Id, spend.OrderId);
     }
 

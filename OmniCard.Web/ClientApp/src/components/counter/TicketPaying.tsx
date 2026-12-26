@@ -6,7 +6,7 @@ import PriceCheckIcon from '@mui/icons-material/PriceCheck';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
-import type { CounterCartDto } from '../../api/types';
+import type { CounterCartDto, PaymentTender } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { cartDue, paymentsLeft } from '../../lib/tickets';
 import { touchSx } from '../register/TouchKeypad';
@@ -118,6 +118,51 @@ export function TicketPayments({ sale, cart }: { sale: CounterSale; cart: Counte
 }
 
 /**
+ * The customer's store credit, by the Pay button: one tap puts all of it (or what's left to pay) on the ticket, the
+ * other opens the keypad for part of it. Nothing for the walk-in customer, who has none.
+ */
+function TicketStoreCredit({ sale, cart, disabled, onPart }: { sale: CounterSale; cart: CounterCartDto; disabled: boolean; onPart: () => void }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  const [applying, setApplying] = useState(false);
+  if (cart.walkIn) return null;
+  const credit = cart.customerCredit ?? 0;
+  const most = Math.min(credit, cartDue(cart));
+  const apply = async () => {
+    setApplying(true);
+    try {
+      await sale.addPayment({ tender: 'StoreCredit', amount: most, tendered: null, reference: null });
+    } catch (e) {
+      sale.setError((e as Error).message);
+    } finally {
+      setApplying(false);
+    }
+  };
+  return (
+    <Paper variant="outlined" component="section" aria-label={t('counter.credit.available')} sx={{ p: 1.5 }}>
+      <Stack spacing={1}>
+        <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+          <Typography variant="subtitle2">{t('counter.credit.available')}</Typography>
+          <Typography fontWeight={600} color={credit > 0 ? 'success.main' : 'text.secondary'}>
+            {fmt.money(credit)}
+          </Typography>
+        </Stack>
+        {most > 0 && (
+          <Stack direction="row" spacing={1}>
+            <Button variant="contained" color="success" disabled={disabled || applying} onClick={() => void apply()} sx={{ ...big, flex: 1 }}>
+              {t('counter.credit.apply', { amount: fmt.money(most) })}
+            </Button>
+            <Button variant="outlined" color="success" disabled={disabled || applying} onClick={onPart} sx={big}>
+              {t('counter.credit.part')}
+            </Button>
+          </Stack>
+        )}
+      </Stack>
+    </Paper>
+  );
+}
+
+/**
  * The ticket's way forward: the big Pay button (Complete sale once nothing is due), and beside each other a partial
  * payment and putting the ticket back with the parked ones. A ticket paid too much goes nowhere before the rest is
  * given back, or more goes on it.
@@ -136,7 +181,7 @@ export function TicketActions({
 }) {
   const { t } = useTranslation();
   const fmt = useFormatters();
-  const [partial, setPartial] = useState(false);
+  const [partial, setPartial] = useState<PaymentTender | null>(null);
   const [finishing, setFinishing] = useState(false);
   const due = cartDue(cart);
   const settled = due === 0 && cart.paid > 0;
@@ -154,6 +199,7 @@ export function TicketActions({
   };
   return (
     <Stack spacing={1.5}>
+      <TicketStoreCredit sale={sale} cart={cart} disabled={stuck} onPart={() => setPartial('StoreCredit')} />
       <Button
         variant="contained"
         size="large"
@@ -169,7 +215,7 @@ export function TicketActions({
           variant="outlined"
           startIcon={<PriceCheckIcon />}
           disabled={stuck || cart.balanceDue <= 0}
-          onClick={() => setPartial(true)}
+          onClick={() => setPartial('Cash')}
           sx={second}
         >
           {t('counter.tab.partial')}
@@ -186,9 +232,10 @@ export function TicketActions({
         </Button>
       </Stack>
       <PartialPaymentDialog
-        open={partial}
+        open={partial !== null}
         cart={cart}
-        onClose={() => setPartial(false)}
+        startWith={partial ?? undefined}
+        onClose={() => setPartial(null)}
         onPay={sale.addPayment}
         onRepark={() => sale.newSale()}
         onComplete={() => void finish()}
