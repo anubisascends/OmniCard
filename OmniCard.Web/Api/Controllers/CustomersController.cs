@@ -75,7 +75,6 @@ public sealed class CustomersController(
     [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
     public ActionResult<IReadOnlyList<CustomerDto>> Get()
     {
-        var balances = storeCredit.Balances();
         var levels = RewardLevels();
         var (wants, holds) = BuyListCounts();
         var ebay = EbaySpend();
@@ -83,7 +82,6 @@ public sealed class CustomersController(
         return customers.GetAll()
             .Select(c => DtoMapping.ToDto(c) with
             {
-                StoreCredit = balances.GetValueOrDefault(c.Id),
                 RewardLevel = c.RewardLevelId is int level ? levels.GetValueOrDefault(level) : null,
                 BuyListOpen = wants.GetValueOrDefault(c.Id),
                 HoldsActive = holds.GetValueOrDefault(c.Id),
@@ -100,7 +98,6 @@ public sealed class CustomersController(
         var c = customers.Get(id);
         return c is null ? NotFound() : DtoMapping.ToDto(c) with
         {
-            StoreCredit = storeCredit.Balance(id),
             RewardLevel = c.RewardLevelId is int level ? RewardLevels().GetValueOrDefault(level) : null,
             KioskPinSet = KioskPins().Contains(id),
         };
@@ -173,29 +170,43 @@ public sealed class CustomersController(
         }
     }
 
-    /// <summary>A customer's store-credit balance and ledger (newest first).</summary>
+    /// <summary>A customer's store-credit balance and a page of the ledger (newest first).</summary>
     [HttpGet("{id:int}/credit")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.SalesCustomersView)]
-    public ActionResult<StoreCreditDto> Credit(int id)
+    public ActionResult<StoreCreditDto> Credit(int id, [FromQuery] int page = 0, [FromQuery] int pageSize = 25,
+        [FromQuery] string? search = null, [FromQuery] string? type = null)
     {
-        if (customers.Get(id) is null)
+        if (customers.Get(id) is not { } customer)
             return NotFound();
-        var entries = storeCredit.Entries(id);
-        return new StoreCreditDto(entries.Sum(e => e.Amount), entries
-            .Select(e => new StoreCreditEntryDto(e.Id, e.Amount,
+        StoreCreditType? only = null;
+        if (!string.IsNullOrEmpty(type))
+        {
+            if (!TryType(type, out var parsed)) return BadRequest(new { error = $"Unknown store credit type '{type}'." });
+            only = parsed;
+        }
+        var (entries, total) = storeCredit.Page(id, page, pageSize, search, only);
+        return new StoreCreditDto(customer.StoreCreditBalance, entries
+            .Select(e => new StoreCreditEntryDto(e.Id, e.Type.ToString(), e.Amount, e.BalanceAfter,
                 DateTime.SpecifyKind(e.CreatedAt, DateTimeKind.Utc), e.CreatedByName, e.Reason, e.IntakeId, e.OrderId))
-            .ToList());
+            .ToList(), total);
     }
+
+    private static bool TryType(string value, out StoreCreditType type) =>
+        Enum.TryParse(value, ignoreCase: true, out type) && Enum.IsDefined(type);
 
     /// <summary>Manually credit (positive) or debit (negative) store credit, with a reason.</summary>
     [HttpPost("{id:int}/credit")]
+    [ServerEditionOnly]
     [RequirePermission(Permissions.SalesCustomersCredit)]
     public ActionResult<StoreCreditDto> AdjustCredit(int id, [FromBody] StoreCreditAdjustRequest request)
     {
+        if (!TryType(request.Type, out var type))
+            return BadRequest(new { error = $"Unknown store credit type '{request.Type}'." });
         try
         {
             storeCredit.Adjust(id, request.Amount, request.Reason,
-                AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "");
+                AppAuthGate.CurrentUserId(HttpContext), AppAuthGate.CurrentUsername(HttpContext) ?? "", type);
         }
         catch (StoreCreditException ex)
         {

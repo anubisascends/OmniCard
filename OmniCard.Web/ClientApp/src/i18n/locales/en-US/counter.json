@@ -32,6 +32,11 @@
       "listed": "Listed on {{channel}}",
       "listedHint": "Selling this copy here takes it off that listing."
     },
+    "credit": {
+      "available": "Available store credit",
+      "apply": "Apply {{amount}} store credit",
+      "part": "Other amount"
+    },
     "cart": {
       "title": "Sale #{{id}}",
       "newTitle": "New sale",

@@ -239,6 +239,7 @@ export function useCounterSale() {
   /** What taking or giving back money changes besides the ticket. */
   const afterMoney = () => {
     void qc.invalidateQueries({ queryKey: ['customers'] });
+    void qc.invalidateQueries({ queryKey: ['customer-credit'] });
     void qc.invalidateQueries({ queryKey: ['customer-rewards'] });
     void qc.invalidateQueries({ queryKey: ['register-shift'] });
   };
@@ -267,6 +268,7 @@ export function useCounterSale() {
     void qc.invalidateQueries({ queryKey: ['counter-carts'] });
     void qc.invalidateQueries({ queryKey: ['counter-stock'] });
     void qc.invalidateQueries({ queryKey: ['customers'] });
+    void qc.invalidateQueries({ queryKey: ['customer-credit'] });
     void qc.invalidateQueries({ queryKey: ['customer-rewards'] });
     void qc.invalidateQueries({ queryKey: ['orders'] });
     void qc.invalidateQueries({ queryKey: ['dashboard'] });

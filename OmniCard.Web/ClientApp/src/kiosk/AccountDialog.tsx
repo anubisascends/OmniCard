@@ -9,6 +9,7 @@ import {
   Card,
   Chip,
   CircularProgress,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
@@ -41,7 +42,7 @@ import { PinField } from './PinField';
 import { WantDialog } from './WantDialog';
 import { kioskApi, KioskApiError } from './kioskApi';
 
-/** The signed-in customer's account, over the whole screen: rewards, address and PIN, and their buy list. */
+/** The signed-in customer's account, over the whole screen: rewards, store credit, address and PIN, and their buy list. */
 export function AccountDialog({
   tab,
   onTab,
@@ -148,6 +149,7 @@ function Overview({ account, onLost, onBuyList }: { account: KioskCustomerAccoun
           )}
         </Panel>
       )}
+      <StoreCredit account={account} />
       <Panel
         title={t('kiosk.app.account.address')}
         action={
@@ -170,6 +172,58 @@ function Overview({ account, onLost, onBuyList }: { account: KioskCustomerAccoun
       {editing && <AddressDialog address={account.address} onClose={() => setEditing(false)} onLost={onLost} />}
       {changingPin && <PinDialog onClose={() => setChangingPin(false)} onLost={onLost} />}
     </Stack>
+  );
+}
+
+/** What the customer has to spend, and what made it so. Only shown: credit changes at the counter. */
+function StoreCredit({ account }: { account: KioskCustomerAccountDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormatters();
+  const [open, setOpen] = useState(false);
+  const history = account.storeCreditHistory;
+  return (
+    <Panel
+      title={t('kiosk.app.account.credit.title')}
+      action={
+        history.length > 0 && (
+          <Button size="large" aria-expanded={open} onClick={() => setOpen(!open)}>
+            {t(open ? 'kiosk.app.account.credit.hide' : 'kiosk.app.account.credit.show')}
+          </Button>
+        )
+      }
+    >
+      <Typography variant="h3" component="p">
+        {fmt.money(account.storeCreditBalance)}
+      </Typography>
+      <Typography color="text.secondary">{t('kiosk.app.account.credit.body')}</Typography>
+      <Collapse in={open} unmountOnExit>
+        <Stack component="ul" divider={<Divider component="li" aria-hidden />} spacing={1} sx={{ listStyle: 'none', p: 0, m: 0, mt: 2 }}>
+          {history.map((e, i) => (
+            <Stack key={i} component="li" direction="row" spacing={2} alignItems="center">
+              <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                <Typography>
+                  {[t(`kiosk.app.account.credit.types.${e.type}`), e.order && t('kiosk.app.account.credit.order', { order: e.order })]
+                    .filter(Boolean)
+                    .join(' · ')}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {fmt.date(e.at)}
+                </Typography>
+              </Box>
+              <Box sx={{ textAlign: 'right' }}>
+                <Typography fontWeight={600} color={e.amount < 0 ? 'text.primary' : 'success.main'}>
+                  {e.amount > 0 && '+'}
+                  {fmt.money(e.amount)}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {t('kiosk.app.account.credit.after', { amount: fmt.money(e.balanceAfter) })}
+                </Typography>
+              </Box>
+            </Stack>
+          ))}
+        </Stack>
+      </Collapse>
+    </Panel>
   );
 }
 

@@ -135,6 +135,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - Availability/reservations through `SellableStockService` (open orders, kiosk holds, customer holds, pre-orders). Stock goes out through `SaleRecorder` (sets `OrderLine.StockRecordedAt`, ends/lowers eBay listings).
 - New order lines come from `OrderLineFactory.For`; per-line department/tax through `LineDepartments.Of` / `OrderTax.LineShares`; a completed taxed sale uses department rates + `RecordTax`.
 - Every `OrderPayment` is stamped `ShiftId = RegisterShiftService.Stamp(...)` inside `RegisterShiftService.Locked`. Payments are append-only (a void is a negative payment); net them only through `PaymentLedger`.
+- Store credit moves only through `StoreCreditService.Post` inside its `Locked` (entry + `Customer.StoreCreditBalance` together); entries are never edited or deleted.
 - A completed sale calls `RewardService.Earn`; a refund/void calls `AfterReturn`/`Reverse` (+ `GiveBack` for a points tender).
 - Removing copies without a sale goes through `InventoryWriteOffService` (write-off + movement + audit event).
 - Finding a product by a scanned/typed code (barcode, other barcode, SKU) goes through `ProductCodes`; one product per code (`FindClash` → 409). `Product.Game` null = general retail: a singles-only path reads `RequiredGame()`, a game-lock check lets a null game in, a search narrowed to a game also offers products of no game.
@@ -184,7 +185,7 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 | `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, pick reports |
 | `slabs.md` | Graded cards: grading fields on a lot, PSA certificate look-ups + cache, what must treat slabs apart |
 | `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk + customer accounts, public browsing page |
-| `counter.md` | Counter checkout + gift cards, customer tabs, register POS, departments + tax, staff controls, rewards |
+| `counter.md` | Counter checkout + gift cards, store credit, customer tabs, register POS, departments + tax, staff controls, rewards |
 | `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, custom SQL, register shifts |
 | `search.md` | Tag rules, owned-card search, query builder |
 | `spa.md` | Saved views, user preferences, dashboard widgets, sidebar + section routes, dropdowns, i18n |

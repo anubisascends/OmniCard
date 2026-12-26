@@ -132,10 +132,7 @@ public static class CounterTenders
 
         if (credit > 0)
         {
-            var entry = StoreCreditService.NewEntry(order.CustomerId, -credit, note, userId, userName, intakeId: null);
-            entry.OrderId = order.Id;
-            ctx.StoreCreditEntries.Add(entry);
-            balance -= credit;
+            balance = StoreCreditService.Post(ctx, order.CustomerId, -credit, StoreCreditType.OrderRedemption, note, userId, userName, order.Id);
         }
         foreach (var (cardId, (_, amount)) in cardSpends)
             ctx.GiftCardEntries.Add(GiftCardService.NewEntry(cardId, -amount, note, userId, userName, order.Id));
@@ -156,9 +153,7 @@ public static class CounterTenders
         {
             if (order.CustomerId == walkInId)
                 throw new CheckoutException(409, "Pick a customer to give store credit to.");
-            var entry = StoreCreditService.NewEntry(order.CustomerId, amount, note, userId, userName, intakeId: null);
-            entry.OrderId = order.Id;
-            ctx.StoreCreditEntries.Add(entry);
+            StoreCreditService.Post(ctx, order.CustomerId, amount, StoreCreditType.ReturnRefund, note, userId, userName, order.Id);
         }
         ctx.OrderPayments.Add(new OrderPayment
         {

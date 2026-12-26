@@ -293,6 +293,7 @@ public static class DtoMapping
         PostalCode = c.PostalCode,
         Country = c.Country,
         TaxExempt = c.TaxExempt,
+        StoreCredit = c.StoreCreditBalance,
         Points = c.PointsBalance,
         EbayUsername = c.EbayUsername,
     };

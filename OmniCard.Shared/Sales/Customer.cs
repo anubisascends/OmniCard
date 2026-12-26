@@ -21,6 +21,9 @@ public class Customer
     public string? Notes { get; set; }
     /// <summary>Buys without sales tax (a reseller, a charity): counter sales to this customer charge none.</summary>
     public bool TaxExempt { get; set; }
+    /// <summary>Store credit left to spend: the last <see cref="StoreCreditEntry"/>'s balance, written only by
+    /// <c>StoreCreditService</c>. A concurrency token, so two sales can't both spend the same credit.</summary>
+    public decimal StoreCreditBalance { get; set; }
     /// <summary>The customer's <see cref="Rewards.RewardLevel"/>, if any.</summary>
     public int? RewardLevelId { get; set; }
     /// <summary>The level was set by hand and stays: sales never change it.</summary>

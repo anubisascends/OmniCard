@@ -95,9 +95,7 @@ You need the **Intake ▸ View history** permission.
 
 ## Store credit
 
-Every customer's store credit balance shows in the **Store credit** column of [Sales ▸ Customers](/sales/customers). Click the amount to see every change, with links to the intakes that issued credit.
-
-With the **Sales · Customers ▸ Adjust store credit and reward points** permission you can add credit, or take it off with a negative amount (for example when a customer spends it at the counter). Every adjustment needs a reason. A customer who still has store credit can't be deleted.
+Every customer's store credit balance shows in the **Store credit** column of [Sales ▸ Customers](/sales/customers). Click the amount to see every change, with links to the intakes that issued credit. See [Store credit](help:sales#store-credit) for adding and deducting it by hand, and how customers spend it.
 
 ## Settings
 

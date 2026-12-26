@@ -154,6 +154,7 @@ public class IntakeServiceTests : IDisposable
         var credit = db.StoreCreditEntries.Single();
         Assert.Equal(record.Id, credit.IntakeId);
         Assert.Equal(_customer, credit.CustomerId);
+        Assert.Equal((StoreCreditType.TradeInBuylist, 2.72m, 2.72m), (credit.Type, credit.BalanceAfter, db.Customers.Single(c => c.Id == _customer).StoreCreditBalance));
     }
 
     [Fact]

@@ -106,6 +106,8 @@ import type {
   IntakeQuoteLineRequest,
   IntakeSettingsDto,
   StoreCreditDto,
+  StoreCreditQuery,
+  StoreCreditType,
   DashboardDto,
   DashboardDataDto,
   DashboardLayoutDto,
@@ -1328,9 +1330,17 @@ export const api = {
     request<void>(`/api/customers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   customerDelete: (id: number) =>
     request<void>(`/api/customers/${id}`, { method: 'DELETE' }),
-  customerCredit: (id: number) => request<StoreCreditDto>(`/api/customers/${id}/credit`),
-  customerCreditAdjust: (id: number, amount: number, reason: string) =>
-    request<StoreCreditDto>(`/api/customers/${id}/credit`, { method: 'POST', body: JSON.stringify({ amount, reason }) }),
+  customerCredit: (id: number, query: StoreCreditQuery = {}) => {
+    const p = new URLSearchParams();
+    if (query.page) p.set('page', String(query.page));
+    if (query.pageSize) p.set('pageSize', String(query.pageSize));
+    if (query.search) p.set('search', query.search);
+    if (query.type) p.set('type', query.type);
+    const q = p.toString();
+    return request<StoreCreditDto>(`/api/customers/${id}/credit${q ? `?${q}` : ''}`);
+  },
+  customerCreditAdjust: (id: number, body: { amount: number; reason: string; type: StoreCreditType }) =>
+    request<StoreCreditDto>(`/api/customers/${id}/credit`, { method: 'POST', body: JSON.stringify(body) }),
 
   // Reward program
   rewardStatus: () => request<RewardStatusDto>('/api/rewards/status'),

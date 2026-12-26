@@ -119,8 +119,8 @@ export function CounterCart({
   );
 }
 
-/** Who's buying: pick a customer (by name, phone or email), make one, or leave it as the walk-in. Shows their store
- * credit and whether they're tax-exempt. */
+/** Who's buying: pick a customer (by name, phone or email), make one, or leave it as the walk-in. Shows whether
+ * they're tax-exempt (their store credit is by the Pay button, `TicketStoreCredit`). */
 export function CounterCustomerField({
   cart,
   walkInId,
@@ -184,14 +184,11 @@ export function CounterCustomerField({
           </IconButton>
         </Tooltip>
       </Stack>
-      {(!cart.walkIn && (cart.customerCredit ?? 0) > 0) || cart.customerTaxExempt ? (
-        <Stack direction="row" spacing={1}>
-          {!cart.walkIn && (cart.customerCredit ?? 0) > 0 && (
-            <Chip size="small" color="success" variant="outlined" label={t('counter.cart.credit', { amount: fmt.money(cart.customerCredit!) })} />
-          )}
-          {cart.customerTaxExempt && <Chip size="small" variant="outlined" label={t('sales.customers.taxExempt')} />}
+      {cart.customerTaxExempt && (
+        <Stack direction="row">
+          <Chip size="small" variant="outlined" label={t('sales.customers.taxExempt')} />
         </Stack>
-      ) : null}
+      )}
 
       <NewCustomerDialog
         open={newCustomerOpen}

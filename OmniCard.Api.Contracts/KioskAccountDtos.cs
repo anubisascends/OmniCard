@@ -1,7 +1,7 @@
 namespace OmniCard.Api.Contracts;
 
 // --- A customer's own account at a kiosk (/api/kiosk/account) ---
-// Shown on a shared screen in the shop. Never staff notes, store credit, order history, or anything naming another customer.
+// Shown on a shared screen in the shop. Never staff notes, order history, or anything naming another customer.
 // The customer is always the signed-in one: no request here carries a customer id.
 
 /// <summary>Sign in at a kiosk. <see cref="Login"/> is the email address or phone number on file.</summary>
@@ -21,6 +21,9 @@ public sealed record KioskCustomerAccountDto
 {
     public string Name { get; init; } = "";
     public KioskRewardsDto? Rewards { get; init; }
+    /// <summary>Store credit to spend, and the last changes to it (newest first). Read only: nothing here changes it.</summary>
+    public decimal StoreCreditBalance { get; init; }
+    public IReadOnlyList<KioskStoreCreditEntryDto> StoreCreditHistory { get; init; } = [];
     public KioskAddressDto Address { get; init; } = new();
     public bool CanEditAddress { get; init; }
     /// <summary>Open requests on the buy list, and how many are allowed.</summary>
@@ -33,6 +36,10 @@ public sealed record KioskCustomerAccountDto
 }
 
 public sealed record KioskRewardsDto(RewardLevelRefDto? Level, int Points, RewardProgressDto? Next);
+
+/// <summary>One change of the customer's store credit. No reason and no staff name: staff write those for themselves.
+/// <see cref="Type"/> as on <c>StoreCreditEntryDto</c>; <see cref="Order"/> = the order's number, if it was one.</summary>
+public sealed record KioskStoreCreditEntryDto(string Type, decimal Amount, decimal BalanceAfter, DateTime At, string? Order);
 
 /// <summary>An address, read or sent back changed (all empty = none on file).</summary>
 public sealed record KioskAddressDto

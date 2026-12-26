@@ -698,9 +698,7 @@ public sealed class CheckoutService(
         var shiftId = OpenShift(ctx, order, "Open the register before giving cash back.", needed: payment.Tender == PaymentTender.Cash);
         if (payment.Tender == PaymentTender.StoreCredit)
         {
-            var entry = StoreCreditService.NewEntry(order.CustomerId, amount, note, cashier.UserId, cashier.Name, intakeId: null);
-            entry.OrderId = order.Id;
-            ctx.StoreCreditEntries.Add(entry);
+            StoreCreditService.Post(ctx, order.CustomerId, amount, StoreCreditType.OrderVoidReversal, note, cashier.UserId, cashier.Name, order.Id);
         }
         else if (payment.Tender == PaymentTender.GiftCard)
         {

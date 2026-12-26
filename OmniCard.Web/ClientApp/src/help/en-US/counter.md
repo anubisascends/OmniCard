@@ -59,7 +59,7 @@ On a [register](#registers-and-pins), a cashier without one of these permissions
 
 ### The customer
 
-Leave the customer on **Walk-in** for a quick sale, or pick one from the list. After buying a customer's cards at [intake](help:intake#buy-the-cards), **Start a sale** opens the counter with that customer already on a new sale. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their store credit and, with a [reward program](help:rewards), their level and points. A customer marked **Tax exempt** pays no tax.
+Leave the customer on **Walk-in** for a quick sale, or pick one from the list. After buying a customer's cards at [intake](help:intake#buy-the-cards), **Start a sale** opens the counter with that customer already on a new sale. Click the person button to add a new customer with a name and, if you like, a phone number and email. Picking a customer shows their **Available store credit** above the **Pay** button, with a button to [apply it](help:register#apply-store-credit) and, with a [reward program](help:rewards), their level and points. A customer marked **Tax exempt** pays no tax.
 
 ### Park a sale
 
@@ -77,7 +77,7 @@ Click **Pay** and add each way the customer pays: **Cash**, **Card**, **Check**,
 
 - **Cash**: type what the customer handed over, or click one of the quick amounts. Anything over the total is shown as **Change due**. Only cash can be more than what's due.
 - **Card**, **Check** and **Other**: optionally note the last four digits, an approval code, the check's number, or what the payment was.
-- **Store credit**: available when the sale has a customer with credit. It can't be more than their balance.
+- **Store credit**: available when the sale has a customer with credit. It can't be more than their balance. It isn't a **Gift card**, which needs a card number and no customer.
 - **Gift card**: type or scan the card's number. OmniCard shows the card's balance and uses no more than it holds.
 
 With a [reward program](help:rewards#pay-with-points), a customer can also pay with points: click **Redeem points** in the sale before you click **Pay**. The points pay first, and **Pay** takes the rest.

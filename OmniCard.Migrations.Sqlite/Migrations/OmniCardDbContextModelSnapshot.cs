@@ -3244,6 +3244,13 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<double>("StoreCreditBalance")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL")
+                        .HasDefaultValue(0.0);
+
                     b.Property<bool>("TaxExempt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
@@ -3974,6 +3981,12 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("REAL");
 
+                    b.Property<double>("BalanceAfter")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL")
+                        .HasDefaultValue(0.0);
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
@@ -4000,6 +4013,13 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasMaxLength(300)
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(24)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("ManualAdjustment");
 
                     b.HasKey("Id");
 
