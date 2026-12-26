@@ -515,9 +515,8 @@ public sealed class ReturnService(
             });
             if (refund.Tender == PaymentTender.StoreCredit)
             {
-                var entry = StoreCreditService.NewEntry(order.CustomerId, refund.Amount, why, who.UserId, who.Name, intakeId: null);
-                entry.OrderId = order.Id;
-                ctx.StoreCreditEntries.Add(entry);
+                StoreCreditService.Post(ctx, order.CustomerId, refund.Amount,
+                    isVoid ? StoreCreditType.OrderVoidReversal : StoreCreditType.ReturnRefund, why, who.UserId, who.Name, order.Id);
             }
             else if (card is not null)
             {

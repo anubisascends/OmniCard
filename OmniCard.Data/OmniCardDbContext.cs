@@ -588,6 +588,8 @@ public class OmniCardDbContext : DbContext
             e.Property(c => c.TaxExempt).HasDefaultValue(false);
             e.Property(c => c.RewardLevelLocked).HasDefaultValue(false);
             e.Property(c => c.PointsBalance).HasDefaultValue(0);
+            // On SQL Server the row version guards it too; this holds on every provider.
+            e.Property(c => c.StoreCreditBalance).HasPrecision(18, 2).HasDefaultValue(0m).IsConcurrencyToken();
             e.Property(c => c.LifetimePointsEarned).HasDefaultValue(0);
             e.HasOne<RewardLevel>().WithMany().HasForeignKey(c => c.RewardLevelId).OnDelete(DeleteBehavior.SetNull);
         });
@@ -1388,7 +1390,9 @@ public class OmniCardDbContext : DbContext
         {
             e.HasKey(c => c.Id);
             e.Property(c => c.Id).ValueGeneratedOnAdd();
+            e.Property(c => c.Type).HasConversion<string>().HasMaxLength(24).HasDefaultValue(StoreCreditType.ManualAdjustment);
             e.Property(c => c.Amount).HasPrecision(18, 2);
+            e.Property(c => c.BalanceAfter).HasPrecision(18, 2).HasDefaultValue(0m);
             e.Property(c => c.CreatedByName).HasMaxLength(256);
             e.Property(c => c.Reason).IsRequired().HasMaxLength(StoreCreditEntry.MaxReasonLength);
             e.HasIndex(c => c.CustomerId);

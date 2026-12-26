@@ -547,8 +547,47 @@ public sealed class KioskAccountTests : IAsyncLifetime
         Assert.Equal(("Gold", 230, "Mythic"), (rewards.Level!.Name, rewards.Points, rewards.Next!.Level.Name));
 
         var json = await (await _kiosk.Get("")).Content.ReadAsStringAsync();
-        foreach (var secret in new[] { "ann@example.com", "010-1234", "storeCredit", "customerId", "taxExempt" })
+        foreach (var secret in new[] { "ann@example.com", "010-1234", "customerId", "taxExempt" })
             Assert.DoesNotContain(secret, json);
+    }
+
+    [Fact]
+    public async Task ShowsTheirOwnStoreCredit_ReadOnly_WithoutWhatStaffWrote()
+    {
+        var credit = new OmniCard.Web.Services.Intake.StoreCreditService(new Factory(_opts));
+        credit.Adjust(_bob, 999m, "Bob's", 1, "boss");
+        credit.Adjust(_ann, 25m, "Haggled, watch out", 1, "boss", StoreCreditType.TradeInBuylist);
+        int order;
+        using (var ctx = Db())
+        {
+            var sale = new Order { CustomerId = _ann, OrderNumber = "S-1042" };
+            ctx.Orders.Add(sale);
+            ctx.SaveChanges();
+            order = sale.Id;
+            OmniCard.Web.Services.Intake.StoreCreditService.Post(ctx, _ann, -12.5m, StoreCreditType.OrderRedemption, "Sale", 1, "boss", order);
+            ctx.SaveChanges();
+        }
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _kiosk.Get("")).StatusCode);
+        await _kiosk.SignIn("ann@example.com", Pin);
+
+        // A customer id in the query changes nothing.
+        var response = await _kiosk.Get($"?customerId={_bob}&id={_bob}");
+        Assert.True(response.Headers.CacheControl!.NoStore);
+        var json = await response.Content.ReadAsStringAsync();
+        foreach (var secret in new[] { "Haggled", "boss", "999" }) Assert.DoesNotContain(secret, json);
+        var account = (await _kiosk.Account())!;
+        Assert.Equal(12.5m, account.StoreCreditBalance);
+        Assert.Equal([("OrderRedemption", -12.5m, 12.5m, "S-1042"), ("TradeInBuylist", 25m, 25m, null)],
+            account.StoreCreditHistory.Select(e => (e.Type, e.Amount, e.BalanceAfter, e.Order)));
+
+        for (var i = 0; i < 25; i++) credit.Adjust(_ann, 1m, "More", 1, "boss");
+        account = (await _kiosk.Account())!;
+        Assert.Equal((37.5m, KioskCustomerService.StoreCreditHistoryLength), (account.StoreCreditBalance, account.StoreCreditHistory.Count));
+
+        // Nothing changes it from here.
+        foreach (var method in new[] { HttpMethod.Post, HttpMethod.Put, HttpMethod.Patch, HttpMethod.Delete })
+            Assert.False((await _kiosk.Send(method, "/credit", new { amount = 5, reason = "x" })).IsSuccessStatusCode);
+        Assert.Equal(37.5m, credit.Balance(_ann));
     }
 
     [Fact]

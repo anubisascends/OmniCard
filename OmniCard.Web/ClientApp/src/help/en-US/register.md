@@ -92,6 +92,12 @@ The payment is recorded at once, in the register that's open now. Store credit, 
 
 You can't take more than what's due. Only cash can be more: the rest is change.
 
+### Apply store credit
+
+With a customer on the ticket, **Available store credit** shows above the **Pay** button. Tap **Apply** with the amount on it to use all of it, or as much as is left to pay. Tap **Other amount** to use part of it. It's recorded as a payment on the ticket at once, and the customer pays the rest any other way. To take it back, **Void** the payment.
+
+![The store credit left and its buttons above Pay, with part of it already on the ticket](register-store-credit.png)
+
 ### Find a tab
 
 **Parked** lists every ticket put aside at the site. Type a customer's name, the ticket's name or its number to find one. A ticket with payments on it is marked **Partially paid** or **Paid in full**, and shows what was paid and what's left.

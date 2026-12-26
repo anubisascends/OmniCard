@@ -372,6 +372,9 @@ public class TabPaymentTests : IDisposable
         Assert.Equal(("Unpaid", 0m, 200m), (cart.PaymentStatus, cart.Paid, cart.BalanceDue));
         Assert.Equal((100m, 10_000, 30m), (_credit.Balance(_alex), Alex().PointsBalance, GiftCardBalance(code)));
 
+        Assert.Equal([(StoreCreditType.OrderVoidReversal, 40m, 100m), (StoreCreditType.OrderRedemption, -40m, 60m)],
+            _credit.Entries(_alex).Where(e => e.OrderId == cart.Id).Select(e => (e.Type, e.Amount, e.BalanceAfter)));
+
         // The ledger keeps both sides; the payment says who voided it.
         Assert.Equal(8, cart.Payments.Count);
         var check = cart.Payments.Single(p => p.Tender == "Check" && p.Amount > 0);

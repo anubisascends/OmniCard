@@ -1584,13 +1584,15 @@ correct, confirm) → **Complete** → a quote priced on the server → **Custom
   The new catalog columns are added to existing catalog DBs at startup.
 - **Buying** (`POST /api/intake/accept`) refuses with 409 (and the fresh quote) if the totals differ from what
   the seller was shown. It writes an `Intakes` row + `IntakeLines` (who, when, customer, location, basis,
-  percentages, each card's prices/condition %/paid amount, and a JSON snapshot of the settings) and the
-  store credit for trade-paid cards in one transaction, then adds the copies to the intake location through
-  `ScanCommitService` as lots with `UnitCost` = paid per copy and `Source` = `Intake #N` (a failure there
-  removes the record again). Tags come from scan review, as with a scan commit.
-- **Store credit** is a ledger (`StoreCreditEntries`; balance = sum, never edited). Intake trade credit is
-  added automatically; `GET|POST /api/customers/{id}/credit` shows it / adjusts it with a reason (no
-  overdraw). A customer with a non-zero balance can't be deleted. Applying credit to an order isn't built yet.
+  percentages, each card's prices/condition %/paid amount, and a JSON snapshot of the settings), then adds
+  the copies to the intake location through `ScanCommitService` as lots with `UnitCost` = paid per copy and
+  `Source` = `Intake #N` (a failure there removes the record again), and last the store credit for trade-paid cards. Tags come from scan review, as with a scan commit.
+- **Store credit** (OmniCard Server only) is a ledger (`StoreCreditEntries`, never edited) with the balance on
+  `Customers.StoreCreditBalance`. Intake trade credit is added automatically; `GET|POST /api/customers/{id}/credit`
+  shows it (`page`, `pageSize`, `search`, `type`) / adjusts it with a reason (no overdraw). It pays counter sales,
+  tabs, pre-orders and manual orders, and voids and refunds put it back. Customers signed in at the kiosk see their
+  balance and last 20 changes. A customer with a non-zero balance can't be deleted. Migration `AddStoreCreditBalance`
+  works out balances, types and running totals for existing ledgers.
 - **Settings** (`intake-settings.json`, `GET|PUT /api/intake/settings`, PUT admin-only): cash % (70), trade %
   (80), condition %, bulk threshold/mode/rate, rounding step/scope, intake location (until set, staff can
   quote but not buy; buyers need write access to its site), customer-view fields.

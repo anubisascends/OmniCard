@@ -1,6 +1,8 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using OmniCard.Data;
+using OmniCard.Shared.Sales;
 
 namespace OmniCard.Tests.Data;
 
@@ -56,6 +58,41 @@ public class StoreMigrationsTests
         ctx.Database.Migrate();
 
         Assert.Contains(ctx.Sites, s => s.Id == Shared.Sites.Site.DefaultSiteId && s.IsDefault);
+    }
+
+    /// <summary>Ledgers from before customers had a balance: each entry gets its type and running balance.</summary>
+    [Fact]
+    public void SqliteMigrations_WorkOutStoreCreditBalances()
+    {
+        using var connection = OpenMemory();
+        using var ctx = new OmniCardDbContext(Options(connection));
+        var migrator = ctx.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>();
+        migrator.Migrate("AddKioskCustomerAccounts");
+        void Run(string sql)
+        {
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = sql;
+            cmd.ExecuteNonQuery();
+        }
+        Run("INSERT INTO Customers (Id, Name, CreatedAt) VALUES (1, 'Ann', '2026-01-01'), (2, 'Bob', '2026-01-01'), (3, 'Cy', '2026-01-01')");
+        void Entry(int customer, string amount, string reason, string order = "NULL", string intake = "NULL") =>
+            Run("INSERT INTO StoreCreditEntries (CustomerId, Amount, CreatedAt, CreatedByName, Reason, OrderId, IntakeId) " +
+                $"VALUES ({customer}, {amount}, '2026-01-01', 'admin', '{reason}', {order}, {intake})");
+        Entry(1, "20.1", "Intake #4", intake: "4");
+        Entry(2, "7", "Goodwill");
+        Entry(1, "-15.3", "Sale #9", order: "9");
+        Entry(1, "15.3", "Payment on ticket #9 voided", order: "9");
+        Entry(1, "0.2", "Refund on order #8", order: "8");
+
+        ctx.Database.Migrate();
+
+        Assert.Equal([20.3m, 7m, 0m], ctx.Customers.OrderBy(c => c.Id).Select(c => c.StoreCreditBalance).ToList());
+        Assert.Equal(
+            [(StoreCreditType.TradeInBuylist, 20.1m), (StoreCreditType.OrderRedemption, 4.8m), (StoreCreditType.OrderVoidReversal, 20.1m), (StoreCreditType.ReturnRefund, 20.3m)],
+            ctx.StoreCreditEntries.Where(e => e.CustomerId == 1).OrderBy(e => e.Id).AsEnumerable().Select(e => (e.Type, e.BalanceAfter)));
+        // The balance written here is the one the app compares with when it spends some.
+        ctx.Customers.Single(c => c.Id == 1).StoreCreditBalance -= 20.3m;
+        ctx.SaveChanges();
     }
 
     private static SqliteConnection OpenMemory()

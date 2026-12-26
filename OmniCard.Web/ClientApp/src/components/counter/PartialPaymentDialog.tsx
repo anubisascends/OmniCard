@@ -38,12 +38,15 @@ const cents = (n: number) => Math.round(n * 100) / 100;
 export function PartialPaymentDialog({
   open,
   cart,
+  startWith = 'Cash',
   onClose,
   onPay,
   onRepark,
   onComplete,
 }: {
   open: boolean;
+  /** The tender picked when it opens. */
+  startWith?: PaymentTender;
   cart: CounterCartDto;
   onClose: () => void;
   /** Records the payment; rejects when the server refused (the message is shown). */
@@ -75,10 +78,10 @@ export function PartialPaymentDialog({
   };
   useEffect(() => {
     if (!open) return;
-    pickTender('Cash');
+    pickTender(startWith);
     setUnits(0);
     setTaken(null);
-  }, [open]);
+  }, [open, startWith]);
 
   const due = cart.balanceDue;
   const credit = cart.walkIn ? 0 : (cart.customerCredit ?? 0);

@@ -121,7 +121,7 @@
         "signOut": "Sign out",
         "mine": "My account",
         "signInTitle": "Sign in to your account",
-        "signInBody": "See your rewards, check your address and keep a list of cards you're looking for.",
+        "signInBody": "See your rewards and store credit, check your address and keep a list of cards you're looking for.",
         "signInForCard": "Sign in to put {{name}} on your buy list.",
         "login": "Email or phone number",
         "pin": "PIN",
@@ -165,6 +165,21 @@
         "points_one": "{{points}} point",
         "points_other": "{{points}} points",
         "topLevel": "You're on the highest level.",
+        "credit": {
+          "title": "Store credit",
+          "body": "Use it at the counter on your next purchase.",
+          "show": "Show history",
+          "hide": "Hide history",
+          "order": "Order {{order}}",
+          "after": "Balance {{amount}}",
+          "types": {
+            "TradeInBuylist": "Trade-in",
+            "ReturnRefund": "Refund",
+            "ManualAdjustment": "Adjustment",
+            "OrderRedemption": "Spent",
+            "OrderVoidReversal": "Payment returned"
+          }
+        },
         "address": "Address",
         "editAddress": "Edit address",
         "noAddress": "No address on file",
