@@ -1,4 +1,4 @@
-import { useDeferredValue, useState } from 'react';
+import { useDeferredValue, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -38,7 +38,7 @@ import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { WriteOffDialog } from '../components/inventory/WriteOffDialog';
 import { RepriceDialog } from '../components/pricing/RepriceDialog';
@@ -478,6 +478,27 @@ function ProductsSection() {
       setHidden(visible ? null : p);
     });
   };
+  // `?product=12` (a location's Other items) opens that product, then leaves the address.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const wanted = Number(searchParams.get('product')) || null;
+  const linked = useQuery({
+    queryKey: ['inventory-products', { siteId }],
+    queryFn: () => api.inventoryProducts({ siteId }),
+    enabled: wanted !== null,
+  });
+  useEffect(() => {
+    if (wanted === null || !linked.data || linked.isFetching) return;
+    const product = linked.data.find((p) => p.id === wanted);
+    if (product) setSelected(product);
+    setSearchParams(
+      (p) => {
+        const next = new URLSearchParams(p);
+        next.delete('product');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [wanted, linked.data, linked.isFetching, setSearchParams]);
   const showAll = () => {
     setGameFilter('');
     setRetailCategory('');

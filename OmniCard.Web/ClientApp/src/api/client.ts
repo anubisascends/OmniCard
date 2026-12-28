@@ -178,6 +178,7 @@ import type {
   LocationMovementCandidateDto,
   EditLocationMovementRequest,
   LocationLanesDto,
+  LocationProductDto,
   SetLocationLanesRequest,
   MergeLocationsRequest,
   MergeLocationsPreviewDto,
@@ -804,6 +805,7 @@ export const api = {
       body: JSON.stringify({ confirmation }),
     }),
   location: (id: number) => request<LocationSummaryDto>(`/api/locations/${id}`),
+  locationProducts: (id: number) => request<LocationProductDto[]>(`/api/locations/${id}/products`),
   locationLanes: (id: number) => request<LocationLanesDto>(`/api/locations/${id}/lanes`),
   locationSetLanes: (id: number, body: SetLocationLanesRequest) =>
     request<LocationLanesDto>(`/api/locations/${id}/lanes`, { method: 'PUT', body: JSON.stringify(body) }),

@@ -74,12 +74,14 @@ import { usePermissions } from '../context/usePermissions';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
+import { departmentCounts } from '../lib/locationDepartments';
 import { GameSelector } from '../components/GameSelector';
-// The columns a phone keeps: the location, how many cards (or search matches) it holds and their value.
+// The columns a phone keeps: the location, how many cards (or search matches) and other items it holds, and the cards' value.
 const PHONE_COLUMNS: Record<string, { width?: number; minWidth?: number }> = {
   name: { minWidth: 120 },
   matchCount: { width: 80 },
   cardCount: { width: 64 },
+  productCount: { width: 64 },
   totalMarketValue: { width: 96 },
 };
 
@@ -509,7 +511,7 @@ function buildColumns(
     {
       field: 'type',
       headerName: t('common.labels.type'),
-      width: 200,
+      width: 180,
       renderCell: (p) => {
         // A box split into lanes shows its lane count, and its lanes' games under it.
         if (p.row.lanes?.length >= 2) {
@@ -553,7 +555,7 @@ function buildColumns(
     {
       field: 'cardCount',
       headerName: t('locations.columns.cards'),
-      width: 100,
+      width: 90,
       align: 'right',
       headerAlign: 'right',
       valueFormatter: (v: number) => num(v),
@@ -561,13 +563,33 @@ function buildColumns(
     {
       field: 'uniquePrintCount',
       headerName: t('locations.columns.unique'),
-      width: 100,
+      width: 90,
       align: 'right',
       headerAlign: 'right',
       valueFormatter: (v: number) => num(v),
     },
     {
+      field: 'productCount',
+      headerName: t('locations.columns.otherItems'),
+      description: t('locations.columns.otherItemsHelp'),
+      width: 110,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: (p) =>
+        p.row.productCount > 0 ? (
+          <Tooltip describeChild title={departmentCounts(p.row, t, fmt)}>
+            {/* The location's own page lists them, also for a binder (whose name opens the binder view). */}
+            <Link component={RouterLink} to={`/location/${p.row.id}`} underline="hover">
+              {num(p.row.productCount)}
+            </Link>
+          </Tooltip>
+        ) : (
+          num(0)
+        ),
+    },
+    {
       field: 'totalMarketValue',
+      description: t('locations.columns.cardsOnly'),
       headerName: t('locations.columns.market'),
       width: 120,
       align: 'right',
@@ -576,6 +598,7 @@ function buildColumns(
     },
     {
       field: 'totalPurchaseCost',
+      description: t('locations.columns.cardsOnly'),
       headerName: t('locations.columns.cost'),
       width: 120,
       align: 'right',
@@ -584,6 +607,7 @@ function buildColumns(
     },
     {
       field: 'priceDelta',
+      description: t('locations.columns.cardsOnly'),
       headerName: 'Δ',
       width: 130,
       align: 'right',
@@ -859,11 +883,11 @@ export function LocationsPage() {
     if (!data) return [];
     const all = groupLocations(data);
     // A search keeps only locations with a match (which implies non-empty); otherwise "hide empty"
-    // drops locations with no cards from the selected game. Groups left empty are dropped either way.
+    // drops locations with no cards from the selected game and no other items. Groups left empty are dropped either way.
     const keep = matchCounts
       ? (loc: LocationSummaryDto) => matchCounts.has(loc.id)
       : hideEmpty
-        ? (loc: LocationSummaryDto) => loc.cardCount > 0
+        ? (loc: LocationSummaryDto) => loc.cardCount > 0 || loc.productCount > 0
         : null;
     if (!keep) return all;
     return all
@@ -900,7 +924,13 @@ export function LocationsPage() {
   const columns = useMemo(() => {
     const all = buildColumns(refresh, gameLabel, t, fmt, showSiteColumn, matchCounts);
     return isPhone
-      ? all.filter((c) => c.field in PHONE_COLUMNS).map((c) => ({ ...c, ...PHONE_COLUMNS[c.field] }))
+      ? all
+          .filter((c) => c.field in PHONE_COLUMNS)
+          .map((c) => ({
+            ...c,
+            ...PHONE_COLUMNS[c.field],
+            ...(c.field === 'productCount' ? { headerName: t('locations.columns.otherItemsShort') } : {}),
+          }))
       : all;
   }, [gameLabel, t, fmt, showSiteColumn, matchCounts, isPhone]);
 

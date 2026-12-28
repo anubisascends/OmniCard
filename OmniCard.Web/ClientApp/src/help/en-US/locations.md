@@ -52,7 +52,7 @@ The site selector in the top bar decides which site's locations you see (it appe
 At the top of the page you'll find:
 
 - The add bar for creating a new location (see [Create a location](help:locations#create-a-location)).
-- **Hide empty locations**: hides locations that have no cards for the selected game.
+- **Hide empty locations**: hides locations that have no cards for the selected game and no other items.
 - **Ignored locations…**: opens the dialog that controls which locations lists never take cards from (see [Ignore a location for lists](help:locations#ignore-a-location-for-lists)).
 - A card search box (see [Find which locations hold a card](help:locations#find-which-locations-hold-a-card)).
 
@@ -72,11 +72,12 @@ Click a group heading to collapse or expand it. Collapsed groups stay collapsed 
 | **Type** | The location type. A location that holds one game shows that game under it, and deck boxes also show their deck type. |
 | **Cards** | Total copies in the location. |
 | **Unique** | Number of distinct printings. |
+| **Other items** | Everything that isn't a single card: sealed product, supplies, board games and so on. Point at the number to see how many of each department. Click it to open the location's page. |
 | **Market** | Current market value of the cards. |
 | **Cost** | What you paid (from each card's purchase price). |
 | **Δ** | Market value minus cost, in dollars and percent. Green is a gain, red a loss. |
 
-Click any column header to sort by it.
+**Market**, **Cost** and **Δ** are about single cards only. Click any column header to sort by it.
 
 ### Find which locations hold a card
 
@@ -92,6 +93,7 @@ The search follows the site selector and the game selector, so with a game selec
 The game selected at the top of the app affects this page:
 
 - **Cards**, **Unique**, **Market** and **Cost** count only cards from that game. Choose **All Games** to count everything.
+- **Other items** counts that game's products, and products that belong to no game (sleeves, snacks).
 - Locations that hold a different game are hidden: deck boxes, and any binder or box you've set to one game. See [Game and default sets](#game-and-default-sets).
 - Always-available locations are always shown, whatever game is selected.
 
@@ -353,6 +355,16 @@ Use the two buttons to the right of the search box to switch views. A [saved vie
 Each location keeps its own saved views, so a binder and a deck box can open with different layouts. To give several locations the same layout, use **Copy to other locations…**. See [Saved views](help:saved-views#copy-a-view-to-other-locations).
 
 Click any card to open its details, where you can edit condition, foil, quantity, purchase price, note and tags, list it for sale, add it to a trade, split a stack, move it, or delete it. See [Collection](help:collection).
+
+### Sealed product and other items
+
+If the location holds anything besides single cards, the line under its name says how many, by department, and **Other items** lists the products with their quantity, cost, shelf price and market price. Click a product to open it in [Inventory](help:inventory), where you can edit its lots or move them to another location. The arrow next to **Other items** hides or shows the list, and OmniCard remembers your choice.
+
+![A location's Other items list](locations-other-items.png)
+
+In a box with lanes, the list has a **Lane** column, and choosing a lane shows only that lane's items.
+
+You need permission to view Inventory to see the list.
 
 ## Add cards to a location
 

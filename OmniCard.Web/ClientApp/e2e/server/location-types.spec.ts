@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { createLocation, openLoaded, unique } from '../helpers';
-import { addLocationType, moveSupplies, openMovement, suppliesIn } from '../locationFlows';
+import { addLocationType, moveSupplies, openMovement, otherItemsAreShown, suppliesIn } from '../locationFlows';
 
 async function stockIn(page: import('@playwright/test').Page, productId: number, locationId: number) {
   const res = await page.request.get(`/api/inventory/products/${productId}/lots`);
@@ -121,4 +121,8 @@ test.describe('location movements', () => {
     expect(await stockIn(page, move.productId, move.from)).toBe(0);
     expect(await stockIn(page, move.productId, move.to)).toBe(1);
   });
+});
+
+test('a location shows its sealed product, supplies and other items next to its cards', async ({ page }) => {
+  await otherItemsAreShown(page);
 });

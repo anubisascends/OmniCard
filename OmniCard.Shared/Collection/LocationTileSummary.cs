@@ -11,6 +11,10 @@ public class LocationTileSummary
     /// <summary>Distinct card printings in the location (distinct GameCardId).</summary>
     public int UniquePrintCount { get; init; }
 
+    /// <summary>Units of store products (sealed and general retail) in the location, by department: everything
+    /// <see cref="CardCount"/> and the values below, which are about singles, leave out. Departments with none are absent.</summary>
+    public IReadOnlyDictionary<Inventory.LocationDepartment, int> ProductCounts { get; init; } = new Dictionary<Inventory.LocationDepartment, int>();
+
     /// <summary>Market value, bulk cards counted at the bulk rate (<see cref="Pricing.BulkRules"/>).</summary>
     public decimal TotalMarketValue { get; init; }
     /// <summary>Cards counted as bulk, and what they are worth together (part of <see cref="TotalMarketValue"/>).</summary>

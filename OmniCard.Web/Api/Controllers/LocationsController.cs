@@ -8,6 +8,7 @@ using OmniCard.Shared.Audit;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
 using OmniCard.Shared.Games;
+using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Security;
 using OmniCard.Shared.Sites;
@@ -76,7 +77,7 @@ public sealed class LocationsController(
     }
 
     /// <summary>One location's overview tile. Its cards come from
-    /// <c>GET /api/collection?containerId={id}</c>. 404 when its site isn't readable.</summary>
+    /// <c>GET /api/collection?containerId={id}</c>, its store products from <c>GET {id}/products</c>. 404 when its site isn't readable.</summary>
     [HttpGet("{id:int}")]
     [RequirePermission(Permissions.LocationsView)]
     public async Task<ActionResult<LocationSummaryDto>> GetOne(int id)
@@ -85,6 +86,39 @@ public sealed class LocationsController(
         var match = ToSiteScopedDtos(summaries.Where(s => s.Container.Id == id), siteAccess.Current, sites.GetAll(), null);
         return match.Count == 0 ? NotFound() : match[0];
     }
+
+    /// <summary>The store products (sealed and general retail) in a location, by department and name.</summary>
+    [HttpGet("{id:int}/products")]
+    [RequirePermission(Permissions.InventoryView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Location = "id")]
+    public ActionResult<IReadOnlyList<LocationProductDto>> Products(int id)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ProductsIn(ctx, id);
+    }
+
+    /// <summary>One row per product and lane for <see cref="Products"/>.</summary>
+    internal static List<LocationProductDto> ProductsIn(OmniCardDbContext ctx, int locationId) =>
+        ctx.Lots.AsNoTracking().Include(l => l.Product)
+            .Where(l => l.LocationId == locationId && l.Quantity > 0 && l.Product.Category != ProductCategory.Single)
+            .AsEnumerable()
+            .GroupBy(l => (l.ProductId, Lane: StorageLane.NameKey(l.Section)))
+            .Select(g =>
+            {
+                var product = g.First().Product;
+                var lane = g.First().Section;
+                return (Department: LocationDepartments.Of(product), Row: new LocationProductDto(
+                    product.Id, product.Name, LocationDepartments.Of(product).ToString(),
+                    product.Game is { } game ? DtoMapping.GameId(game) : null, product.SetName, product.Brand,
+                    string.IsNullOrWhiteSpace(lane) ? null : lane, g.Sum(l => l.Quantity),
+                    g.Any(l => l.UnitCost != null) ? g.Sum(l => (l.UnitCost ?? 0m) * l.Quantity) : null,
+                    product.LastMarketPrice, product.SellPrice));
+            })
+            .OrderBy(x => x.Department)
+            .ThenBy(x => x.Row.Name, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(x => x.Row.Lane, StringComparer.OrdinalIgnoreCase)
+            .Select(x => x.Row)
+            .ToList();
 
     /// <summary>Runs a collection search (<paramref name="q"/>, the same syntax as the Collection page) and
     /// returns how many matching cards each location holds — only locations with at least one match.

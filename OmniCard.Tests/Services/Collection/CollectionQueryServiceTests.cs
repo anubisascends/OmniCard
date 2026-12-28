@@ -339,6 +339,42 @@ public class CollectionQueryServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task GetLocationOverviews_CountsStoreProductsByDepartment_ApartFromTheCards()
+    {
+        var shelf = SeedContainer("Shelf");
+        var empty = SeedContainer("Empty");
+        SeedCard(shelf.Id, "c1", "Sol Ring", purchasePrice: 1m);
+        using (var ctx = _factory.CreateDbContext())
+        {
+            void Add(string name, CardGame? game, ProductCategory category, RetailCategory retail, params int[] lots)
+            {
+                var product = new Product { Name = name, Game = game, Category = category, RetailCategory = retail };
+                foreach (var quantity in lots)
+                    ctx.Lots.Add(new InventoryLot { Product = product, LocationId = shelf.Id, Quantity = quantity, UnitCost = 9m });
+            }
+            Add("Play Box", CardGame.Mtg, ProductCategory.Box, RetailCategory.SealedTcg, 4, 2);
+            Add("Pokemon Pack", CardGame.Pokemon, ProductCategory.Pack, RetailCategory.SealedTcg, 3);
+            Add("Sleeves", null, ProductCategory.Other, RetailCategory.Supplies, 5, 0);
+            ctx.SaveChanges();
+        }
+        var svc = CreateService([shelf, empty], new Dictionary<string, decimal> { ["c1"] = 2m });
+
+        var all = await svc.GetLocationOverviewsAsync();
+        var summary = all.Single(s => s.Container.Id == shelf.Id);
+        Assert.Equal(1, summary.CardCount);
+        Assert.Equal(2m, summary.TotalMarketValue);
+        Assert.Equal(1m, summary.TotalPurchaseCost);
+        Assert.Equal(new Dictionary<LocationDepartment, int> { [LocationDepartment.SealedTcg] = 9, [LocationDepartment.Supplies] = 5 },
+            summary.ProductCounts);
+        Assert.Empty(all.Single(s => s.Container.Id == empty.Id).ProductCounts);
+
+        // One game: its products, and the ones that belong to no game.
+        var mtg = (await svc.GetLocationOverviewsAsync(CardGame.Mtg)).Single(s => s.Container.Id == shelf.Id);
+        Assert.Equal(6, mtg.ProductCounts[LocationDepartment.SealedTcg]);
+        Assert.Equal(5, mtg.ProductCounts[LocationDepartment.Supplies]);
+    }
+
+    [Fact]
     public void GetTopValueCards_RanksDescendingAndCapsAtTake()
     {
         var container = SeedContainer("Binder");

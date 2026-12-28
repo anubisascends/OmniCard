@@ -177,8 +177,31 @@
     "columns": {
       "cards": "Cards",
       "unique": "Unique",
+      "otherItems": "Other items",
+      "otherItemsShort": "Other",
+      "otherItemsHelp": "Sealed product, supplies and everything else that isn't a single card",
+      "cardsOnly": "Single cards only",
       "market": "Market",
       "cost": "Cost"
+    },
+    "products": {
+      "title": "Other items",
+      "summary_one": "{{countText}} other item ({{departments}})",
+      "summary_other": "{{countText}} other items ({{departments}})",
+      "departmentCount": "{{department}} {{countText}}",
+      "show": "Show other items",
+      "hide": "Hide other items",
+      "noneInLane": "No other items in this lane.",
+      "openTitle": "Open {{name}} in Inventory",
+      "columns": {
+        "product": "Product",
+        "department": "Department",
+        "lane": "Lane",
+        "quantity": "Qty",
+        "cost": "Cost",
+        "shelfPrice": "Shelf price",
+        "market": "Market (each)"
+      }
     },
     "detail": {
       "fallbackName": "Location",

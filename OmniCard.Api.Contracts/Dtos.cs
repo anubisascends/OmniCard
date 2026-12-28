@@ -280,6 +280,10 @@ public sealed record LocationSummaryDto
     public bool IsAlwaysAvailable { get; init; }
     public int CardCount { get; init; }
     public int UniquePrintCount { get; init; }
+    /// <summary>Units of store products (sealed, supplies…) in the location, and how many of each department (only
+    /// those it holds). Not part of <see cref="CardCount"/> or the values, which are about single cards.</summary>
+    public int ProductCount { get; init; }
+    public IReadOnlyList<DepartmentQuantityDto> ProductDepartments { get; init; } = [];
     public decimal TotalMarketValue { get; init; }
     /// <summary>Cards valued as bulk and their part of <see cref="TotalMarketValue"/>.</summary>
     public int BulkCards { get; init; }
@@ -327,6 +331,15 @@ public sealed record LocationSummaryDto
     /// common game (null when mixed) and <see cref="DefaultSets"/> is empty — each lane has its own.</summary>
     public IReadOnlyList<LocationLaneDto> Lanes { get; init; } = [];
 }
+
+/// <summary>Units of one department ("SealedTcg", "Supplies"… see <c>LocationTypeDto</c>).</summary>
+public sealed record DepartmentQuantityDto(string Department, int Quantity);
+
+/// <summary>A store product in a location: one row per product and lane. <see cref="TotalCost"/> counts the units whose
+/// cost is known (null = none is); <see cref="MarketPrice"/> and <see cref="SellPrice"/> are for one unit.</summary>
+public sealed record LocationProductDto(
+    int ProductId, string Name, string Department, string? Game, string? SetName, string? Brand, string? Lane,
+    int Quantity, decimal? TotalCost, decimal? MarketPrice, decimal? SellPrice);
 
 /// <summary>One lane of a box or display case. <see cref="Id"/> 0 is the single virtual lane of a location
 /// without lanes (only returned by the lane editor's GET).</summary>

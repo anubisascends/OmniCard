@@ -41,6 +41,8 @@ import { LocationCardFilterPanel } from '../components/LocationCardFilterPanel';
 import { combineQueries, laneQuery, useDefaultSets } from '../components/locationCardFilter';
 import { DeckStackView } from '../components/deckstack/DeckStackView';
 import { SearchBox } from '../components/SearchBox';
+import { LocationProductsPanel } from '../components/locations/LocationProductsPanel';
+import { departmentCounts } from '../lib/locationDepartments';
 import { SavedViewPicker } from '../components/views/SavedViewPicker';
 import { useSavedViews } from '../components/views/useSavedViews';
 import { useFormatters } from '../i18n/format';
@@ -218,6 +220,13 @@ export function LocationDetailPage() {
                 countText: fmt.number(locQuery.data.bulkCards),
                 value: fmt.money(locQuery.data.bulkValue ?? 0),
               })}
+          {locQuery.data.productCount > 0 &&
+            ' · ' +
+              t('locations.products.summary', {
+                count: locQuery.data.productCount,
+                countText: fmt.number(locQuery.data.productCount),
+                departments: departmentCounts(locQuery.data, t, fmt),
+              })}
         </Typography>
       )}
       {isDeckBox && locQuery.data && <DeckBoxPanel loc={locQuery.data} onChanged={refresh} />}
@@ -232,6 +241,9 @@ export function LocationDetailPage() {
           lane={selectedLane?.name ?? null}
           onLaneChange={setLane}
         />
+      )}
+      {!!locQuery.data?.productCount && can('inventory.view') && (
+        <LocationProductsPanel loc={locQuery.data} lane={selectedLane?.name ?? null} />
       )}
       <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
         <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 0 } }}>

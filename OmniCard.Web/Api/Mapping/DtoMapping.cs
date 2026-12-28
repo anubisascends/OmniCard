@@ -147,6 +147,9 @@ public static class DtoMapping
         IsAlwaysAvailable = s.Container.IsSystem || s.Container.AlwaysAvailable,
         CardCount = s.CardCount,
         UniquePrintCount = s.UniquePrintCount,
+        ProductCount = s.ProductCounts.Values.Sum(),
+        ProductDepartments = s.ProductCounts.OrderBy(d => d.Key)
+            .Select(d => new DepartmentQuantityDto(d.Key.ToString(), d.Value)).ToList(),
         TotalMarketValue = s.TotalMarketValue,
         BulkCards = s.BulkCards,
         BulkValue = s.BulkValue,

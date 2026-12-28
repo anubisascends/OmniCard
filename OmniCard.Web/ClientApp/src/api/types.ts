@@ -297,6 +297,10 @@ export interface LocationSummaryDto {
   isAlwaysAvailable: boolean;
   cardCount: number;
   uniquePrintCount: number;
+  /** Units of store products (sealed, supplies…) here and how many of each department it holds. Not part of
+   *  `cardCount` or the values, which are about single cards. */
+  productCount: number;
+  productDepartments: { department: string; quantity: number }[];
   totalMarketValue: number;
   /** Cards valued as bulk and their part of `totalMarketValue`. */
   bulkCards?: number;
@@ -340,6 +344,21 @@ export interface LocationSummaryDto {
   /** Lanes of a box / display case split into 2+ lanes, in order; empty otherwise. A card's lane is its
    *  `section`. With lanes, `game` is their common game (null when mixed) and `defaultSets` is empty. */
   lanes: LocationLaneDto[];
+}
+
+/** A store product in a location (one row per product and lane). `marketPrice`/`sellPrice` are for one unit. */
+export interface LocationProductDto {
+  productId: number;
+  name: string;
+  department: string;
+  game: string | null;
+  setName: string | null;
+  brand: string | null;
+  lane: string | null;
+  quantity: number;
+  totalCost: number | null;
+  marketPrice: number | null;
+  sellPrice: number | null;
 }
 
 /** One lane of a box or display case (id 0 = the single virtual lane of a location without lanes). */

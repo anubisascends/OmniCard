@@ -10,6 +10,9 @@ A type stores only the departments it **refuses** (`LocationTypeDepartmentRule`)
 - **`LocationTypeService`:** refusing a department while a location of the type holds it → 409 with `conflicts`; `Available`/`SetType` say why a location can't have a type (contents, lanes, a deck box without a game) and what a change clears (`binderLayout`, `deckDetails`: needs `ConfirmClear`).
 - **SPA:** `LocationPickerDialog`/`LocationPickerField` take `departments` (default Singles when `cardGames` is set) and grey out locations that refuse one, with the reason. `useLocationTypes` lists the types on offer.
 
+## What a location holds
+`LocationTileSummary.CardCount` and its values are singles only; `ProductCounts` (DTO `productCount` / `productDepartments`) counts store products by `LocationDepartment`. A game filter keeps products of no game. `GET /api/locations/{id}/products` (`inventory.view`) lists them, one row per product and lane, for `LocationProductsPanel` above the location's card table; a product links to `/inventory/products?product={id}`, which opens its drawer. **A check for "is this location empty" looks at both counts.** Edition scope: Both.
+
 ## Location movements
 Every copy that changes location leaves a `LocationMovement` (who, when, from, to, how) with `LocationMovementItem`s (snapshots; the lot link is set null when the lot goes). It is written **in the same save** by `LocationMoveTracker` (`OmniCard.Data/Locations`), so no path can skip it: a lot whose `LocationId` changed moved; copies split or merged are paired per product, losses against gains, **within one save**. So a path that takes copies out of one lot and adds them to another in another location must do both in one `SaveChanges`, or it reads as a sale plus new stock. A loss alone is a sale (not recorded); a gain alone is new stock (`IsNewStock`, no From), recorded only inside a scope.
 

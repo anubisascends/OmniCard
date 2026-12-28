@@ -61,3 +61,26 @@ export async function openMovement(page: Page, move: { name: string; fromName: s
   await expect(drawer.getByRole('row').filter({ hasText: move.name })).toContainText('Supplies');
   return { drawer };
 }
+
+/** Locations and a location's page show what isn't a single card, and lead to it in Inventory. */
+export async function otherItemsAreShown(page: Page) {
+  const box = unique('E2E Box');
+  const boxId = await createLocation(page, box);
+  const item = await suppliesIn(page, boxId);
+
+  await page.goto('/app/locations');
+  const main = page.getByRole('main');
+  const count = main.getByRole('row').filter({ hasText: box }).getByRole('link', { name: '5', exact: true });
+  await count.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Supplies 5');
+  await count.click();
+
+  await expect(page).toHaveURL(new RegExp(`/location/${boxId}$`));
+  await expect(main.getByText('5 other items (Supplies 5)')).toBeVisible();
+  const panel = main.getByRole('region', { name: 'Other items' });
+  await expect(panel.getByRole('row').filter({ hasText: item.name })).toContainText('Supplies');
+  await panel.getByRole('link', { name: item.name }).click();
+  const drawer = page.getByRole('presentation').filter({ hasText: item.name });
+  await expect(drawer.getByRole('button', { name: 'Edit lot' })).toBeVisible();
+  await expect(page).toHaveURL(/\/inventory\/products$/);
+}

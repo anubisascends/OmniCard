@@ -71,6 +71,29 @@ public sealed class LocationTypesAndMovementsTests : IDisposable
 
     private int Sleeves(int? locationId) => Lot("Sleeves", locationId, 5, ProductCategory.Other, RetailCategory.Supplies);
 
+    [Fact]
+    public void ProductsIn_ListsEverythingButSingles_OneRowPerProductAndLane()
+    {
+        Lot("Sol Ring", _boxId);
+        Sleeves(_boxId);
+        Sleeves(_boxId);
+        Sleeves(_shelfId);
+        Lot("Sold out", _boxId, 0, ProductCategory.Box);
+        var boxes = new[] { Lot("Play Box", _boxId, 2, ProductCategory.Box), Lot("Play Box", _boxId, 1, ProductCategory.Box) };
+        using (var ctx = Open())
+        {
+            ctx.Lots.Single(l => l.Id == boxes[0]).Section = "Top";
+            ctx.Lots.Single(l => l.Id == boxes[0]).UnitCost = 80m;
+            ctx.SaveChanges();
+        }
+
+        using var read = Open();
+        var rows = OmniCard.Web.Api.Controllers.LocationsController.ProductsIn(read, _boxId);
+        Assert.Equal(
+            [("Play Box", "SealedTcg", null, 1, null), ("Play Box", "SealedTcg", "Top", 2, 160m), ("Sleeves", "Supplies", null, 10, (decimal?)null)],
+            rows.Select(r => (r.Name, r.Department, r.Lane, r.Quantity, r.TotalCost)));
+    }
+
     private Dictionary<int, int> CopiesByLocation(string name)
     {
         using var ctx = Open();

@@ -158,6 +158,22 @@ public sealed class CollectionQueryService(
                             .GroupBy(x => StorageLane.NameKey(x.Section))
                             .ToDictionary(s => s.Key, s => s.Sum(x => x.Count)));
 
+            // Store products per container and department. A game filter keeps products of no game (sleeves serve any).
+            var products = context.Lots.AsNoTracking()
+                .Where(l => l.LocationId != null && l.Quantity > 0 && l.Product.Category != ProductCategory.Single);
+            if (gameFilter is { } productGame)
+                products = products.Where(l => l.Product.Game == null || l.Product.Game == productGame);
+            var productCounts = products
+                .GroupBy(l => new { l.LocationId, l.Product.Category, l.Product.RetailCategory })
+                .Select(g => new { g.Key.LocationId, g.Key.Category, g.Key.RetailCategory, Units = g.Sum(l => l.Quantity) })
+                .AsEnumerable()
+                .GroupBy(x => x.LocationId!.Value)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (IReadOnlyDictionary<LocationDepartment, int>)g
+                        .GroupBy(x => LocationDepartments.Of(x.Category, x.RetailCategory))
+                        .ToDictionary(d => d.Key, d => d.Sum(x => x.Units)));
+
             var summaries = new List<LocationTileSummary>();
             foreach (var container in containers)
             {
@@ -182,6 +198,7 @@ public sealed class CollectionQueryService(
                     Container = container,
                     CardCount = cardCount,
                     UniquePrintCount = uniquePrints,
+                    ProductCounts = productCounts.GetValueOrDefault(container.Id) ?? new Dictionary<LocationDepartment, int>(),
                     TotalMarketValue = totalMarket,
                     BulkCards = market.BulkCards,
                     BulkValue = market.BulkValue,

@@ -99,7 +99,8 @@ public sealed class CollectionTools(
     }
 
     [McpServerTool(Name = "list_locations")]
-    [Description("List storage locations (binders, boxes, deck boxes, bulk) with card counts and total value. " +
+    [Description("List storage locations (binders, boxes, deck boxes, bulk) with card counts and the cards' total value, " +
+        "and how many store products (sealed, supplies…) each holds by department (productCount, productDepartments). " +
         "Each location belongs to one site (siteId/siteName) — a major physical location such as a home; " +
         "pass 'site' to list only that site's locations.")]
     public async Task<IReadOnlyList<LocationSummaryDto>> ListLocations(
