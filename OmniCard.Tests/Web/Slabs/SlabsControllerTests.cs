@@ -74,6 +74,7 @@ public sealed class SlabsControllerTests : IDisposable
     [Theory]
     [InlineData(null, "ok")]
     [InlineData(SlabVerificationError.Unauthorized, "unauthorized")]
+    [InlineData(SlabVerificationError.Blocked, "blocked")]
     [InlineData(SlabVerificationError.RateLimited, "rateLimited")]
     [InlineData(SlabVerificationError.NotConfigured, "notConfigured")]
     [InlineData(SlabVerificationError.Unavailable, "unavailable")]
@@ -87,6 +88,7 @@ public sealed class SlabsControllerTests : IDisposable
     [InlineData(SlabVerificationError.NotConfigured, 409)]
     [InlineData(SlabVerificationError.RateLimited, 429)]
     [InlineData(SlabVerificationError.Unauthorized, 502)] // never 401: the browser would think it is signed out
+    [InlineData(SlabVerificationError.Blocked, 502)]
     [InlineData(SlabVerificationError.Unavailable, 502)]
     public async Task Verify_AFailure_HasItsOwnStatus(SlabVerificationError error, int status)
     {

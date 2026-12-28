@@ -195,8 +195,8 @@ public sealed record SlabSettingsRequest(int CacheDays);
 public sealed record SlabTokenRequest(string? Token);
 
 /// <summary>The answer to a test call. <see cref="Status"/>: <c>ok</c>, <c>notConfigured</c>, <c>unauthorized</c>,
-/// <c>rateLimited</c> or <c>unavailable</c>.</summary>
-public sealed record SlabTestResultDto(string Status, string? Message = null);
+/// <c>blocked</c>, <c>rateLimited</c> or <c>unavailable</c>. <see cref="Detail"/>: what the company answered, if it did.</summary>
+public sealed record SlabTestResultDto(string Status, string? Message = null, string? Detail = null);
 
 /// <summary>Look a certificate up. <see cref="Code"/> is a scanned barcode, a QR link or a typed number.</summary>
 public sealed record VerifySlabRequest

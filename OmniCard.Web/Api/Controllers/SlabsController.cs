@@ -45,8 +45,7 @@ public sealed class SlabsController(
     [RequirePermission(Permissions.SettingsEdit)]
     public ActionResult<SlabSettingsDto> SaveToken([FromBody] SlabTokenRequest request)
     {
-        var token = request.Token?.Trim() ?? "";
-        if (token.Split(' ', 2)[0].Equals("Bearer", StringComparison.OrdinalIgnoreCase)) token = token[6..].Trim();
+        var token = PsaSlabVerificationProvider.CleanToken(request.Token);
         if (token.Length == 0) return BadRequest(new { error = "Paste the token first." });
         // It goes in a header, so anything but printable ASCII is a copying mistake.
         if (token.Length > MaxTokenLength || token.Any(c => c is < '!' or > '~'))
@@ -75,7 +74,7 @@ public sealed class SlabsController(
         }
         catch (SlabVerificationException ex)
         {
-            return new SlabTestResultDto(Code(ex.Error), ex.Message);
+            return new SlabTestResultDto(Code(ex.Error), ex.Message, ex.Detail);
         }
     }
 

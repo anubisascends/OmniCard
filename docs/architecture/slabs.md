@@ -24,6 +24,8 @@ A slab is an ordinary single's `InventoryLot` with a `GradingCompany` (`Psa/Bgs/
 
 - PSA's reply shape is read leniently (`ReadCert`, `ReadImages`): the grade's number can be in `CardGrade` or `GradeDescription`, an unknown number can be a 200 with no certificate, and the image reply isn't documented.
 - The token is a credential (`WebCredentialStore`, DataProtection), key `PsaSlabVerificationProvider.TokenKey`. `SlabsController` returns only a mask. PSA's 401/403 becomes **502** with `code: "unauthorized"`: a 401 would tell the SPA the user is signed out.
+- A 401/403 that is a web page or has `cf-mitigated` comes from the Cloudflare in front of PSA, not from PSA: `Blocked`, not a bad token. `SlabVerificationException.Detail` is the status and PSA's own message (token removed), logged and shown under **Test connection**. PSA's documentation says a wrong token is "usually" a 500; made-up tokens were seen to get 429 (Dec 2026).
+- The header is `bearer <token>` as documented. `CleanToken` takes off quotes, `Bearer` and `Authorization:`, when saving and again when sending.
 - `SlabCertParser` turns a barcode, a QR link or typed text into the number. A link that isn't a certificate link is refused.
 - `SlabService` saves what PSA said (from the cache) over what the browser sent, so a verified grade can't be edited in the request.
 - `SlabCatalogMatcher` guesses the game from the label's words (the one named first) and ranks catalog cards by number, name and set. `Confident` = the number and the whole name match and the runner-up is clearly behind; only then does the SPA preselect.

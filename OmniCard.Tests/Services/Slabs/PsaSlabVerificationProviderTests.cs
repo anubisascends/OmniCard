@@ -50,7 +50,8 @@ public class PsaSlabVerificationProviderTests
 
         var sent = Assert.Single(_psa.Requests);
         Assert.Equal("https://api.psacard.com/publicapi/cert/GetByCertNumber/12345678", sent.Url);
-        Assert.Equal("Bearer secret-token", sent.Authorization);
+        Assert.Equal("bearer secret-token", sent.Authorization);
+        Assert.Equal("OmniCard/1.0", sent.UserAgent);
         Assert.Equal((GradingCompany.Psa, "12345678", "10", "GEM MT 10"), (cert.Company, cert.CertNumber, cert.Grade, cert.GradeDescription));
         Assert.Equal(("CHARIZARD-HOLO", "POKEMON GAME", "1999", "4", "1ST EDITION"), (cert.CardName, cert.SetName, cert.Year, cert.CardNumber, cert.Variety));
         Assert.Equal((544027, 121, 0, "Active", "LighthouseLabel"), (cert.SpecId, cert.TotalPopulation, cert.PopulationHigher, cert.ItemStatus, cert.LabelType));
@@ -69,6 +70,47 @@ public class PsaSlabVerificationProviderTests
         Assert.Equal(expected, ex.Error);
         Assert.DoesNotContain("secret-token", ex.ToString());
     }
+
+    [Theory]
+    [InlineData(HttpStatusCode.Unauthorized, """{"Message":"Authorization has been denied for this request."}""", "HTTP 401: Authorization has been denied for this request.")]
+    [InlineData(HttpStatusCode.Forbidden, """{"ServerMessage":"No access for secret-token"}""", "HTTP 403: No access for •••")]
+    [InlineData(HttpStatusCode.TooManyRequests, "\"API calls quota exceeded!\"", "HTTP 429: API calls quota exceeded!")]
+    [InlineData(HttpStatusCode.InternalServerError, "", "HTTP 500")]
+    public async Task Verify_ARefusal_CarriesWhatPsaAnswered_WithoutTheToken(HttpStatusCode status, string body, string detail)
+    {
+        _psa.Reply(status, body);
+        Assert.Equal(detail, (await Assert.ThrowsAsync<SlabVerificationException>(() => Provider().VerifyCertAsync("12345678", default))).Detail);
+    }
+
+    [Fact]
+    public async Task Verify_AWebPageInsteadOfTheApi_IsBlocked_NotABadToken()
+    {
+        _psa.Reply(HttpStatusCode.Forbidden, "<html>Attention Required!</html>", "text/html");
+        var ex = await Assert.ThrowsAsync<SlabVerificationException>(() => Provider().VerifyCertAsync("12345678", default));
+        Assert.Equal((SlabVerificationError.Blocked, "HTTP 403 (a web page, not PSA's API)"), (ex.Error, ex.Detail));
+    }
+
+    [Theory]
+    [InlineData("abc-123")]
+    [InlineData("  abc-123\r\n")]
+    [InlineData("\"abc-123\"")]
+    [InlineData("bearer  abc-123")]
+    [InlineData("\"Bearer abc-123\"")]
+    [InlineData("Authorization: Bearer abc-123")]
+    public async Task ASavedToken_IsSentWithoutWhatWasPastedAroundIt(string saved)
+    {
+        _psa.Reply(HttpStatusCode.OK, Charizard);
+        await Provider(saved).VerifyCertAsync("12345678", default);
+        Assert.Equal("bearer abc-123", Assert.Single(_psa.Requests).Authorization);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    [InlineData("Bearer ")]
+    [InlineData("\"\"")]
+    public void CleanToken_WithNoTokenInIt_IsEmpty(string? pasted) =>
+        Assert.Equal("", PsaSlabVerificationProvider.CleanToken(pasted));
 
     [Fact]
     public async Task Verify_ANetworkFailureOrNonsense_IsUnavailable()
@@ -142,14 +184,14 @@ public class PsaSlabVerificationProviderTests
     private sealed class Psa : HttpMessageHandler, IHttpClientFactory
     {
         private Func<HttpResponseMessage> _next = () => new HttpResponseMessage(HttpStatusCode.OK);
-        public List<(string Url, string? Authorization)> Requests { get; } = [];
-        public void Reply(HttpStatusCode status, string body) =>
-            _next = () => new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+        public List<(string Url, string? Authorization, string UserAgent)> Requests { get; } = [];
+        public void Reply(HttpStatusCode status, string body, string contentType = "application/json") =>
+            _next = () => new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, contentType) };
         public void Fail(Exception ex) => _next = () => throw ex;
         public HttpClient CreateClient(string name) => new(this, disposeHandler: false);
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            Requests.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString()));
+            Requests.Add((request.RequestUri!.ToString(), request.Headers.Authorization?.ToString(), request.Headers.UserAgent.ToString()));
             return Task.FromResult(_next());
         }
     }
