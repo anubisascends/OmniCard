@@ -150,6 +150,14 @@ public static class Permissions
     /// <summary>Book, change and cancel pre-orders, take deposits, allocate stock, mark customers told.</summary>
     public const string SalesPreOrdersManage = "sales.preorders.manage";
 
+    // Events (tournaments, prereleases, open play).
+    /// <summary>See the events and who signed up.</summary>
+    public const string EventsView = "events.view";
+    /// <summary>Sign customers up, check them in, and give up or release seats.</summary>
+    public const string EventsCheckIn = "events.checkin";
+    /// <summary>Create, change, publish and cancel events, and sync them with Google Calendar.</summary>
+    public const string EventsManage = "events.manage";
+
     // Intake (buying singles over the counter). Deliberately no "view" action: the Viewer baseline
     // (every *.view) must not be able to quote or see what was paid.
     /// <summary>Scan a seller's cards and see the cash / trade quote.</summary>
@@ -319,6 +327,12 @@ public static class Permissions
         [
             new(SalesPreOrdersView, "view", "View pre-orders"),
             new(SalesPreOrdersManage, "manage", "Book and manage pre-orders"),
+        ]),
+        new("events", "Events",
+        [
+            new(EventsView, "view", "View events and rosters"),
+            new(EventsCheckIn, "checkin", "Sign up and check in players"),
+            new(EventsManage, "manage", "Create and manage events"),
         ]),
         new("intake", "Intake",
         [

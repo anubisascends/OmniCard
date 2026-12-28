@@ -26,10 +26,12 @@ using OmniCard.Shared.Settings;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
 using OmniCard.Tests.Fakes;
+using OmniCard.Tests.Web.Events;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Services;
 using OmniCard.Web.Services.CustomerHolds;
 using OmniCard.Web.Services.Email;
+using OmniCard.Web.Services.Events;
 using OmniCard.Web.Services.Kiosk;
 using OmniCard.Web.Services.Rewards;
 using OmniCard.Web.Services.Sales;
@@ -84,6 +86,8 @@ public sealed class KioskAccountTests : IAsyncLifetime
         builder.Services.AddSingleton<KioskCatalog>();
         builder.Services.AddSingleton<KioskCustomerService>();
         builder.Services.AddSingleton<IEmailService>(_mail);
+        builder.Services.AddStoreEvents();
+        builder.Services.AddSingleton<UserService>().AddSingleton(BuyListServices.Create(new Factory(_opts)));
         _app = builder.Build();
         _app.UseAuthentication();
         _app.UseAuthorization();
@@ -109,6 +113,38 @@ public sealed class KioskAccountTests : IAsyncLifetime
         await _app.DisposeAsync();
         _conn.Dispose();
         Directory.Delete(_dir, recursive: true);
+    }
+
+    // ── Store events ─────────────────────────────────────────────────────────────────────────────
+
+    [Fact]
+    public async Task Events_AreForAnyoneToSee_ButASeatTakesAnAccount()
+    {
+        var starts = _clock.GetUtcNow().UtcDateTime.AddDays(3);
+        var id = _app.Services.GetRequiredService<EventService>().Create(new StoreEventRequest
+        {
+            SiteId = Site.DefaultSiteId, Title = "Draft Night", EventType = "Tournament", StartsAtLocal = starts, EndsAtLocal = starts.AddHours(3),
+            MaxSlots = 1, EnableWaitlist = true, Publish = true,
+        }, SiteAccess.Unrestricted, new EventActor(1, "boss")).Single();
+        async Task<KioskEventDto> Seen(string path) =>
+            Assert.Single((await (await _kiosk.SendTo(HttpMethod.Get, path)).Content.ReadFromJsonAsync<KioskEventDto[]>())!);
+
+        Assert.Equal("Draft Night", (await Seen("/api/kiosk/events")).Title);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _kiosk.Get("/events")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await _kiosk.Send(HttpMethod.Post, $"/events/{id}", new KioskEventSignUpRequest(null, false, null))).StatusCode);
+
+        await _kiosk.SignIn("ann@example.com", Pin);
+        var joined = await _kiosk.Send(HttpMethod.Post, $"/events/{id}", new KioskEventSignUpRequest("42", false, null));
+        Assert.Equal("Registered", (await joined.Content.ReadFromJsonAsync<KioskEventDto>())!.MyStatus);
+        Assert.Equal(HttpStatusCode.Conflict, (await _kiosk.Send(HttpMethod.Post, $"/events/{id}", new KioskEventSignUpRequest(null, false, null))).StatusCode);
+
+        // Another customer sees their own place, never Ann's; the signed-out list has nobody's.
+        await _kiosk.SignIn("bob@example.com", "7305");
+        Assert.Null((await Seen("/api/kiosk/account/events")).MyStatus);
+        await _kiosk.Send(HttpMethod.Delete, $"/events/{id}"); // his own place only: there is none
+        using (var ctx = Db()) Assert.Equal((_ann, "42"), ctx.EventRegistrations.Where(r => r.Status == OmniCard.Shared.Events.EventRegistrationStatus.Registered).AsEnumerable().Select(r => (r.CustomerId, r.PlayerId!)).Single());
+        Assert.Null((await Seen("/api/kiosk/events")).MyStatus);
+        Assert.DoesNotContain("Ann", await (await _kiosk.SendTo(HttpMethod.Get, "/api/kiosk/events")).Content.ReadAsStringAsync());
     }
 
     // ── Signing in ───────────────────────────────────────────────────────────────────────────────
@@ -545,6 +581,10 @@ public sealed class KioskAccountTests : IAsyncLifetime
         _app.Services.GetRequiredService<RewardProgramService>().Save(new RewardSettings { Enabled = true });
         var rewards = (await _kiosk.Account())!.Rewards!;
         Assert.Equal(("Gold", 230, "Mythic"), (rewards.Level!.Name, rewards.Points, rewards.Next!.Level.Name));
+
+        // Their contact details only as a reminder of which they gave.
+        var account = (await _kiosk.Account())!;
+        Assert.Equal(("a•••@example.com", "•••1234"), (account.ContactEmail, account.ContactPhone));
 
         var json = await (await _kiosk.Get("")).Content.ReadAsStringAsync();
         foreach (var secret in new[] { "ann@example.com", "010-1234", "customerId", "taxExempt" })

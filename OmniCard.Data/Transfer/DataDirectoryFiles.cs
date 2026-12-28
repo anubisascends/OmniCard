@@ -29,6 +29,7 @@ public static class DataDirectoryFiles
             ["counter-settings.json"] = TransferRule.Carry,
             ["customer-hold-settings.json"] = TransferRule.Carry,
             ["ebay-selling.json"] = TransferRule.Carry,
+            ["event-settings.json"] = TransferRule.Carry,
             ["intake-settings.json"] = TransferRule.Carry,
             ["kiosk-settings.json"] = TransferRule.Carry,
             ["order-import-templates.json"] = TransferRule.Carry,
@@ -56,6 +57,8 @@ public static class DataDirectoryFiles
             ["email-settings.json"] = TransferRule.Never,
             // eBay notifications are tied to this install's public address and verification token.
             ["ebay-sync-settings.json"] = TransferRule.Never,
+            // Google Calendar's sign-in stays in this install's credential store, so the connection does too.
+            ["google-calendar.json"] = TransferRule.Never,
         };
 
     /// <summary>Folders of pictures carried as they are: scan images (lots point at <c>scans/…</c>), scan

@@ -123,6 +123,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // Its pricing rules now price the target site's copies (after the target's own, by position).
         foreach (var rule in db.PricingRules.Where(r => r.SiteId == id))
             rule.SiteId = targetId;
+        // Its events now take place at the target site.
+        foreach (var storeEvent in db.StoreEvents.Where(e => e.SiteId == id))
+            storeEvent.SiteId = targetId;
         // Its closed register shifts are kept for the record, under the target site.
         foreach (var shift in db.RegisterShifts.Where(r => r.SiteId == id))
             shift.SiteId = targetId;

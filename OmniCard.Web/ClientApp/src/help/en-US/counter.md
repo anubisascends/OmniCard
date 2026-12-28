@@ -92,6 +92,10 @@ If something was rung up wrong, click **Return or void** on the same banner (see
 
 When a customer comes to pick up a [pre-order](help:preorders), click **Pre-orders** at the top of the page. The number on it is how many pre-orders have stock set aside at the site. Pick theirs, check what's set aside and where, and take what's still to pay like any sale (see [Pick up at the counter](help:preorders#pick-up-at-the-counter)).
 
+## Event entry fees
+
+A customer who signs up for an [event](help:events) with an entry fee has a parked ticket with the fee on it. Resume it like any [parked sale](#park-a-sale), or click **Take payment** on the event's page. Paying the ticket confirms the seat. Taking the entry fee off the ticket gives the seat up, and so does returning it later.
+
 ## Gift cards
 
 ### Sell a gift card

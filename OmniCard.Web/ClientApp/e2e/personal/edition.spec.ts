@@ -17,7 +17,7 @@ test.describe('OmniCard Personal', () => {
     await nav.getByRole('button', { name: 'Sales' }).click();
     await expect(nav.getByRole('link', { name: 'Orders' })).toBeVisible();
 
-    for (const item of ['Counter', 'POS Register', 'Intake', 'Kiosk queue', 'Customer holds', 'Customer buy lists']) {
+    for (const item of ['Counter', 'POS Register', 'Intake', 'Kiosk queue', 'Customer holds', 'Customer buy lists', 'Events']) {
       await expect(nav.getByRole('link', { name: item, exact: true })).toHaveCount(0);
     }
   });
@@ -44,13 +44,13 @@ test.describe('OmniCard Personal', () => {
     // It does find what Personal has.
     await search.fill('locations');
     await expect(nav.getByRole('link', { name: 'Locations & Binders' })).toBeVisible();
-    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists']) {
+    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists', 'tournaments', 'google calendar']) {
       await search.fill(words);
       await expect(page.getByText('No matching menu items')).toBeVisible();
     }
   });
 
-  for (const path of ['/counter', '/purchasing', '/purchasing/low-stock', '/purchasing/orders/1', '/intake', '/preorders']) {
+  for (const path of ['/counter', '/purchasing', '/purchasing/low-stock', '/purchasing/orders/1', '/intake', '/preorders', '/events', '/events/1']) {
     test(`${path} reached directly says it is part of OmniCard Server`, async ({ page }) => {
       await page.goto(`/app${path}`);
       await expect(page.getByRole('main').getByRole('alert')).toContainText('available in OmniCard Server');

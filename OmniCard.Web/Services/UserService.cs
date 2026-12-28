@@ -71,6 +71,12 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         (StaffRole, Permissions.SalesHoldsView),
         (StaffRole, Permissions.SalesHoldsManage),
         (ViewerRole, Permissions.SalesHoldsView),
+        (AdministratorRole, Permissions.EventsView),
+        (AdministratorRole, Permissions.EventsCheckIn),
+        (AdministratorRole, Permissions.EventsManage),
+        (StaffRole, Permissions.EventsView),
+        (StaffRole, Permissions.EventsCheckIn),
+        (ViewerRole, Permissions.EventsView),
     ];
 
     internal static string LaterPermissionKey(string role, string permission) => $"RolePermission:{role}:{permission}";
@@ -108,6 +114,7 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         Permissions.SalesOrdersCreate, Permissions.SalesOrdersEdit, Permissions.SalesOrdersImport,
         Permissions.SalesCustomersCreate, Permissions.SalesCustomersEdit,
         Permissions.SalesHoldsManage,
+        Permissions.EventsCheckIn,
         Permissions.SalesListingsCreate, Permissions.SalesListingsEdit, Permissions.SalesListingsPick,
         Permissions.IntakeQuote, Permissions.IntakeBuy,
         Permissions.SalesCounterSell,

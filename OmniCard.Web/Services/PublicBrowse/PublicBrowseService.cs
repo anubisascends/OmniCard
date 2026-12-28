@@ -17,12 +17,15 @@ namespace OmniCard.Web.Services.PublicBrowse;
 /// visitors there are, a game costs one load per lifetime. A change to the locations takes effect at once (they are part
 /// of the snapshot's key); a sold copy disappears within the lifetime.</para>
 /// </summary>
-public sealed class PublicBrowseService(IKioskSettingsService settingsService, KioskService kiosk, TimeProvider time)
+public sealed class PublicBrowseService(IKioskSettingsService settingsService, KioskService kiosk, TimeProvider time,
+    OmniCard.Web.Services.Events.EventService? events = null)
 {
     public static readonly TimeSpan SnapshotLifetime = TimeSpan.FromSeconds(30);
 
     private readonly Snapshot<IReadOnlyList<PublicGameDto>> _games = new();
     private readonly ConcurrentDictionary<CardGame, Snapshot<GameCards>> _cards = new();
+
+    private readonly Snapshot<IReadOnlyList<PublicEventDto>> _events = new();
 
     private sealed record GameCards(IReadOnlyList<KioskService.CardGroup> Groups, IReadOnlyDictionary<int, string> SiteNames, BrowseFiltersDto Filters, BrowseFiltersDto GradedFilters);
 
@@ -37,6 +40,10 @@ public sealed class PublicBrowseService(IKioskSettingsService settingsService, K
     public IReadOnlyList<PublicGameDto> GetGames() =>
         _games.Get(Key(settingsService.Get()), time,
             () => kiosk.GetGames().Select(g => new PublicGameDto(g.Id, g.DisplayName)).ToList());
+
+    /// <summary>Upcoming store events (none when Settings ▸ Events keeps them off this page).</summary>
+    public IReadOnlyList<PublicEventDto> GetEvents() =>
+        events is null ? [] : _events.Get(events.IsPublic.ToString(), time, () => events.ForPublic());
 
     public BrowseFiltersDto GetFilters(CardGame game, bool graded = false)
     {

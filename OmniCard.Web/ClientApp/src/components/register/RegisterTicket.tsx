@@ -130,13 +130,13 @@ function TicketLine({
   const giftCard = line.category === 'GiftCard';
   const adHoc = !!line.adHoc;
   // Anyone may price an ad-hoc item or a copy with no price yet; changing a set price needs the permission.
-  const canPrice = giftCard || adHoc || rights.canPrice || !!line.unpriced;
+  const canPrice = giftCard || (adHoc && !line.eventEntry) || rights.canPrice || !!line.unpriced;
   // Stock lines stop at the copies free to sell (`available` counts this line's own copies).
   const canMore = !giftCard && (adHoc || line.quantity < line.available);
   const details = giftCard
     ? [line.giftCardCode]
     : adHoc
-      ? [t('register.ticket.adHoc')]
+      ? [t(line.eventEntry ? 'events.entry' : 'register.ticket.adHoc')]
       : [
           line.set,
           line.condition,
@@ -188,7 +188,7 @@ function TicketLine({
       </Stack>
 
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
-        {!giftCard && (
+        {!giftCard && !line.eventEntry && (
           <Stack direction="row" alignItems="center" sx={{ border: 1, borderColor: 'divider', borderRadius: 1 }}>
             <IconButton
               aria-label={t('register.ticket.less')}

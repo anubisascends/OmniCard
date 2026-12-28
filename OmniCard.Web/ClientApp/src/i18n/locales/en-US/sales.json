@@ -154,7 +154,8 @@
           "ReturnRefund": "Return / refund",
           "ManualAdjustment": "Manual adjustment",
           "OrderRedemption": "Spent on an order",
-          "OrderVoidReversal": "Voided payment"
+          "OrderVoidReversal": "Voided payment",
+          "EventPrize": "Event prize"
         },
         "amount": "Amount",
         "reason": "Reason",

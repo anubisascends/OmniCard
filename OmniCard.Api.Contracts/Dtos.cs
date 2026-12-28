@@ -3555,7 +3555,8 @@ public sealed record IntakePageDto(IReadOnlyList<IntakeSummaryDto> Items, int To
 // ---------------------------------------------------------------------------------------------------
 
 /// <summary>One movement of store credit. <see cref="Type"/>: <c>TradeInBuylist</c> | <c>ReturnRefund</c> |
-/// <c>ManualAdjustment</c> | <c>OrderRedemption</c> | <c>OrderVoidReversal</c>.</summary>
+/// <c>ManualAdjustment</c> | <c>OrderRedemption</c> | <c>OrderVoidReversal</c> |
+/// <c>EventPrize</c>.</summary>
 public sealed record StoreCreditEntryDto(
     int Id, string Type, decimal Amount, decimal BalanceAfter, DateTime CreatedAt, string CreatedByName, string Reason, int? IntakeId, int? OrderId = null);
 
@@ -3861,6 +3862,8 @@ public sealed record CounterLineDto(
     /// <summary>An ad-hoc item rung up under a department at a typed price (Category "AdHoc"): no stock behind it,
     /// and anyone who sells may change its price.</summary>
     public bool AdHoc { get; init; }
+    /// <summary>The entry fee of a customer's seat at a store event: one seat, and its price is a set one.</summary>
+    public bool EventEntry { get; init; }
 }
 
 /// <summary>A department the register can ring an ad-hoc item under. <see cref="TaxRatePercent"/>: its own tax rate

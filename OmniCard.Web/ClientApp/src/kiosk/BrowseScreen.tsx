@@ -48,6 +48,7 @@ import {
   type BrowseSort,
 } from './browseParts';
 import { AccountButtons } from './KioskAccountProvider';
+import { EventsButton } from './EventsButton';
 import { useKioskAccount } from './accountContext';
 import { kioskApi, KioskApiError } from './kioskApi';
 import { useIdle } from './useIdle';
@@ -165,6 +166,7 @@ export function BrowseScreen({
           <Typography variant="h6" sx={{ flexGrow: 1 }} noWrap>
             {t('kiosk.app.browse.greeting', { name: session.customerName })}
           </Typography>
+          <EventsButton />
           <AccountButtons />
           <Button color="inherit" onClick={() => setConfirmLeave(true)}>
             {t('kiosk.app.browse.startOver')}

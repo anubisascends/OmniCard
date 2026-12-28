@@ -77,10 +77,13 @@ public static class AuditKinds
     /// <summary>A new customer made their own account at a kiosk.</summary>
     public const string KioskSignUp = "KioskSignUp";
 
+    /// <summary>A store event cancelled, its unclaimed seats released, or a paid player taken off without a refund.</summary>
+    public const string Event = "Event";
+
     public static readonly IReadOnlyList<string> All =
     [
         PriceOverride, Discount, Void, Refund, StoreCreditAdjust, GiftCardAdjust, RegisterClose, CashMovement, Reprice,
         PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff, WriteOffVoid, PointsAdjust, RewardLevel,
-        KioskPin, KioskAddress, KioskSignUp,
+        KioskPin, KioskAddress, KioskSignUp, Event,
     ];
 }

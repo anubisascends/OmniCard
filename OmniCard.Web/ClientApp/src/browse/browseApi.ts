@@ -1,4 +1,4 @@
-import type { BrowseFiltersDto, PagedResult, PublicBrowseInfoDto, PublicCardDto, PublicGameDto } from '../api/types';
+import type { BrowseFiltersDto, PagedResult, PublicBrowseInfoDto, PublicCardDto, PublicEventDto, PublicGameDto } from '../api/types';
 
 /** The longest search the server takes. */
 export const MAX_SEARCH_LENGTH = 100;
@@ -23,6 +23,8 @@ async function get<T>(path: string, params: Record<string, string | number | boo
 export const browseApi = {
   info: () => get<PublicBrowseInfoDto>('info'),
   games: () => get<PublicGameDto[]>('games'),
+  /** Upcoming store events; empty when the store keeps them off this page. */
+  events: () => get<PublicEventDto[]>('events'),
   filters: (game: string, graded: boolean) => get<BrowseFiltersDto>('filters', { game, graded: graded || undefined }),
   cards: (params: {
     game: string;

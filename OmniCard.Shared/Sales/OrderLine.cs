@@ -53,6 +53,9 @@ public class OrderLine
     /// and a typed price, with no lot, no product and so no stock to take out. Its name is the department's (plus
     /// the cashier's note); it is taxed at the department's rate and can be refunded but never restocked.</summary>
     public bool IsAdHoc { get; set; }
+    /// <summary>The <see cref="Events.EventRegistration"/> this ad-hoc line is the entry fee of: paying the ticket pays for
+    /// the seat, taking the line off gives it up (<c>EventSeats</c>). No foreign key.</summary>
+    public int? EventRegistrationId { get; set; }
 
     /// <summary>The shelf price when the copy went into a counter cart (null for other orders); a different
     /// <see cref="UnitSalePrice"/> means the cashier changed it.</summary>

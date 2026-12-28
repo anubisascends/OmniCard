@@ -22,6 +22,8 @@
       "intake": "Intake",
       "counter": "Counter",
       "rewards": "Reward Program",
+      "events": "Events",
+      "googleCalendar": "Google Calendar",
       "backup": "Backup",
       "moveToServer": "Move to OmniCard Server",
       "importPersonal": "Import from OmniCard Personal",

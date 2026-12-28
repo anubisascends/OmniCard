@@ -551,6 +551,8 @@ public sealed class ReturnService(
                 at: now);
         }
         ctx.SaveChanges();
+        // An event entry given back frees the seat (inside the ledgers' locks, which every other seat change holds too).
+        Events.EventSeats.Refunded(ctx, picks.Select(p => p.Line).ToList(), now);
         return (ret.Id, newLots.Select(n => n.Lot.Id).ToList());
     }
 

@@ -144,6 +144,13 @@ public sealed class KioskController(KioskService kiosk, IKioskSettingsService se
         return s.Enabled && s.ShowBuyList ? Ok(buyList.ForKiosk(Device.SiteId)) : Ok(Array.Empty<KioskBuyListEntryDto>());
     }
 
+    /// <summary>Upcoming store events, for anyone at the kiosk (a signed-in customer's own places in them come from
+    /// <see cref="KioskAccountController.Events"/>).</summary>
+    [HttpGet("events")]
+    [KioskDevice]
+    public ActionResult<IReadOnlyList<KioskEventDto>> Events([FromServices] OmniCard.Web.Services.Events.EventService events) =>
+        Ok(settings.Get().Enabled ? events.ForKiosk(Device.SiteId, null) : []);
+
     private ActionResult<T> Run<T>(Func<T> action)
     {
         try

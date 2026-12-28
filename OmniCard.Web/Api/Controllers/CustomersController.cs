@@ -72,7 +72,7 @@ public sealed class CustomersController(
 
     [HttpGet]
     [CounterSurface]
-    [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
+    [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell, Permissions.EventsCheckIn)]
     public ActionResult<IReadOnlyList<CustomerDto>> Get()
     {
         var levels = RewardLevels();
@@ -217,7 +217,7 @@ public sealed class CustomersController(
 
     [HttpPost]
     [CounterSurface]
-    [RequirePermission(Permissions.SalesCustomersCreate, Permissions.IntakeBuy, Permissions.SalesCounterSell)]
+    [RequirePermission(Permissions.SalesCustomersCreate, Permissions.IntakeBuy, Permissions.SalesCounterSell, Permissions.EventsCheckIn)]
     public ActionResult<CustomerDto> Create([FromBody] CustomerUpsertRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Name))

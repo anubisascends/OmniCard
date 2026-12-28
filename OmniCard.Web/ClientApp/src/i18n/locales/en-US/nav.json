@@ -37,7 +37,8 @@
       "preorderProducts": "Pre-orders by product",
       "intakeHistory": "Intake history",
       "customerHolds": "Customer holds",
-      "ebayPayouts": "eBay payouts"
+      "ebayPayouts": "eBay payouts",
+      "events": "Events"
     },
     "navigation": "Main navigation",
     "collapseSidebar": "Collapse sidebar",
@@ -56,6 +57,8 @@
       "noMatches": "No matching menu items"
     },
     "keywords": {
+      "events": "tournaments, prereleases, FNM, league, roster, check-in, waitlist",
+      "googleCalendar": "events, sync, schedule",
       "dashboard": "home, widgets, charts, totals",
       "cards": "collection, singles, search",
       "inventory": "products, sealed, boxes, packs, supplies, board games, UPC, SKU",

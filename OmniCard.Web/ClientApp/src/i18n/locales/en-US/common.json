@@ -159,6 +159,11 @@
         "trackingFailed": "Tracking for eBay order {{orderNumber}} wasn't accepted: {{error}}",
         "priceDrift": "{{count}} eBay listing(s) are priced more than {{percent}}% away from market.",
         "reconnect": "Connect eBay again to allow {{count}} new permission(s) (payouts, listing traffic, notifications)."
+      },
+      "event": {
+        "reservationExpired": "{{customer}} didn't pay for {{title}} in time. The seat is free again.",
+        "waitlistPromoted": "{{customer}} moved up from the waitlist of {{title}}. Let them know.",
+        "syncFailed": "{{title}} couldn't be written to Google Calendar. Open it to try again."
       }
     }
   }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Alert, AppBar, Box, Button, CircularProgress, Stack, Toolbar, Typography } from '@mui/material';
+import { Alert, AppBar, Box, Button, CircularProgress, Stack, Tab, Tabs, Toolbar, Typography } from '@mui/material';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import { useTranslation } from 'react-i18next';
 import type { PublicBrowseInfoDto, PublicCardDto } from '../api/types';
@@ -20,6 +20,7 @@ import {
   type BrowseCard,
   type BrowseSort,
 } from '../kiosk/browseParts';
+import { EventList } from './EventList';
 import { browseApi, BrowseApiError, MAX_SEARCH_LENGTH } from './browseApi';
 
 /** The public browsing page: the kiosk's cards, look and filters, for anyone and read-only (no name, no list). */
@@ -84,6 +85,11 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
   });
   const rows = useMemo(() => cards.data?.pages.flatMap((p) => p.items.map(toCard)) ?? [], [cards.data]);
   const error = games.error ?? cards.error;
+  // The page is about the cards: events that can't be read just aren't offered.
+  const events = useQuery({ queryKey: ['events'], queryFn: browseApi.events, refetchInterval: 5 * 60_000 });
+  const upcoming = events.data ?? [];
+  const [wantEvents, setWantEvents] = useState(() => window.location.hash === '#events');
+  const showEvents = wantEvents && upcoming.length > 0;
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
@@ -94,82 +100,94 @@ function Catalog({ info, title }: { info: PublicBrowseInfoDto; title: string }) 
             {title}
           </Typography>
         </Toolbar>
+        {upcoming.length > 0 && (
+          <Tabs value={showEvents} onChange={(_, v: boolean) => setWantEvents(v)}>
+            <Tab value={false} label={t('events.public.cards')} />
+            <Tab value label={t('events.public.tab')} />
+          </Tabs>
+        )}
       </AppBar>
 
       <Stack component="main" spacing={2} sx={{ p: 2, flexGrow: 1 }}>
         {info.message && <Typography sx={{ whiteSpace: 'pre-line' }}>{info.message}</Typography>}
-        <GameTabs
-          games={games.data ?? []}
-          value={activeGame}
-          onChange={(next) => {
-            setGame(next);
-            setFilters(NO_FILTERS); // another game has other sets and rarities
-          }}
-        />
-        {info.showSlabs && (
-          <KindTabs
-            graded={graded}
-            onChange={(next) => {
-              setWantGraded(next);
-              setFilters(NO_FILTERS); // a grade isn't a condition
-            }}
-          />
-        )}
-        <BrowseBar
-          search={search}
-          onSearch={setSearch}
-          maxSearchLength={MAX_SEARCH_LENGTH}
-          sort={sort}
-          onSort={setSort}
-          filters={filters}
-          onFilters={setFilters}
-          options={options.data}
-          showPrices={info.showPrices}
-          graded={graded}
-        />
-
-        {error && (
-          <Alert
-            severity="warning"
-            action={
-              <Button color="inherit" onClick={() => void (games.error ? games.refetch() : cards.refetch())}>
-                {t('common.actions.retry')}
-              </Button>
-            }
-          >
-            {errorText(t, error)}
-          </Alert>
-        )}
-        {cards.isSuccess && (
-          <Typography color="text.secondary" role="status">
-            {t('kiosk.app.browse.results', { count: cards.data.pages[0]?.total ?? 0 })}
-          </Typography>
-        )}
-        {(games.isLoading || cards.isLoading) && <Loading />}
-        {((cards.isSuccess && rows.length === 0) || games.data?.length === 0) && (
-          <Typography variant="h6" component="p" color="text.secondary" sx={{ textAlign: 'center', py: 6 }}>
-            {games.data?.length === 0 ? t('kiosk.public.empty') : t('kiosk.app.browse.noResults')}
-          </Typography>
-        )}
-        {graded ? (
-          <SlabList>
-            {rows.map((card) => (
-              <SlabRow key={card.key} card={card} showPrice={info.showPrices} onOpen={() => setDetail(card)} />
-            ))}
-          </SlabList>
+        {showEvents ? (
+          <EventList events={upcoming} />
         ) : (
-          <CardGrid>
-            {rows.map((card) => (
-              <CardTile key={card.key} card={card} showPrice={info.showPrices} onOpen={() => setDetail(card)} />
-            ))}
-          </CardGrid>
-        )}
-        {cards.hasNextPage && (
-          <Box sx={{ textAlign: 'center' }}>
-            <Button size="large" variant="outlined" onClick={() => void cards.fetchNextPage()} disabled={cards.isFetchingNextPage}>
-              {t('kiosk.app.browse.loadMore')}
-            </Button>
-          </Box>
+          <>
+            <GameTabs
+              games={games.data ?? []}
+              value={activeGame}
+              onChange={(next) => {
+                setGame(next);
+                setFilters(NO_FILTERS); // another game has other sets and rarities
+              }}
+            />
+            {info.showSlabs && (
+              <KindTabs
+                graded={graded}
+                onChange={(next) => {
+                  setWantGraded(next);
+                  setFilters(NO_FILTERS); // a grade isn't a condition
+                }}
+              />
+            )}
+            <BrowseBar
+              search={search}
+              onSearch={setSearch}
+              maxSearchLength={MAX_SEARCH_LENGTH}
+              sort={sort}
+              onSort={setSort}
+              filters={filters}
+              onFilters={setFilters}
+              options={options.data}
+              showPrices={info.showPrices}
+              graded={graded}
+            />
+
+            {error && (
+              <Alert
+                severity="warning"
+                action={
+                  <Button color="inherit" onClick={() => void (games.error ? games.refetch() : cards.refetch())}>
+                    {t('common.actions.retry')}
+                  </Button>
+                }
+              >
+                {errorText(t, error)}
+              </Alert>
+            )}
+            {cards.isSuccess && (
+              <Typography color="text.secondary" role="status">
+                {t('kiosk.app.browse.results', { count: cards.data.pages[0]?.total ?? 0 })}
+              </Typography>
+            )}
+            {(games.isLoading || cards.isLoading) && <Loading />}
+            {((cards.isSuccess && rows.length === 0) || games.data?.length === 0) && (
+              <Typography variant="h6" component="p" color="text.secondary" sx={{ textAlign: 'center', py: 6 }}>
+                {games.data?.length === 0 ? t('kiosk.public.empty') : t('kiosk.app.browse.noResults')}
+              </Typography>
+            )}
+            {graded ? (
+              <SlabList>
+                {rows.map((card) => (
+                  <SlabRow key={card.key} card={card} showPrice={info.showPrices} onOpen={() => setDetail(card)} />
+                ))}
+              </SlabList>
+            ) : (
+              <CardGrid>
+                {rows.map((card) => (
+                  <CardTile key={card.key} card={card} showPrice={info.showPrices} onOpen={() => setDetail(card)} />
+                ))}
+              </CardGrid>
+            )}
+            {cards.hasNextPage && (
+              <Box sx={{ textAlign: 'center' }}>
+                <Button size="large" variant="outlined" onClick={() => void cards.fetchNextPage()} disabled={cards.isFetchingNextPage}>
+                  {t('kiosk.app.browse.loadMore')}
+                </Button>
+              </Box>
+            )}
+          </>
         )}
         <Typography variant="caption" color="text.secondary" sx={{ textAlign: 'center', pt: 2 }}>
           {info.showPrices ? t('kiosk.public.footerPrices') : t('kiosk.public.footer')}

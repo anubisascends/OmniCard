@@ -83,7 +83,8 @@
         "WriteOffVoid": "Write-off voided",
         "KioskPin": "Kiosk PIN",
         "KioskAddress": "Address changed at kiosk",
-        "KioskSignUp": "Signed up at kiosk"
+        "KioskSignUp": "Signed up at kiosk",
+        "Event": "Event"
       }
     }
   }

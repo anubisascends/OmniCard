@@ -42,4 +42,10 @@ public static class NotificationKinds
     public const string EbayTrackingFailed = "ebay.trackingFailed";
     public const string EbayPriceDrift = "ebay.priceDrift";
     public const string EbayReconnect = "ebay.reconnect";
+    /// <summary>A player didn't pay for their seat in time.</summary>
+    public const string EventReservationExpired = "event.reservationExpired";
+    /// <summary>A player moved up from the waitlist: tell them.</summary>
+    public const string EventWaitlistPromoted = "event.waitlistPromoted";
+    /// <summary>An event couldn't be written to Google Calendar.</summary>
+    public const string EventSyncFailed = "event.syncFailed";
 }

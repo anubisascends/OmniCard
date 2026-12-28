@@ -80,6 +80,8 @@ import { AuditLogCard } from '../components/settings/AuditLogCard';
 import { RewardProgramCard } from '../components/settings/RewardProgramCard';
 import { DepartmentsCard } from '../components/settings/DepartmentsCard';
 import { CustomerHoldSettingsCard } from '../components/customerHolds/CustomerHoldSettingsCard';
+import { EventSettingsCard } from '../components/events/EventSettingsCard';
+import { GoogleCalendarCard } from '../components/events/GoogleCalendarCard';
 import { SETTINGS_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
@@ -1881,6 +1883,8 @@ const SECTION_CONTENT: Record<string, () => JSX.Element> = {
   intake: () => <IntakeSettingsCard />,
   counter: () => <CounterSettingsCard />,
   rewards: () => <RewardProgramCard />,
+  events: () => <EventSettingsCard />,
+  'google-calendar': () => <GoogleCalendarCard />,
   users: () => <ManageUsersCard />,
   audit: () => <AuditLogCard />,
   backup: () => <BackupCard />,

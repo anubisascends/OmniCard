@@ -5,6 +5,7 @@ import type {
   KioskCardDto,
   KioskCatalogCardDto,
   KioskCustomerAccountDto,
+  KioskEventDto,
   KioskGameDto,
   KioskSessionDto,
   KioskStatusDto,
@@ -68,6 +69,8 @@ export const kioskApi = {
   /** With `otherSites` (when the kiosk allows it) other sites' kiosk locations count too. */
   games: (otherSites = false) => request<KioskGameDto[]>(`/api/kiosk/games${otherSites ? '?otherSites=true' : ''}`),
   buyList: () => request<KioskBuyListEntryDto[]>('/api/kiosk/buy-list'),
+  /** Upcoming store events, for anyone at the kiosk. */
+  events: () => request<KioskEventDto[]>('/api/kiosk/events'),
   /** The sets, conditions and rarities the game's cards can be filtered by. */
   filters: (game: string, otherSites = false, graded = false) =>
     request<BrowseFiltersDto>(
@@ -106,6 +109,11 @@ export const kioskApi = {
     ping: () => post<void>('/api/kiosk/account/ping'),
     updateAddress: (address: KioskAddressDto) => put<KioskCustomerAccountDto>('/api/kiosk/account/address', address),
     changePin: (currentPin: string, newPin: string) => put<void>('/api/kiosk/account/pin', { currentPin, newPin }),
+    /** Upcoming events with the customer's own place in each. */
+    events: () => request<KioskEventDto[]>('/api/kiosk/account/events'),
+    joinEvent: (id: number, body: { playerId: string | null; payWithCredit: boolean; expectedTotal: number | null }) =>
+      post<KioskEventDto>(`/api/kiosk/account/events/${id}`, body),
+    leaveEvent: (id: number) => request<KioskEventDto>(`/api/kiosk/account/events/${id}`, { method: 'DELETE' }),
     games: () => request<{ game: string; name: string }[]>('/api/kiosk/account/games'),
     cards: (game: string, q: string) => request<KioskCatalogCardDto[]>(`/api/kiosk/account/cards?${new URLSearchParams({ game, q })}`),
     buyList: () => request<KioskWantDto[]>('/api/kiosk/account/buy-list'),

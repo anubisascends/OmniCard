@@ -1,6 +1,7 @@
 import type { Browser, Page } from '@playwright/test';
 import { addCardToNewBox } from '../cardFlows';
 import { pokemon } from '../catalog';
+import { createCustomer, createEvent } from '../eventFlows';
 import { openLoaded, unique } from '../helpers';
 import { expect, test } from '../fixtures';
 import { startMailServer } from '../stubs/smtp';
@@ -328,6 +329,80 @@ test.describe('public browsing page', () => {
     await expect(view.getByRole('button', { name: 'My list' })).toBeVisible();
     await expect(view.getByRole('button', { name: 'Sign in' })).toHaveCount(0);
 
+    expect(guest.violations).toEqual([]);
+    await guest.context.close();
+  });
+
+  test('customers sign up for events at the kiosk, and the public page lists them', async ({ page, browser, baseURL }) => {
+    await setKiosk(page, { enabled: true, publicBrowsing: true, customerAccounts: true });
+    const [paid, full] = [unique('E2E Cup'), unique('E2E Small Cup')];
+    const paidId = await createEvent(page, paid, { entryFee: 10, maxSlots: 8, description: 'Bring a <b>deck</b>' });
+    const fullId = await createEvent(page, full, { maxSlots: 1, enableWaitlist: true });
+    const other = await createCustomer(page, unique('E2E First'));
+    await page.request.post(`/api/events/${fullId}/registrations`, { data: { customerId: other.id } });
+    const name = unique('E2E Gil');
+    const { id, email } = await createCustomer(page, name, 30);
+    const pin = await page.request.put(`/api/customers/${id}/kiosk-pin`, { data: { pin: '4821' } });
+    expect(pin.ok(), await pin.text()).toBe(true);
+    const balance = async () => ((await (await page.request.get(`/api/customers/${id}/credit`)).json()) as { balance: number }).balance;
+
+    const guest = await visitor(browser, baseURL!);
+    const view = guest.page;
+    // The page keeps its list for half a minute.
+    await expect.poll(async () => (await view.request.get('/api/public/browse/events')).text(), { timeout: 45_000, intervals: [1000] }).toContain(full);
+    await view.goto('/browse');
+    await view.getByRole('tab', { name: 'Events' }).click();
+    const listed = view.getByRole('article', { name: paid });
+    await expect(listed).toContainText('$10.00');
+    await expect(listed).toContainText('8 spots left');
+    await expect(listed).toContainText('Bring a <b>deck</b>'); // text, not markup
+    await expect(view.getByRole('article', { name: full })).toContainText('Full');
+    await expect(listed.getByRole('button')).toHaveCount(0);
+
+    // At the kiosk anyone sees them; a seat takes an account.
+    await view.request.post('/api/kiosk/enroll', { data: { login: 'Admin', password: 'admin', deviceName: unique('E2E Device') } });
+    await view.goto('/kiosk');
+    await view.getByRole('button', { name: 'Events' }).click();
+    const events = view.getByRole('dialog', { name: 'Upcoming events' });
+    const cup = events.getByRole('article', { name: paid });
+    await cup.getByRole('button', { name: 'Sign in to sign up' }).click();
+    const signIn = view.getByRole('dialog', { name: 'Sign in to your account' });
+    await signIn.getByLabel('Email or phone number').fill(email);
+    await signIn.getByLabel('PIN', { exact: true }).fill('4821');
+    await signIn.getByRole('button', { name: 'Sign in' }).click();
+    await view.getByRole('dialog', { name: `Hi, ${name}` }).getByRole('button', { name: 'Close' }).click();
+
+    // Paying at the counter is picked, and takes no store credit.
+    await cup.getByRole('button', { name: 'Sign up' }).click();
+    const join = view.getByRole('dialog', { name: paid });
+    await expect(join.getByText(`${email[0]}•••@example.com`)).toBeVisible(); // a shared screen: not all of it
+    await expect(join.getByText(email)).toHaveCount(0);
+    await expect(join.getByLabel('Reserve, pay at the counter')).toBeChecked();
+    await join.getByLabel('Player ID (optional)').fill('PKM-7');
+    await join.getByRole('button', { name: 'Reserve my spot' }).click();
+    await expect(cup.getByRole('alert')).toContainText(/Spot reserved\. Please pay at the counter by /);
+    expect(await balance()).toBe(30);
+    await cup.getByRole('button', { name: 'Give up my spot' }).click();
+    await view.getByRole('dialog', { name: /^Give up your spot/ }).getByRole('button', { name: 'Give up my spot' }).click();
+
+    // Choosing store credit pays at once.
+    await cup.getByRole('button', { name: 'Sign up' }).click();
+    await expect(join.getByLabel('Player ID (optional)')).toHaveValue('PKM-7');
+    await join.getByLabel('Pay $10.00 now with store credit').check();
+    await join.getByRole('button', { name: 'Pay $10.00' }).click();
+    await expect(cup.getByRole('alert')).toContainText("You're signed up.");
+    expect(await balance()).toBe(20);
+
+    const small = events.getByRole('article', { name: full });
+    await small.getByRole('button', { name: 'Join Waitlist' }).click();
+    await view.getByRole('dialog', { name: full }).getByRole('button', { name: 'Join Waitlist' }).click();
+    await expect(small.getByRole('alert')).toContainText("You're number 1 on the waitlist.");
+
+    // Signed out, their places go with them.
+    await events.getByRole('button', { name: 'Sign out' }).click();
+    await expect(events.getByText(/You're number/)).toHaveCount(0);
+    const roster = await (await page.request.get(`/api/events/${paidId}`)).text();
+    expect(roster).toContain('"source":"Kiosk"');
     expect(guest.violations).toEqual([]);
     await guest.context.close();
   });

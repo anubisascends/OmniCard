@@ -137,6 +137,20 @@ export function CounterPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startFor, site, canWriteSite]);
 
+  // `/counter?ticket=12` (an event's unpaid seat): that parked ticket, parking any sale in progress.
+  const openTicket = Number(params.get('ticket'));
+  const opened = useRef<number | null>(null);
+  useEffect(() => {
+    if (!Number.isInteger(openTicket) || openTicket <= 0 || site === undefined) return;
+    if (opened.current === openTicket) return;
+    opened.current = openTicket;
+    if (cartId !== openTicket) sale.resume(openTicket);
+    const next = new URLSearchParams(params);
+    next.delete('ticket');
+    setParams(next, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTicket, site]);
+
   if (multiSite && site === undefined) {
     return (
       <Stack spacing={2}>
