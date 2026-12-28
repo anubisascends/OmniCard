@@ -547,6 +547,15 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Rewards.RewardService>();
 builder.Services.AddSingleton<OmniCard.Collection.Rewards.IOrderRewards>(sp =>
     sp.GetRequiredService<OmniCard.Web.Services.Rewards.RewardService>());
 builder.Services.AddSingleton<OmniCard.Web.Services.Sales.CheckoutService>();
+// Store events (Events page, kiosk sign-up, public list): seats move under the checkout's lock, a sweep ends unpaid ones on
+// time, and published events are written one-way to the store's Google Calendar (Settings ▸ Google Calendar).
+builder.Services.AddSingleton<OmniCard.Web.Services.Events.EventSettingsService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Events.GoogleCalendarService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Events.IEventCalendar>(sp =>
+    sp.GetRequiredService<OmniCard.Web.Services.Events.GoogleCalendarService>());
+builder.Services.AddSingleton<OmniCard.Web.Services.Events.EventService>();
+builder.Services.AddHostedService<OmniCard.Web.Services.Events.EventSweepService>();
+builder.Services.AddHostedService<OmniCard.Web.Services.Events.GoogleCalendarSyncWorker>();
 // Staff controls: registers (PIN pads), manager approval, the audit log.
 builder.Services.AddSingleton<OmniCard.Web.Services.Staff.RegisterDeviceService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Staff.StaffApprovalService>();

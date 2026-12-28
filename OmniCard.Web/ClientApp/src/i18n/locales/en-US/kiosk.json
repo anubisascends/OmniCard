@@ -177,7 +177,8 @@
             "ReturnRefund": "Refund",
             "ManualAdjustment": "Adjustment",
             "OrderRedemption": "Spent",
-            "OrderVoidReversal": "Payment returned"
+            "OrderVoidReversal": "Payment returned",
+            "EventPrize": "Event prize"
           }
         },
         "address": "Address",

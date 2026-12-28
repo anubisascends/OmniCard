@@ -18,7 +18,7 @@ same app:
 | `OmniCard-Web-v{VERSION}-win-x64.zip` | **OmniCard Server**: a shop or group, several users, phones on the network, sites, kiosk, intake. | SQL Server 2019+, the ASP.NET Core 10 runtime, IIS or a Windows service (see below). |
 
 Personal leaves out users/roles, sites, SQL dashboard widgets and the store tools (register and counter, kiosk,
-intake/store credit, pre-orders, purchasing, customer buy lists, shrinkage and write-offs), and only
+intake/store credit, pre-orders, events, purchasing, customer buy lists, shrinkage and write-offs), and only
 answers on the PC it runs on. See [OmniCard Personal](#omnicard-personal-single-user-no-sql-server). A Personal
 collection moves to a new OmniCard Server with a transfer file: see [Upgrading from OmniCard Personal](#upgrading-from-omnicard-personal).
 
@@ -174,6 +174,7 @@ loaded automatically if present). Key settings:
 | `CatalogDatabasePrefix` | Optional. Names the per-game catalog DBs `<prefix>_<Game>` instead of `OmniCard_<Game>`, so a second instance on the same SQL Server keeps its own catalogs (the Playwright suite uses it). |
 | `CatalogSources:TcgCsv` | Test use only. Sends every `https://tcgcsv.com/…` request the server makes to this address instead (same path), and logs a warning at startup. The Playwright suite points it at its local TCGCSV stub. Leave unset. |
 | `CatalogSources:Psa` | Test use only. The same for `https://api.psacard.com/…` ([slab verification](#slab-verification-psa)). |
+| `CatalogSources:GoogleApi` / `CatalogSources:GoogleToken` | Test use only. The same for `https://www.googleapis.com/…` and `https://oauth2.googleapis.com/…` ([store events](#store-events-and-google-calendar)). |
 | `SettingsDirectory` (or `--SettingsDirectory <path>`) | Optional. Folder whose `appsettings.json` is loaded instead of `%LOCALAPPDATA%\OmniCard` (Personal: `%LOCALAPPDATA%\OmniCard Personal`). That file is read last, so it overrides the command line and environment; the Playwright suite points this at an empty folder. |
 | `Binder:EditPassphrase` | Legacy binder-editor gate (separate from the per-user sign-in). |
 | `Logging:File:Enabled` | `true` adds daily rolling log files under `<DataDirectory>/logs` (`Logging:File:RetainedFileCount`, default 14). Off by default; on in the Docker image. |
@@ -260,7 +261,7 @@ dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db
 - No sign-in: only requests from this PC (loopback address, loopback `Host`, the app's own `Origin`) are
   answered, each as the owner. With the Vite dev server, `http://localhost:5173` is allowed in
   Development; other origins go in `Personal:AllowedOrigins`.
-- Users, roles, sites admin, the register and counter, the kiosk, intake/store credit, pre-orders, rewards, purchasing
+- Users, roles, sites admin, the register and counter, the kiosk, intake/store credit, pre-orders, events, rewards, purchasing
   (purchase orders, low stock, suppliers), customer buy lists and holds, shrinkage, write-offs and SQL dashboard widgets are
   Server-only (404 in Personal). Their tables exist in both editions, so a transfer to Server carries every row.
 - Backups go to `<data folder>/backups` (daily, before every migration, and on demand from
@@ -1243,6 +1244,28 @@ its place. Cancelling can refund part of what was paid (`sales.counter.refund`).
 pre-ordered copies as promised. API: `/api/preorders` (+ `products`, `products/search`, `{id}/items/{productId}`,
 `{id}/payments`, `allocate`, `{id}/pick-up`, `{id}/cancel`).
 
+## Store events and Google Calendar
+
+**Events** (`/events`, OmniCard Server only; permissions `events.view`, `events.checkin`, `events.manage`) are
+tournaments, prereleases and open play at a site. Customers sign up at the kiosk with their own account, or staff add
+them; an entry fee goes on a parked counter ticket, and an unpaid seat is released after 24 hours (per event) or when
+check-in closes. Full events can have a waitlist that moves up by itself. Published events also show on `/browse`,
+read-only. Settings ▸ Events (`event-settings.json`) holds the time zone, the default hold and both switches. API:
+`/api/events`, `/api/kiosk/events`, `/api/kiosk/account/events`, `/api/public/browse/events`. Tables `StoreEvents`,
+`EventRegistrations` (migration `AddStoreEvents`).
+
+**Google Calendar** (Settings ▸ Google Calendar, administrators; optional, one way):
+
+1. In the Google Cloud console, enable the **Google Calendar API** and create an OAuth client of type **Web
+   application** with the redirect URI the settings page shows (`https://<your host>/api/google-calendar/callback`).
+   Google takes only `https` addresses, or `http://localhost`. Behind a proxy that ends TLS, set
+   `ASPNETCORE_FORWARDEDHEADERS_ENABLED=true` and have it send `X-Forwarded-Proto`.
+2. Save the client ID and secret there, connect, and pick a calendar.
+3. While the consent screen is in **Testing**, Google ends the sign-in after 7 days: publish it to stay connected.
+
+The secret and tokens are encrypted in `<DataDirectory>/web-credentials.dat`; the rest is in `google-calendar.json`. The
+server needs outbound HTTPS to `oauth2.googleapis.com` and `www.googleapis.com`. Failed copies are retried.
+
 ## Dashboard widgets
 
 The Dashboard is a grid of widgets each user can arrange: **Customize** → add, drag, resize, edit,
@@ -1553,7 +1576,7 @@ catalog is unavailable. Server edition only. It is the third page of the Vite bu
 - **What is on show** is the kiosk's: singles in the browsable locations of every site, minus held, ordered and
   externally listed copies (`KioskService.PublicGroups`). With several sites a card names its site, never its
   storage location.
-- **API** (`PublicBrowseController`): `GET|HEAD /api/public/browse/{info|games|filters|cards}`. `cards` takes
+- **API** (`PublicBrowseController`): `GET|HEAD /api/public/browse/{info|games|filters|cards|events}`. `cards` takes
   `game`, `graded` (`true` = the slabs), `q` (≤ 100 characters), `set`, `condition`, `rarity`, `minPrice`, `maxPrice`, `sortBy` (`name`|`price`),
   `sortDirection` (`asc`|`desc`), `page` and `pageSize` (≤ 60); anything else is a 400. Each game's cards are read
   from the database at most once per 30 seconds and searched in memory, so visitors' input never reaches SQL.
@@ -1761,7 +1784,7 @@ different currency.
   `common` (shared actions/labels/conditions/channels/statuses), `nav`, `auth`, `account`, `dashboard`,
   `collection`, `locations`, `binder`, `sets`, `scan`, `sales`, `inventory`, `importing`, `lists`,
   `trades`, `settings`, `deckbox`, `dialogs`, `search`, `help`, `labels`, `kiosk`, `intake`, `buylist`,
-  `counter`, `register`, `reports`, `purchasing`, `preorders`, `staff`, `rewards`. Each file is keyed by its namespace object
+  `counter`, `register`, `reports`, `purchasing`, `preorders`, `events`, `staff`, `rewards`. Each file is keyed by its namespace object
   and spread into the bundle in `index.ts`.
 - **In-app help:** the **Help** item pinned to the bottom of the sidebar opens `/help`. Topics are
   Markdown files, one per topic per culture, in `ClientApp/src/help/<culture>/<topic-id>.md`; each topic
@@ -1817,7 +1840,8 @@ Playwright starts two throwaway servers:
   catalogs from (`CatalogSources:TcgCsv`). It serves 13 Pokémon cards from two sets (SV: Scarlet & Violet 151,
   Jungle) in `e2e/data/tcgcsv`, without images. The `setup` project loads them on Server through
   `POST /api/catalog/refresh` (card data, then prices); on Personal, `personal-setup` downloads them through the
-  first-run Welcome dialog. It also answers for PSA's certificate API (`e2e/stubs/psa.ts`, `CatalogSources:Psa`).
+  first-run Welcome dialog. It also answers for PSA's certificate API (`e2e/stubs/psa.ts`, `CatalogSources:Psa`) and Google
+  Calendar (`e2e/stubs/google.ts`).
   Rebuild the fixture from the real TCGCSV with
   `node e2e/tools/make-tcgcsv-fixture.ts` (its product list is in the script).
 

@@ -1,4 +1,12 @@
 import type {
+  EventActionResultDto,
+  EventSettingsDto,
+  GoogleCalendarDto,
+  GoogleCalendarStatusDto,
+  StoreEventDetailDto,
+  StoreEventDto,
+  StoreEventRequest,
+  StoreEventStatus,
   ApprovalDto,
   AuditFiltersDto,
   AuditPageDto,
@@ -1468,6 +1476,43 @@ export const api = {
   intakeHistory: (params: { page?: number; pageSize?: number; customerId?: number; siteId?: number }) =>
     request<IntakePageDto>(`/api/intake${qs(params)}`),
   intakeDetail: (id: number) => request<IntakeDetailDto>(`/api/intake/${id}`),
+
+  // ── Store events ──
+  events: (siteId?: number, past = false) => request<StoreEventDto[]>(`/api/events${qs({ siteId, past: past ? 'true' : undefined })}`),
+  event: (id: number) => request<StoreEventDetailDto>(`/api/events/${id}`),
+  /** Resolves with the ids of every date made. */
+  eventCreate: (body: StoreEventRequest) => request<number[]>('/api/events', { method: 'POST', body: JSON.stringify(body) }),
+  eventUpdate: (id: number, body: StoreEventRequest, following: boolean) =>
+    request<StoreEventDetailDto>(`/api/events/${id}${following ? '?following=true' : ''}`, { method: 'PUT', body: JSON.stringify(body) }),
+  eventStatus: (id: number, body: { status: StoreEventStatus; following?: boolean; reason?: string | null }) =>
+    request<StoreEventDetailDto>(`/api/events/${id}/status`, { method: 'PUT', body: JSON.stringify(body) }),
+  eventDelete: (id: number) => request<void>(`/api/events/${id}`, { method: 'DELETE' }),
+  eventSync: (id: number) => request<StoreEventDetailDto>(`/api/events/${id}/sync`, { method: 'POST' }),
+  eventRegister: (id: number, body: { customerId: number; playerId: string | null }) =>
+    request<StoreEventDetailDto>(`/api/events/${id}/registrations`, { method: 'POST', body: JSON.stringify(body) }),
+  eventPlayerId: (id: number, registrationId: number, playerId: string | null) =>
+    request<StoreEventDetailDto>(`/api/events/${id}/registrations/${registrationId}`, { method: 'PUT', body: JSON.stringify({ playerId }) }),
+  eventCheckIn: (id: number, registrationId: number, checkedIn: boolean) =>
+    request<StoreEventDetailDto>(`/api/events/${id}/registrations/${registrationId}/check-in`, { method: checkedIn ? 'POST' : 'DELETE' }),
+  eventSeat: (id: number, registrationId: number) =>
+    request<StoreEventDetailDto>(`/api/events/${id}/registrations/${registrationId}/seat`, { method: 'POST' }),
+  eventCancelRegistration: (id: number, registrationId: number, body: { withoutRefund: boolean; reason: string | null }) =>
+    request<StoreEventDetailDto>(`/api/events/${id}/registrations/${registrationId}/cancel`, { method: 'POST', body: JSON.stringify(body) }),
+  eventRelease: (id: number) => request<EventActionResultDto>(`/api/events/${id}/release-unclaimed`, { method: 'POST' }),
+  eventPrizes: (id: number, prizes: { registrationId: number; amount: number; previous: number }[]) =>
+    request<EventActionResultDto>(`/api/events/${id}/prizes`, { method: 'POST', body: JSON.stringify({ prizes }) }),
+  eventKits: (id: number) => request<EventActionResultDto>(`/api/events/${id}/kits`, { method: 'POST' }),
+  eventRosterCsv: (id: number) => download(`/api/events/${id}/roster.csv`, 'roster.csv'),
+  eventSettings: () => request<EventSettingsDto>('/api/events/settings'),
+  eventSettingsUpdate: (body: EventSettingsDto) => request<EventSettingsDto>('/api/events/settings', { method: 'PUT', body: JSON.stringify(body) }),
+  googleCalendar: () => request<GoogleCalendarStatusDto>('/api/google-calendar'),
+  googleCalendarClient: (clientId: string, clientSecret: string | null) =>
+    request<GoogleCalendarStatusDto>('/api/google-calendar/client', { method: 'PUT', body: JSON.stringify({ clientId, clientSecret }) }),
+  googleCalendarConnect: () => request<{ url: string }>('/api/google-calendar/connect', { method: 'POST' }),
+  googleCalendarDisconnect: () => request<GoogleCalendarStatusDto>('/api/google-calendar/disconnect', { method: 'POST' }),
+  googleCalendars: () => request<GoogleCalendarDto[]>('/api/google-calendar/calendars'),
+  googleCalendarPick: (calendarId: string) =>
+    request<GoogleCalendarStatusDto>('/api/google-calendar/calendar', { method: 'PUT', body: JSON.stringify({ calendarId }) }),
 
   // Inventory (sealed)
   // Reads count only sites the user can read; `siteId` narrows to one (a product held only elsewhere is left out).

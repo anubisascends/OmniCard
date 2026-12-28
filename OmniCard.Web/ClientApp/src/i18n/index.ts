@@ -38,6 +38,7 @@ import preorders from './locales/en-US/preorders.json';
 import staff from './locales/en-US/staff.json';
 import rewards from './locales/en-US/rewards.json';
 import slabs from './locales/en-US/slabs.json';
+import events from './locales/en-US/events.json';
 
 const enUS = {
   ...common,
@@ -72,6 +73,7 @@ const enUS = {
   ...staff,
   ...rewards,
   ...slabs,
+  ...events,
 };
 
 export const FALLBACK_LNG = 'en-US';

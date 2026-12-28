@@ -124,6 +124,14 @@ Homepage:    https://serilog.net
 Copyright (c) Serilog Contributors.
 
 --------------------------------------------------------------------------------
+Google.Apis.Calendar.v3 1.79.0.4358 — Apache License 2.0
+--------------------------------------------------------------------------------
+Homepage:    https://github.com/googleapis/google-api-dotnet-client
+License:     https://www.apache.org/licenses/LICENSE-2.0
+Copyright (c) Google LLC.
+Includes Google.Apis, Google.Apis.Auth and Google.Apis.Core 1.79.0 (same license).
+
+--------------------------------------------------------------------------------
 SkiaSharp 4.150.1 — MIT License
 --------------------------------------------------------------------------------
 Homepage:    https://github.com/mono/SkiaSharp

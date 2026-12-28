@@ -8,6 +8,7 @@ using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
 using OmniCard.Shared.Sites;
+using OmniCard.Web.Services.Events;
 using OmniCard.Web.Services.Intake;
 using OmniCard.Web.Services.Rewards;
 using OmniCard.Web.Services.Staff;
@@ -330,6 +331,8 @@ public sealed class CheckoutService(
             {
                 if (quantity < 1)
                     throw new CheckoutException(400, "Quantity must be at least 1. Remove the line instead.");
+                if (line.EventRegistrationId is not null)
+                    throw new CheckoutException(409, "An event entry is one customer's seat. Sign the next player up on the Events page.");
                 if (line.IsAdHoc && quantity > MaxAdHocQuantity)
                     throw new CheckoutException(400, $"Ring up 1 to {MaxAdHocQuantity} of an item.");
                 if (quantity > line.Quantity && line.LotId is int lotId)
@@ -342,7 +345,7 @@ public sealed class CheckoutService(
                 }
                 line.Quantity = quantity;
             }
-            if (line.IsAdHoc && change.UnitPrice is decimal typed && typed != line.UnitSalePrice)
+            if (line.IsAdHoc && line.EventRegistrationId is null && change.UnitPrice is decimal typed && typed != line.UnitSalePrice)
             {
                 // The cashier typed this price in the first place: changing it is no override.
                 typed = CheckoutMath.Round(typed);
@@ -403,16 +406,21 @@ public sealed class CheckoutService(
 
     public CounterCartDto RemoveLine(int orderId, int lineId, int? revision = null)
     {
-        lock (_lock)
+        return Paying(() =>
         {
             using var ctx = dbFactory.CreateDbContext();
+            using var tx = ctx.Database.BeginTransaction();
             var order = OpenCart(ctx, orderId, revision);
             var line = ctx.OrderLines.FirstOrDefault(l => l.Id == lineId && l.OrderId == orderId);
             if (line is not null)
                 ctx.OrderLines.Remove(line);
             ctx.SaveChanges();
+            // Taking an event's entry fee off gives the seat up.
+            if (line is not null)
+                EventSeats.Dropped(ctx, [line], Now);
+            tx.Commit();
             return ToDto(ctx, order);
-        }
+        });
     }
 
     /// <summary>Sells to <paramref name="customerId"/> (null = the walk-in customer). A tax-exempt customer makes
@@ -431,6 +439,8 @@ public sealed class CheckoutService(
             if (newCustomer != order.CustomerId && (order.StoreCreditApplied > 0m
                     || ctx.OrderPayments.Where(p => p.OrderId == orderId && p.Tender == PaymentTender.StoreCredit).Select(p => p.Amount).AsEnumerable().Sum() > 0m))
                 throw new CheckoutException(409, "This customer's store credit or points paid part of this ticket. Void those payments before changing the customer.");
+            if (newCustomer != order.CustomerId && ctx.OrderLines.Any(l => l.OrderId == orderId && l.EventRegistrationId != null))
+                throw new CheckoutException(409, "This ticket holds this customer's seat at an event. Take the entry off before changing the customer.");
             order.CustomerId = newCustomer;
             order.TaxExempt = customer?.TaxExempt ?? false;
             order.PointsWanted = 0; // points on the cart were the other customer's
@@ -518,6 +528,7 @@ public sealed class CheckoutService(
             using var tx = ctx.Database.BeginTransaction();
             var order = OpenCart(ctx, orderId, revision);
             var payments = ctx.OrderPayments.Where(p => p.OrderId == orderId).OrderBy(p => p.Id).ToList();
+            var entries = ctx.OrderLines.AsNoTracking().Where(l => l.OrderId == orderId && l.EventRegistrationId != null).ToList();
             if (payments.Count == 0)
             {
                 ctx.OrderLines.RemoveRange(ctx.OrderLines.Where(l => l.OrderId == order.Id));
@@ -546,6 +557,7 @@ public sealed class CheckoutService(
                 Cancel(ctx, order, Reason(reason));
             }
             ctx.SaveChanges();
+            EventSeats.Dropped(ctx, entries, Now);
             tx.Commit();
             return 0;
         });
@@ -589,6 +601,7 @@ public sealed class CheckoutService(
             var lines = ctx.OrderLines.AsNoTracking().Where(l => l.OrderId == orderId).OrderBy(l => l.Id).ToList();
             if (lines.Count == 0)
                 throw new CheckoutException(400, "The cart is empty.");
+            EventSeats.RequireSeats(ctx, lines);
             var shiftId = OpenShift(ctx, order, "Open the register before taking payment.");
             var balance = BalanceNow(ctx, order, lines);
             RequireNotOverpaid(balance);
@@ -727,8 +740,9 @@ public sealed class CheckoutService(
         });
     }
 
-    /// <summary>Runs a change that takes or gives back money: this service's lock, then every ledger's.</summary>
-    private T Paying<T>(Func<T> write)
+    /// <summary>Runs a change that takes or gives back money: this service's lock, then every ledger's. Events move their
+    /// seats inside it too (<see cref="EventSeats"/>).</summary>
+    internal T Paying<T>(Func<T> write)
     {
         lock (_lock)
             return storeCredit.Locked(() => giftCards.Locked(() => RewardService.Locked(() => RegisterShiftService.Locked(write))));
@@ -781,10 +795,21 @@ public sealed class CheckoutService(
     {
         using var ctx = dbFactory.CreateDbContext();
         using var tx = ctx.Database.BeginTransaction();
-        var order = OpenCart(ctx, orderId, revision);
-        var lines = ctx.OrderLines.Where(l => l.OrderId == orderId).OrderBy(l => l.Id).ToList();
+        var done = CompleteIn(ctx, OpenCart(ctx, orderId, revision), request, payments, cashier);
+        tx.Commit();
+        return done;
+    }
+
+    /// <summary>Completes a cart in the caller's transaction, inside <see cref="Paying"/>; the caller commits and then calls
+    /// <see cref="FinishAsync"/>. <paramref name="atRegister"/> false = a customer paying by themselves at the kiosk (no
+    /// open register needed).</summary>
+    internal (RecordedSale, CounterCompleteResultDto) CompleteIn(OmniCardDbContext ctx, Order order, CounterCompleteRequest request,
+        IReadOnlyList<CounterTender> payments, Cashier cashier, bool atRegister = true)
+    {
+        var lines = ctx.OrderLines.Where(l => l.OrderId == order.Id).OrderBy(l => l.Id).ToList();
         if (lines.Count == 0)
             throw new CheckoutException(400, "The cart is empty.");
+        EventSeats.RequireSeats(ctx, lines);
 
         // Every copy must still be free: other orders, carts and kiosk holds may have taken some since.
         var reserved = stock.ReservedCopies(ctx);
@@ -798,7 +823,7 @@ public sealed class CheckoutService(
             throw new CheckoutException(409, $"No longer in stock: {string.Join(", ", gone)}. Remove them from the cart first.");
 
         // The payments go into the site's open register shift; a site may sell only while it's open.
-        var shiftId = OpenShift(ctx, order, "Open the register before taking payment.");
+        var shiftId = OpenShift(ctx, order, "Open the register before taking payment.", needed: atRegister);
 
         var counter = settings.Get();
         var taxRule = TaxRuleFor(ctx, order, counter);
@@ -858,6 +883,7 @@ public sealed class CheckoutService(
         // Ad-hoc items have no stock to take out: they are sold the moment they're paid for.
         foreach (var line in lines.Where(l => l.IsAdHoc))
             line.StockRecordedAt = now;
+        EventSeats.Paid(ctx, lines, now);
 
         // Gift cards sold in this sale are loaded now that they're paid for.
         foreach (var line in lines.Where(l => l.GiftCardId is not null))
@@ -871,11 +897,20 @@ public sealed class CheckoutService(
 
         var sale = _recorder.TakeOut(ctx, order, lines, now);
         ctx.SaveChanges();
-        tx.Commit();
         return (sale, new CounterCompleteResultDto(order.Id, totals.Total, paid, change, credit)
         {
             PointsEarned = earned?.Earned, PointsBalance = earned?.Balance, NewLevel = earned?.NewLevel,
         });
+    }
+
+    internal Task FinishAsync(RecordedSale sale) => _recorder.FinishAsync(sale);
+
+    /// <summary>What a seat at <paramref name="storeEvent"/> costs a customer, tax included.</summary>
+    internal decimal EntryTotal(OmniCardDbContext ctx, OmniCard.Shared.Events.StoreEvent storeEvent, bool taxExempt)
+    {
+        var order = new Order { SiteId = storeEvent.SiteId, TaxExempt = taxExempt };
+        IReadOnlyList<OrderLine> lines = [EventSeats.FeeLine(ctx, storeEvent, 0, null)];
+        return Totals(order, lines, TaxRuleFor(ctx, order, settings.Get()), DepartmentsOf(ctx, lines)).Total;
     }
 
     // ── Helpers ──────────────────────────────────────────────────────────────────────────────────────
@@ -899,6 +934,11 @@ public sealed class CheckoutService(
             var cutoff = Now - AbandonedAfter;
             var stale = OpenCarts(ctx, tracked: true)
                 .Where(o => o.CreatedAt < cutoff && (o.ParkedAt == null || o.ParkedAt < cutoff)).ToList();
+            if (stale.Count == 0) return 0;
+            // A ticket holding an event seat waits as long as the seat does (the event sweep takes the fee off then).
+            var staleIds = stale.Select(o => o.Id).ToList();
+            var seats = ctx.OrderLines.Where(l => staleIds.Contains(l.OrderId) && l.EventRegistrationId != null).Select(l => l.OrderId).ToHashSet();
+            stale.RemoveAll(o => seats.Contains(o.Id));
             if (stale.Count == 0) return 0;
             var paid = PaidOn(ctx, stale.Select(o => o.Id).ToList());
             stale.RemoveAll(o => paid.GetValueOrDefault(o.Id) != 0m);
@@ -1119,6 +1159,7 @@ public sealed class CheckoutService(
                     ? departments.Of(l)?.Name ?? l.DepartmentNameSnapshot
                     : l.DepartmentNameSnapshot,
                 AdHoc = l.IsAdHoc,
+                EventEntry = l.EventRegistrationId is not null,
                 TaxRatePercent = totals.Lines[i].RatePercent,
                 Tax = totals.Lines[i].Tax,
             };

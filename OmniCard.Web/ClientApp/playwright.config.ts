@@ -58,6 +58,9 @@ function omniCard(s: E2EServer, extraArgs: string[], env: Record<string, string>
       CatalogSources__TcgCsv: tcgcsvStub.baseURL,
       // Slab certificates come from the same stub, never api.psacard.com.
       CatalogSources__Psa: tcgcsvStub.baseURL,
+      // Store events are written to a pretend Google Calendar on it too, never to googleapis.com.
+      CatalogSources__GoogleApi: tcgcsvStub.baseURL,
+      CatalogSources__GoogleToken: tcgcsvStub.baseURL,
       ...env,
     },
     name: `OmniCard ${s.edition} (${configuration})`,

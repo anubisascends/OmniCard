@@ -142,6 +142,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
 | Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns, Open and close the register, Give discounts over the limit ([Counter](help:counter)) |
 | Sales · Pre-orders | View pre-orders, Book and manage pre-orders ([Pre-orders](help:preorders)) |
+| Events | View events and rosters, Sign up and check in players, Create and manage events ([Events](help:events)) |
 | Intake | Scan and quote, Buy cards, View history |
 | Reports | Sales and stock reports ([Reports](help:reports)) |
 | Audit log | Read the audit log ([Audit Log](#audit-log)) |
@@ -150,7 +151,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Catalog Data | View, Refresh |
 | eBay | View, Manage / connect |
 
-Managing users, roles, sites, gift card balances and the customer kiosk's, intake's, counter's and reward program's settings isn't a permission. Only administrators can do it.
+Managing users, roles, sites, gift card balances and the customer kiosk's, intake's, counter's, events' and reward program's settings isn't a permission. Only administrators can do it.
 
 ## Sites
 

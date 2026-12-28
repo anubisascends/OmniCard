@@ -13,6 +13,8 @@ public enum StoreCreditType
     OrderRedemption,
     /// <summary>Put back because the payment or the sale it was spent on was voided.</summary>
     OrderVoidReversal,
+    /// <summary>Won at a store event.</summary>
+    EventPrize,
 }
 
 /// <summary>

@@ -62,6 +62,8 @@
     <!-- Lets the app run as a Windows service on Kestrel (install-service.ps1) instead of under IIS,
          whose Windows-client editions cap a site at 10 concurrent requests. -->
     <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.9" />
+    <!-- One-way sync of store events to the store's Google Calendar (Services/Events/GoogleCalendarService.cs). -->
+    <PackageReference Include="Google.Apis.Calendar.v3" Version="1.79.0.4358" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.9">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>

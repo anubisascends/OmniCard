@@ -3,6 +3,7 @@ using OmniCard.Api.Contracts;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Services.CustomerHolds;
+using OmniCard.Web.Services.Events;
 using OmniCard.Web.Services.Kiosk;
 
 namespace OmniCard.Web.Api.Controllers;
@@ -112,6 +113,43 @@ public sealed class KioskAccountController(KioskCustomerService accounts, KioskC
     [HttpDelete("buy-list/{id:int}")]
     [KioskCustomer]
     public IActionResult Remove(int id) => RunEmpty(() => accounts.RemoveWant(Device, Session.CustomerId, id));
+
+    // ── Store events ─────────────────────────────────────────────────────────────────────────────
+
+    /// <summary>Upcoming events at this kiosk's site, with the customer's own place in each.</summary>
+    [HttpGet("events")]
+    [KioskCustomer]
+    public ActionResult<IReadOnlyList<KioskEventDto>> Events([FromServices] EventService events) =>
+        Ok(events.ForKiosk(Device.SiteId, Session.CustomerId));
+
+    /// <summary>Sign up. A paid event's seat waits to be paid at the counter, or is paid with store credit when the customer
+    /// chose that.</summary>
+    [HttpPost("events/{id:int}")]
+    [KioskCustomer]
+    public Task<ActionResult<KioskEventDto>> JoinEvent(int id, [FromBody] KioskEventSignUpRequest request, [FromServices] EventService events) =>
+        RunEvent(() => events.SignUp(id, Device.SiteId, Session.CustomerId, request));
+
+    /// <summary>Give up an unpaid seat or a place on the waitlist.</summary>
+    [HttpDelete("events/{id:int}")]
+    [KioskCustomer]
+    public Task<ActionResult<KioskEventDto>> LeaveEvent(int id, [FromServices] EventService events) =>
+        RunEvent(() => Task.FromResult(events.Leave(id, Device.SiteId, Session.CustomerId)));
+
+    private async Task<ActionResult<T>> RunEvent<T>(Func<Task<T>> action)
+    {
+        try
+        {
+            return await action();
+        }
+        catch (EventException ex)
+        {
+            return StatusCode(ex.StatusCode, new { error = ex.Message, code = ex.Code });
+        }
+        catch (Exception ex) when (ex is OmniCard.Web.Services.Sales.CheckoutException or OmniCard.Web.Services.Intake.StoreCreditException)
+        {
+            return Conflict(new { error = "That couldn't be paid here. Please ask at the counter.", code = "counter" });
+        }
+    }
 
     private IActionResult RunEmpty(Action action) =>
         Run<object?>(() => { action(); return null; }).Result ?? NoContent();

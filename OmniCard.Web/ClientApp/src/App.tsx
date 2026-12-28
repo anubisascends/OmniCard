@@ -38,6 +38,8 @@ const PurchasingPage = lazy(() => import('./pages/PurchasingPage').then((m) => (
 const OpenProductPage = lazy(() => import('./pages/OpenProductPage').then((m) => ({ default: m.OpenProductPage })));
 const PurchaseOrderPage = lazy(() => import('./pages/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })));
 const PreOrdersPage = lazy(() => import('./pages/PreOrdersPage').then((m) => ({ default: m.PreOrdersPage })));
+const EventsPage = lazy(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })));
+const EventPage = lazy(() => import('./pages/EventPage').then((m) => ({ default: m.EventPage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 
 export function App() {
@@ -76,6 +78,8 @@ export function App() {
         <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']} requiresStoreEdition><CounterPage /></RequirePermission>} />
         <Route path="/register" element={<RequirePermission anyOf={['sales.counter.sell']} requiresStoreEdition><RegisterPage /></RequirePermission>} />
         <Route path="/preorders/:section?" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
+        <Route path="/events" element={<RequirePermission anyOf={['events.view']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><EventsPage /></Suspense></RequirePermission>} />
+        <Route path="/events/:id" element={<RequirePermission anyOf={['events.view']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><EventPage /></Suspense></RequirePermission>} />
         <Route path="/sales/:section?" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
         {/* Administration is always reachable: Appearance and Components are everyone's. Each section gates
             itself (SETTINGS_SECTIONS). */}

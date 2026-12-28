@@ -48,6 +48,7 @@ const KIND_COLORS: Record<string, 'default' | 'warning' | 'error' | 'info' | 'su
   KioskPin: 'info',
   KioskAddress: 'default',
   KioskSignUp: 'info',
+  Event: 'warning',
 };
 
 /**

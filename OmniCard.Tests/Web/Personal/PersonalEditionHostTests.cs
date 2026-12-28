@@ -53,6 +53,7 @@ public sealed class PersonalEditionHostTests : IClassFixture<PersonalEditionHost
         Assert.DoesNotContain("purchasing.view", status.Permissions!);
         Assert.DoesNotContain("sales.holds.view", status.Permissions!);
         Assert.DoesNotContain("inventory.writeoff", status.Permissions!);
+        Assert.DoesNotContain("events.view", status.Permissions!);
     }
 
     [Fact]
@@ -73,6 +74,13 @@ public sealed class PersonalEditionHostTests : IClassFixture<PersonalEditionHost
     [InlineData("/api/kiosk-settings")]
     [InlineData("/api/kiosk/account")]
     [InlineData("/api/email-settings")]
+    [InlineData("/api/events")]
+    [InlineData("/api/events/settings")]
+    [InlineData("/api/google-calendar")]
+    [InlineData("/api/google-calendar/callback")]
+    [InlineData("/api/kiosk/events")]
+    [InlineData("/api/kiosk/account/events")]
+    [InlineData("/api/public/browse/events")]
     [InlineData("/api/kiosk/account/buy-list")]
     [InlineData("/api/public/browse/info")]
     [InlineData("/api/public/browse/cards?game=Mtg")]

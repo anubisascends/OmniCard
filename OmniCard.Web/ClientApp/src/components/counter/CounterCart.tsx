@@ -288,7 +288,7 @@ function CartLine({
   const fmt = useFormatters();
   const giftCard = line.category === 'GiftCard';
   // Anyone may price something that has no price yet; changing a set price needs the permission.
-  const canPrice = giftCard || rights.canPrice || !!line.unpriced || !!line.adHoc;
+  const canPrice = giftCard || rights.canPrice || !!line.unpriced || (!!line.adHoc && !line.eventEntry);
   const details = giftCard
     ? [line.giftCardCode]
     : [
@@ -296,11 +296,13 @@ function CartLine({
         line.condition,
         line.language && line.language !== 'en' ? languageName(t, line.language) : null,
         line.foilType ?? (line.isFoil ? t('counter.cart.foil') : null),
-        line.adHoc
-          ? t('register.ticket.adHoc')
-          : line.category !== 'Single'
-            ? t(`inventory.categories.${line.category}`, { defaultValue: line.category })
-            : null,
+        line.eventEntry
+          ? t('events.entry')
+          : line.adHoc
+            ? t('register.ticket.adHoc')
+            : line.category !== 'Single'
+              ? t(`inventory.categories.${line.category}`, { defaultValue: line.category })
+              : null,
         line.adHoc ? null : line.department,
       ];
   const where = giftCard ? '' : whereKept(t, line);
@@ -329,7 +331,7 @@ function CartLine({
         </IconButton>
       </Stack>
       <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 0.75 }} flexWrap="wrap" useFlexGap>
-        {!giftCard && (
+        {!giftCard && !line.eventEntry && (
           <CommitField
             integer
             min={1}

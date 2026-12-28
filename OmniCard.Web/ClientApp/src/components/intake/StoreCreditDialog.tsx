@@ -36,7 +36,7 @@ import { useIsPhone } from '../../lib/responsive';
 import { SelectField } from '../SelectField';
 import { OrderDetailDrawer } from '../dialogs/OrderDetailDrawer';
 
-const TYPES: StoreCreditType[] = ['TradeInBuylist', 'ReturnRefund', 'ManualAdjustment', 'OrderRedemption', 'OrderVoidReversal'];
+const TYPES: StoreCreditType[] = ['TradeInBuylist', 'ReturnRefund', 'ManualAdjustment', 'OrderRedemption', 'OrderVoidReversal', 'EventPrize'];
 /** What credit added by hand can be for; taking it off is always an adjustment. */
 const ADD_TYPES: StoreCreditType[] = ['ManualAdjustment', 'TradeInBuylist', 'ReturnRefund'];
 

@@ -7,6 +7,7 @@ import { kioskApi, KioskApiError } from './kioskApi';
 import { Centered } from './Centered';
 import { BuyListButton } from './BuyListButton';
 import { AccountButtons } from './KioskAccountProvider';
+import { EventsButton } from './EventsButton';
 import { useKioskAccount } from './accountContext';
 
 /** The server's limit (KioskSession.MaxNameLength). */
@@ -54,6 +55,7 @@ export function WelcomeScreen({
     <>
       <Box sx={{ position: 'fixed', top: 16, left: 16 }}>{logo}</Box>
       <Stack direction="row" spacing={1} sx={{ position: 'fixed', top: 12, right: 16 }}>
+        <EventsButton />
         <AccountButtons />
       </Stack>
       <Centered>

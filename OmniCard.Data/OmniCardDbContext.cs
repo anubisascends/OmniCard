@@ -4,6 +4,7 @@ using OmniCard.Shared.BuyList;
 using OmniCard.Shared.CustomerHolds;
 using OmniCard.Shared.Dashboard;
 using OmniCard.Shared.Ebay;
+using OmniCard.Shared.Events;
 using OmniCard.Shared.Notifications;
 using OmniCard.Shared.Intake;
 using OmniCard.Shared.Inventory;
@@ -115,6 +116,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<PickReportLine> PickReportLines => Set<PickReportLine>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<SlabCertCache> SlabCertCaches => Set<SlabCertCache>();
+    public DbSet<StoreEvent> StoreEvents => Set<StoreEvent>();
+    public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
     public OmniCardDbContext(DbContextOptions<OmniCardDbContext> options) : base(options) { }
 
@@ -677,6 +680,55 @@ public class OmniCardDbContext : DbContext
             e.Property(l => l.DepartmentNameSnapshot).HasMaxLength(Department.MaxNameLength);
             e.Property(l => l.TaxRatePercent).HasPrecision(7, 4);
             e.Property(l => l.TaxAmount).HasPrecision(18, 2);
+            e.HasIndex(l => l.EventRegistrationId);
+        });
+
+        // Store events (Events page): one row per date, with the customers signed up for it.
+        modelBuilder.Entity<StoreEvent>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.Title).IsRequired().HasMaxLength(StoreEvent.MaxTitleLength);
+            e.Property(x => x.EventType).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.Game).HasConversion<string?>().HasMaxLength(32);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.TimeZoneId).IsRequired().HasMaxLength(64);
+            e.Property(x => x.EntryFee).HasPrecision(18, 2);
+            e.Property(x => x.Description).HasMaxLength(StoreEvent.MaxDescriptionLength);
+            e.Property(x => x.PrizeSupportNotes).HasMaxLength(StoreEvent.MaxPrizeNotesLength);
+            e.Property(x => x.SeriesId).HasMaxLength(32);
+            e.Property(x => x.CreatedByName).HasMaxLength(256);
+            e.Property(x => x.GoogleCalendarEventId).HasMaxLength(128);
+            e.Property(x => x.GoogleCalendarId).HasMaxLength(256);
+            e.Property(x => x.SyncError).HasMaxLength(StoreEvent.MaxSyncErrorLength);
+            e.Property(x => x.Revision).IsConcurrencyToken();
+            e.Ignore(x => x.CheckInClosesAt);
+            e.HasIndex(x => x.StartsAt);
+            e.HasIndex(x => x.SeriesId);
+            e.HasIndex(x => x.SyncPending);
+            e.HasOne<Site>().WithMany().HasForeignKey(x => x.SiteId).OnDelete(DeleteBehavior.Restrict);
+            e.HasOne<Product>().WithMany().HasForeignKey(x => x.LinkedInventoryProductId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<EventRegistration>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.Status).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.PaymentStatus).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.Source).HasConversion<string>().HasMaxLength(16);
+            e.Property(r => r.PlayerId).HasMaxLength(EventRegistration.MaxPlayerIdLength);
+            e.Property(r => r.CreatedByName).HasMaxLength(256);
+            e.Property(r => r.PrizeCredit).HasPrecision(18, 2);
+            e.Ignore(r => r.HoldsSeat);
+            e.Ignore(r => r.IsActive);
+            // One active registration per customer and event, whatever two requests at once try.
+            e.HasIndex(r => new { r.EventId, r.CustomerId }).IsUnique().HasFilter(EventRegistration.ActiveFilter);
+            e.HasIndex(r => new { r.EventId, r.Status });
+            e.HasIndex(r => new { r.Status, r.ReservationExpiresAt });
+            e.HasIndex(r => r.CustomerId);
+            e.HasOne<StoreEvent>().WithMany().HasForeignKey(r => r.EventId).OnDelete(DeleteBehavior.Cascade);
+            e.HasOne<Customer>().WithMany().HasForeignKey(r => r.CustomerId).OnDelete(DeleteBehavior.Cascade);
         });
 
         // Tenders on an order (counter sales): append-only, a refund is a negative payment.

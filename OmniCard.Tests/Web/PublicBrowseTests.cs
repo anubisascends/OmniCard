@@ -13,6 +13,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Moq;
 using OmniCard.Api.Contracts;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -20,15 +21,19 @@ using OmniCard.Shared.Collection;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Sales;
+using OmniCard.Shared.Settings;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Slabs;
 using OmniCard.Shared.Storage;
 using OmniCard.Tests.Fakes;
+using OmniCard.Tests.Web.Events;
 using OmniCard.Web.Api.Controllers;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Services;
+using OmniCard.Web.Services.Events;
 using OmniCard.Web.Services.Kiosk;
 using OmniCard.Web.Services.PublicBrowse;
+using OmniCard.Web.Services.Sales;
 
 namespace OmniCard.Tests.Web;
 
@@ -39,6 +44,7 @@ public sealed class PublicBrowseTests : IAsyncLifetime
     private const string Cards = "/api/public/browse/cards?game=Mtg";
 
     private readonly SqliteConnection _conn = new("Data Source=:memory:");
+    private readonly string _dir = Directory.CreateTempSubdirectory("omnicard-browse-").FullName;
     private readonly Settings _settings = new();
     private readonly Clock _clock = new();
     private readonly LogLines _log = new();
@@ -62,6 +68,7 @@ public sealed class PublicBrowseTests : IAsyncLifetime
         _http.Dispose();
         await _app.DisposeAsync();
         _conn.Dispose();
+        Directory.Delete(_dir, recursive: true);
     }
 
     private async Task<(WebApplication App, HttpClient Http)> StartAsync(params string[] args)
@@ -77,6 +84,9 @@ public sealed class PublicBrowseTests : IAsyncLifetime
         builder.Services.AddSingleton<IKioskCardEnricher, Enricher>();
         builder.Services.AddSingleton<IDbContextFactory<OmniCardDbContext>>(new Factory(_opts));
         builder.Services.AddSingleton<KioskService>();
+        builder.Services.AddSingleton(Mock.Of<IDataPathService>(p => p.DataDirectory == _dir));
+        builder.Services.AddSingleton<SellableStockService>().AddSingleton<CounterSettingsService>();
+        builder.Services.AddStoreEvents();
         builder.Services.AddPublicBrowse();
         var app = builder.Build();
         app.UsePublicBrowse();
@@ -240,6 +250,44 @@ public sealed class PublicBrowseTests : IAsyncLifetime
         Assert.DoesNotContain("Bin code", body);
     }
 
+    [Fact]
+    public async Task Events_AreTheUpcomingPublishedOnes_WithNobodysNames()
+    {
+        var events = _app.Services.GetRequiredService<EventService>();
+        var starts = _clock.GetUtcNow().UtcDateTime.AddDays(3);
+        var request = new StoreEventRequest
+        {
+            SiteId = Site.DefaultSiteId, Title = "Draft Night", EventType = "Tournament", StartsAtLocal = starts, EndsAtLocal = starts.AddHours(3),
+            MaxSlots = 4, EnableWaitlist = true, EntryFee = 15m, PrizeSupportNotes = "Staff only", Publish = true,
+        };
+        int Add(StoreEventRequest r) => events.Create(r, SiteAccess.Unrestricted, new EventActor(1, "boss")).Single();
+        var id = Add(request);
+        Add(request with { Title = "Not published", Publish = false });
+        Add(request with { Title = "Over", StartsAtLocal = starts.AddDays(-9), EndsAtLocal = starts.AddDays(-8) });
+        int customer;
+        using (var ctx = new OmniCardDbContext(_opts))
+        {
+            var c = new Customer { Name = "Ann Private", Email = "ann@example.com" };
+            ctx.Customers.Add(c);
+            ctx.SaveChanges();
+            customer = c.Id;
+        }
+        events.Register(id, new EventRegisterRequest(customer, "PLAYER77"), SiteAccess.Unrestricted, new EventActor(1, "boss"));
+
+        var body = await _http.GetStringAsync("/api/public/browse/events");
+        using var json = JsonDocument.Parse(body);
+        var ev = Assert.Single(json.RootElement.EnumerateArray());
+        Assert.Equal(
+            ["availability", "description", "endsAt", "entryFee", "eventType", "game", "publicLocationName", "spotsLeft", "startsAt", "timeZone", "title"],
+            ev.EnumerateObject().Select(p => p.Name).Order(StringComparer.Ordinal));
+        Assert.Equal(("Draft Night", 3), (ev.GetProperty("title").GetString(), ev.GetProperty("spotsLeft").GetInt32()));
+        foreach (var secret in new[] { "Ann", "example.com", "PLAYER77", "Staff only", "Not published", "Over" }) Assert.DoesNotContain(secret, body);
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, (await _http.PostAsJsonAsync("/api/public/browse/events", new { })).StatusCode);
+
+        _app.Services.GetRequiredService<EventSettingsService>().Save(new OmniCard.Shared.Events.EventSettings { ShowOnPublicPage = false });
+        Assert.Equal("[]", await _http.GetStringAsync("/api/public/browse/events"));
+    }
+
     [Theory]
     [InlineData("/card-images/Mtg/0a1b.jpg", true)]
     [InlineData("https://cards.example/x.png", true)]
@@ -340,7 +388,7 @@ public sealed class PublicBrowseTests : IAsyncLifetime
 
         var unexpected = open.Where(a => !a.StartsWith("PublicBrowse.") && !KnownOpen.Contains(a)).Order(StringComparer.Ordinal);
         Assert.True(!unexpected.Any(), "Reachable without signing in: " + string.Join(", ", unexpected));
-        Assert.Equal(4, open.Count(a => a.StartsWith("PublicBrowse.")));
+        Assert.Equal(5, open.Count(a => a.StartsWith("PublicBrowse.")));
     }
 
     private static readonly HashSet<string> KnownOpen =

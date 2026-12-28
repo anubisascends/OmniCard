@@ -13,7 +13,11 @@ public sealed class CatalogSourceRedirect(IReadOnlyDictionary<string, Uri> targe
 
     /// <summary>The setting names under <see cref="SectionKey"/> and the hosts they replace.</summary>
     public static readonly IReadOnlyDictionary<string, string> Hosts =
-        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { ["TcgCsv"] = "tcgcsv.com", ["Psa"] = "api.psacard.com" };
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["TcgCsv"] = "tcgcsv.com", ["Psa"] = "api.psacard.com",
+            ["GoogleApi"] = "www.googleapis.com", ["GoogleToken"] = "oauth2.googleapis.com",
+        };
 
     /// <summary>The configured redirects by host, or none. A value that isn't an absolute http(s) URL is an
     /// error: a test that meant to stay offline must not quietly reach the real source.</summary>

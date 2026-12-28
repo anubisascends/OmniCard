@@ -533,6 +533,8 @@ public sealed class KioskCustomerService(
         return new KioskCustomerAccountDto
         {
             Name = c.Name,
+            ContactEmail = MaskEmail(c.Email),
+            ContactPhone = MaskPhone(c.Phone),
             Rewards = r.Enabled ? new KioskRewardsDto(r.Level, r.Balance, r.Next) : null,
             StoreCreditBalance = c.StoreCreditBalance,
             StoreCreditHistory = credit.Select(e => new KioskStoreCreditEntryDto(e.Type.ToString(), e.Amount, e.BalanceAfter,
@@ -553,6 +555,12 @@ public sealed class KioskCustomerService(
             TimeoutSeconds = settings.CustomerTimeoutSeconds,
         };
     }
+
+    private static string? MaskEmail(string? email) =>
+        email?.Trim() is { Length: > 0 } e && e.IndexOf('@') is > 0 and var at ? $"{e[0]}•••{e[at..]}" : null;
+
+    private static string? MaskPhone(string? phone) =>
+        new string((phone ?? "").Where(char.IsAsciiDigit).ToArray()) is { Length: >= 7 } digits ? $"•••{digits[^4..]}" : null;
 
     public void UpdateAddress(KioskDevice device, int customerId, KioskAddressDto address)
     {

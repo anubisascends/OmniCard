@@ -3003,6 +3003,8 @@ export interface CounterLineDto {
   tax?: number;
   /** An ad-hoc item (category "AdHoc"): a department and a typed price, no stock; anyone who sells may reprice it. */
   adHoc?: boolean;
+  /** An event's entry fee: one seat for the ticket's customer. Taking it off gives the seat up. */
+  eventEntry?: boolean;
 }
 
 /** The tax at one rate on a sale. */
@@ -3413,6 +3415,9 @@ export interface KioskStatusDto {
 /** A customer's own account, as they see it at the kiosk. */
 export interface KioskCustomerAccountDto {
   name: string;
+  /** Mostly hidden, e.g. a•••@example.com. */
+  contactEmail: string | null;
+  contactPhone: string | null;
   /** Null while the store runs no reward program. */
   rewards?: { level?: RewardLevelRefDto | null; points: number; next?: RewardProgressDto | null } | null;
   storeCreditBalance: number;
@@ -3927,7 +3932,7 @@ export interface IntakePageDto {
   total: number;
 }
 
-export type StoreCreditType = 'TradeInBuylist' | 'ReturnRefund' | 'ManualAdjustment' | 'OrderRedemption' | 'OrderVoidReversal';
+export type StoreCreditType = 'TradeInBuylist' | 'ReturnRefund' | 'ManualAdjustment' | 'OrderRedemption' | 'OrderVoidReversal' | 'EventPrize';
 
 export interface StoreCreditEntryDto {
   id: number;
@@ -5327,4 +5332,181 @@ export interface CustomerHoldSettingsDto {
   autoReleaseExpired: boolean;
   expiringSoonHours: number;
   holdLocations: CustomerHoldLocationDto[];
+}
+
+// ── Store events ─────────────────────────────────────────────────────────────────────────────
+
+export type StoreEventType = 'Tournament' | 'PreRelease' | 'SpecialRelease' | 'League' | 'OpenPlay' | 'Other';
+export type StoreEventStatus = 'Draft' | 'Published' | 'InProgress' | 'Completed' | 'Cancelled';
+export type EventAvailability = 'Unlimited' | 'Open' | 'Waitlist' | 'Full';
+export type EventRegistrationStatus = 'PendingPayment' | 'Registered' | 'Waitlisted' | 'CheckedIn' | 'NoShow' | 'Expired' | 'Cancelled';
+
+export interface StoreEventDto {
+  id: number;
+  siteId: number;
+  siteName: string;
+  title: string;
+  eventType: StoreEventType;
+  game?: string | null;
+  gameName?: string | null;
+  /** UTC. Show it in {@link timeZone}, the store's zone. */
+  startsAt: string;
+  endsAt: string;
+  /** Wall times in the store's zone (`yyyy-MM-ddTHH:mm`): what the editor edits. */
+  startsAtLocal: string;
+  endsAtLocal: string;
+  timeZone: string;
+  /** Null = no limit. */
+  maxSlots?: number | null;
+  enableWaitlist: boolean;
+  checkInCutoffMinutes?: number | null;
+  checkInClosesAt: string;
+  entryFee: number;
+  isTaxable: boolean;
+  reservationHoldHours: number;
+  description?: string | null;
+  /** Staff only. */
+  prizeSupportNotes?: string | null;
+  linkedInventoryProductId?: number | null;
+  linkedProductName?: string | null;
+  seriesId?: string | null;
+  status: StoreEventStatus;
+  /** Unpaid seats included. */
+  seatsTaken: number;
+  pending: number;
+  checkedIn: number;
+  waitlisted: number;
+  spotsLeft?: number | null;
+  availability: EventAvailability;
+  syncToGoogle: boolean;
+  syncState: 'Off' | 'Pending' | 'Synced' | 'Failed';
+  lastSyncedAt?: string | null;
+  syncError?: string | null;
+}
+
+export interface EventRegistrationDto {
+  id: number;
+  customerId: number;
+  customerName: string;
+  email?: string | null;
+  phone?: string | null;
+  playerId?: string | null;
+  status: EventRegistrationStatus;
+  paymentStatus: 'Free' | 'Unpaid' | 'Paid' | 'Refunded';
+  source: 'Staff' | 'Kiosk';
+  createdAt: string;
+  reservationExpiresAt?: string | null;
+  /** The counter ticket (or sale) the entry fee is on. */
+  orderId?: number | null;
+  checkedInAt?: string | null;
+  kitGiven: boolean;
+  prizeCredit: number;
+  /** The event was cancelled and the fee wasn't given back yet. */
+  needsRefund: boolean;
+  waitlistPosition?: number | null;
+}
+
+export interface StoreEventDetailDto {
+  event: StoreEventDto;
+  registrations: EventRegistrationDto[];
+  /** Players who should have a kit and don't yet. */
+  kitsDue: number;
+  kitsInStock: number;
+  /** Later dates of the same series, still open to change. */
+  laterInSeries: number;
+  checkInClosed: boolean;
+}
+
+export type EventRepeat = 'Weekly' | 'BiWeekly' | 'Monthly';
+
+export interface StoreEventRequest {
+  siteId: number;
+  title: string;
+  eventType: StoreEventType;
+  game: string | null;
+  startsAtLocal: string;
+  endsAtLocal: string;
+  maxSlots: number | null;
+  enableWaitlist: boolean;
+  checkInCutoffMinutes: number | null;
+  entryFee: number;
+  isTaxable: boolean;
+  reservationHoldHours: number;
+  description: string | null;
+  prizeSupportNotes: string | null;
+  linkedInventoryProductId: number | null;
+  syncToGoogle: boolean;
+  /** New events only, for `count` dates or `until` a day (one of them). */
+  recurrence?: { frequency: EventRepeat; count: number | null; until: string | null } | null;
+  publish?: boolean;
+}
+
+export interface EventActionResultDto {
+  count: number;
+  detail: StoreEventDetailDto;
+}
+
+export interface EventSettingsDto {
+  /** Null = the server's zone. */
+  timeZoneId: string | null;
+  reservationHoldHours: number;
+  showOnKiosk: boolean;
+  showOnPublicPage: boolean;
+  serverTimeZone: string;
+  googleConnected: boolean;
+}
+
+export interface GoogleCalendarStatusDto {
+  clientId?: string | null;
+  hasClientSecret: boolean;
+  connected: boolean;
+  calendarId?: string | null;
+  calendarName?: string | null;
+  redirectUri: string;
+  needsReconnect: boolean;
+  pending: number;
+  failed: number;
+}
+
+export interface GoogleCalendarDto {
+  id: string;
+  name: string;
+  primary: boolean;
+}
+
+/** An upcoming event at the kiosk; the `my…` fields are the signed-in customer's own place in it. */
+export interface KioskEventDto {
+  id: number;
+  title: string;
+  eventType: StoreEventType;
+  gameName?: string | null;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  entryFee: number;
+  availability: EventAvailability;
+  spotsLeft?: number | null;
+  description?: string | null;
+  myStatus?: EventRegistrationStatus | null;
+  myReservationExpiresAt?: string | null;
+  myWaitlistPosition?: number | null;
+  myPaid: boolean;
+  totalWithTax?: number | null;
+  canPayWithCredit: boolean;
+  lastPlayerId?: string | null;
+}
+
+/** An upcoming event on the public page: nothing about who signed up. */
+export interface PublicEventDto {
+  title: string;
+  eventType: StoreEventType;
+  game?: string | null;
+  startsAt: string;
+  endsAt: string;
+  timeZone: string;
+  entryFee: number;
+  availability: EventAvailability;
+  spotsLeft?: number | null;
+  description?: string | null;
+  publicLocationName?: string | null;
 }

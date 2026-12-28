@@ -76,6 +76,10 @@ public sealed class PublicBrowseController(PublicBrowseService browse) : Control
             sort, (query.Page - 1) * query.PageSize, query.PageSize, query.Graded);
     }
 
+    /// <summary>The store's upcoming published events. Only reading: customers sign up at the kiosk or the counter.</summary>
+    [HttpGet("events"), HttpHead("events")]
+    public ActionResult<IReadOnlyList<PublicEventDto>> Events() => Ok(browse.GetEvents());
+
     /// <summary>By name only: <c>Enum.TryParse</c> would also take any number.</summary>
     private static CardGame? ParseGame(string? id) =>
         Enum.GetValues<CardGame>().Where(g => string.Equals(DtoMapping.GameId(g), id, StringComparison.OrdinalIgnoreCase))

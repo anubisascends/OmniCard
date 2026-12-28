@@ -20,6 +20,10 @@ public sealed record KioskPinByCodeRequest(string? Code, string? NewPin);
 public sealed record KioskCustomerAccountDto
 {
     public string Name { get; init; } = "";
+    /// <summary>How the store reaches them, shown when they sign up for an event. Mostly hidden (<c>a•••@example.com</c>):
+    /// enough to recognise, on a screen other customers use.</summary>
+    public string? ContactEmail { get; init; }
+    public string? ContactPhone { get; init; }
     public KioskRewardsDto? Rewards { get; init; }
     /// <summary>Store credit to spend, and the last changes to it (newest first). Read only: nothing here changes it.</summary>
     public decimal StoreCreditBalance { get; init; }

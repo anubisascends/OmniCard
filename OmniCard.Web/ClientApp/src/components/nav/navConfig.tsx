@@ -64,6 +64,8 @@ import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import BookmarkAddedIcon from '@mui/icons-material/BookmarkAdded';
 import ContactPageIcon from '@mui/icons-material/ContactPage';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
+import CelebrationIcon from '@mui/icons-material/Celebration';
+import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import type { ReactNode } from 'react';
 import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
 
@@ -180,6 +182,8 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'intake', labelKey: 'settings.tabs.intake', icon: <RequestQuoteIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'counter', labelKey: 'settings.tabs.counter', icon: <PointOfSaleIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'rewards', labelKey: 'settings.tabs.rewards', icon: <WorkspacePremiumIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'events', labelKey: 'settings.tabs.events', keywordsKey: 'nav.keywords.events', icon: <CelebrationIcon />, requiresAdmin: true, requiresStoreEdition: true },
+  { key: 'google-calendar', labelKey: 'settings.tabs.googleCalendar', keywordsKey: 'nav.keywords.googleCalendar', icon: <CalendarMonthIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'users', labelKey: 'settings.tabs.users', keywordsKey: 'nav.keywords.users', icon: <PeopleIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'audit', labelKey: 'settings.tabs.audit', keywordsKey: 'nav.keywords.audit', icon: <ManageSearchIcon />, perm: ['audit.read'], requiresStoreEdition: true },
   { key: 'backup', labelKey: 'settings.tabs.backup', keywordsKey: 'nav.keywords.backup', icon: <BackupIcon />, personalOnly: true },
@@ -258,6 +262,7 @@ const GROUPS: NavGroup[] = [
               : {},
       ),
       ...sectionItems('/preorders', PREORDER_SECTIONS, () => ({ perm: PREORDERS })),
+      { id: 'events', to: '/events', labelKey: 'nav.items.events', keywordsKey: 'nav.keywords.events', icon: <CelebrationIcon />, perm: ['events.view'], requiresStoreEdition: true, owns: ['/events/'] },
       { id: 'ship', to: '/ship', labelKey: 'nav.ship', keywordsKey: 'nav.keywords.ship', icon: <LocalShippingIcon />, perm: ['sales.orders.ship', 'sales.orders.edit'] },
     ],
   },

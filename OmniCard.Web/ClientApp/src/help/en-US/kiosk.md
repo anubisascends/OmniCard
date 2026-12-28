@@ -170,6 +170,19 @@ To ask for a card, they search every card under **Add a card**, in stock or not.
 
 These requests are the same as the ones staff add in [Customer buy lists](help:customer-holds). There they're marked **Added at kiosk** and show the customer's note. Customers never see your own notes, a request's priority, or the reasons staff enter for store credit.
 
+### Events at the kiosk
+
+**Events** on the kiosk lists the site's upcoming [events](help:events): the date, the game, the entry fee and how many spots are left. Anyone can look. To sign up, customers sign in to their account and tap **Sign up**, or **Join Waitlist** when the event is full.
+
+For an event with a fee they choose how to pay:
+
+- **Reserve, pay at the counter** keeps the spot for a while. They see by when to pay. This is what's picked unless they change it.
+- **Pay now with store credit** shows only when their credit covers the whole fee.
+
+They can give up an unpaid spot themselves. After paying, they ask at the counter.
+
+![Upcoming events on the kiosk](events-kiosk.png)
+
 ### Signing out
 
 Customers tap **Sign out**. If they walk away, the kiosk asks "Still there?" and signs them out 15 seconds later. **Start over** and sending a pick list sign them out too. Being signed out doesn't clear the pick list.
@@ -197,6 +210,7 @@ The public browsing page shows the kiosk's cards to anyone with the link, withou
 
 Visitors search, filter and sort as on the kiosk, and click a card to see its details. They can only look:
 
+- When there are upcoming [events](help:events), an **Events** tab lists them. Customers sign up in the store, and nobody's name is shown.
 - There is no pick list, and cards can't be held or ordered from the page.
 - It shows the same **Browsable locations** as the kiosk, and leaves out the same copies. Every site's browsable locations are included; with more than one site, each card says which one it's at.
 - Prices follow **Show prices to customers**.
