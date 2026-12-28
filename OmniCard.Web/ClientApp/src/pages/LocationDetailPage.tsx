@@ -26,6 +26,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import ViewListIcon from '@mui/icons-material/ViewList';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import { api } from '../api/client';
+import type { LocationSummaryDto } from '../api/types';
 import { useGame } from '../context/GameContext';
 import { usePermissions } from '../context/usePermissions';
 import { CardTable } from '../components/CardTable';
@@ -42,7 +43,7 @@ import { combineQueries, laneQuery, useDefaultSets } from '../components/locatio
 import { DeckStackView } from '../components/deckstack/DeckStackView';
 import { SearchBox } from '../components/SearchBox';
 import { LocationProductsPanel } from '../components/locations/LocationProductsPanel';
-import { departmentCounts } from '../lib/locationDepartments';
+import { departmentCounts, showsCards } from '../lib/locationDepartments';
 import { SavedViewPicker } from '../components/views/SavedViewPicker';
 import { useSavedViews } from '../components/views/useSavedViews';
 import { useFormatters } from '../i18n/format';
@@ -75,10 +76,22 @@ export function LocationDetailPage() {
   const view = sv.state.display ?? 'table';
   const setViewMode = (v: 'table' | 'stacks') => sv.setState({ display: v });
 
-  const locQuery = useQuery({ queryKey: ['location', locationId], queryFn: () => api.location(locationId) });
+  const locQuery = useQuery({
+    queryKey: ['location', locationId],
+    queryFn: () => api.location(locationId),
+    // Coming from the Locations page, its row says at once what the location takes, so a card table isn't drawn only
+    // to disappear.
+    placeholderData: () =>
+      qc
+        .getQueriesData<unknown>({ queryKey: ['locations'] })
+        .flatMap(([, rows]) => (Array.isArray(rows) ? (rows as LocationSummaryDto[]) : []))
+        .find((l) => l.id === locationId && l.typeId !== undefined),
+  });
   const isDeckBox = locQuery.data?.type === 'Deck Box';
   // Locations in a site the user can only view hide every write action (the server enforces it too).
   const canWrite = locQuery.data?.canWrite !== false;
+  // A type that doesn't take single cards leaves nothing about cards on the page: its items are the one list.
+  const cards = !locQuery.data || showsCards(locQuery.data);
   // A location fixed to a game (every deck box, any binder/box given one) forces it onto the add dialog,
   // which starts on the location's default sets.
   // A box split into lanes can be narrowed to one lane (`?lane=2`, so a lane label's QR code lands there).
@@ -115,13 +128,13 @@ export function LocationDetailPage() {
   const isPhone = useIsPhone();
   const [actionsAnchor, setActionsAnchor] = useState<HTMLElement | null>(null);
   const secondaryActions: { key: string; icon: ReactNode; label: string; to?: string; onClick?: () => void }[] = [
-    ...(canWrite && can('collection.delete')
+    ...(cards && canWrite && can('collection.delete')
       ? [{ key: 'audit', icon: <FactCheckIcon />, label: t('locations.detail.audit'), to: `/audit/${locationId}` }]
       : []),
-    ...(can('labels.print')
+    ...(cards && can('labels.print')
       ? [{ key: 'labels', icon: <PrintIcon />, label: t('labels.print'), onClick: () => setLabelsOpen(true) }]
       : []),
-    ...(canWrite && can('import.run')
+    ...(cards && canWrite && can('import.run')
       ? [{ key: 'import', icon: <UploadFileIcon />, label: t('common.actions.import'), onClick: () => setImportOpen(true) }]
       : []),
   ];
@@ -149,7 +162,7 @@ export function LocationDetailPage() {
             }
           />
         )}
-        {locQuery.data?.type === 'Binder' && (
+        {cards && locQuery.data?.type === 'Binder' && (
           <Link component={RouterLink} to={`/binder/${locationId}`}>
             {t('locations.detail.openBinderView')}
           </Link>
@@ -157,7 +170,7 @@ export function LocationDetailPage() {
         <Box sx={{ flexGrow: 1 }} />
         {isPhone ? (
           <>
-            {canWrite && (
+            {cards && canWrite && (
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
                 {t('locations.detail.addCard')}
               </Button>
@@ -198,7 +211,7 @@ export function LocationDetailPage() {
                 </Button>
               ),
             )}
-            {canWrite && (
+            {cards && canWrite && (
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => setAddOpen(true)}>
                 {t('locations.detail.addCard')}
               </Button>
@@ -208,11 +221,12 @@ export function LocationDetailPage() {
       </Stack>
       {locQuery.data && (
         <Typography variant="body2" color="text.secondary">
-          {t('locations.detail.summary', {
-            count: locQuery.data.cardCount,
-            countText: fmt.number(locQuery.data.cardCount),
-            value: fmt.money(locQuery.data.totalMarketValue),
-          })}
+          {cards &&
+            t('locations.detail.summary', {
+              count: locQuery.data.cardCount,
+              countText: fmt.number(locQuery.data.cardCount),
+              value: fmt.money(locQuery.data.totalMarketValue),
+            })}
           {!!locQuery.data.bulkCards &&
             ' ' +
               t('locations.detail.bulkShare', {
@@ -221,8 +235,8 @@ export function LocationDetailPage() {
                 value: fmt.money(locQuery.data.bulkValue ?? 0),
               })}
           {locQuery.data.productCount > 0 &&
-            ' · ' +
-              t('locations.products.summary', {
+            (cards ? ' · ' : '') +
+              t(cards ? 'locations.products.summary' : 'locations.products.onlySummary', {
                 count: locQuery.data.productCount,
                 countText: fmt.number(locQuery.data.productCount),
                 departments: departmentCounts(locQuery.data, t, fmt),
@@ -242,35 +256,42 @@ export function LocationDetailPage() {
           onLaneChange={setLane}
         />
       )}
-      {!!locQuery.data?.productCount && can('inventory.view') && (
-        <LocationProductsPanel loc={locQuery.data} lane={selectedLane?.name ?? null} />
+      {locQuery.data && (!cards || locQuery.data.productCount > 0) && can('inventory.view') && (
+        <LocationProductsPanel loc={locQuery.data} lane={selectedLane?.name ?? null} only={!cards} />
       )}
-      <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
-        <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 0 } }}>
-          <SearchBox
-            value={search}
-            onChange={setSearch}
-            onSubmit={(q) => sv.setState({ q })}
-            previewScope={{ containerId: locationId }}
-          />
-        </Box>
-        <SavedViewPicker sv={sv} />
-        <ToggleButtonGroup
-          size="small"
-          exclusive
-          value={view}
-          onChange={(_, v) => v && setViewMode(v)}
-          aria-label={t('locations.detail.viewModeLabel')}
-        >
-          <ToggleButton value="table" aria-label={t('locations.detail.tableView')}>
-            <ViewListIcon fontSize="small" />
-          </ToggleButton>
-          <ToggleButton value="stacks" aria-label={t('locations.detail.stackedView')}>
-            <ViewColumnIcon fontSize="small" />
-          </ToggleButton>
-        </ToggleButtonGroup>
-      </Stack>
-      {view === 'stacks' ? (
+      {!cards && !can('inventory.view') && (
+        <Typography variant="body2" color="text.secondary">
+          {t('locations.products.noAccess')}
+        </Typography>
+      )}
+      {cards && (
+        <Stack direction="row" spacing={1} alignItems="center" flexWrap="wrap" useFlexGap>
+          <Box sx={{ flexGrow: 1, minWidth: { xs: '100%', sm: 0 } }}>
+            <SearchBox
+              value={search}
+              onChange={setSearch}
+              onSubmit={(q) => sv.setState({ q })}
+              previewScope={{ containerId: locationId }}
+            />
+          </Box>
+          <SavedViewPicker sv={sv} />
+          <ToggleButtonGroup
+            size="small"
+            exclusive
+            value={view}
+            onChange={(_, v) => v && setViewMode(v)}
+            aria-label={t('locations.detail.viewModeLabel')}
+          >
+            <ToggleButton value="table" aria-label={t('locations.detail.tableView')}>
+              <ViewListIcon fontSize="small" />
+            </ToggleButton>
+            <ToggleButton value="stacks" aria-label={t('locations.detail.stackedView')}>
+              <ViewColumnIcon fontSize="small" />
+            </ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
+      )}
+      {!cards ? null : view === 'stacks' ? (
         <DeckStackView
           containerId={locationId}
           game={game}

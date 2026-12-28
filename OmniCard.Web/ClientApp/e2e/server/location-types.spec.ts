@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { createLocation, openLoaded, unique } from '../helpers';
-import { addLocationType, moveSupplies, openMovement, otherItemsAreShown, suppliesIn } from '../locationFlows';
+import { addLocationType, itemsOnlyLocation, moveSupplies, openMovement, otherItemsAreShown, suppliesIn } from '../locationFlows';
 
 async function stockIn(page: import('@playwright/test').Page, productId: number, locationId: number) {
   const res = await page.request.get(`/api/inventory/products/${productId}/lots`);
@@ -125,4 +125,8 @@ test.describe('location movements', () => {
 
 test('a location shows its sealed product, supplies and other items next to its cards', async ({ page }) => {
   await otherItemsAreShown(page);
+});
+
+test('a location that does not take singles shows only its items', async ({ page }) => {
+  await itemsOnlyLocation(page);
 });

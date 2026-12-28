@@ -77,7 +77,7 @@ Click a group heading to collapse or expand it. Collapsed groups stay collapsed 
 | **Cost** | What you paid (from each card's purchase price). |
 | **Δ** | Market value minus cost, in dollars and percent. Green is a gain, red a loss. |
 
-**Market**, **Cost** and **Δ** are about single cards only. Click any column header to sort by it.
+**Market**, **Cost** and **Δ** are about single cards only. A dash (—) means the location's type doesn't take that kind of stock. Click any column header to sort by it.
 
 ### Find which locations hold a card
 
@@ -363,6 +363,8 @@ If the location holds anything besides single cards, the line under its name say
 ![A location's Other items list](locations-other-items.png)
 
 In a box with lanes, the list has a **Lane** column, and choosing a lane shows only that lane's items.
+
+If the location's [type](help:locations#location-types) doesn't take **Singles**, its page leaves out everything about cards (the card table, its search, **Add card**, **Import**, **Audit** and **Print labels**) and **Items** is its only list.
 
 You need permission to view Inventory to see the list.
 

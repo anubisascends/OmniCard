@@ -77,10 +77,40 @@ export async function otherItemsAreShown(page: Page) {
 
   await expect(page).toHaveURL(new RegExp(`/location/${boxId}$`));
   await expect(main.getByText('5 other items (Supplies 5)')).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Add card' })).toBeVisible();
   const panel = main.getByRole('region', { name: 'Other items' });
   await expect(panel.getByRole('row').filter({ hasText: item.name })).toContainText('Supplies');
   await panel.getByRole('link', { name: item.name }).click();
   const drawer = page.getByRole('presentation').filter({ hasText: item.name });
   await expect(drawer.getByRole('button', { name: 'Edit lot' })).toBeVisible();
   await expect(page).toHaveURL(/\/inventory\/products$/);
+}
+
+/** A location whose type doesn't take singles shows nothing about cards: only its items. */
+export async function itemsOnlyLocation(page: Page) {
+  const typeName = await addLocationType(page, 'Singles');
+  const types = (await (await page.request.get('/api/location-types')).json()) as { id: number; name: string }[];
+  const name = unique('E2E Shelf');
+  const made = await page.request.post('/api/locations', { data: { name, typeId: types.find((x) => x.name === typeName)!.id } });
+  expect(made.ok(), await made.text()).toBe(true);
+  const { id } = (await made.json()) as { id: number };
+
+  const main = page.getByRole('main');
+  await page.goto(`/app/location/${id}`);
+  await expect(main.getByText('Nothing here yet.', { exact: false })).toBeVisible();
+
+  const item = await suppliesIn(page, id);
+  await page.goto('/app/locations');
+  const row = main.getByRole('row').filter({ hasText: name });
+  await expect(row.getByRole('link', { name: '5', exact: true })).toBeVisible();
+  await expect(row.getByText('—', { exact: true })).toHaveCount(5); // Cards, Unique, Market, Cost, Δ
+  await row.getByRole('link', { name }).click();
+
+  await expect(main.getByRole('region', { name: 'Items', exact: true }).getByRole('link', { name: item.name })).toBeVisible();
+  await expect(main.getByText('5 items (Supplies 5)', { exact: true })).toBeVisible();
+  await expect(main.getByRole('grid')).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Add card' })).toHaveCount(0);
+  await expect(main.getByRole('link', { name: 'Audit' })).toHaveCount(0);
+  await expect(main.getByPlaceholder(/^Search/)).toHaveCount(0);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/only.png` });
 }

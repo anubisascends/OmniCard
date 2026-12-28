@@ -1,6 +1,6 @@
 import { test, expect } from '../fixtures';
 import { sideNav } from '../helpers';
-import { addLocationType, moveSupplies, openMovement, otherItemsAreShown } from '../locationFlows';
+import { addLocationType, itemsOnlyLocation, moveSupplies, openMovement, otherItemsAreShown } from '../locationFlows';
 
 /** Location types are for both editions; Personal shows movements but can't correct them. */
 test.describe('locations (Personal)', () => {
@@ -10,6 +10,10 @@ test.describe('locations (Personal)', () => {
 
   test('a location shows its sealed product, supplies and other items', async ({ page }) => {
     await otherItemsAreShown(page);
+  });
+
+  test('a location that does not take singles shows only its items', async ({ page }) => {
+    await itemsOnlyLocation(page);
   });
 
   test('movements are listed, without a way to edit them', async ({ page }) => {

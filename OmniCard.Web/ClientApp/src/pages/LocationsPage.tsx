@@ -74,7 +74,7 @@ import { usePermissions } from '../context/usePermissions';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
-import { departmentCounts } from '../lib/locationDepartments';
+import { departmentCounts, showsCards, showsProducts } from '../lib/locationDepartments';
 import { GameSelector } from '../components/GameSelector';
 // The columns a phone keeps: the location, how many cards (or search matches) and other items it holds, and the cards' value.
 const PHONE_COLUMNS: Record<string, { width?: number; minWidth?: number }> = {
@@ -422,7 +422,7 @@ function LocationMenu({ loc, onChanged }: { loc: LocationSummaryDto; onChanged: 
 }
 
 const locationHref = (loc: LocationSummaryDto) =>
-  loc.type === 'Binder' ? `/binder/${loc.id}` : `/location/${loc.id}`;
+  loc.type === 'Binder' && showsCards(loc) ? `/binder/${loc.id}` : `/location/${loc.id}`;
 
 function buildColumns(
   onChanged: () => void,
@@ -558,7 +558,9 @@ function buildColumns(
       width: 90,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => num(v),
+      // A dash, not 0, where the location's type doesn't take single cards.
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : num(v)),
     },
     {
       field: 'uniquePrintCount',
@@ -566,7 +568,8 @@ function buildColumns(
       width: 90,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => num(v),
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : num(v)),
     },
     {
       field: 'productCount',
@@ -583,8 +586,10 @@ function buildColumns(
               {num(p.row.productCount)}
             </Link>
           </Tooltip>
-        ) : (
+        ) : showsProducts(p.row) ? (
           num(0)
+        ) : (
+          '—'
         ),
     },
     {
@@ -594,7 +599,8 @@ function buildColumns(
       width: 120,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => money(v),
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : money(v)),
     },
     {
       field: 'totalPurchaseCost',
@@ -603,7 +609,8 @@ function buildColumns(
       width: 120,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => money(v),
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : money(v)),
     },
     {
       field: 'priceDelta',
@@ -612,7 +619,9 @@ function buildColumns(
       width: 130,
       align: 'right',
       headerAlign: 'right',
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
       renderCell: (p) => {
+        if (!showsCards(p.row)) return '—';
         const d = p.row.priceDelta;
         const color = d > 0 ? 'success.main' : d < 0 ? 'error.main' : 'text.secondary';
         const sign = d > 0 ? '+' : '';

@@ -22,6 +22,23 @@ export function departmentOf(product: { category?: string | null; retailCategory
   return product.retailCategory || 'SealedTcg';
 }
 
+interface Contents {
+  disallowedDepartments?: string[] | null;
+  cardCount: number;
+  productCount: number;
+}
+
+/** Whether a location has anything to say about single cards: its type takes them, or some are there all the same. */
+export function showsCards(location: Contents): boolean {
+  return location.cardCount > 0 || !(location.disallowedDepartments ?? []).includes('Singles');
+}
+
+/** The same for everything else: false only when its type takes nothing but singles. */
+export function showsProducts(location: Contents): boolean {
+  const refused = location.disallowedDepartments ?? [];
+  return location.productCount > 0 || LOCATION_DEPARTMENTS.some((d) => d !== 'Singles' && !refused.includes(d));
+}
+
 /** The departments among `moving` that a location (by its type) doesn't take. */
 export function refusedDepartments(
   location: { disallowedDepartments?: string[] | null },

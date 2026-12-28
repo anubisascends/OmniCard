@@ -27,6 +27,7 @@ import FilterListIcon from '@mui/icons-material/FilterList';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import ViewWeekIcon from '@mui/icons-material/ViewWeek';
 import { api } from '../api/client';
+import { showsCards } from '../lib/locationDepartments';
 import type { LocationLaneDto, LocationSummaryDto } from '../api/types';
 import { useFormatters } from '../i18n/format';
 import { usePermissions } from '../context/usePermissions';
@@ -99,7 +100,9 @@ export function LocationCardFilterPanel({
   if (loc.isSystem || (!loc.game && !canEdit && !hasLanes)) return null;
   const gameName = (id: string | null | undefined) =>
     id ? games.data?.find((g) => g.id === id)?.displayName ?? id : null;
-  const laneLabel = (l: LocationLaneDto) => `${l.name} · ${fmt.number(l.cardCount)}`;
+  // The counts are of cards, so a location that doesn't take any shows the lanes' names alone.
+  const cards = showsCards(loc);
+  const laneLabel = (l: LocationLaneDto) => (cards ? `${l.name} · ${fmt.number(l.cardCount)}` : l.name);
 
   return (
     <Stack spacing={1}>
@@ -110,7 +113,7 @@ export function LocationCardFilterPanel({
           </Typography>
           <Chip
             size="small"
-            label={`${t('locations.lanes.all')} · ${fmt.number(loc.cardCount)}`}
+            label={cards ? `${t('locations.lanes.all')} · ${fmt.number(loc.cardCount)}` : t('locations.lanes.all')}
             color={selectedLane ? 'default' : 'primary'}
             variant={selectedLane ? 'outlined' : 'filled'}
             onClick={() => onLaneChange?.(null)}
@@ -150,7 +153,7 @@ export function LocationCardFilterPanel({
                 <MoreVertIcon fontSize="small" />
               </IconButton>
               <Menu anchorEl={laneMenu} open={!!laneMenu} onClose={() => setLaneMenu(null)}>
-                {loc.canWrite && can('collection.delete') && (
+                {cards && loc.canWrite && can('collection.delete') && (
                   <MenuItem
                     component={RouterLink}
                     to={`/audit/${loc.id}?lane=${encodeURIComponent(selectedLane.name)}`}

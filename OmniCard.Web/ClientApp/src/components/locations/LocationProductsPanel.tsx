@@ -27,47 +27,60 @@ import { useIsPhone } from '../../lib/responsive';
 import { useUserPreference } from '../../lib/userPreferences';
 
 /** Everything in a location that isn't a single card (sealed product, supplies…), above its card table. A product opens
- *  in Inventory, where its lots are edited and moved. `lane` narrows it to one lane, like the cards. */
-export function LocationProductsPanel({ loc, lane }: { loc: LocationSummaryDto; lane: string | null }) {
+ *  in Inventory, where its lots are edited and moved. `lane` narrows it to one lane, like the cards. `only`: the location
+ *  doesn't take single cards, so this is the page's one list: always open, in full height. */
+export function LocationProductsPanel({
+  loc,
+  lane,
+  only = false,
+}: {
+  loc: LocationSummaryDto;
+  lane: string | null;
+  only?: boolean;
+}) {
   const { t } = useTranslation();
   const fmt = useFormatters();
   const isPhone = useIsPhone();
   const [pref, setPref] = useUserPreference('location.products', { open: true });
+  const open = only || pref.open;
+  const title = t(only ? 'locations.products.onlyTitle' : 'locations.products.title');
   const products = useQuery({
     // Under ['location', id], so whatever refreshes the location refreshes this too.
     queryKey: ['location', loc.id, 'products'],
     queryFn: () => api.locationProducts(loc.id),
-    enabled: pref.open,
+    enabled: open,
   });
   const showLane = loc.lanes.length >= 2;
   const rows = (products.data ?? []).filter((p) => !lane || p.lane?.toUpperCase() === lane.toUpperCase());
 
   return (
-    <Paper variant="outlined" component="section" aria-label={t('locations.products.title')} sx={{ flexShrink: 0 }}>
-      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ px: 1, py: 0.25 }}>
-        <IconButton
-          size="small"
-          aria-expanded={pref.open}
-          aria-label={t(pref.open ? 'locations.products.hide' : 'locations.products.show')}
-          onClick={() => setPref({ open: !pref.open })}
-        >
-          {pref.open ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
-        </IconButton>
+    <Paper variant="outlined" component="section" aria-label={title} sx={only ? { minHeight: 0, overflow: 'auto' } : { flexShrink: 0 }}>
+      <Stack direction="row" alignItems="center" spacing={0.5} sx={only ? { px: 2, py: 1 } : { px: 1, py: 0.25 }}>
+        {!only && (
+          <IconButton
+            size="small"
+            aria-expanded={open}
+            aria-label={t(open ? 'locations.products.hide' : 'locations.products.show')}
+            onClick={() => setPref({ open: !open })}
+          >
+            {open ? <ExpandMoreIcon fontSize="small" /> : <ChevronRightIcon fontSize="small" />}
+          </IconButton>
+        )}
         <Typography variant="subtitle2">
-          {t('locations.products.title')} · {fmt.number(loc.productCount)}
+          {title} · {fmt.number(loc.productCount)}
         </Typography>
       </Stack>
-      <Collapse in={pref.open} unmountOnExit>
+      <Collapse in={open} unmountOnExit>
         {products.isLoading && <LinearProgress />}
         {products.isError && <Alert severity="error">{(products.error as Error).message}</Alert>}
         {products.data && rows.length === 0 && (
           <Typography variant="body2" color="text.secondary" sx={{ px: 2, pb: 1 }}>
-            {t('locations.products.noneInLane')}
+            {t(lane ? 'locations.products.noneInLane' : 'locations.products.empty')}
           </Typography>
         )}
         {rows.length > 0 && (
           // The card table below needs its room: a long list scrolls in place.
-          <Box sx={{ maxHeight: { xs: 'none', sm: loc.cardCount > 0 ? '30vh' : '50vh' }, overflow: 'auto' }}>
+          <Box sx={only ? undefined : { maxHeight: { xs: 'none', sm: loc.cardCount > 0 ? '30vh' : '50vh' }, overflow: 'auto' }}>
             <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
