@@ -1,3 +1,4 @@
+using OmniCard.Data.Locations;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -47,6 +48,10 @@ public sealed class CollectionQueryService(
             var deckTypeNames = context.DeckTypes.AsNoTracking()
                 .Select(d => new { d.Id, d.Name })
                 .ToDictionary(d => d.Id, d => d.Name);
+            var typeNames = context.LocationTypeDefinitions.AsNoTracking()
+                .Select(t => new { t.Id, t.Name })
+                .ToDictionary(t => t.Id, t => t.Name);
+            var typeRules = LocationTypeRules.Load(context);
             IQueryable<CollectionCard> cardsQuery =
                 from l in context.Lots.AsNoTracking()
                 join p in context.Products.AsNoTracking() on l.ProductId equals p.Id
@@ -184,6 +189,8 @@ public sealed class CollectionQueryService(
                     PriceDelta = delta,
                     PriceDeltaPercent = deltaPercent,
                     CoverImageUri = coverUri,
+                    LocationTypeName = typeNames.GetValueOrDefault(container.LocationTypeId ?? LocationTypes.IdOf(container.ContainerType)),
+                    RefusedDepartments = typeRules.RefusedBy(container.LocationTypeId ?? LocationTypes.IdOf(container.ContainerType)),
                     DeckTypeName = container.DeckTypeId is int dt ? deckTypeNames.GetValueOrDefault(dt) : null,
                     Lanes = lanesByContainer.GetValueOrDefault(container.Id) ?? [],
                     LaneCardCounts = laneCounts.GetValueOrDefault(container.Id) ?? new Dictionary<string, int>(),

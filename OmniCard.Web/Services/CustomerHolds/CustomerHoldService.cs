@@ -1027,7 +1027,7 @@ public sealed class CustomerHoldService(
             string? section;
             try
             {
-                section = placer.SectionFor(destination, lot.Product.Game, null, LaneChoice.Lenient);
+                section = placer.SectionFor(destination, lot.Product.Game, null, LaneChoice.Lenient, department: LocationDepartments.Of(lot.Product));
             }
             catch (LocationRuleException ex)
             {

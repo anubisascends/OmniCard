@@ -25,6 +25,10 @@ public class LocationTileSummary
     /// <see cref="StorageContainer.DeckTypeId"/>; null when unset or not a deck box.</summary>
     public string? DeckTypeName { get; init; }
 
+    /// <summary>What the user calls the location's type, and the departments it doesn't take.</summary>
+    public string? LocationTypeName { get; init; }
+    public IReadOnlyList<Inventory.LocationDepartment> RefusedDepartments { get; init; } = [];
+
     /// <summary>The location's lanes in order when it has 2+ (empty otherwise).</summary>
     public IReadOnlyList<StorageLane> Lanes { get; init; } = [];
 

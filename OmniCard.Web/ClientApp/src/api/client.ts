@@ -169,6 +169,14 @@ import type {
   ListingSearchResultDto,
   LocationSearchMatchDto,
   LocationSummaryDto,
+  LocationTypeDto,
+  LocationTypeSaveRequest,
+  AvailableLocationTypeDto,
+  LocationMovementDto,
+  LocationMovementPageDto,
+  LocationMovementUserDto,
+  LocationMovementCandidateDto,
+  EditLocationMovementRequest,
   LocationLanesDto,
   SetLocationLanesRequest,
   MergeLocationsRequest,
@@ -942,7 +950,9 @@ export const api = {
     request<{ available: boolean }>(`/api/locations/name-available${qs({ name, ...opts })}`),
   locationCreate: (body: {
     name: string;
+    /** How it behaves (enum name); `typeId`, when given, decides instead. */
     type: string;
+    typeId?: number | null;
     slotsPerPage?: number;
     game?: string | null;
     deckTypeId?: number | null;
@@ -957,6 +967,35 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify({ game, defaultSets }),
     }),
+  // Location types: anyone signed in reads, admins change (Settings ▸ Location types).
+  locationTypes: () => request<LocationTypeDto[]>('/api/location-types'),
+  locationTypeCreate: (body: LocationTypeSaveRequest) =>
+    request<LocationTypeDto>('/api/location-types', { method: 'POST', body: JSON.stringify(body) }),
+  /** 409 with `conflicts` in the body when locations of the type hold a department being refused. */
+  locationTypeUpdate: (id: number, body: LocationTypeSaveRequest) =>
+    request<LocationTypeDto>(`/api/location-types/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  locationTypeDelete: (id: number) => request<void>(`/api/location-types/${id}`, { method: 'DELETE' }),
+  locationAvailableTypes: (id: number) => request<AvailableLocationTypeDto[]>(`/api/locations/${id}/available-types`),
+  locationSetType: (id: number, typeId: number, confirmClear: boolean) =>
+    request<void>(`/api/locations/${id}/type`, { method: 'PUT', body: JSON.stringify({ typeId, confirmClear }) }),
+  // Location movements (admins). `userId` 0 = the server itself; `to` is exclusive.
+  locationMovements: (query: {
+    userId?: number;
+    fromLocationId?: number;
+    toLocationId?: number;
+    department?: string;
+    item?: string;
+    from?: string;
+    to?: string;
+    page: number;
+    pageSize: number;
+  }) => request<LocationMovementPageDto>(`/api/locations/movements${qs(query)}`),
+  locationMovementUsers: () => request<LocationMovementUserDto[]>('/api/locations/movements/users'),
+  locationMovement: (id: number) => request<LocationMovementDto>(`/api/locations/movements/${id}`),
+  locationMovementCandidates: (id: number, q: string) =>
+    request<LocationMovementCandidateDto[]>(`/api/locations/movements/${id}/candidates${qs({ q })}`),
+  locationMovementEdit: (id: number, body: EditLocationMovementRequest) =>
+    request<LocationMovementDto>(`/api/locations/movements/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
   locationRename: (id: number, name: string) =>
     request<void>(`/api/locations/${id}`, { method: 'PUT', body: JSON.stringify({ name }) }),
   locationDelete: (id: number, moveToBulk: boolean) =>

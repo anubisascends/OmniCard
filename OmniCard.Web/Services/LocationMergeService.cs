@@ -1,3 +1,4 @@
+using OmniCard.Data.Locations;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.Collection.Inventory;
@@ -81,6 +82,7 @@ public sealed class LocationMergeService(
             counts[idx]++;
         }
         CheckNameFree(context, plan);
+        CheckDepartments(context, plan);
 
         var sealedLots = context.Lots.Count(l => l.LocationId != null && sourceIds.Contains(l.LocationId.Value)
             && l.Product.Category != ProductCategory.Single);
@@ -188,6 +190,11 @@ public sealed class LocationMergeService(
             line.DestinationLocationId = keep.Id;
             line.DestinationLocationName = keep.Name;
         }
+        // Movement records keep the name the location had then, but can still be corrected at the merged one.
+        foreach (var movement in context.LocationMovements.Where(m => m.FromLocationId != null && sourceIds.Contains(m.FromLocationId.Value)))
+            movement.FromLocationId = keep.Id;
+        foreach (var movement in context.LocationMovements.Where(m => m.ToLocationId != null && sourceIds.Contains(m.ToLocationId.Value)))
+            movement.ToLocationId = keep.Id;
         RepointSavedViews(context, keep.Id, sourceIds);
         keep.CoverCardId ??= plan.Sources.Select(s => s.CoverCardId).FirstOrDefault(c => c != null);
 
@@ -227,6 +234,17 @@ public sealed class LocationMergeService(
 
         RepointSettings(keep.Id, sourceIds);
         return preview;
+    }
+
+    /// <summary>Everything in the locations merged away must be allowed in the kept one's type.</summary>
+    private static void CheckDepartments(OmniCardDbContext context, Plan plan)
+    {
+        var sourceIds = plan.Sources.Select(s => s.Id).ToList();
+        var departments = context.Lots.AsNoTracking().Where(l => l.LocationId != null && sourceIds.Contains(l.LocationId.Value))
+            .Select(l => new { l.Product.Category, l.Product.RetailCategory }).Distinct().ToList()
+            .Select(p => LocationDepartments.Of(p.Category, p.RetailCategory));
+        if (LocationTypeRules.Load(context).Refused(context, plan.Keep.Id, departments) is { } refused)
+            throw refused;
     }
 
     // --- planning ---
@@ -387,6 +405,8 @@ public sealed class LocationMergeService(
         Add("writeOffs", context.InventoryWriteOffs.Count(w => w.LocationId != null && sourceIds.Contains(w.LocationId.Value) && w.VoidedAt == null));
         Add("pickReports", context.PickReportLines.Count(l => (l.SourceLocationId != null && sourceIds.Contains(l.SourceLocationId.Value))
                                                              || (l.DestinationLocationId != null && sourceIds.Contains(l.DestinationLocationId.Value))));
+        Add("movements", context.LocationMovements.Count(m => (m.FromLocationId != null && sourceIds.Contains(m.FromLocationId.Value))
+                                                             || (m.ToLocationId != null && sourceIds.Contains(m.ToLocationId.Value))));
         Add("deckOrigins", context.Lots.Count(l => l.OriginLocationId != null && ids.Contains(l.OriginLocationId.Value)));
         Add("soldFrom", context.OrderLines.Count(l => l.LocationIdSnapshot != null && ids.Contains(l.LocationIdSnapshot.Value)));
         return result;

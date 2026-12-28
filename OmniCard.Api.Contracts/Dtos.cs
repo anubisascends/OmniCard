@@ -269,7 +269,13 @@ public sealed record LocationSummaryDto
 {
     public int Id { get; init; }
     public string Name { get; init; } = "";
+    /// <summary>How it behaves: Bulk, Binder, Box, "Deck Box" or "Display Case" (never the user's name for the type).</summary>
     public string Type { get; init; } = "";
+    /// <summary>The location type (see <c>LocationTypeDto</c>) and what the user calls it: what to show.</summary>
+    public int TypeId { get; init; }
+    public string TypeName { get; init; } = "";
+    /// <summary>Departments the location's type doesn't take ("Singles", "SealedTcg"…).</summary>
+    public IReadOnlyList<string> DisallowedDepartments { get; init; } = [];
     public bool IsSystem { get; init; }
     public bool IsAlwaysAvailable { get; init; }
     public int CardCount { get; init; }
@@ -496,6 +502,8 @@ public sealed record CreateLocationRequest
     public string Name { get; init; } = "";
     /// <summary>ContainerType name: Binder, Box, DeckBox, DisplayCase (Bulk not allowed).</summary>
     public string Type { get; init; } = "Box";
+    /// <summary>The location type to give it; wins over <see cref="Type"/>. Null = the built-in one of that kind.</summary>
+    public int? TypeId { get; init; }
     public int SlotsPerPage { get; init; } = 9;
     /// <summary>The game the location is fixed to (enum id, e.g. "Mtg"). Required when <see cref="Type"/>
     /// is DeckBox; optional (null = any game) for the other types.</summary>
@@ -4397,7 +4405,9 @@ public sealed record PurchaseOrderSummaryDto(
 
 public sealed record PurchaseOrderLineDto(
     int Id, int ProductId, string Name, string? SetCode, string? Upc, string? Game, string? Category, string? ImageUri,
-    int QuantityOrdered, int QuantityReceived, decimal UnitCost, decimal LandedUnitCost, bool ProductExists);
+    int QuantityOrdered, int QuantityReceived, decimal UnitCost, decimal LandedUnitCost, bool ProductExists,
+    /// <summary>The LocationDepartment its copies are in (null when the product was deleted), for location pickers.</summary>
+    string? Department = null);
 
 public sealed record PurchaseReceiptDto(
     int Id, int LineId, string Name, int Quantity, decimal LandedUnitCost, int? LotId, int? LocationId, string? LocationName,

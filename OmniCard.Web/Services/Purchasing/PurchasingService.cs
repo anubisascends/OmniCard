@@ -159,7 +159,7 @@ public sealed class PurchasingService(
                 return new PurchaseOrderLineDto(l.Id, l.ProductId, p?.Name ?? l.NameSnapshot, p?.SetCode ?? l.SetCodeSnapshot,
                     p?.Upc ?? l.UpcSnapshot, p?.Game.ToString(), p?.Category.ToString(), p?.ImageUri,
                     l.QuantityOrdered, l.QuantityReceived, l.UnitCost, PurchasingMath.LandedUnitCost(l, lines, o.Shipping, o.Fees),
-                    p is not null);
+                    p is not null, p is null ? null : LocationDepartments.Of(p).ToString());
             }).ToList(),
             receipts.Select(r => new PurchaseReceiptDto(r.Id, r.PurchaseOrderLineId, lineNames.GetValueOrDefault(r.PurchaseOrderLineId) ?? "",
                 r.Quantity, r.LandedUnitCost, r.LotId, r.LocationId, r.LocationId is int l ? locations.GetValueOrDefault(l) : null,
@@ -440,7 +440,7 @@ public sealed class PurchasingService(
             string? section;
             try
             {
-                section = new LanePlacer(ctx).SectionFor(location.Id, product.Game, null);
+                section = new LanePlacer(ctx).SectionFor(location.Id, product.Game, null, department: LocationDepartments.Of(product));
             }
             catch (LocationRuleException ex)
             {

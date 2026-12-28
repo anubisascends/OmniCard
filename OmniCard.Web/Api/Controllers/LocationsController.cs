@@ -15,6 +15,7 @@ using OmniCard.Shared.Storage;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
+using OmniCard.Web.Services.Locations;
 using OmniCard.Web.Services.TagRules;
 
 namespace OmniCard.Web.Api.Controllers;
@@ -44,7 +45,8 @@ public sealed class LocationsController(
     PermissionService permissions,
     StorageLaneService laneService,
     TagRuleService tagRules,
-    LocationMergeService merges) : ApiControllerBase
+    LocationMergeService merges,
+    LocationTypeService locationTypes) : ApiControllerBase
 {
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices = gameServices.ToDictionary(s => s.Game);
 
@@ -169,7 +171,16 @@ public sealed class LocationsController(
         var name = (req.Name ?? "").Trim();
         if (name.Length == 0)
             return BadRequest(new { error = "Name is required." });
-        if (!Enum.TryParse<ContainerType>(req.Type, ignoreCase: true, out var type) || type == ContainerType.Bulk)
+        ContainerType type;
+        LocationTypeDefinition? definition = null;
+        if (req.TypeId is int typeId)
+        {
+            definition = locationTypes.Find(typeId);
+            if (definition is null || !definition.IsActive || definition.Kind == ContainerType.Bulk)
+                return BadRequest(new { error = "That location type isn't available. Reload and pick another." });
+            type = definition.Kind;
+        }
+        else if (!Enum.TryParse(req.Type, ignoreCase: true, out type) || type == ContainerType.Bulk)
             return BadRequest(new { error = $"Invalid location type '{req.Type}'." });
 
         // Any type may be fixed to a game; a deck box must be.
@@ -190,7 +201,7 @@ public sealed class LocationsController(
         try
         {
             created = containers.Create(name, type, req.SlotsPerPage, game,
-                type == ContainerType.DeckBox ? req.DeckTypeId : null, siteId, req.DefaultSets);
+                type == ContainerType.DeckBox ? req.DeckTypeId : null, siteId, req.DefaultSets, definition?.Id);
         }
         catch (LocationNameTakenException ex)
         {
@@ -199,9 +210,26 @@ public sealed class LocationsController(
         return DtoMapping.ToDto(new LocationTileSummary
         {
             Container = created,
+            LocationTypeName = definition?.Name ?? locationTypes.Find(LocationTypes.IdOf(type))?.Name,
             DeckTypeName = created.DeckTypeId is int id ? deckTypes.GetById(id)?.Name : null,
         }) with { SiteId = siteId, SiteName = site.Name, CanWrite = true };
     }
+
+    /// <summary>The location types on offer, each with whether this location can have it (not when it doesn't take what's
+    /// in the location now), why not, and what the change would clear.</summary>
+    [HttpGet("{id:int}/available-types")]
+    [RequirePermission(Permissions.LocationsView)]
+    [RequireSiteAccess(SiteAccessLevel.Read, Location = "id")]
+    public ActionResult<IReadOnlyList<AvailableLocationTypeDto>> AvailableTypes(int id) =>
+        LocationAdminResults.Run(() => locationTypes.Available(id));
+
+    /// <summary>Gives the location another type. 409 when what's in it isn't allowed there, or when it would clear
+    /// something and <c>ConfirmClear</c> isn't set.</summary>
+    [HttpPut("{id:int}/type")]
+    [RequirePermission(Permissions.LocationsEdit)]
+    [RequireSiteAccess(SiteAccessLevel.Write, Location = "id")]
+    public IActionResult SetType(int id, [FromBody] SetLocationTypeRequest req) =>
+        LocationAdminResults.Run(() => locationTypes.SetType(id, req));
 
     /// <summary>Move a location — with all of its cards — to another site. Needs write access to both
     /// the current and the target site. 400 for Bulk (always in the default site) or an unknown site; 409

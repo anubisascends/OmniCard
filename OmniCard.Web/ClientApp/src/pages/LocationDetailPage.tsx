@@ -136,7 +136,7 @@ export function LocationDetailPage() {
         <Typography variant="h4" sx={{ minWidth: 0, overflowWrap: 'anywhere' }}>
           {locQuery.data?.name ?? t('locations.detail.fallbackName')}
         </Typography>
-        {locQuery.data && <Chip label={locQuery.data.type} />}
+        {locQuery.data && <Chip label={locQuery.data.typeName || locQuery.data.type} />}
         {locQuery.data?.siteName && (
           <Chip
             variant="outlined"

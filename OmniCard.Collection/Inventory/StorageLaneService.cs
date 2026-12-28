@@ -114,6 +114,7 @@ public sealed class StorageLaneService(IDbContextFactory<OmniCardDbContext> dbCo
         {
             Name = newName,
             ContainerType = container.ContainerType,
+            LocationTypeId = container.LocationTypeId,
             SiteId = container.SiteId,
             Game = lane.Game,
             DefaultSets = lane.Game is null ? null : lane.DefaultSets,

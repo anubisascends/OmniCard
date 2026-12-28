@@ -95,6 +95,38 @@ public class StoreMigrationsTests
         ctx.SaveChanges();
     }
 
+    /// <summary>Locations from before location types (issue #331): each gets the built-in type of what it already is.</summary>
+    [Fact]
+    public void SqliteMigrations_GiveExistingLocationsTheirType()
+    {
+        using var connection = OpenMemory();
+        using var ctx = new OmniCardDbContext(Options(connection));
+        var all = ctx.Database.GetMigrations().ToList();
+        var before = all[all.FindIndex(m => m.EndsWith("AddLocationTypesAndMovements", StringComparison.Ordinal)) - 1];
+        ctx.GetService<Microsoft.EntityFrameworkCore.Migrations.IMigrator>().Migrate(before);
+        var required = new List<string>();
+        using (var info = connection.CreateCommand())
+        {
+            info.CommandText = "SELECT name FROM pragma_table_info('StorageContainers') WHERE \"notnull\" = 1 AND dflt_value IS NULL AND name NOT IN ('Id', 'Name', 'ContainerType', 'SiteId')";
+            using var reader = info.ExecuteReader();
+            while (reader.Read()) required.Add(reader.GetString(0));
+        }
+        foreach (var type in Enum.GetNames<Shared.Storage.ContainerType>())
+        {
+            using var insert = connection.CreateCommand();
+            insert.CommandText = $"INSERT INTO StorageContainers (Name, ContainerType, SiteId{string.Concat(required.Select(r => ", " + r))}) " +
+                $"VALUES ('My {type}', '{type}', 1{string.Concat(required.Select(_ => ", 0"))})";
+            insert.ExecuteNonQuery();
+        }
+
+        ctx.Database.Migrate();
+
+        var rows = ctx.StorageContainers.AsNoTracking().Where(c => c.Name.StartsWith("My ")).ToList();
+        Assert.Equal(5, rows.Count);
+        Assert.All(rows, c => Assert.Equal(Shared.Storage.LocationTypes.IdOf(c.ContainerType), c.LocationTypeId));
+        Assert.Equal(5, ctx.LocationTypeDefinitions.Count());
+    }
+
     private static SqliteConnection OpenMemory()
     {
         var connection = new SqliteConnection("Data Source=:memory:");

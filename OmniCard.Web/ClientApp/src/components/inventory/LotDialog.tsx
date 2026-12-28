@@ -5,6 +5,7 @@ import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Stack, 
 import { api, type LotFields } from '../../api/client';
 import type { InventoryLotDto, ProductDto } from '../../api/types';
 import { LocationPickerField } from '../LocationPickerField';
+import { departmentOf } from '../../lib/locationDepartments';
 import { useFormatters } from '../../i18n/format';
 import { enterSaves, isSealedTcg, todayIso, type LotDefaults } from '../../lib/inventoryModel';
 
@@ -159,6 +160,7 @@ export function LotDialog({
             clearable
             emptyText={t('inventory.lotDialog.none')}
             includeReadOnly
+            departments={[departmentOf(product)]}
           />
           <TextField
             label={t('inventory.lotDialog.sourceOptional')}

@@ -14,6 +14,13 @@ export const TYPE_HEADINGS: Record<string, string> = {
 export const byName = (a: LocationSummaryDto, b: LocationSummaryDto) =>
   a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
 
+/** A location's type as the store calls it. */
+export const typeNameOf = (l: LocationSummaryDto) => l.typeName || l.type;
+
+/** Which type group a location belongs to: the display type for a built-in type under its own name, else one per type
+ *  the store named (no translated heading, so the group shows the name). */
+export const typeKeyOf = (l: LocationSummaryDto) => (typeNameOf(l) === l.type ? l.type : `type-${l.typeId}`);
+
 export interface LocationGroup {
   key: string;
   heading: string;
@@ -32,11 +39,12 @@ export function groupLocations(locations: LocationSummaryDto[]): LocationGroup[]
 
   const byType = new Map<string, LocationSummaryDto[]>();
   for (const loc of locations.filter((l) => !l.isAlwaysAvailable)) {
-    (byType.get(loc.type) ?? byType.set(loc.type, []).get(loc.type)!).push(loc);
+    const key = typeKeyOf(loc);
+    (byType.get(key) ?? byType.set(key, []).get(key)!).push(loc);
   }
 
   const typeGroups = [...byType.keys()]
-    .map((type) => ({ key: type, heading: TYPE_HEADINGS[type] ?? type, items: byType.get(type)!.sort(byName) }))
+    .map((type) => ({ key: type, heading: TYPE_HEADINGS[type] ?? typeNameOf(byType.get(type)![0]), items: byType.get(type)!.sort(byName) }))
     .sort((a, b) => a.heading.localeCompare(b.heading, undefined, { sensitivity: 'base' }));
 
   groups.push(...typeGroups);

@@ -356,7 +356,7 @@ public sealed class ReturnService(
             }
             else
             {
-                placer.ValidateGames(location.Id, [product.Game]);
+                placer.ValidateGames(location.Id, [product.Game], LocationDepartments.Of(product));
                 section = null;
             }
             placements[pick] = (location, section);
@@ -655,7 +655,7 @@ public sealed class ReturnService(
             if (location is null || !access.CanWrite(location.SiteId)) continue;
             try
             {
-                placer.ValidateGames(id, [product.Game]);
+                placer.ValidateGames(id, [product.Game], LocationDepartments.Of(product));
             }
             catch (LocationRuleException)
             {

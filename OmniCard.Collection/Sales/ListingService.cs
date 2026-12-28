@@ -1,3 +1,4 @@
+using OmniCard.Data.Locations;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Collection.Inventory;
 using OmniCard.Data;
@@ -141,9 +142,11 @@ public class ListingService(
                     // The original container may have been deleted since the listing was
                     // created (InventoryLot.LocationId has an enforced FK to
                     // StorageContainers.Id). Restore to unassigned rather than a dangling
-                    // id, which would FK-violate on SaveChanges.
-                    var originalContainerExists = ctx.StorageContainers.Any(c => c.Id == listing.OriginalLocationId);
-                    lot.LocationId = originalContainerExists ? listing.OriginalLocationId : null;
+                    // id, which would FK-violate on SaveChanges. The same when its type no longer takes the item.
+                    var product = ctx.Products.AsNoTracking().First(p => p.Id == lot.ProductId);
+                    var canGoBack = ctx.StorageContainers.Any(c => c.Id == listing.OriginalLocationId)
+                        && LocationTypeRules.Load(ctx).Refused(ctx, listing.OriginalLocationId.Value, [LocationDepartments.Of(product)]) is null;
+                    lot.LocationId = canGoBack ? listing.OriginalLocationId : null;
                     ctx.Movements.Add(new InventoryMovement
                     {
                         ProductId = lot.ProductId,

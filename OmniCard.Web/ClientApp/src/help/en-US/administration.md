@@ -17,6 +17,7 @@ Open the **Administration** group in the sidebar and click a section. Everyone h
 | **Pricing Rules** | Rules that price listings, sealed shelf prices and the counter's unlisted singles; the automatic reprice ([Pricing rules](help:pricing-rules)) | Pricing rules and reprice |
 | **Labels** | Label templates for printing card-holder labels | People with the Print labels or Manage label templates permission (only Manage label templates can change them) |
 | **Departments** | The store's departments (TCG Singles, TCG Sealed, Accessories…) and their tax rates | Administrators only |
+| **Location types** | What locations are called and the departments each type takes | Administrators only |
 | **Deck Types** | Deck formats and their rules | People with the Deck Types view permission |
 | **Appearance** | Card preview size | Everyone |
 | **Catalog Data** | Download card catalogs, prices and artwork | People with the Catalog Data view permission |
@@ -400,6 +401,24 @@ Only administrators see this section. Each rule is a search for one game plus th
 ## Labels
 
 Label templates describe a label sheet (page size, margins, columns, rows and spacing) and the design of one label: card details, QR codes and barcodes. People with the Manage label templates permission click **New template** to open the label designer, and can edit, copy or delete templates. Everyone with the Print labels permission sees the list. See [Labels](help:labels).
+
+## Location types
+
+A location type is what a location is called (Binder, Box, Snack Shelf…) and what it may hold. The five built-in types can be renamed but not deleted.
+
+![The Location types section with two added types, Supply Rack and Snack Shelf](administration-location-types.png)
+
+Click **Add location type**, or the pencil to change one:
+
+- **Works like**: how its locations behave. A type that works like a **Binder** has pages and pockets, and one that works like a **Deck Box** holds a deck of one game. You can't change this later.
+- **Departments it takes**: untick a department to keep its items out of every location of this type. These are the kinds of item: single cards, and the categories products have on the [Inventory](help:inventory) page. They aren't the sales [departments](#departments) with their tax rates.
+- **Offer this type for locations**: turn it off to stop using a type for new locations. Locations that have it keep it.
+
+![Editing a type that takes no singles and no snacks](administration-location-type-edit.png)
+
+You can't leave out a department while a location of the type holds items from it. OmniCard lists those locations with links, so you can move the items first. **Bulk** always takes everything. A type you added can be deleted once no location has it.
+
+To give a location another type, see [Change type](help:locations#change-type).
 
 ## Departments
 

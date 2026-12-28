@@ -104,7 +104,7 @@ public sealed class StorageContainerService(IDbContextFactory<OmniCardDbContext>
 
     public StorageContainer Create(string name, ContainerType type, int slotsPerPage = 9,
         CardGame? game = null, int? deckTypeId = null, int? siteId = null,
-        IEnumerable<string>? defaultSets = null)
+        IEnumerable<string>? defaultSets = null, int? locationTypeId = null)
     {
         var trimmed = (name ?? "").Trim();
         using var context = dbContextFactory.CreateDbContext();
@@ -118,6 +118,7 @@ public sealed class StorageContainerService(IDbContextFactory<OmniCardDbContext>
         {
             Name = trimmed,
             ContainerType = type,
+            LocationTypeId = locationTypeId,
             IsSystem = false,
             SortOrder = maxSort + 1,
             SlotsPerPage = slotsPerPage > 0 ? slotsPerPage : 9,

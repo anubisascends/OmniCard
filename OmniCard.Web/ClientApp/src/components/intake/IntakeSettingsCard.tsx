@@ -20,6 +20,7 @@ import { api } from '../../api/client';
 import type { IntakeCustomerViewDto, IntakeSettingsDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
 import { LocationPickerField } from '../LocationPickerField';
+import { SINGLES } from '../../lib/locationDepartments';
 import { useSite } from '../../context/SiteContext';
 
 import { SelectField } from '../SelectField';
@@ -246,6 +247,7 @@ export function IntakeSettingsCard() {
                 clearable
                 emptyText={t('intake.settings.locationNone')}
                 siteIds={multiSite ? [intakeSite] : undefined}
+                departments={SINGLES}
                 sx={{ maxWidth: 400 }}
               />
             )}

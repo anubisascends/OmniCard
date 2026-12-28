@@ -55,6 +55,8 @@ import PeopleIcon from '@mui/icons-material/People';
 import ManageSearchIcon from '@mui/icons-material/ManageSearch';
 import BackupIcon from '@mui/icons-material/Backup';
 import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
+import MoveUpIcon from '@mui/icons-material/MoveUp';
+import AllInboxIcon from '@mui/icons-material/AllInbox';
 import MoveToInboxIcon from '@mui/icons-material/MoveToInbox';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
@@ -170,6 +172,7 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'pricing', labelKey: 'settings.tabs.pricing', keywordsKey: 'nav.keywords.pricing', icon: <PriceChangeIcon />, perm: ['sales.pricing.manage'] },
   { key: 'labels', labelKey: 'settings.tabs.labels', icon: <LabelIcon />, perm: ['labels.edit', 'labels.print'] },
   { key: 'departments', labelKey: 'settings.tabs.departments', icon: <CategoryIcon />, requiresAdmin: true },
+  { key: 'location-types', labelKey: 'settings.tabs.locationTypes', keywordsKey: 'nav.keywords.locationTypes', icon: <AllInboxIcon />, requiresAdmin: true },
   { key: 'customer-holds', labelKey: 'settings.tabs.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', icon: <StyleIcon />, perm: ['decktypes.view'] },
   { key: 'appearance', labelKey: 'settings.tabs.appearance', keywordsKey: 'nav.keywords.appearance', icon: <PaletteIcon /> },
@@ -229,6 +232,8 @@ const GROUPS: NavGroup[] = [
         perm: ['locations.view'],
         owns: ['/location/', '/binder/', '/audit/'],
       },
+      // Who moved what where. Admins only, like the page's API.
+      { id: 'location-movements', to: '/locations/movements', labelKey: 'nav.items.locationMovements', keywordsKey: 'nav.keywords.locationMovements', icon: <MoveUpIcon />, requiresAdmin: true },
       { id: 'sets', to: '/sets', labelKey: 'nav.items.sets', keywordsKey: 'nav.keywords.sets', icon: <ChecklistIcon />, perm: ['sets.view'] },
       { id: 'lists', to: '/lists', labelKey: 'nav.lists', icon: <FormatListBulletedIcon />, perm: ['lists.view'] },
       { id: 'buy-list', to: '/buy-list', labelKey: 'nav.buyList', icon: <TrackChangesIcon /> },

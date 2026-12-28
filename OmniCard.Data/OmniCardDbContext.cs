@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OmniCard.Data.Locations;
 using OmniCard.Shared.Binder;
 using OmniCard.Shared.BuyList;
 using OmniCard.Shared.CustomerHolds;
@@ -43,6 +44,11 @@ public class OmniCardDbContext : DbContext
     public DbSet<DeckBoxMissingCard> DeckBoxMissingCards => Set<DeckBoxMissingCard>();
     public DbSet<BinderDivider> BinderDividers => Set<BinderDivider>();
     public DbSet<StorageLane> StorageLanes => Set<StorageLane>();
+    public DbSet<LocationTypeDefinition> LocationTypeDefinitions => Set<LocationTypeDefinition>();
+    public DbSet<LocationTypeDepartmentRule> LocationTypeDepartmentRules => Set<LocationTypeDepartmentRule>();
+    public DbSet<LocationMovement> LocationMovements => Set<LocationMovement>();
+    public DbSet<LocationMovementItem> LocationMovementItems => Set<LocationMovementItem>();
+    public DbSet<LocationMovementEdit> LocationMovementEdits => Set<LocationMovementEdit>();
     public DbSet<DeckReturnReport> DeckReturnReports => Set<DeckReturnReport>();
     public DbSet<EbayListing> EbayListings => Set<EbayListing>();
     public DbSet<EbayOrder> EbayOrders => Set<EbayOrder>();
@@ -123,6 +129,46 @@ public class OmniCardDbContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
         SqliteParity.OnConfiguring(optionsBuilder);
+
+    /// <summary>Whether saving lots checks location types' departments and records <see cref="LocationMovement"/>s
+    /// (false on a context that copies a whole store).</summary>
+    protected virtual bool TracksLocations => true;
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        var moves = TracksLocations ? LocationMoveTracker.BeforeSave(this) : null;
+        if (moves is null) return base.SaveChanges(acceptAllChangesOnSuccess);
+        int saved;
+        try
+        {
+            saved = base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+        catch
+        {
+            LocationMoveTracker.Failed(this, moves);
+            throw;
+        }
+        LocationMoveTracker.Saved(this, moves);
+        return saved;
+    }
+
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        var moves = TracksLocations ? LocationMoveTracker.BeforeSave(this) : null;
+        if (moves is null) return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        int saved;
+        try
+        {
+            saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+        catch
+        {
+            LocationMoveTracker.Failed(this, moves);
+            throw;
+        }
+        LocationMoveTracker.Saved(this, moves);
+        return saved;
+    }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -272,6 +318,10 @@ public class OmniCardDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(s => s.SiteId);
 
+            // The user-named type. Restrict: the API moves locations off a type before it's deleted.
+            e.HasOne<LocationTypeDefinition>().WithMany().HasForeignKey(s => s.LocationTypeId)
+                .OnDelete(DeleteBehavior.Restrict);
+
             // CollectionCard is not part of this context's model (it lives in the
             // Phase-1 CollectionDbContext shim); ignore the nav so EF doesn't try to
             // pull that unmapped type into this model.
@@ -279,6 +329,71 @@ public class OmniCardDbContext : DbContext
 
             // Derived from IsSystem/AlwaysAvailable — not a stored column.
             e.Ignore(s => s.IsAlwaysAvailable);
+        });
+
+        // Location types. The built-in ones are model data like the default site: a location saved without a type
+        // gets one of them by id (LocationTypes.IdOf).
+        modelBuilder.Entity<LocationTypeDefinition>(e =>
+        {
+            e.HasKey(t => t.Id);
+            e.Property(t => t.Id).ValueGeneratedOnAdd();
+            e.Property(t => t.Name).IsRequired().HasMaxLength(LocationTypeDefinition.MaxNameLength);
+            e.Property(t => t.Kind).HasConversion<string>().HasMaxLength(32);
+            e.Property(t => t.SystemKey).HasMaxLength(32);
+            e.HasIndex(t => t.Name).IsUnique();
+            e.HasIndex(t => t.SystemKey).IsUnique();
+            e.Ignore(t => t.SupportsBinderLayout);
+            e.Ignore(t => t.IsBuiltIn);
+            e.HasData(LocationTypes.Seeds);
+        });
+
+        modelBuilder.Entity<LocationTypeDepartmentRule>(e =>
+        {
+            e.HasKey(r => new { r.LocationTypeId, r.Department });
+            e.Property(r => r.Department).HasConversion<string>().HasMaxLength(32);
+            e.HasOne<LocationTypeDefinition>().WithMany().HasForeignKey(r => r.LocationTypeId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LocationMovement>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).ValueGeneratedOnAdd();
+            e.Property(m => m.FromLocationName).HasMaxLength(LocationMovement.MaxNameLength);
+            e.Property(m => m.ToLocationName).HasMaxLength(LocationMovement.MaxNameLength);
+            e.Property(m => m.MovedByUserName).IsRequired().HasMaxLength(LocationMovement.MaxNameLength);
+            e.Property(m => m.SourceAction).HasConversion<string>().HasMaxLength(32);
+            e.Property(m => m.Notes).HasMaxLength(LocationMovement.MaxReasonLength);
+            e.Property(m => m.LastEditedByUserName).HasMaxLength(LocationMovement.MaxNameLength);
+            e.Property(m => m.LastEditReason).HasMaxLength(LocationMovement.MaxReasonLength);
+            e.HasIndex(m => m.MovedAt);
+            e.HasIndex(m => m.MovedByUserId);
+            e.HasIndex(m => m.FromLocationId);
+            e.HasIndex(m => m.ToLocationId);
+        });
+
+        modelBuilder.Entity<LocationMovementItem>(e =>
+        {
+            e.HasKey(i => i.Id);
+            e.Property(i => i.Id).ValueGeneratedOnAdd();
+            e.Property(i => i.ItemNameSnapshot).IsRequired().HasMaxLength(LocationMovementItem.MaxNameLength);
+            e.Property(i => i.DetailSnapshot).HasMaxLength(LocationMovementItem.MaxDetailLength);
+            e.Property(i => i.Department).HasConversion<string>().HasMaxLength(32);
+            e.Ignore(i => i.IsCard);
+            e.HasOne<LocationMovement>().WithMany(m => m.Items).HasForeignKey(i => i.LocationMovementId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(i => i.Lot).WithMany().HasForeignKey(i => i.LotId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<LocationMovementEdit>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.EditedByUserName).IsRequired().HasMaxLength(LocationMovement.MaxNameLength);
+            e.Property(x => x.Reason).IsRequired().HasMaxLength(LocationMovement.MaxReasonLength);
+            e.Property(x => x.ChangesJson).IsRequired();
+            e.HasOne<LocationMovement>().WithMany(m => m.Edits).HasForeignKey(x => x.LocationMovementId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Site>(e =>
@@ -1478,5 +1593,7 @@ public class OmniCardDbContext : DbContext
         // Batch rows are written by both the background matcher and the claiming reviewer.
         typeof(ScanBatch),
         typeof(ScanBatchItem),
+        typeof(LocationTypeDefinition),
+        typeof(LocationMovement),
     ];
 }

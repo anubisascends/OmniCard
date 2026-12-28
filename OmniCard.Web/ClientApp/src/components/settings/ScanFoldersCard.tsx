@@ -21,6 +21,7 @@ import type { ScanFolderConfigDto, ScanFolderSettingsDto, ScanFolderStatusDto } 
 import { usePermissions } from '../../context/usePermissions';
 import { LanguageSelect } from '../../lib/cardLanguages';
 import { LocationPickerDialog } from '../dialogs/LocationPickerDialog';
+import { SINGLES } from '../../lib/locationDepartments';
 import { SetMultiSelect } from '../SetMultiSelect';
 
 import { SelectField } from '../SelectField';
@@ -312,6 +313,7 @@ function FolderRow({
       <LocationPickerDialog
         open={pickerOpen}
         title={t('settings.scanFolders.defaultLocation')}
+        departments={SINGLES}
         allowCreate={false}
         onPick={(id) => {
           onChange({ defaultContainerId: id });

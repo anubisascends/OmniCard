@@ -147,6 +147,8 @@ public sealed class CollectionResetService(
             .ExecuteUpdate(s => s.SetProperty(l => l.SourceLocationId, (int?)null));
         db.PickReportLines.Where(l => l.DestinationLocationId != null && doomedContainers.Contains(l.DestinationLocationId.Value))
             .ExecuteUpdate(s => s.SetProperty(l => l.DestinationLocationId, (int?)null));
+        // Who moved what where is about the collection being wiped (items and edits cascade).
+        db.LocationMovements.ExecuteDelete();
         var locations = db.StorageContainers.Where(c => doomedContainers.Contains(c.Id)).ExecuteDelete();
         db.StorageContainers.Where(c => c.CoverCardId != null && !db.Lots.Any(l => l.Id == c.CoverCardId))
             .ExecuteUpdate(s => s.SetProperty(c => c.CoverCardId, (int?)null));

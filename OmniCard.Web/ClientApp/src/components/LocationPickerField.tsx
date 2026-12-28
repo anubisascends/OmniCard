@@ -26,6 +26,7 @@ export function LocationPickerField({
   includeReadOnly,
   types,
   cardGames,
+  departments,
   siteIds,
   sx,
 }: {
@@ -45,6 +46,8 @@ export function LocationPickerField({
   includeReadOnly?: boolean;
   types?: string[];
   cardGames?: string[];
+  /** Departments of what's being placed (see `LocationPickerDialog`). */
+  departments?: string[];
   /** Only offer locations in these sites. */
   siteIds?: number[];
   sx?: SxProps<Theme>;
@@ -111,6 +114,7 @@ export function LocationPickerField({
         includeReadOnly={includeReadOnly}
         types={types}
         cardGames={cardGames}
+        departments={departments}
         siteIds={siteIds}
         onPick={(id) => {
           onChange(id);

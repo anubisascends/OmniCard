@@ -58,7 +58,7 @@ public sealed record TransferImportReport(
 /// migrations (refusing one from a newer OmniCard);</item>
 /// <item>copies the pictures under the server's data directory (files already there are kept);</item>
 /// <item>copies every table in one transaction: the server's seed rows (default site, built-in deck
-/// types, seeded departments, one-time repair markers) are replaced by the file's; users and roles stay the server's, and
+/// types, seeded departments and location types, one-time repair markers) are replaced by the file's; users and roles stay the server's, and
 /// everything the Personal owner had becomes <see cref="TransferImportOptions.ImportingUserId"/>'s
 /// (<see cref="TransferColumns.UserIds"/>); stored paths are moved to the server's data folder;</item>
 /// <item>merges the match corrections into each game's catalog;</item>
@@ -69,7 +69,7 @@ public sealed record TransferImportReport(
 public static class TransferImporter
 {
     /// <summary>Tables whose rows a fresh server already has and the file's replace.</summary>
-    private static readonly Type[] ReplacedSeeds = [typeof(Site), typeof(DeckType), typeof(Department), typeof(MigrationState)];
+    private static readonly Type[] ReplacedSeeds = [typeof(Site), typeof(DeckType), typeof(Department), typeof(LocationTypeDefinition), typeof(MigrationState)];
 
     /// <summary>Tables never copied: the server keeps its own users and roles; Personal has no site grants.</summary>
     private static readonly Type[] NotCopied = [typeof(User), typeof(Role), typeof(SiteAccessGrant)];
@@ -94,6 +94,8 @@ public static class TransferImporter
                 count = target.DeckTypes.Count(d => d.BuiltInKey == null);
             else if (type == typeof(Department))
                 count = target.Departments.Count(d => d.SystemKey == null);
+            else if (type == typeof(LocationTypeDefinition))
+                count = target.LocationTypeDefinitions.Count(d => d.SystemKey == null);
             else
                 count = StoreCopier.Count(target, type);
             if (count > 0)

@@ -38,7 +38,8 @@
       "intakeHistory": "Intake history",
       "customerHolds": "Customer holds",
       "ebayPayouts": "eBay payouts",
-      "events": "Events"
+      "events": "Events",
+      "locationMovements": "Location movements"
     },
     "navigation": "Main navigation",
     "collapseSidebar": "Collapse sidebar",
@@ -88,7 +89,9 @@
       "customerBuyLists": "want list, wishlist, requests",
       "shrinkage": "theft, stolen, lost, damaged, loss, missing, write-off, P&L",
       "slabs": "graded cards, PSA, grading, certification, cert, API token",
-      "ebayPayouts": "payout, bank, funds, money, transactions, fees, finances"
+      "ebayPayouts": "payout, bank, funds, money, transactions, fees, finances",
+      "locationMovements": "moved, transfer, history, who moved, audit, log",
+      "locationTypes": "binder, box, shelf, display case, departments, rules"
     }
   }
 }

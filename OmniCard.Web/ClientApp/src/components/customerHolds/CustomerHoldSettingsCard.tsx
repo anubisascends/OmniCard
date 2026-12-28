@@ -20,6 +20,7 @@ import { api } from '../../api/client';
 import type { CustomerHoldSettingsDto, HoldTimerStart } from '../../api/types';
 import { useSite } from '../../context/SiteContext';
 import { LocationPickerField } from '../LocationPickerField';
+import { SINGLES } from '../../lib/locationDepartments';
 import { SelectField } from '../SelectField';
 
 /** The window presets offered (hours); 0 = holds don't expire. Anything else is "Custom". */
@@ -152,6 +153,7 @@ export function CustomerHoldSettingsCard() {
               clearable
               emptyText={t('settings.customerHolds.locationNone')}
               siteIds={[l.siteId]}
+              departments={SINGLES}
             />
           ))}
         {save.isError && <Alert severity="error">{(save.error as Error).message}</Alert>}

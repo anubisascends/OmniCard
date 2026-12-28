@@ -80,7 +80,7 @@ tools/ebay-broker/     Cloudflare Worker holding the eBay CertId: token proxy + 
 
 - **Editions:** one app, **Server** (SQL Server, many users) and **Personal** (one user, SQLite under `{dataDir}/db`, no sign-in, loopback only). `StoreDb` is the only place that picks the provider.
 - **Databases:** the unified store `OmniCardDbContext` (EF migrations, SQL Server rowversion → 409 via `ConcurrencyExceptionFilter`) + one disposable catalog DB per game (`EnsureCreated`) + the shared sealed catalog.
-- **Sites:** `Site ▸ StorageContainer (location) ▸ InventoryLot`. Default site (id 1) is always visible; others by `SiteAccessGrant`. Location names are unique per name + game + site.
+- **Sites:** `Site ▸ StorageContainer (location) ▸ InventoryLot`. A location's `ContainerType` is how it behaves; its `LocationTypeDefinition` is what the store calls it and which departments it takes. Default site (id 1) is always visible; others by `SiteAccessGrant`. Location names are unique per name + game + site.
 - **Games:** every game is an `ICardGameService` resolved by `.Game`; TCGCSV games subclass `TcgCsvGameService<TContext>`. Matching = pHash + foil edge hash + per-game OCR + learned corrections.
 
 ## Edition gate (before designing or building any feature)
@@ -91,7 +91,7 @@ Answer this first: **"Does a personal collector need this, does a store need thi
 |---|---|---|---|
 | **Personal** | Useful only to one collector on one PC | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces | Backup, Move to OmniCard Server |
 | **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk + customer accounts + public browsing page, Intake, Pre-orders, Events, Rewards |
-| **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Sets, Lists, Trades, Slabs, Inventory, Orders, Listings, Customers, Ship, eBay |
+| **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Location types, Location movements (correcting one is Store), Sets, Lists, Trades, Slabs, Inventory, Orders, Listings, Customers, Ship, eBay |
 
 Selling (Orders, Listings, Customers, Ship, eBay, the sales reports) is **Both** by decision: collectors sell too.
 
@@ -125,6 +125,8 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - A path that renumbers binder pages renumbers dividers (`BinderDividerService.ApplyRemap`) and sold pockets (`StorageContainerService.RemapSoldPockets`).
 
 **Card-in paths** (anything that creates singles or moves them into a location)
+- Anything that puts a product other than a single into a location passes its `department` (`LocationDepartments.Of`) to `LocationGameGuard`/`LanePlacer`; its location picker gets `departments`. The save hook refuses what a type doesn't take either way.
+- Location movements are recorded by the save hook (`LocationMoveTracker`): take copies out of one lot and add them to another in **one** `SaveChanges`. A new controller that moves stock gets a line in `LocationMoveFilter.SourceOf`.
 - `LocationGameGuard.ValidateIncoming`; section through `LanePlacer.SectionFor` (catch `LocationRuleException` → 409).
 - `TagRuleService.ApplyToNewLots(newLotIds)`, then `CustomerHoldService.MatchNewLots(lotIds, access)` and return the holds as `customerHolds`.
 - Changing a lot's location: `DeckOrigin.BeforeMove` first (`ForSplit` for split-off copies). Copy `Language` wherever `Condition` is copied.
@@ -181,7 +183,7 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 | `sites.md` | Site access enforcement, site picker, per-site sales/intake settings |
 | `card-matching.md` | Per-game matching + OCR (every game), padded scans, set-code corrections, card languages, artwork, scheduled catalog updates |
 | `scan-batches.md` | Watched folders, batch review, Save as batch, zip upload, diagnostics |
-| `locations.md` | Location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins |
+| `locations.md` | Location types + department rules, location movements, location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins |
 | `buying-and-holds.md` | Intake, Buy List, customer buy lists + holds, purchasing |
 | `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, pick reports |
 | `slabs.md` | Graded cards: grading fields on a lot, PSA certificate look-ups + cache, what must treat slabs apart |
