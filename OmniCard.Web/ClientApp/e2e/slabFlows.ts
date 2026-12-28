@@ -38,8 +38,10 @@ export async function savePsaToken(page: Page) {
   await token.fill('an-old-expired-token');
   await main.getByRole('button', { name: 'Save & Test' }).click();
   await expect(main.getByRole('alert')).toContainText('PSA refused the token');
+  await expect(main.getByRole('alert')).toContainText('HTTP 401: Authorization has been denied');
 
-  await token.fill(psaToken);
+  // Copied out of a code sample, quotes and all.
+  await token.fill(`"Bearer ${psaToken}"`);
   await main.getByRole('button', { name: 'Save & Test' }).click();
   await expect(main.getByRole('alert')).toContainText('Connected');
   await expect(token).toHaveValue('');

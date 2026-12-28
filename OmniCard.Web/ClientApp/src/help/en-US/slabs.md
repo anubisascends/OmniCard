@@ -19,8 +19,12 @@ The token is stored encrypted on the computer or server that runs OmniCard. Afte
 |---|---|
 | **Connected** | Nothing. PSA accepted the token. |
 | **PSA refused the token** | The token is wrong or has expired. Get a new one from PSA and save it. |
+| **PSA's website protection blocked this server** | PSA never looked at the token, so a new one won't help. Try again later. |
 | **PSA's daily limit of look-ups has been reached** | Try again tomorrow, or enter grades by hand until then. |
+| **PSA answered with an error** | PSA may be down, or the token may be wrong. Try again later, then try a new token. |
 | **PSA couldn't be reached** | Check the internet connection and try again later. |
+
+When PSA turns a look-up down, the line **PSA's answer** under the message shows what it said. Include it if you ask PSA for help.
 
 PSA limits how many look-ups a token can make each day. OmniCard keeps each answer and reuses it for the number of days in **Keep answers for (days)**, so looking at the same slab again doesn't use one up. **Test connection** uses one look-up.
 

@@ -29,8 +29,8 @@ export function answerPsa(req: IncomingMessage, res: ServerResponse, pathname: s
   if (!match) return false;
   const json = (status: number, body: unknown) =>
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(body));
-  if (req.headers.authorization !== `Bearer ${psaToken}`) {
-    json(401, {});
+  if (req.headers.authorization !== `bearer ${psaToken}`) {
+    json(401, { Message: 'Authorization has been denied for this request.' });
     return true;
   }
   const cert = certs[match[2].slice(0, 3) as keyof typeof certs];

@@ -212,9 +212,11 @@ export interface SlabSettingsDto {
 }
 
 export interface SlabTestResultDto {
-  /** "ok", "notConfigured", "unauthorized", "rateLimited" or "unavailable". */
+  /** "ok", "notConfigured", "unauthorized", "blocked", "rateLimited" or "unavailable". */
   status: string;
   message?: string | null;
+  /** What the grading company answered ("HTTP 401: …"), when it answered. */
+  detail?: string | null;
 }
 
 export interface VerifySlabResultDto {

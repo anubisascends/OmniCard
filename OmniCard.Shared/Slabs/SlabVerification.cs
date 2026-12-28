@@ -63,6 +63,8 @@ public enum SlabVerificationError
     NotConfigured,
     /// <summary>401/403: the token is wrong or expired.</summary>
     Unauthorized,
+    /// <summary>401/403 from the web firewall in front of the company's service, which never looked at the token.</summary>
+    Blocked,
     /// <summary>429: the day's calls are used up.</summary>
     RateLimited,
     /// <summary>No usable answer (network, 5xx, an unexpected reply).</summary>
@@ -73,6 +75,9 @@ public sealed class SlabVerificationException(SlabVerificationError error, strin
     : Exception(message, inner)
 {
     public SlabVerificationError Error { get; } = error;
+    /// <summary>What the company really answered ("HTTP 401: Authorization has been denied"), to show beside the
+    /// explanation; null when it didn't answer. Never holds the token.</summary>
+    public string? Detail { get; init; }
 }
 
 /// <summary>A grading company's last answer about a certificate, kept so looking at it again costs no call.</summary>

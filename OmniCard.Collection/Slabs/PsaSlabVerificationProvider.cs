@@ -16,6 +16,7 @@ public sealed class PsaSlabVerificationProvider(
 {
     public const string TokenKey = "OmniCard_Psa_ApiToken";
     private const string BaseUrl = "https://api.psacard.com/publicapi/cert/";
+    private const int MaxDetailLength = 200;
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(20);
 
     public GradingCompany Company => GradingCompany.Psa;
@@ -34,15 +35,33 @@ public sealed class PsaSlabVerificationProvider(
         return doc is null ? [] : ReadImages(doc.RootElement);
     }
 
+    /// <summary>The token itself out of what was pasted: without a header name, a leading "Bearer" or quotes around it.</summary>
+    public static string CleanToken(string? pasted)
+    {
+        var token = (pasted ?? "").Trim();
+        string before;
+        do
+        {
+            before = token;
+            token = token.Trim().Trim('"', '\'', '`', '\u201C', '\u201D', '\u2018', '\u2019').Trim();
+            if (token.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) token = token["Authorization:".Length..];
+            if (token.Equals("Bearer", StringComparison.OrdinalIgnoreCase)) token = "";
+            else if (token.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase)) token = token["Bearer ".Length..];
+        } while (token != before);
+        return token;
+    }
+
     /// <summary>The reply as JSON, or null when PSA has nothing for the number.</summary>
     private async Task<JsonDocument?> GetAsync(string path, CancellationToken ct)
     {
-        var token = credentials.Get(TokenKey);
+        // Cleaned here too: one saved before CleanToken existed may have its quotes.
+        var token = CleanToken(credentials.Get(TokenKey));
         if (string.IsNullOrWhiteSpace(token))
             throw new SlabVerificationException(SlabVerificationError.NotConfigured, "Add a PSA API token in Settings first.");
 
         using var request = new HttpRequestMessage(HttpMethod.Get, BaseUrl + path);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        request.Headers.Authorization = new AuthenticationHeaderValue("bearer", token); // lower case, as PSA documents it
+        request.Headers.UserAgent.ParseAdd("OmniCard/1.0");
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(Timeout);
@@ -50,21 +69,12 @@ public sealed class PsaSlabVerificationProvider(
         {
             using var client = httpClientFactory.CreateClient();
             using var response = await client.SendAsync(request, timeout.Token);
-            switch (response.StatusCode)
-            {
-                case HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden:
-                    throw new SlabVerificationException(SlabVerificationError.Unauthorized,
-                        "PSA refused the API token. It may have expired: get a new one and save it in Settings.");
-                case HttpStatusCode.TooManyRequests:
-                    throw RateLimited();
-                case HttpStatusCode.NotFound or HttpStatusCode.NoContent:
-                    return null;
-            }
+            if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.NoContent) return null;
             if (!response.IsSuccessStatusCode)
             {
-                logger.LogWarning("PSA answered {Status} for {Path}", (int)response.StatusCode, path);
-                throw new SlabVerificationException(SlabVerificationError.Unavailable,
-                    $"PSA couldn't answer ({(int)response.StatusCode}). Try again later.");
+                var detail = Describe(response, await response.Content.ReadAsStringAsync(timeout.Token), token);
+                logger.LogWarning("PSA refused {Path}: {Detail}", path, detail);
+                throw Refused(response, detail);
             }
             var body = await response.Content.ReadAsStringAsync(timeout.Token);
             return string.IsNullOrWhiteSpace(body) ? null : JsonDocument.Parse(body);
@@ -80,8 +90,46 @@ public sealed class PsaSlabVerificationProvider(
         }
     }
 
-    private static SlabVerificationException RateLimited() => new(SlabVerificationError.RateLimited,
-        "PSA's daily limit of look-ups has been reached. Try again tomorrow, or enter the grade by hand.");
+    private static SlabVerificationException Refused(HttpResponseMessage response, string detail) => response.StatusCode switch
+    {
+        HttpStatusCode.TooManyRequests => RateLimited(detail),
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden when IsFirewall(response) => new(SlabVerificationError.Blocked,
+            "PSA's website protection blocked this server before PSA saw the token. A new token won't help: try again later.") { Detail = detail },
+        HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden => new(SlabVerificationError.Unauthorized,
+            "PSA refused the API token. It may have expired: get a new one and save it in Settings.") { Detail = detail },
+        // PSA's documentation: "Usually, a response code of 500 will indicate invalid credentials", but it can be an outage too.
+        HttpStatusCode.InternalServerError => new(SlabVerificationError.Unavailable,
+            "PSA answered with an error (500). It does that when it's down, and for a wrong token: if it goes on, save a new token in Settings.") { Detail = detail },
+        _ => new(SlabVerificationError.Unavailable, $"PSA couldn't answer ({(int)response.StatusCode}). Try again later.") { Detail = detail },
+    };
+
+    private static SlabVerificationException RateLimited(string? detail = null) => new(SlabVerificationError.RateLimited,
+        "PSA's daily limit of look-ups has been reached. Try again tomorrow, or enter the grade by hand.") { Detail = detail };
+
+    /// <summary>Whether Cloudflare, in front of PSA's API, answered with its own page. PSA's API answers in JSON.</summary>
+    private static bool IsFirewall(HttpResponseMessage response) =>
+        response.Headers.Contains("cf-mitigated") || response.Content.Headers.ContentType?.MediaType == "text/html";
+
+    /// <summary>The status and PSA's own message, short and without the token. A web page is left out.</summary>
+    private static string Describe(HttpResponseMessage response, string body, string token)
+    {
+        var status = $"HTTP {(int)response.StatusCode}";
+        string? message = null;
+        try
+        {
+            using var doc = JsonDocument.Parse(body);
+            message = doc.RootElement.ValueKind switch
+            {
+                JsonValueKind.String => doc.RootElement.GetString(),
+                JsonValueKind.Object => Text(doc.RootElement, "ServerMessage") ?? Text(doc.RootElement, "Message") ?? Text(doc.RootElement, "error"),
+                _ => null,
+            };
+        }
+        catch (JsonException) { }
+        if (string.IsNullOrWhiteSpace(message)) return IsFirewall(response) ? $"{status} (a web page, not PSA's API)" : status;
+        message = string.Join(' ', message.Replace(token, "•••").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        return $"{status}: {(message.Length > MaxDetailLength ? message[..MaxDetailLength] + "…" : message)}";
+    }
 
     /// <summary>The certificate in a reply; null when it holds none (PSA answers 200 with an empty certificate or a
     /// "no data" message for a number it doesn't know).</summary>

@@ -161,10 +161,17 @@ export function SlabVerificationCard() {
 
 function TestResult({ result }: { result: SlabTestResultDto }) {
   const { t } = useTranslation();
+  // An answer, though not a usable one, isn't "couldn't be reached".
+  const key = result.status === 'unavailable' && result.detail ? 'serverError' : result.status;
   const severity = result.status === 'ok' ? 'success' : result.status === 'rateLimited' ? 'warning' : 'error';
   return (
     <Alert severity={severity}>
-      {t(`slabs.settings.results.${result.status}`, { defaultValue: result.message ?? result.status })}
+      {t(`slabs.settings.results.${key}`, { defaultValue: result.message ?? result.status })}
+      {result.detail && (
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+          {t('slabs.settings.results.detail', { detail: result.detail })}
+        </Typography>
+      )}
     </Alert>
   );
 }

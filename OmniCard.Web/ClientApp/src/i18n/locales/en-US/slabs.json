@@ -92,9 +92,12 @@
       "results": {
         "ok": "Connected. PSA accepted the token.",
         "unauthorized": "PSA refused the token. It is wrong or has expired: get a new one and save it.",
+        "blocked": "PSA's website protection blocked this server before PSA saw the token. A new token won't help: try again later.",
         "rateLimited": "PSA's daily limit of look-ups has been reached. The token is saved; try again tomorrow.",
         "notConfigured": "Save a token first.",
-        "unavailable": "PSA couldn't be reached. Try again later."
+        "unavailable": "PSA couldn't be reached. Try again later.",
+        "serverError": "PSA answered with an error. It does that when it's down, and for a wrong token: try again later, then try a new token.",
+        "detail": "PSA's answer: {{detail}}"
       }
     },
     "wanted": {
