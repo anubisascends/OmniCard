@@ -145,7 +145,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sales · Pre-orders | View pre-orders, Book and manage pre-orders ([Pre-orders](help:preorders)) |
 | Events | View events and rosters, Sign up and check in players, Create and manage events ([Events](help:events)) |
 | Intake | Scan and quote, Buy cards, View history |
-| Reports | Sales and stock reports ([Reports](help:reports)) |
+| Reports | Sales and stock reports ([Reports](help:reports)), Accounting export and sales tax ([Accounting export](help:reports#accounting-export)) |
 | Audit log | Read the audit log ([Audit Log](#audit-log)) |
 | Settings | View, Edit |
 | Deck Types | View, Edit |
@@ -447,6 +447,24 @@ At the counter, the tax on each line is worked out in this order:
 A sale taxed at more than one rate shows one tax line per rate, on the counter and on the receipt. Completed sales keep the department and rate they were charged: renaming a department or changing a rate later only affects new sales.
 
 The [Register](help:register#ring-up-by-department) shows the active departments as tiles, in this order, for ringing up items that aren't in stock.
+
+## Accounting
+
+This section is part of OmniCard Server and needs the **Settings: Edit** permission.
+
+**Chart of accounts** links what OmniCard tracks to the accounts in your own books, for [Reports ▸ Accounting export](help:reports#accounting-export). Each row is something OmniCard posts, with a short explanation.
+
+1. Type the **Account name** exactly as it is in QuickBooks, Xero or your other program. In QuickBooks, write a sub-account as `Parent:Sub-account`.
+2. Enter the **Code** if your program uses account numbers. Xero needs one for every account.
+3. Add a **Note** for yourself if you like, then click **Save** at the bottom.
+
+![The Chart of accounts with a name and code per account](administration-accounting.png)
+
+An account with an empty name shows **Not mapped**, and an export that needs it is refused. The arrow in a name box puts the default name back.
+
+**Where department sales post** picks the revenue account of each [department](#departments). Singles, graded cards and bulk start under **Singles & TCG Sales**, events under **Event Entry Revenue** and everything else under **Sealed & Retail Sales**. A department that posts to **Consignor Payable** isn't counted as revenue: use it for goods you sell for someone else.
+
+Changes apply to the next export. Files you already exported stay as they were.
 
 ## Deck Types
 

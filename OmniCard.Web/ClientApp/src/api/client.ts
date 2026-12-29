@@ -302,6 +302,12 @@ import type {
   WriteOffRequest,
   WriteOffBatchRequest,
   WriteOffDto,
+  AccountingChartDto,
+  AccountingChartUpdateRequest,
+  AccountingExportBatchDto,
+  AccountingJournalPreviewDto,
+  AccountingJournalQuery,
+  SalesTaxReportDto,
   ShrinkageReportQuery,
   ShrinkageReportDto,
   CustomerPurchaseQuery,
@@ -532,13 +538,14 @@ async function download(path: string, fallbackName: string, init?: RequestInit):
   const res = await fetch(path, { ...init, credentials: 'same-origin' });
   if (!res.ok) {
     let message = res.statusText || `HTTP ${res.status}`;
+    let b: { error?: string } | undefined;
     try {
-      const b = await res.json();
+      b = await res.json();
       if (b?.error) message = b.error;
     } catch {
       /* non-JSON error body */
     }
-    throw new ApiError(res.status, message);
+    throw new ApiError(res.status, message, b);
   }
   const blob = await res.blob();
   const disposition = res.headers.get('Content-Disposition') ?? '';
@@ -1624,6 +1631,18 @@ export const api = {
     request<WriteOffDto[]>(`/api/reports/write-offs${qs({ from, to, siteId })}`),
   reportShrinkage: (q: ShrinkageReportQuery) => request<ShrinkageReportDto>(`/api/reports/shrinkage${qs({ ...q })}`),
   reportShrinkageCsvUrl: (q: ShrinkageReportQuery) => `/api/reports/shrinkage.csv${qs({ ...q })}`,
+  accountingChart: () => request<AccountingChartDto>('/api/accounting/chart'),
+  accountingChartSave: (body: AccountingChartUpdateRequest) =>
+    request<AccountingChartDto>('/api/accounting/chart', { method: 'PUT', body: JSON.stringify(body) }),
+  accountingJournal: (q: AccountingJournalQuery) => request<AccountingJournalPreviewDto>(`/api/accounting/journal${qs({ ...q })}`),
+  accountingJournalPdfUrl: (q: AccountingJournalQuery) => `/api/accounting/journal.pdf${qs({ ...q })}`,
+  /** Downloads the import file and marks its days exported. */
+  accountingExport: (q: AccountingJournalQuery & { confirmReExport?: boolean }) => postDownload('/api/accounting/exports', q, 'journal.csv'),
+  accountingExports: (siteId?: number) => request<AccountingExportBatchDto[]>(`/api/accounting/exports${qs({ siteId })}`),
+  salesTaxReport: (from: string, to: string, siteId?: number) =>
+    request<SalesTaxReportDto>(`/api/accounting/sales-tax${qs({ from, to, siteId })}`),
+  salesTaxFileUrl: (type: 'csv' | 'pdf', from: string, to: string, siteId?: number) =>
+    `/api/accounting/sales-tax.${type}${qs({ from, to, siteId })}`,
   reportShrinkagePdfUrl: (q: ShrinkageReportQuery) => `/api/reports/shrinkage.pdf${qs({ ...q })}`,
 
   // Import / Export

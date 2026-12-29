@@ -77,7 +77,7 @@ export function App() {
         <Route path="/intake/history" element={<RequirePermission anyOf={['intake.history']} requiresStoreEdition><IntakeHistoryPage /></RequirePermission>} />
         <Route path="/trades" element={<RequirePermission anyOf={['trades.view']}><TradesPage /></RequirePermission>} />
         <Route path="/ship" element={<RequirePermission anyOf={['sales.orders.ship', 'sales.orders.edit']}><Suspense fallback={<LinearProgress />}><ShipPage /></Suspense></RequirePermission>} />
-        <Route path="/reports/:section?" element={<RequirePermission anyOf={['reports.read']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
+        <Route path="/reports/:section?" element={<RequirePermission anyOf={['reports.read', 'reports.financials']}><Suspense fallback={<LinearProgress />}><ReportsPage /></Suspense></RequirePermission>} />
         <Route path="/counter" element={<RequirePermission anyOf={['sales.counter.sell']} requiresStoreEdition><CounterPage /></RequirePermission>} />
         <Route path="/register" element={<RequirePermission anyOf={['sales.counter.sell']} requiresStoreEdition><RegisterPage /></RequirePermission>} />
         <Route path="/preorders/:section?" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
