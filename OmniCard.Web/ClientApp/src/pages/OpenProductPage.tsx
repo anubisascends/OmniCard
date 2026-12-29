@@ -53,6 +53,7 @@ import type {
 } from '../api/types';
 import { asBarcode } from '../components/inventory/SealedCatalogPicker';
 import { LocationPickerField } from '../components/LocationPickerField';
+import { departmentOf } from '../lib/locationDepartments';
 import { useSite } from '../context/SiteContext';
 import { usePermissions } from '../context/usePermissions';
 import { useFormatters } from '../i18n/format';
@@ -72,6 +73,8 @@ interface RowState {
   name?: string;
   setCode?: string | null;
   game?: string | null;
+  /** The product's department, when known: its location picker greys out places that don't take it. */
+  department?: string;
   quantity: number;
   locationId: number | null;
   /** What one item is worth, for a split by value (text as typed). */
@@ -569,6 +572,7 @@ function OpenForm({
                       clearable
                       emptyText={t('inventory.lotDialog.none')}
                       cardGames={r.game ? [r.game] : undefined}
+                      departments={r.department ? [r.department] : []}
                       sx={{ minWidth: 200 }}
                     />
                   )}
@@ -700,6 +704,7 @@ function OpenForm({
               name: p.name,
               setCode: p.setCode,
               game: p.game,
+              department: departmentOf(p),
               quantity: 1,
               locationId: lot?.locationId ?? null,
               value: p.lastMarketPrice != null && p.lastMarketPrice > 0 ? String(p.lastMarketPrice) : '',

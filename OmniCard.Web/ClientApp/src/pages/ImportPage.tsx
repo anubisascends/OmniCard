@@ -18,6 +18,7 @@ import UploadFileIcon from '@mui/icons-material/UploadFile';
 import { api } from '../api/client';
 import { EXPORT_FORMATS as ALL_EXPORT_FORMATS } from '../lib/exportFormats';
 import { LocationPickerField } from '../components/LocationPickerField';
+import { SINGLES } from '../lib/locationDepartments';
 import { useGame } from '../context/GameContext';
 import { useFormatters } from '../i18n/format';
 
@@ -103,6 +104,7 @@ function ImportSection() {
           onChange={setTargetContainerId}
           clearable
           emptyText={t('importing.import.none')}
+          departments={SINGLES}
         />
         <Button
           variant="contained"

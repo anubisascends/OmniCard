@@ -1,3 +1,4 @@
+using OmniCard.Data.Locations;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
@@ -47,6 +48,10 @@ public sealed class CollectionQueryService(
             var deckTypeNames = context.DeckTypes.AsNoTracking()
                 .Select(d => new { d.Id, d.Name })
                 .ToDictionary(d => d.Id, d => d.Name);
+            var typeNames = context.LocationTypeDefinitions.AsNoTracking()
+                .Select(t => new { t.Id, t.Name })
+                .ToDictionary(t => t.Id, t => t.Name);
+            var typeRules = LocationTypeRules.Load(context);
             IQueryable<CollectionCard> cardsQuery =
                 from l in context.Lots.AsNoTracking()
                 join p in context.Products.AsNoTracking() on l.ProductId equals p.Id
@@ -153,6 +158,22 @@ public sealed class CollectionQueryService(
                             .GroupBy(x => StorageLane.NameKey(x.Section))
                             .ToDictionary(s => s.Key, s => s.Sum(x => x.Count)));
 
+            // Store products per container and department. A game filter keeps products of no game (sleeves serve any).
+            var products = context.Lots.AsNoTracking()
+                .Where(l => l.LocationId != null && l.Quantity > 0 && l.Product.Category != ProductCategory.Single);
+            if (gameFilter is { } productGame)
+                products = products.Where(l => l.Product.Game == null || l.Product.Game == productGame);
+            var productCounts = products
+                .GroupBy(l => new { l.LocationId, l.Product.Category, l.Product.RetailCategory })
+                .Select(g => new { g.Key.LocationId, g.Key.Category, g.Key.RetailCategory, Units = g.Sum(l => l.Quantity) })
+                .AsEnumerable()
+                .GroupBy(x => x.LocationId!.Value)
+                .ToDictionary(
+                    g => g.Key,
+                    g => (IReadOnlyDictionary<LocationDepartment, int>)g
+                        .GroupBy(x => LocationDepartments.Of(x.Category, x.RetailCategory))
+                        .ToDictionary(d => d.Key, d => d.Sum(x => x.Units)));
+
             var summaries = new List<LocationTileSummary>();
             foreach (var container in containers)
             {
@@ -177,6 +198,7 @@ public sealed class CollectionQueryService(
                     Container = container,
                     CardCount = cardCount,
                     UniquePrintCount = uniquePrints,
+                    ProductCounts = productCounts.GetValueOrDefault(container.Id) ?? new Dictionary<LocationDepartment, int>(),
                     TotalMarketValue = totalMarket,
                     BulkCards = market.BulkCards,
                     BulkValue = market.BulkValue,
@@ -184,6 +206,8 @@ public sealed class CollectionQueryService(
                     PriceDelta = delta,
                     PriceDeltaPercent = deltaPercent,
                     CoverImageUri = coverUri,
+                    LocationTypeName = typeNames.GetValueOrDefault(container.LocationTypeId ?? LocationTypes.IdOf(container.ContainerType)),
+                    RefusedDepartments = typeRules.RefusedBy(container.LocationTypeId ?? LocationTypes.IdOf(container.ContainerType)),
                     DeckTypeName = container.DeckTypeId is int dt ? deckTypeNames.GetValueOrDefault(dt) : null,
                     Lanes = lanesByContainer.GetValueOrDefault(container.Id) ?? [],
                     LaneCardCounts = laneCounts.GetValueOrDefault(container.Id) ?? new Dictionary<string, int>(),

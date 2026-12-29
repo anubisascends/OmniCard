@@ -1,5 +1,6 @@
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
+using OmniCard.Shared.Inventory;
 
 namespace OmniCard.Collection.Inventory;
 
@@ -16,13 +17,14 @@ public static class LocationGameGuard
     /// target location. Throws <see cref="Shared.Storage.LocationGameMismatchException"/> (or, for a
     /// multi-lane location no lane of which takes the game, <see cref="Shared.Storage.LaneNotFoundException"/>)
     /// on the first mismatch. A null <paramref name="targetContainerId"/> (unplaced) is always allowed, and so is a
-    /// null game (a general retail product, which belongs to no game).</summary>
+    /// null game (a general retail product, which belongs to no game). The location's type must take
+    /// <paramref name="department"/> too (<see cref="Shared.Storage.LocationDepartmentException"/>).</summary>
     public static void ValidateIncoming(OmniCardDbContext context, int? targetContainerId,
-        IEnumerable<CardGame?> incomingGames) =>
-        new LanePlacer(context).ValidateGames(targetContainerId, incomingGames);
+        IEnumerable<CardGame?> incomingGames, LocationDepartment department = LocationDepartment.Singles) =>
+        new LanePlacer(context).ValidateGames(targetContainerId, incomingGames, department);
 
-    /// <inheritdoc cref="ValidateIncoming(OmniCardDbContext, int?, IEnumerable{CardGame?})"/>
+    /// <inheritdoc cref="ValidateIncoming(OmniCardDbContext, int?, IEnumerable{CardGame?}, LocationDepartment)"/>
     public static void ValidateIncoming(OmniCardDbContext context, int? targetContainerId,
-        IEnumerable<CardGame> incomingGames) =>
-        new LanePlacer(context).ValidateGames(targetContainerId, incomingGames);
+        IEnumerable<CardGame> incomingGames, LocationDepartment department = LocationDepartment.Singles) =>
+        new LanePlacer(context).ValidateGames(targetContainerId, incomingGames, department);
 }

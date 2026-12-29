@@ -350,7 +350,7 @@ public sealed class DeckReturnService(
                 step.OriginName = origin.Name;
                 if (!access.CanWrite(origin.SiteId))
                     step.Issue = DeckReturnIssue.NoAccess;
-                else if (origin.Game is CardGame originGame && originGame != game)
+                else if ((origin.Game is CardGame originGame && originGame != game) || !TryLane(origin, game, null, out _))
                     step.Issue = DeckReturnIssue.WrongGame;
             }
             else if (step.Issue == DeckReturnIssue.None)

@@ -80,10 +80,13 @@ public static class AuditKinds
     /// <summary>A store event cancelled, its unclaimed seats released, or a paid player taken off without a refund.</summary>
     public const string Event = "Event";
 
+    /// <summary>An admin corrected a recorded movement between locations (and the stock with it).</summary>
+    public const string LocationMovementEdit = "LocationMovementEdit";
+
     public static readonly IReadOnlyList<string> All =
     [
         PriceOverride, Discount, Void, Refund, StoreCreditAdjust, GiftCardAdjust, RegisterClose, CashMovement, Reprice,
         PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff, WriteOffVoid, PointsAdjust, RewardLevel,
-        KioskPin, KioskAddress, KioskSignUp, Event,
+        KioskPin, KioskAddress, KioskSignUp, Event, LocationMovementEdit,
     ];
 }

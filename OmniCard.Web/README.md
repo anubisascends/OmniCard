@@ -52,6 +52,9 @@ collection moves to a new OmniCard Server with a transfer file: see [Upgrading f
 - **Sites** — a site is a **major physical location** (a home, a shop, a storage unit) that holds many
   storage locations; locations live inside a site (`Site ▸ Location ▸ Card`). Sites let several people
   share one collection while each sees only the places they're allowed to (see [Sites](#sites)).
+- **Location types + movements** — name your own location types and choose the departments each one takes
+  (**Administration → Location types**, admin-only); every move between locations is recorded with who, when,
+  from, to and what (**Location movements**, admin-only; OmniCard Server can correct one and stock follows).
 - **Server-side scanning** — image upload → perceptual hash + OCR matching via the per-game
   `ICardGameService` pipeline; no TWAIN, no desktop agent. Modern MTG frames are identified by the
   printed set code + collector number; pre-2015 ("old") frames, which print neither, are identified by

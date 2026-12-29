@@ -343,7 +343,7 @@ public sealed class PickReportService(
             string? section;
             try
             {
-                section = placer.SectionFor(destinationId, lot.Product.Game, lane);
+                section = placer.SectionFor(destinationId, lot.Product.Game, lane, department: LocationDepartments.Of(lot.Product));
             }
             catch (LocationRuleException ex)
             {

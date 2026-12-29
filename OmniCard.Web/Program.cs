@@ -141,6 +141,8 @@ builder.Services.AddSignalR();
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<ConcurrencyExceptionFilter>();
+    // Who is acting, for the location movements the store records.
+    options.Filters.Add<OmniCard.Web.Api.Infrastructure.LocationMoveFilter>();
     // A PIN sign-in (at a register) reaches only the counter's surface.
     options.Filters.Add<OmniCard.Web.Api.Infrastructure.PinSessionFilter>();
 });
@@ -351,6 +353,9 @@ builder.Services.AddSingleton<DeckReturnService>();
 builder.Services.AddSingleton<LocationBulkService>();
 builder.Services.AddSingleton<OmniCard.Collection.Inventory.StorageLaneService>();
 builder.Services.AddSingleton<LocationMergeService>();
+// User-named location types + the departments they take (Settings ▸ Location types), and who moved what (Locations ▸ Movements).
+builder.Services.AddSingleton<OmniCard.Web.Services.Locations.LocationTypeService>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Locations.LocationMovementService>();
 builder.Services.AddSingleton<IDeckReturnPdfExporter, DeckReturnPdfExporter>();
 // Pick reports (Reports ▸ Stock aging ▸ Generate pick report, Reports ▸ Pick reports): printed with a barcode, checked off later.
 builder.Services.AddSingleton<IPickReportPdfExporter, PickReportPdfExporter>();

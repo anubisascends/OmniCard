@@ -63,6 +63,9 @@ public static class TransferColumns
         new(typeof(PickReport), nameof(PickReport.CreatedByUserId)),
         new(typeof(PickReportLine), nameof(PickReportLine.VerifiedByUserId)),
         new(typeof(CustomSqlReport), nameof(CustomSqlReport.CreatedByUserId)),
+        new(typeof(LocationMovement), nameof(LocationMovement.MovedByUserId)),
+        new(typeof(LocationMovement), nameof(LocationMovement.LastEditedByUserId)),
+        new(typeof(LocationMovementEdit), nameof(LocationMovementEdit.EditedByUserId)),
     ];
 
     /// <summary>Columns that may hold a full path into the data folder (older rows; trade photos). A path

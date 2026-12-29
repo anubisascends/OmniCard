@@ -187,7 +187,7 @@ public sealed class RecordingContainerService : IStorageContainerService
             && c.SiteId == (siteId ?? OmniCard.Shared.Sites.Site.DefaultSiteId)
             && string.Equals(c.Name, name?.Trim(), StringComparison.OrdinalIgnoreCase));
     public StorageContainer Create(string name, ContainerType type, int slotsPerPage = 9,
-        CardGame? game = null, int? deckTypeId = null, int? siteId = null, IEnumerable<string>? defaultSets = null)
+        CardGame? game = null, int? deckTypeId = null, int? siteId = null, IEnumerable<string>? defaultSets = null, int? locationTypeId = null)
     {
         Created.Add((name, type));
         var c = new StorageContainer

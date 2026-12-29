@@ -805,6 +805,7 @@ function ReceiveLineDialog({
             onChange={setLocationId}
             emptyText={t('purchasing.header.none')}
             siteIds={[order.siteId]}
+            departments={line.department ? [line.department] : undefined}
           />
           <Typography variant="caption" color="text.secondary">
             {t('purchasing.receive.costHint', { cost: fmt.money(line.landedUnitCost) })}

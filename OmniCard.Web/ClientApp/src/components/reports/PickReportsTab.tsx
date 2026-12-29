@@ -32,6 +32,7 @@ import type { PickReportDto, PickReportLineDto, PickReportStatus, PickVerifyActi
 import { useFormatters } from '../../i18n/format';
 import { useBarcodeWedge } from '../../lib/barcodeWedge';
 import { LocationPickerField } from '../LocationPickerField';
+import { SINGLES } from '../../lib/locationDepartments';
 
 const STATUS_COLOR: Record<PickReportStatus, 'default' | 'primary' | 'success'> = {
   Open: 'default',
@@ -269,6 +270,7 @@ function PickReportView({ code, onBack }: { code: string; onBack: () => void }) 
                 label={t('reports.pickReports.destination')}
                 value={destination}
                 onChange={setDestination}
+                departments={remaining.every((l) => l.category === 'Single') ? SINGLES : undefined}
                 clearable
                 sx={{ minWidth: 260 }}
               />

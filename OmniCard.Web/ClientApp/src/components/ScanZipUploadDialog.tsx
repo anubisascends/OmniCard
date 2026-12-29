@@ -26,6 +26,7 @@ import { useFormatters } from '../i18n/format';
 import { LanguageSelect } from '../lib/cardLanguages';
 import { holdScreenWakeLock, withRetry } from '../lib/resilientUpload';
 import { LocationPickerField } from './LocationPickerField';
+import { SINGLES } from '../lib/locationDepartments';
 import { ScannerSelect, defaultScannerFor, scannerName, useScannerProfiles } from './ScannerSelect';
 import { SelectField } from './SelectField';
 import { GameSelector } from './GameSelector';
@@ -401,6 +402,7 @@ export function ScanZipUploadDialog({
               onChange={setContainerId}
               clearable
               emptyText={t('scan.zipUpload.noLocation')}
+              departments={SINGLES}
               disabled={settingsLocked}
               size="small"
               sx={{ minWidth: 240, flex: 1 }}

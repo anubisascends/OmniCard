@@ -19,9 +19,9 @@
       "Binder": "Binder",
       "Box": "Box",
       "DeckBox": "Deck Box",
-      "DisplayCase": "Display Case"
+      "DisplayCase": "Display Case",
+      "Bulk": "Bulk"
     },
-    "deckBoxLabel": "Deck Box",
     "merge": {
       "button": "Merge…",
       "needs": "Select two or more boxes or display cases in the same site to merge them into one location with lanes.",
@@ -70,7 +70,9 @@
         "deckOrigins_one": "{{countText}} deck card's way back",
         "deckOrigins_other": "{{countText}} deck cards' way back",
         "soldFrom_one": "{{countText}} sold card's way back (for returns)",
-        "soldFrom_other": "{{countText}} sold cards' way back (for returns)"
+        "soldFrom_other": "{{countText}} sold cards' way back (for returns)",
+        "movements_one": "{{countText}} location movement",
+        "movements_other": "{{countText}} location movements"
       }
     },
     "lanes": {
@@ -169,13 +171,42 @@
       "stopIgnoring": "Stop ignoring for lists",
       "delete": "Delete…",
       "deleteConfirm": "Delete \"{{name}}\"?",
-      "moveToBulkConfirm": "Move its cards to Bulk?  (Cancel = delete the cards)"
+      "moveToBulkConfirm": "Move its cards to Bulk?  (Cancel = delete the cards)",
+      "changeType": "Change type…"
     },
     "columns": {
       "cards": "Cards",
       "unique": "Unique",
+      "otherItems": "Other items",
+      "otherItemsShort": "Other",
+      "otherItemsHelp": "Sealed product, supplies and everything else that isn't a single card",
+      "cardsOnly": "Single cards only",
       "market": "Market",
       "cost": "Cost"
+    },
+    "products": {
+      "title": "Other items",
+      "summary_one": "{{countText}} other item ({{departments}})",
+      "summary_other": "{{countText}} other items ({{departments}})",
+      "departmentCount": "{{department}} {{countText}}",
+      "onlyTitle": "Items",
+      "onlySummary_one": "{{countText}} item ({{departments}})",
+      "onlySummary_other": "{{countText}} items ({{departments}})",
+      "empty": "Nothing here yet. Add stock from Inventory and pick this location.",
+      "noAccess": "You need permission to view Inventory to see what's in this location.",
+      "show": "Show other items",
+      "hide": "Hide other items",
+      "noneInLane": "No other items in this lane.",
+      "openTitle": "Open {{name}} in Inventory",
+      "columns": {
+        "product": "Product",
+        "department": "Department",
+        "lane": "Lane",
+        "quantity": "Qty",
+        "cost": "Cost",
+        "shelfPrice": "Shelf price",
+        "market": "Market (each)"
+      }
     },
     "detail": {
       "fallbackName": "Location",
@@ -332,6 +363,115 @@
         "doneDeleted_other": "Deleted {{countText}} locations and {{cardsText}} cards."
       }
     },
-    "deckLinkTooltip": "Linked to {{source}}. Click to open the deck in a new tab."
+    "deckLinkTooltip": "Linked to {{source}}. Click to open the deck in a new tab.",
+    "departments": {
+      "Singles": "Singles",
+      "SealedTcg": "Sealed TCG",
+      "Supplies": "Supplies",
+      "BoardGames": "Board Games",
+      "MiniaturesAndRpg": "Miniatures & RPG",
+      "SnacksAndBeverages": "Snacks & Beverages",
+      "ApparelAndMerch": "Apparel & Merch",
+      "Other": "Other"
+    },
+    "changeType": {
+      "title": "Change type of {{name}}",
+      "current": "{{name}} (now)",
+      "button": "Change type",
+      "confirm": "I understand, change it anyway",
+      "clears": {
+        "binderLayout": "Its cards lose their pages and pockets, and its dividers are removed. The cards stay in the location.",
+        "deckDetails": "Its deck type, linked decklist and list of missing cards are cleared. The cards stay in the location."
+      }
+    },
+    "movements": {
+      "title": "Location movements",
+      "help": "Every card and product moved from one location to another, and every new item put into one. Open a row to see its items.",
+      "empty": "Nothing has been moved yet.",
+      "noMatches": "No movements match these filters.",
+      "system": "System",
+      "noLocation": "No location",
+      "newStock": "New stock",
+      "more": "+{{countText}} more",
+      "edited": "Edited",
+      "detailTitle": "Movement #{{id}}",
+      "history": "Edit history",
+      "filters": {
+        "item": "Item name",
+        "user": "Moved by",
+        "anyone": "Anyone",
+        "from": "From location",
+        "to": "To location",
+        "department": "Department",
+        "anyDepartment": "Any department",
+        "since": "From date",
+        "until": "To date",
+        "clear": "Clear filters"
+      },
+      "columns": {
+        "when": "When",
+        "user": "Moved by",
+        "from": "From",
+        "to": "To",
+        "items": "Items",
+        "copies": "Copies",
+        "how": "How",
+        "item": "Item",
+        "department": "Department",
+        "quantity": "Quantity"
+      },
+      "sources": {
+        "Other": "Other",
+        "ManualMove": "Moved by hand",
+        "ScanCommit": "Scanned in",
+        "Import": "Import",
+        "ListMove": "List",
+        "DeckBoxMove": "Deck box",
+        "BinderEdit": "Binder",
+        "Intake": "Intake",
+        "Inventory": "Inventory",
+        "Receiving": "Purchase order received",
+        "Listing": "Listing",
+        "PickReport": "Pick report",
+        "Audit": "Location audit",
+        "CustomerHold": "Customer hold",
+        "Return": "Customer return",
+        "LocationMerged": "Locations merged",
+        "LocationDeleted": "Location deleted",
+        "LaneSplit": "Lane split off",
+        "Trade": "Trade"
+      },
+      "noEdit": {
+        "newStock": "These items were new, not moved from another location, so there's nowhere to take them back to. Change them in the location itself.",
+        "fromGone": "The location these items came from no longer exists, so this movement can't be edited.",
+        "toGone": "The location these items went to no longer exists, so this movement can't be edited."
+      },
+      "changes": {
+        "quantity": "{{item}}: {{before}} → {{after}}",
+        "removed": "{{item}} removed (was {{before}})",
+        "added": "{{item}} added ({{after}})",
+        "destination": "Destination: {{from}} → {{to}}"
+      },
+      "edit": {
+        "button": "Edit",
+        "title": "Edit movement #{{id}}",
+        "intro": "Correct what was really moved. Stock follows: lowered or removed copies go back to {{from}}, raised or added copies are taken from it.",
+        "destination": "Moved to",
+        "was": "Was",
+        "quantityOf": "Quantity of {{name}}",
+        "remove": "Remove",
+        "putBack": "Put back",
+        "added": "Added",
+        "addItem": "Add an item…",
+        "findItem": "Find an item in {{from}}",
+        "noneFound": "Nothing in {{from}} matches.",
+        "ofAvailable": "of {{countText}}",
+        "available_one": "{{countText}} copy available",
+        "available_other": "{{countText}} copies available",
+        "reason": "Reason",
+        "reasonHelp": "Required. Kept in the edit history.",
+        "save": "Save correction"
+      }
+    }
   }
 }

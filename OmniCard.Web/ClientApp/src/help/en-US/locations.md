@@ -37,6 +37,8 @@ When you create a location you choose its type. The type controls how the locati
 | **Deck Box** | A built deck. Holds one game only and can check the deck against a format's rules. See [Deck boxes](help:deck-boxes). |
 | **Display Case** | Showcase or shop display cards. |
 
+An administrator can rename these types, add others (a *Snack Shelf* that works like a box, say) and choose which departments each type takes, under [Administration ▸ Location types](help:administration#location-types).
+
 **Bulk** is a built-in location that always exists in the Default site. You can't delete it. Cards from a deleted location can be sent there.
 
 ## The Locations page
@@ -50,14 +52,14 @@ The site selector in the top bar decides which site's locations you see (it appe
 At the top of the page you'll find:
 
 - The add bar for creating a new location (see [Create a location](help:locations#create-a-location)).
-- **Hide empty locations**: hides locations that have no cards for the selected game.
+- **Hide empty locations**: hides locations that have no cards for the selected game and no other items.
 - **Ignored locations…**: opens the dialog that controls which locations lists never take cards from (see [Ignore a location for lists](help:locations#ignore-a-location-for-lists)).
 - A card search box (see [Find which locations hold a card](help:locations#find-which-locations-hold-a-card)).
 
 Below that, locations are shown in groups:
 
 - **Always Available** comes first, holding every location you've marked always available.
-- Then one group per type (**Binders**, **Boxes**, **Bulk**, **Deck Boxes**, **Display Cases**), in alphabetical order.
+- Then one group per type (**Binders**, **Boxes**, **Bulk**, **Deck Boxes**, **Display Cases**, and any types your store added), in alphabetical order.
 
 Click a group heading to collapse or expand it. Collapsed groups stay collapsed the next time you visit.
 
@@ -70,11 +72,12 @@ Click a group heading to collapse or expand it. Collapsed groups stay collapsed 
 | **Type** | The location type. A location that holds one game shows that game under it, and deck boxes also show their deck type. |
 | **Cards** | Total copies in the location. |
 | **Unique** | Number of distinct printings. |
+| **Other items** | Everything that isn't a single card: sealed product, supplies, board games and so on. Point at the number to see how many of each department. Click it to open the location's page. |
 | **Market** | Current market value of the cards. |
 | **Cost** | What you paid (from each card's purchase price). |
 | **Δ** | Market value minus cost, in dollars and percent. Green is a gain, red a loss. |
 
-Click any column header to sort by it.
+**Market**, **Cost** and **Δ** are about single cards only. A dash (—) means the location's type doesn't take that kind of stock. Click any column header to sort by it.
 
 ### Find which locations hold a card
 
@@ -90,6 +93,7 @@ The search follows the site selector and the game selector, so with a game selec
 The game selected at the top of the app affects this page:
 
 - **Cards**, **Unique**, **Market** and **Cost** count only cards from that game. Choose **All Games** to count everything.
+- **Other items** counts that game's products, and products that belong to no game (sleeves, snacks).
 - Locations that hold a different game are hidden: deck boxes, and any binder or box you've set to one game. See [Game and default sets](#game-and-default-sets).
 - Always-available locations are always shown, whatever game is selected.
 
@@ -120,6 +124,19 @@ Choose **Rename…**, type the new name, and confirm.
 ### Change a deck box's game or deck type
 
 For deck boxes, choose **Game & deck type…**. See [Deck boxes](help:deck-boxes#set-the-game-and-deck-type).
+
+### Change type
+
+Choose **Change type…** to give a location another type. Types it can't have are greyed out with the reason, for example *Contains Board Games, which are not allowed in Snack Shelf.* Move those items out first.
+
+![The Change type dialog: Snack Shelf is greyed out because the location holds board games](locations-change-type.png)
+
+Some changes clear details that only the old type has, and ask you to confirm first:
+
+- A binder that stops being a binder: its cards lose their pages and pockets, and its dividers are removed.
+- A deck box that stops being a deck box: its deck type, linked decklist and list of missing cards are cleared.
+
+The cards themselves stay in the location. Bulk keeps its type.
 
 ### Change a location's game and default sets
 
@@ -339,6 +356,18 @@ Each location keeps its own saved views, so a binder and a deck box can open wit
 
 Click any card to open its details, where you can edit condition, foil, quantity, purchase price, note and tags, list it for sale, add it to a trade, split a stack, move it, or delete it. See [Collection](help:collection).
 
+### Sealed product and other items
+
+If the location holds anything besides single cards, the line under its name says how many, by department, and **Other items** lists the products with their quantity, cost, shelf price and market price. Click a product to open it in [Inventory](help:inventory), where you can edit its lots or move them to another location. The arrow next to **Other items** hides or shows the list, and OmniCard remembers your choice.
+
+![A location's Other items list](locations-other-items.png)
+
+In a box with lanes, the list has a **Lane** column, and choosing a lane shows only that lane's items.
+
+If the location's [type](help:locations#location-types) doesn't take **Singles**, its page leaves out everything about cards (the card table, its search, **Add card**, **Import**, **Audit** and **Print labels**) and **Items** is its only list.
+
+You need permission to view Inventory to see the list.
+
 ## Add cards to a location
 
 1. Click **Add card**.
@@ -412,6 +441,34 @@ There are several ways to move cards:
 The location picker lists your most recently picked locations first, under **Recent**, then your starred ones under **Favorites**, then **Always Available**, then the rest grouped by type (or by site). Click a group's name to collapse it, and a location's star to add it to **Favorites**. Type in **Search locations…** to search names, sites, games, types and lane names, use the **Filters** button for **Type**, **Game** and **Site** chips, use the Up and Down arrow keys and Enter to pick without the mouse, or click **New location** to create one on the spot with **Create & select**. Locations for a different game are hidden. Click **Show … unavailable locations** to see them greyed out (*This location only holds … cards*). Locations in sites you can only view aren't listed.
 
 In selection mode you can also use **Bulk edit**, **List for sale**, **Export CSV** and **Delete** on the selected cards.
+
+### Locations that don't take an item
+
+A location's type can leave out departments, for example a snack shelf that takes no single cards. In location pickers those locations are greyed out with the reason (*Snack Shelf locations don't take Singles*), and OmniCard refuses the move from every other screen too.
+
+## Location movements
+
+[Location movements](/locations/movements) (**Collection & Inventory** in the sidebar, administrators only) lists every card and product moved from one location to another: when, who moved it, from where, to where and what. Items put into a location for the first time are listed as **New stock**. Sales aren't listed, because nothing went to another location. Moves made before this list existed aren't in it.
+
+![Location movements with one movement open, showing its items and edit history](locations-movements.png)
+
+Narrow the list by item name, who moved it, **From location**, **To location**, department and dates. Click a row to see all of its items and any edits made to it. An **Edited** chip marks a corrected movement.
+
+### Correct a movement
+
+In OmniCard Server, an administrator can fix a movement that was recorded wrong, for example when fewer copies really went.
+
+1. Open the movement and click **Edit**.
+2. Change a quantity, remove an item, use **Add an item…** for one that was missed, or pick another **Moved to** location.
+3. Type a **Reason**. It's required.
+4. Click **Save correction**.
+
+Your stock changes to match: copies you take off go back to where they came from, and copies you add are taken from there. Everything is saved together or not at all. If copies have been sold or moved since, or are listed for sale or reserved, OmniCard tells you which item is in the way and changes nothing. Every correction stays in the **Edit history** and in the [audit log](help:administration).
+
+**New stock** can't be corrected here: it came from nowhere, so change it in the location itself. A movement also can't be corrected once one of its locations is deleted.
+
+> [!NOTE]
+> OmniCard Personal shows the movements but can't correct them.
 
 ## Troubleshooting
 

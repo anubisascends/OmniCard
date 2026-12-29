@@ -358,7 +358,7 @@ public sealed class InventoryWriteOffService(
                 if (product.Category == ProductCategory.Single)
                     section = placer.SectionFor(location.Id, product.Game, writeOff.Section, LaneChoice.Lenient);
                 else
-                    placer.ValidateGames(location.Id, [product.Game]);
+                    placer.ValidateGames(location.Id, [product.Game], LocationDepartments.Of(product));
             }
             catch (LocationRuleException)
             {

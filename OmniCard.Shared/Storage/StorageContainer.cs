@@ -7,7 +7,14 @@ public class StorageContainer
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";
+    /// <summary>How the location behaves (pages and pockets, one deck, lanes…): always its type's
+    /// <see cref="LocationTypeDefinition.Kind"/>.</summary>
     public ContainerType ContainerType { get; set; }
+
+    /// <summary>The user-named <see cref="LocationTypeDefinition"/>, which also says which departments the location
+    /// takes. A location added without one gets the built-in type of its <see cref="ContainerType"/>
+    /// (<c>OmniCardDbContext</c> fills it in on save).</summary>
+    public int? LocationTypeId { get; set; }
     public bool IsSystem { get; set; }
     public int SortOrder { get; set; }
     public int? CoverCardId { get; set; }

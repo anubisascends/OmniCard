@@ -1746,6 +1746,167 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("InventoryWriteOffs");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LocationMovement", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int?>("FromLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FromLocationName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<bool>("IsNewStock")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LastEditReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("LastEditedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("LastEditedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("LastEditedByUserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<DateTime>("MovedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("MovedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MovedByUserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("SourceAction")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<int?>("ToLocationId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ToLocationName")
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FromLocationId");
+
+                    b.HasIndex("MovedAt");
+
+                    b.HasIndex("MovedByUserId");
+
+                    b.HasIndex("ToLocationId");
+
+                    b.ToTable("LocationMovements");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LocationMovementEdit", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("ChangesJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("EditedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("EditedByUserId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EditedByUserName")
+                        .IsRequired()
+                        .HasMaxLength(256)
+                        .HasColumnType("nvarchar(256)");
+
+                    b.Property<int>("LocationMovementId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationMovementId");
+
+                    b.ToTable("LocationMovementEdits");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LocationMovementItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Department")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("DetailSnapshot")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("IsRemoved")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("ItemNameSnapshot")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int>("LocationMovementId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("LotId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("ProductId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LocationMovementId");
+
+                    b.HasIndex("LotId");
+
+                    b.ToTable("LocationMovementItems");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Inventory.PickReport", b =>
                 {
                     b.Property<int>("Id")
@@ -4899,6 +5060,128 @@ namespace OmniCard.Web.Migrations
                     b.ToTable("DeckTypes");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Storage.LocationTypeDefinition", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<string>("SystemKey")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.HasIndex("SystemKey")
+                        .IsUnique()
+                        .HasFilter("[SystemKey] IS NOT NULL");
+
+                    b.ToTable("LocationTypeDefinitions");
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Kind = "Bulk",
+                            Name = "Bulk",
+                            SortOrder = 0,
+                            SystemKey = "Bulk",
+                            UpdatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Kind = "Binder",
+                            Name = "Binder",
+                            SortOrder = 1,
+                            SystemKey = "Binder",
+                            UpdatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Kind = "Box",
+                            Name = "Box",
+                            SortOrder = 2,
+                            SystemKey = "Box",
+                            UpdatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Kind = "DeckBox",
+                            Name = "Deck Box",
+                            SortOrder = 3,
+                            SystemKey = "DeckBox",
+                            UpdatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc)
+                        },
+                        new
+                        {
+                            Id = 5,
+                            CreatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Kind = "DisplayCase",
+                            Name = "Display Case",
+                            SortOrder = 4,
+                            SystemKey = "DisplayCase",
+                            UpdatedAt = new DateTime(2026, 12, 28, 0, 0, 0, 0, DateTimeKind.Utc)
+                        });
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Storage.LocationTypeDepartmentRule", b =>
+                {
+                    b.Property<int>("LocationTypeId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Department")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.HasKey("LocationTypeId", "Department");
+
+                    b.ToTable("LocationTypeDepartmentRules");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Storage.StorageContainer", b =>
                 {
                     b.Property<int>("Id")
@@ -4937,6 +5220,9 @@ namespace OmniCard.Web.Migrations
                     b.Property<bool>("IsSystem")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("LocationTypeId")
+                        .HasColumnType("int");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -4973,6 +5259,8 @@ namespace OmniCard.Web.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("DeckTypeId");
+
+                    b.HasIndex("LocationTypeId");
 
                     b.HasIndex("SiteId");
 
@@ -5477,6 +5765,31 @@ namespace OmniCard.Web.Migrations
                     b.Navigation("Product");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LocationMovementEdit", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Inventory.LocationMovement", null)
+                        .WithMany("Edits")
+                        .HasForeignKey("LocationMovementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LocationMovementItem", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Inventory.LocationMovement", null)
+                        .WithMany("Items")
+                        .HasForeignKey("LocationMovementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("OmniCard.Shared.Inventory.InventoryLot", "Lot")
+                        .WithMany()
+                        .HasForeignKey("LotId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Lot");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Inventory.PickReportLine", b =>
                 {
                     b.HasOne("OmniCard.Shared.Inventory.PickReport", null)
@@ -5744,12 +6057,26 @@ namespace OmniCard.Web.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.Storage.LocationTypeDepartmentRule", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Storage.LocationTypeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("LocationTypeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.Storage.StorageContainer", b =>
                 {
                     b.HasOne("OmniCard.Shared.Storage.DeckType", null)
                         .WithMany()
                         .HasForeignKey("DeckTypeId")
                         .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("OmniCard.Shared.Storage.LocationTypeDefinition", null)
+                        .WithMany()
+                        .HasForeignKey("LocationTypeId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("OmniCard.Shared.Sites.Site", null)
                         .WithMany()
@@ -5811,6 +6138,13 @@ namespace OmniCard.Web.Migrations
             modelBuilder.Entity("OmniCard.Shared.Ebay.EbayOrder", b =>
                 {
                     b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.Inventory.LocationMovement", b =>
+                {
+                    b.Navigation("Edits");
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.Inventory.PickReport", b =>

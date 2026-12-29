@@ -36,11 +36,13 @@ import StarBorderIcon from '@mui/icons-material/StarBorder';
 import { api } from '../../api/client';
 import type { LocationLaneDto, LocationSummaryDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
-import { byName, groupLocations, headingFor } from '../../lib/locationGroups';
+import { byName, groupLocations, headingFor, typeKeyOf, typeNameOf } from '../../lib/locationGroups';
+import { SINGLES, refusedDepartments } from '../../lib/locationDepartments';
+import { useLocationTypes } from '../../lib/useLocationTypes';
 import { locationMatchScore } from '../../lib/locationSearch';
 import { useUserPreference } from '../../lib/userPreferences';
 import { useCanHover } from '../../lib/responsive';
-import { LOCATION_TYPES, isDeckBoxType } from '../../lib/locationTypes';
+import { isDeckBoxType } from '../../lib/locationTypes';
 import { DeckBoxGamePicker } from '../DeckBoxGamePicker';
 import { useSites } from '../../context/useSites';
 import { ALL_SITES, SiteSelect } from '../SiteSelect';
@@ -131,11 +133,14 @@ function FilterChips<T extends string | number>({
 function CreateLocationSection({
   onCreated,
   types,
+  departments,
   defaultGame,
 }: {
   onCreated: (id: number) => void;
   /** Restricts the type dropdown (the first entry is the default). */
   types?: string[];
+  /** What's being moved: types that don't take it are greyed out. */
+  departments?: string[];
   /** Pre-selected game for a new deck box. */
   defaultGame?: string;
 }) {
@@ -146,8 +151,11 @@ function CreateLocationSection({
   const siteId = siteChoice ?? defaultSite?.id;
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
-  const typeOptions = types ? LOCATION_TYPES.filter((lt) => types.includes(lt.value)) : LOCATION_TYPES;
-  const [type, setType] = useState<string>(typeOptions[0]?.value ?? 'Box');
+  const { offered } = useLocationTypes(types, open);
+  const [typeId, setTypeId] = useState<number | null>(null);
+  const takes = (lt: (typeof offered)[number]) => refusedDepartments(lt, departments).length === 0;
+  const chosen = offered.find((lt) => lt.id === typeId) ?? offered.find(takes);
+  const type = chosen?.kind ?? 'Box';
   const [game, setGame] = useState(defaultGame ?? '');
   const [deckTypeId, setDeckTypeId] = useState<number | null>(null);
   const isDeckBox = isDeckBoxType(type);
@@ -167,6 +175,7 @@ function CreateLocationSection({
       api.locationCreate({
         name: trimmed,
         type,
+        typeId: chosen?.id,
         game: isDeckBox ? game : null,
         deckTypeId: isDeckBox ? deckTypeId : null,
         siteId: siteId ?? null,
@@ -196,7 +205,7 @@ function CreateLocationSection({
             error={taken}
             helperText={taken ? t('dialogs.locationPicker.nameTaken') : ' '}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && trimmed.length > 0 && !taken && !needsGame && !create.isPending)
+              if (e.key === 'Enter' && chosen && trimmed.length > 0 && !taken && !needsGame && !create.isPending)
                 create.mutate();
             }}
           />
@@ -208,10 +217,10 @@ function CreateLocationSection({
               label={t('locations.sites.createIn')}
             />
           )}
-          <SelectField size="small" label={t('common.labels.type')} value={type} onChange={(e) => setType(e.target.value)}>
-            {typeOptions.map((t) => (
-              <MenuItem key={t.value} value={t.value}>
-                {t.label}
+          <SelectField size="small" label={t('common.labels.type')} value={chosen?.id ?? ''} onChange={(e) => setTypeId(Number(e.target.value))}>
+            {offered.map((lt) => (
+              <MenuItem key={lt.id} value={lt.id} disabled={!takes(lt)}>
+                {lt.name}
               </MenuItem>
             ))}
           </SelectField>
@@ -237,7 +246,7 @@ function CreateLocationSection({
               size="small"
               variant="contained"
               startIcon={<AddIcon />}
-              disabled={trimmed.length === 0 || taken || needsGame || create.isPending}
+              disabled={!chosen || trimmed.length === 0 || taken || needsGame || create.isPending}
               onClick={() => create.mutate()}
             >
               {t('dialogs.locationPicker.createAndSelect')}
@@ -258,7 +267,8 @@ function CreateLocationSection({
  * location grouped by type (or by site), A→Z; groups collapse, and filter chips narrow by type, game and
  * site. The search matches every typed word against the name, site, game, type and lane names, best name
  * matches first; arrow keys + Enter pick from the search box. Locations that can't take `cardGames` are
- * hidden unless asked for. When `allowCreate` (the default), a new location can be created inline and is
+ * hidden unless asked for; ones whose type doesn't take `departments` stay in the list, greyed out with the reason.
+ * When `allowCreate` (the default), a new location can be created inline and is
  * auto-selected — so callers (e.g. the scan page) never have to navigate away and lose their work.
  *
  * With `withLane`, picking a box split into lanes asks which lane next (or Automatic, the first lane that
@@ -271,6 +281,7 @@ export function LocationPickerDialog({
   allowCreate = true,
   includeReadOnly = false,
   cardGames,
+  departments,
   types,
   siteIds,
   withLane = false,
@@ -287,6 +298,9 @@ export function LocationPickerDialog({
   /** Games of the card(s) being moved. When set, locations fixed to a different game are hidden (or shown
    * disabled on request) — the server hard-blocks the move anyway; this is the matching UX guard. */
   cardGames?: string[];
+  /** Departments (LocationDepartment names) of what's being placed; locations whose type refuses one are greyed out.
+   * Left out with `cardGames` = single cards. */
+  departments?: string[];
   /** Only offer locations of these types (enum names, e.g. `['DeckBox']`); inline create is limited to them too. */
   types?: string[];
   /** Only offer locations in these sites (e.g. a site's own Buy List set-aside location). */
@@ -312,6 +326,18 @@ export function LocationPickerDialog({
     (l.lanes?.length >= 2 &&
       cardGames != null &&
       cardGames.some((g) => !l.lanes.some((lane) => !lane.game || lane.game === g)));
+  const moving = departments ?? (cardGames ? SINGLES : undefined);
+  const refused = (l: LocationSummaryDto) => refusedDepartments(l, moving);
+  const unavailable = (l: LocationSummaryDto) => locationBlocked(l) || refused(l).length > 0;
+  const whyNot = (l: LocationSummaryDto) => {
+    const departmentsRefused = refused(l);
+    return departmentsRefused.length > 0
+      ? t('dialogs.locationPicker.departmentBlocked', {
+          type: typeNameOf(l),
+          departments: departmentsRefused.map((d) => t(`locations.departments.${d}`)).join(', '),
+        })
+      : t('dialogs.locationPicker.gameBlocked', { game: gameName(l.game) });
+  };
   // The location whose lane is being chosen (the second step), if any.
   const [laneStep, setLaneStep] = useState<LocationSummaryDto | null>(null);
   useEffect(() => {
@@ -322,7 +348,8 @@ export function LocationPickerDialog({
   const gameName = (id?: string | null) => games.data?.find((g) => g.id === id)?.displayName ?? id;
   // The API sends the display type ("Deck Box"); `types` and the translations use the enum name ("DeckBox").
   const typeValue = (type: string) => type.replace(/\s+/g, '');
-  const typeLabel = (type: string) => t(`locations.types.${typeValue(type)}`, { defaultValue: type });
+  const typeLabel = (l: LocationSummaryDto) =>
+    typeKeyOf(l) === l.type ? t(`locations.types.${typeValue(l.type)}`, { defaultValue: l.type }) : typeNameOf(l);
 
   const [search, setSearch] = useState('');
   // Locations the moving cards can't go into are hidden unless asked for.
@@ -386,8 +413,8 @@ export function LocationPickerDialog({
   );
 
   // Filter choices: only values that occur among the candidates.
-  const typeOptions = [...new Set(candidates.map((l) => l.type))]
-    .map((v) => ({ value: v, label: headingFor(v, v) }))
+  const typeOptions = [...new Map(candidates.map((l) => [typeKeyOf(l), typeNameOf(l)])).entries()]
+    .map(([value, name]) => ({ value, label: headingFor(value, name) }))
     .sort((a, b) => a.label.localeCompare(b.label));
   const gameOptions = [...new Set(candidates.map((l) => l.game ?? NO_GAME))]
     .map((v) => ({ value: v, label: v === NO_GAME ? t('dialogs.locationPicker.anyGame') : (gameName(v) ?? v) }))
@@ -404,12 +431,12 @@ export function LocationPickerDialog({
 
   const { groups, blockedCount } = useMemo(() => {
     const filtered = candidates
-      .filter((l) => typeFilter.length === 0 || typeFilter.includes(l.type))
+      .filter((l) => typeFilter.length === 0 || typeFilter.includes(typeKeyOf(l)))
       .filter((l) => gameFilter.length === 0 || gameFilter.includes(l.game ?? NO_GAME))
       .filter((l) => siteFilter.length === 0 || siteFilter.includes(l.siteId));
     const term = search.trim();
     const details = (l: LocationSummaryDto) =>
-      [l.siteName, gameName(l.game), l.type, typeLabel(l.type), ...(l.lanes ?? []).map((lane) => lane.name)]
+      [l.siteName, gameName(l.game), l.type, typeLabel(l), ...(l.lanes ?? []).map((lane) => lane.name)]
         .filter(Boolean)
         .join(' ');
     const scores = new Map<number, number>();
@@ -464,7 +491,7 @@ export function LocationPickerDialog({
         key: `site:${siteId}`,
         heading: items[0].siteName ?? String(siteId),
         // Within a site: by type, then A→Z.
-        items: items.sort((a, b) => headingFor(a.type, a.type).localeCompare(headingFor(b.type, b.type)) || byName(a, b)),
+        items: items.sort((a, b) => headingFor(typeKeyOf(a), typeNameOf(a)).localeCompare(headingFor(typeKeyOf(b), typeNameOf(b))) || byName(a, b)),
         collapsible: true,
         showType: true,
         showSite: false,
@@ -495,14 +522,14 @@ export function LocationPickerDialog({
     for (const g of groups) {
       if (g.collapsible && collapsedSet.has(g.key)) continue;
       for (const l of g.items)
-        if (!locationBlocked(l)) {
+        if (!unavailable(l)) {
           index.set(`${g.key}:${l.id}`, list.length);
           list.push(l);
         }
     }
     return { rows: list, rowIndex: index };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [groups, collapsedSet]);
+  }, [groups, collapsedSet, moving?.join(',')]);
 
   // Clamped while rendering (not in an effect) so it can't race the reset to the top below.
   const active = Math.max(0, Math.min(activeIndex, rows.length - 1));
@@ -541,7 +568,7 @@ export function LocationPickerDialog({
 
   const showSiteDetails = multiSite;
   const rowDetails = (g: PickerGroup, l: LocationSummaryDto) =>
-    [g.showType && typeLabel(l.type), showSiteDetails && g.showSite && l.siteName, l.game && gameName(l.game)]
+    [g.showType && typeLabel(l), showSiteDetails && g.showSite && l.siteName, l.game && gameName(l.game)]
       .filter(Boolean)
       .join(' · ');
 
@@ -695,11 +722,12 @@ export function LocationPickerDialog({
                     </ListSubheader>
                     {!collapsed &&
                       g.items.map((l) => {
-                        const blocked = locationBlocked(l);
+                        const blocked = unavailable(l);
+                        const refusal = refused(l).length > 0;
                         const row = rowIndex.get(`${g.key}:${l.id}`);
                         const favorite = favoriteSet.has(l.id);
                         const details = rowDetails(g, l);
-                        return (
+                        const button = (
                           <ListItemButton
                             key={l.id}
                             data-row={row}
@@ -716,13 +744,13 @@ export function LocationPickerDialog({
                               pr: 0.5,
                               '&:hover .fav-toggle, &.Mui-selected .fav-toggle, & .fav-toggle:focus-visible': { opacity: 1 },
                             }}
-                            title={blocked ? t('dialogs.locationPicker.gameBlocked', { game: gameName(l.game) }) : undefined}
                           >
                             <Stack direction="row" spacing={1} alignItems="center" sx={{ width: '100%' }}>
                               <Stack sx={{ flexGrow: 1, minWidth: 0 }}>
                                 <Typography variant="body2" noWrap>
                                   {l.name}
                                 </Typography>
+                                {refusal && <Typography variant="caption">{whyNot(l)}</Typography>}
                                 {details && (
                                   <Typography variant="caption" color="text.secondary" noWrap>
                                     {details}
@@ -765,6 +793,14 @@ export function LocationPickerDialog({
                             </Stack>
                           </ListItemButton>
                         );
+                        // A disabled row takes no pointer events, so the reason hangs on a wrapper.
+                        return blocked ? (
+                          <Tooltip key={l.id} title={whyNot(l)}>
+                            <div>{button}</div>
+                          </Tooltip>
+                        ) : (
+                          button
+                        );
                       })}
                   </ul>
                 </li>
@@ -783,6 +819,7 @@ export function LocationPickerDialog({
           <CreateLocationSection
             onCreated={(id) => choose(id, null)}
             types={types}
+            departments={moving}
             defaultGame={cardGames?.length === 1 ? cardGames[0] : undefined}
           />
         )}

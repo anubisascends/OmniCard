@@ -11,6 +11,8 @@ namespace OmniCard.Data.Transfer;
 /// </summary>
 public sealed class TransferTargetContext(DbContextOptions<OmniCardDbContext> options) : OmniCardDbContext(options)
 {
+    protected override bool TracksLocations => false;
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

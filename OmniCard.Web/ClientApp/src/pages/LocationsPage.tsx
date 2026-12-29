@@ -38,6 +38,7 @@ import LinkIcon from '@mui/icons-material/Link';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import ArrowDropDownIcon from '@mui/icons-material/ArrowDropDown';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
+import HistoryIcon from '@mui/icons-material/History';
 
 const COLLAPSED_KEY = 'omnicard.locations.collapsed';
 const HIDE_EMPTY_KEY = 'omnicard.locations.hideEmpty';
@@ -50,8 +51,10 @@ import { useGame } from '../context/GameContext';
 import { useFormatters } from '../i18n/format';
 import { SearchBox } from '../components/SearchBox';
 
-import { groupLocations, type LocationGroup } from '../lib/locationGroups';
-import { LOCATION_TYPES, isDeckBoxType } from '../lib/locationTypes';
+import { groupLocations, typeNameOf, type LocationGroup } from '../lib/locationGroups';
+import { useLocationTypes } from '../lib/useLocationTypes';
+import { ChangeLocationTypeDialog } from '../components/dialogs/ChangeLocationTypeDialog';
+import { isDeckBoxType } from '../lib/locationTypes';
 import { DeckBoxGamePicker } from '../components/DeckBoxGamePicker';
 import { DeckBoxGameBanner } from '../components/DeckBoxGameBanner';
 import { DeckBoxGameDialog } from '../components/dialogs/DeckBoxGameDialog';
@@ -71,12 +74,14 @@ import { usePermissions } from '../context/usePermissions';
 import { useIsPhone } from '../lib/responsive';
 
 import { SelectField } from '../components/SelectField';
+import { departmentCounts, showsCards, showsProducts } from '../lib/locationDepartments';
 import { GameSelector } from '../components/GameSelector';
-// The columns a phone keeps: the location, how many cards (or search matches) it holds and their value.
+// The columns a phone keeps: the location, how many cards (or search matches) and other items it holds, and the cards' value.
 const PHONE_COLUMNS: Record<string, { width?: number; minWidth?: number }> = {
   name: { minWidth: 120 },
   matchCount: { width: 80 },
   cardCount: { width: 64 },
+  productCount: { width: 64 },
   totalMarketValue: { width: 96 },
 };
 
@@ -89,7 +94,11 @@ function AddLocationBar({ onAdded, siteFilter }: { onAdded: () => void; siteFilt
   const [siteChoice, setSiteChoice] = useState<number | undefined>(undefined);
   const siteId = siteChoice ?? preferredSite;
   const [name, setName] = useState('');
-  const [type, setType] = useState('Box');
+  const { offered } = useLocationTypes();
+  const [typeId, setTypeId] = useState<number | null>(null);
+  const chosen =
+    offered.find((lt) => lt.id === typeId) ?? offered.find((lt) => lt.isBuiltIn && lt.kind === 'Box') ?? offered[0];
+  const type = chosen?.kind ?? 'Box';
   const [game, setGame] = useState('');
   const [deckTypeId, setDeckTypeId] = useState<number | null>(null);
   const [defaultSets, setDefaultSets] = useState<SetInfoDto[]>([]);
@@ -110,6 +119,7 @@ function AddLocationBar({ onAdded, siteFilter }: { onAdded: () => void; siteFilt
       api.locationCreate({
         name: trimmed,
         type,
+        typeId: chosen?.id,
         // Any type may be fixed to a game ("" = any game); a deck box must be.
         game: game || null,
         deckTypeId: isDeckBox ? deckTypeId : null,
@@ -148,13 +158,13 @@ function AddLocationBar({ onAdded, siteFilter }: { onAdded: () => void; siteFilt
       <SelectField
         size="small"
         label={t('common.labels.type')}
-        value={type}
-        onChange={(e) => setType(e.target.value)}
-        sx={{ width: 150 }}
+        value={chosen?.id ?? ''}
+        onChange={(e) => setTypeId(Number(e.target.value))}
+        sx={{ width: 180 }}
       >
-        {LOCATION_TYPES.map((lt) => (
-          <MenuItem key={lt.value} value={lt.value}>
-            {t(`locations.types.${lt.value}`)}
+        {offered.map((lt) => (
+          <MenuItem key={lt.id} value={lt.id}>
+            {lt.name}
           </MenuItem>
         ))}
       </SelectField>
@@ -195,7 +205,7 @@ function AddLocationBar({ onAdded, siteFilter }: { onAdded: () => void; siteFilt
       <Button
         variant="contained"
         startIcon={<AddIcon />}
-        disabled={trimmed.length === 0 || taken || needsGame || create.isPending}
+        disabled={!chosen || trimmed.length === 0 || taken || needsGame || create.isPending}
         onClick={() => create.mutate()}
         sx={{ mt: 0.5 }}
       >
@@ -272,6 +282,8 @@ function LocationMenu({ loc, onChanged }: { loc: LocationSummaryDto; onChanged: 
   const [editingDeckBox, setEditingDeckBox] = useState(false);
   const [editingFilter, setEditingFilter] = useState(false);
   const [movingSite, setMovingSite] = useState(false);
+  const [changingType, setChangingType] = useState(false);
+  const { can } = usePermissions();
   const canMoveSite = !loc.isSystem && writable.some((s) => s.id !== loc.siteId);
   const close = () => setAnchor(null);
   const isDeckBox = loc.type === 'Deck Box';
@@ -336,6 +348,16 @@ function LocationMenu({ loc, onChanged }: { loc: LocationSummaryDto; onChanged: 
             {isDeckBox ? t('locations.menu.defaultSets') : t('locations.menu.gameSets')}
           </MenuItem>
         )}
+        {!loc.isSystem && can('locations.edit') && (
+          <MenuItem
+            onClick={() => {
+              close();
+              setChangingType(true);
+            }}
+          >
+            {t('locations.menu.changeType')}
+          </MenuItem>
+        )}
         {canMoveSite && (
           <MenuItem
             onClick={() => {
@@ -391,6 +413,7 @@ function LocationMenu({ loc, onChanged }: { loc: LocationSummaryDto; onChanged: 
       {editingFilter && (
         <LocationCardFilterDialog open loc={loc} onClose={() => setEditingFilter(false)} onSaved={onChanged} />
       )}
+      {changingType && <ChangeLocationTypeDialog loc={loc} onClose={() => setChangingType(false)} onSaved={onChanged} />}
       {movingSite && (
         <MoveToSiteDialog loc={loc} sites={writable} onClose={() => setMovingSite(false)} onMoved={onChanged} />
       )}
@@ -399,7 +422,7 @@ function LocationMenu({ loc, onChanged }: { loc: LocationSummaryDto; onChanged: 
 }
 
 const locationHref = (loc: LocationSummaryDto) =>
-  loc.type === 'Binder' ? `/binder/${loc.id}` : `/location/${loc.id}`;
+  loc.type === 'Binder' && showsCards(loc) ? `/binder/${loc.id}` : `/location/${loc.id}`;
 
 function buildColumns(
   onChanged: () => void,
@@ -488,7 +511,7 @@ function buildColumns(
     {
       field: 'type',
       headerName: t('common.labels.type'),
-      width: 200,
+      width: 180,
       renderCell: (p) => {
         // A box split into lanes shows its lane count, and its lanes' games under it.
         if (p.row.lanes?.length >= 2) {
@@ -496,7 +519,7 @@ function buildColumns(
           return (
             <Stack spacing={0} sx={{ lineHeight: 1.2 }}>
               <Typography variant="body2" noWrap>
-                {`${p.row.type} · ${t('locations.lanes.count', { count: p.row.lanes.length, countText: num(p.row.lanes.length) })}`}
+                {`${typeNameOf(p.row)} · ${t('locations.lanes.count', { count: p.row.lanes.length, countText: num(p.row.lanes.length) })}`}
               </Typography>
               {games.some((g) => g) && (
                 <Typography variant="caption" color="text.secondary" noWrap>
@@ -510,8 +533,8 @@ function buildColumns(
         if (p.row.game || (p.row.type === 'Deck Box' && p.row.deckTypeName)) {
           const bits =
             p.row.type === 'Deck Box'
-              ? [p.row.deckTypeName, t('locations.deckBoxLabel')].filter(Boolean).join(' · ')
-              : p.row.type;
+              ? [p.row.deckTypeName, typeNameOf(p.row)].filter(Boolean).join(' · ')
+              : typeNameOf(p.row);
           return (
             <Stack spacing={0} sx={{ lineHeight: 1.2 }}>
               <Typography variant="body2" noWrap>
@@ -525,49 +548,80 @@ function buildColumns(
             </Stack>
           );
         }
-        return p.row.type;
+        return typeNameOf(p.row);
       },
     },
     ...matchColumn,
     {
       field: 'cardCount',
       headerName: t('locations.columns.cards'),
-      width: 100,
+      width: 90,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => num(v),
+      // A dash, not 0, where the location's type doesn't take single cards.
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : num(v)),
     },
     {
       field: 'uniquePrintCount',
       headerName: t('locations.columns.unique'),
-      width: 100,
+      width: 90,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => num(v),
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : num(v)),
+    },
+    {
+      field: 'productCount',
+      headerName: t('locations.columns.otherItems'),
+      description: t('locations.columns.otherItemsHelp'),
+      width: 110,
+      align: 'right',
+      headerAlign: 'right',
+      renderCell: (p) =>
+        p.row.productCount > 0 ? (
+          <Tooltip describeChild title={departmentCounts(p.row, t, fmt)}>
+            {/* The location's own page lists them, also for a binder (whose name opens the binder view). */}
+            <Link component={RouterLink} to={`/location/${p.row.id}`} underline="hover">
+              {num(p.row.productCount)}
+            </Link>
+          </Tooltip>
+        ) : showsProducts(p.row) ? (
+          num(0)
+        ) : (
+          '—'
+        ),
     },
     {
       field: 'totalMarketValue',
+      description: t('locations.columns.cardsOnly'),
       headerName: t('locations.columns.market'),
       width: 120,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => money(v),
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : money(v)),
     },
     {
       field: 'totalPurchaseCost',
+      description: t('locations.columns.cardsOnly'),
       headerName: t('locations.columns.cost'),
       width: 120,
       align: 'right',
       headerAlign: 'right',
-      valueFormatter: (v: number) => money(v),
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
+      valueFormatter: (v: number | null) => (v == null ? '—' : money(v)),
     },
     {
       field: 'priceDelta',
+      description: t('locations.columns.cardsOnly'),
       headerName: 'Δ',
       width: 130,
       align: 'right',
       headerAlign: 'right',
+      valueGetter: (v: number, row) => (showsCards(row) ? v : null),
       renderCell: (p) => {
+        if (!showsCards(p.row)) return '—';
         const d = p.row.priceDelta;
         const color = d > 0 ? 'success.main' : d < 0 ? 'error.main' : 'text.secondary';
         const sign = d > 0 ? '+' : '';
@@ -838,11 +892,11 @@ export function LocationsPage() {
     if (!data) return [];
     const all = groupLocations(data);
     // A search keeps only locations with a match (which implies non-empty); otherwise "hide empty"
-    // drops locations with no cards from the selected game. Groups left empty are dropped either way.
+    // drops locations with no cards from the selected game and no other items. Groups left empty are dropped either way.
     const keep = matchCounts
       ? (loc: LocationSummaryDto) => matchCounts.has(loc.id)
       : hideEmpty
-        ? (loc: LocationSummaryDto) => loc.cardCount > 0
+        ? (loc: LocationSummaryDto) => loc.cardCount > 0 || loc.productCount > 0
         : null;
     if (!keep) return all;
     return all
@@ -853,7 +907,7 @@ export function LocationsPage() {
 
   // Selection mode: tick locations across every group, then act on them together. Only locations still on
   // the page stay ticked, so a filter/search change can never leave hidden locations in a bulk action.
-  const { can } = usePermissions();
+  const { can, isAdmin } = usePermissions();
   const canBulk = can('locations.edit') || can('locations.delete');
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -879,7 +933,13 @@ export function LocationsPage() {
   const columns = useMemo(() => {
     const all = buildColumns(refresh, gameLabel, t, fmt, showSiteColumn, matchCounts);
     return isPhone
-      ? all.filter((c) => c.field in PHONE_COLUMNS).map((c) => ({ ...c, ...PHONE_COLUMNS[c.field] }))
+      ? all
+          .filter((c) => c.field in PHONE_COLUMNS)
+          .map((c) => ({
+            ...c,
+            ...PHONE_COLUMNS[c.field],
+            ...(c.field === 'productCount' ? { headerName: t('locations.columns.otherItemsShort') } : {}),
+          }))
       : all;
   }, [gameLabel, t, fmt, showSiteColumn, matchCounts, isPhone]);
 
@@ -932,6 +992,11 @@ export function LocationsPage() {
             {t('locations.ignored.button')}
           </Button>
         </Tooltip>
+        {isAdmin && (
+          <Button size="small" startIcon={<HistoryIcon />} component={RouterLink} to="/locations/movements">
+            {t('locations.movements.title')}
+          </Button>
+        )}
         {canBulk && !selecting && (
           <Tooltip title={t('locations.bulk.selectTooltip')}>
             <Button size="small" startIcon={<ChecklistIcon />} onClick={() => setSelecting(true)}>

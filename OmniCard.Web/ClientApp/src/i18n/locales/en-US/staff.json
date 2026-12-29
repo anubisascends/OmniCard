@@ -84,7 +84,8 @@
         "KioskPin": "Kiosk PIN",
         "KioskAddress": "Address changed at kiosk",
         "KioskSignUp": "Signed up at kiosk",
-        "Event": "Event"
+        "Event": "Event",
+        "LocationMovementEdit": "Location movement corrected"
       }
     }
   }

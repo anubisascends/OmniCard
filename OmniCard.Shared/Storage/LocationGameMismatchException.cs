@@ -21,3 +21,9 @@ public sealed class LocationGameMismatchException(string locationName, CardGame 
 /// <summary>Thrown when cards are sent to a lane the location doesn't have, or when no lane of a multi-lane
 /// location accepts the cards' game. Controllers map this to HTTP 409.</summary>
 public sealed class LaneNotFoundException(string message) : LocationRuleException(message);
+
+/// <summary>Thrown when something is put into a location whose type (<see cref="LocationTypeDefinition"/>) doesn't take
+/// its department. Controllers map this to HTTP 409.</summary>
+public sealed class LocationDepartmentException(string locationName, string typeName, IEnumerable<Inventory.LocationDepartment> departments)
+    : LocationRuleException(
+        $"\"{locationName}\" can't take {Inventory.LocationDepartments.List(departments)}: they're not allowed in {typeName} locations.");

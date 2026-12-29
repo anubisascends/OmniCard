@@ -297,6 +297,10 @@ export interface LocationSummaryDto {
   isAlwaysAvailable: boolean;
   cardCount: number;
   uniquePrintCount: number;
+  /** Units of store products (sealed, supplies…) here and how many of each department it holds. Not part of
+   *  `cardCount` or the values, which are about single cards. */
+  productCount: number;
+  productDepartments: { department: string; quantity: number }[];
   totalMarketValue: number;
   /** Cards valued as bulk and their part of `totalMarketValue`. */
   bulkCards?: number;
@@ -331,9 +335,30 @@ export interface LocationSummaryDto {
   sourceSyncedAt?: string | null;
   /** A supported deck site serves this deck box's game, so it can be linked. */
   deckLinkSupported?: boolean;
+  /** The location's type (Settings ▸ Location types): its id and the name the store gave it. `type` stays how it
+   *  behaves (Binder, Box, …), whatever it's called. */
+  typeId: number;
+  typeName: string;
+  /** Departments (LocationDepartment names) its type doesn't take; empty = takes everything. */
+  disallowedDepartments: string[];
   /** Lanes of a box / display case split into 2+ lanes, in order; empty otherwise. A card's lane is its
    *  `section`. With lanes, `game` is their common game (null when mixed) and `defaultSets` is empty. */
   lanes: LocationLaneDto[];
+}
+
+/** A store product in a location (one row per product and lane). `marketPrice`/`sellPrice` are for one unit. */
+export interface LocationProductDto {
+  productId: number;
+  name: string;
+  department: string;
+  game: string | null;
+  setName: string | null;
+  brand: string | null;
+  lane: string | null;
+  quantity: number;
+  totalCost: number | null;
+  marketPrice: number | null;
+  sellPrice: number | null;
 }
 
 /** One lane of a box or display case (id 0 = the single virtual lane of a location without lanes). */
@@ -418,6 +443,143 @@ export interface LocationBulkFailureDto {
   id: number;
   name: string;
   error: string;
+}
+
+// --- Location types and movements (issue #331) ---
+
+/** A location type the store names. `kind` is how its locations behave (Bulk, Binder, Box, DeckBox, DisplayCase). */
+export interface LocationTypeDto {
+  id: number;
+  name: string;
+  kind: string;
+  /** One of the five built-in types (renamed or not): it can't be deleted. */
+  isBuiltIn: boolean;
+  supportsBinderLayout: boolean;
+  isActive: boolean;
+  sortOrder: number;
+  allowedDepartments: string[];
+  disallowedDepartments: string[];
+  locationCount: number;
+}
+
+export interface LocationTypeSaveRequest {
+  name: string;
+  /** Only counts when creating. */
+  kind?: string;
+  disallowedDepartments?: string[];
+  isActive?: boolean;
+}
+
+/** A location holding what its type is being told to refuse. */
+export interface LocationTypeConflictDto {
+  locationId: number;
+  locationName: string;
+  departments: string[];
+}
+
+/** A type a location could be given; `disabledReason` says why it can't. */
+export interface AvailableLocationTypeDto {
+  id: number;
+  name: string;
+  kind: string;
+  isCurrent: boolean;
+  isCompatible: boolean;
+  conflictingDepartments: string[];
+  disabledReason?: string | null;
+  /** What the change would clear (needs confirming). */
+  clears: ('binderLayout' | 'deckDetails')[];
+}
+
+export interface LocationMovementItemDto {
+  id: number;
+  itemType: 'Card' | 'InventoryProduct';
+  lotId?: number | null;
+  productId?: number | null;
+  name: string;
+  detail?: string | null;
+  department: string;
+  quantity: number;
+  /** Taken off the movement by an edit (kept for the record). */
+  isRemoved: boolean;
+}
+
+export interface LocationMovementChangeDto {
+  kind: 'quantity' | 'removed' | 'added' | 'destination';
+  item?: string | null;
+  before?: number | null;
+  after?: number | null;
+  from?: string | null;
+  to?: string | null;
+}
+
+export interface LocationMovementEditDto {
+  id: number;
+  editedAt: string;
+  editedByUserName: string;
+  reason: string;
+  changes: LocationMovementChangeDto[];
+}
+
+/** Copies that went from one location to another in one action. `items` and `edits` come only with one movement. */
+export interface LocationMovementDto {
+  id: number;
+  fromLocationId?: number | null;
+  fromLocationName?: string | null;
+  toLocationId?: number | null;
+  toLocationName?: string | null;
+  /** Copies added to a location rather than moved between two. */
+  isNewStock: boolean;
+  /** Null = the server itself. */
+  movedByUserId?: number | null;
+  movedByUserName: string;
+  movedAt: string;
+  sourceAction: string;
+  notes?: string | null;
+  lastEditedByUserName?: string | null;
+  lastEditedAt?: string | null;
+  lastEditReason?: string | null;
+  /** Times edited; sent back with an edit. */
+  revision: number;
+  itemCount: number;
+  totalQuantity: number;
+  departments: string[];
+  /** The first few item names. */
+  preview: string[];
+  canEdit: boolean;
+  noEditReason?: 'newStock' | 'edition' | 'fromGone' | 'toGone' | null;
+  items: LocationMovementItemDto[];
+  edits: LocationMovementEditDto[];
+}
+
+export interface LocationMovementPageDto {
+  items: LocationMovementDto[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+export interface LocationMovementUserDto {
+  id?: number | null;
+  name: string;
+}
+
+/** Copies in a movement's From location that could be added to it. */
+export interface LocationMovementCandidateDto {
+  lotId: number;
+  itemType: 'Card' | 'InventoryProduct';
+  name: string;
+  detail?: string | null;
+  department: string;
+  available: number;
+}
+
+export interface EditLocationMovementRequest {
+  reason: string;
+  revision: number;
+  toLocationId?: number | null;
+  /** Quantity 0 takes the item off. */
+  items?: { itemId: number; quantity: number }[];
+  add?: { lotId: number; quantity: number }[];
 }
 
 export interface LocationBulkResultDto {
@@ -4581,6 +4743,8 @@ export interface PurchaseOrderLineDto {
   landedUnitCost: number;
   /** False when the product was deleted after it was ordered. */
   productExists: boolean;
+  /** The department (LocationDepartment) its copies are in; null when the product was deleted. */
+  department?: string | null;
 }
 
 export interface PurchaseReceiptDto {

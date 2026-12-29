@@ -269,11 +269,21 @@ public sealed record LocationSummaryDto
 {
     public int Id { get; init; }
     public string Name { get; init; } = "";
+    /// <summary>How it behaves: Bulk, Binder, Box, "Deck Box" or "Display Case" (never the user's name for the type).</summary>
     public string Type { get; init; } = "";
+    /// <summary>The location type (see <c>LocationTypeDto</c>) and what the user calls it: what to show.</summary>
+    public int TypeId { get; init; }
+    public string TypeName { get; init; } = "";
+    /// <summary>Departments the location's type doesn't take ("Singles", "SealedTcg"…).</summary>
+    public IReadOnlyList<string> DisallowedDepartments { get; init; } = [];
     public bool IsSystem { get; init; }
     public bool IsAlwaysAvailable { get; init; }
     public int CardCount { get; init; }
     public int UniquePrintCount { get; init; }
+    /// <summary>Units of store products (sealed, supplies…) in the location, and how many of each department (only
+    /// those it holds). Not part of <see cref="CardCount"/> or the values, which are about single cards.</summary>
+    public int ProductCount { get; init; }
+    public IReadOnlyList<DepartmentQuantityDto> ProductDepartments { get; init; } = [];
     public decimal TotalMarketValue { get; init; }
     /// <summary>Cards valued as bulk and their part of <see cref="TotalMarketValue"/>.</summary>
     public int BulkCards { get; init; }
@@ -321,6 +331,15 @@ public sealed record LocationSummaryDto
     /// common game (null when mixed) and <see cref="DefaultSets"/> is empty — each lane has its own.</summary>
     public IReadOnlyList<LocationLaneDto> Lanes { get; init; } = [];
 }
+
+/// <summary>Units of one department ("SealedTcg", "Supplies"… see <c>LocationTypeDto</c>).</summary>
+public sealed record DepartmentQuantityDto(string Department, int Quantity);
+
+/// <summary>A store product in a location: one row per product and lane. <see cref="TotalCost"/> counts the units whose
+/// cost is known (null = none is); <see cref="MarketPrice"/> and <see cref="SellPrice"/> are for one unit.</summary>
+public sealed record LocationProductDto(
+    int ProductId, string Name, string Department, string? Game, string? SetName, string? Brand, string? Lane,
+    int Quantity, decimal? TotalCost, decimal? MarketPrice, decimal? SellPrice);
 
 /// <summary>One lane of a box or display case. <see cref="Id"/> 0 is the single virtual lane of a location
 /// without lanes (only returned by the lane editor's GET).</summary>
@@ -496,6 +515,8 @@ public sealed record CreateLocationRequest
     public string Name { get; init; } = "";
     /// <summary>ContainerType name: Binder, Box, DeckBox, DisplayCase (Bulk not allowed).</summary>
     public string Type { get; init; } = "Box";
+    /// <summary>The location type to give it; wins over <see cref="Type"/>. Null = the built-in one of that kind.</summary>
+    public int? TypeId { get; init; }
     public int SlotsPerPage { get; init; } = 9;
     /// <summary>The game the location is fixed to (enum id, e.g. "Mtg"). Required when <see cref="Type"/>
     /// is DeckBox; optional (null = any game) for the other types.</summary>
@@ -4397,7 +4418,9 @@ public sealed record PurchaseOrderSummaryDto(
 
 public sealed record PurchaseOrderLineDto(
     int Id, int ProductId, string Name, string? SetCode, string? Upc, string? Game, string? Category, string? ImageUri,
-    int QuantityOrdered, int QuantityReceived, decimal UnitCost, decimal LandedUnitCost, bool ProductExists);
+    int QuantityOrdered, int QuantityReceived, decimal UnitCost, decimal LandedUnitCost, bool ProductExists,
+    /// <summary>The LocationDepartment its copies are in (null when the product was deleted), for location pickers.</summary>
+    string? Department = null);
 
 public sealed record PurchaseReceiptDto(
     int Id, int LineId, string Name, int Quantity, decimal LandedUnitCost, int? LotId, int? LocationId, string? LocationName,

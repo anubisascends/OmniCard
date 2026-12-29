@@ -39,6 +39,7 @@ const OpenProductPage = lazy(() => import('./pages/OpenProductPage').then((m) =>
 const PurchaseOrderPage = lazy(() => import('./pages/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })));
 const PreOrdersPage = lazy(() => import('./pages/PreOrdersPage').then((m) => ({ default: m.PreOrdersPage })));
 const EventsPage = lazy(() => import('./pages/EventsPage').then((m) => ({ default: m.EventsPage })));
+const LocationMovementsPage = lazy(() => import('./pages/LocationMovementsPage').then((m) => ({ default: m.LocationMovementsPage })));
 const EventPage = lazy(() => import('./pages/EventPage').then((m) => ({ default: m.EventPage })));
 const ReportsPage = lazy(() => import('./pages/ReportsPage').then((m) => ({ default: m.ReportsPage })));
 
@@ -59,6 +60,8 @@ export function App() {
         {/* A card's own page — where the QR code on a printed label leads. */}
         <Route path="/card/:id" element={<RequirePermission anyOf={['collection.view']}><CardDetailPage /></RequirePermission>} />
         <Route path="/locations" element={<RequirePermission anyOf={['locations.view']}><LocationsPage /></RequirePermission>} />
+        {/* Admins only: the page checks (a permission can't say it). */}
+        <Route path="/locations/movements" element={<RequirePermission anyOf={['locations.view']}><Suspense fallback={<LinearProgress />}><LocationMovementsPage /></Suspense></RequirePermission>} />
         <Route path="/location/:id" element={<RequirePermission anyOf={['locations.view']}><LocationDetailPage /></RequirePermission>} />
         <Route path="/audit/:locationId" element={<RequirePermission anyOf={['collection.delete']}><AuditPage /></RequirePermission>} />
         <Route path="/binder/:id" element={<RequirePermission anyOf={['binder.view', 'binder.edit']}><BinderPage /></RequirePermission>} />

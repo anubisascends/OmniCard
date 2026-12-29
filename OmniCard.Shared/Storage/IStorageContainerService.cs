@@ -23,10 +23,12 @@ public interface IStorageContainerService
     /// <paramref name="defaultSets"/> are the set codes the location's card searches start on (kept only
     /// with a game). <paramref name="siteId"/> is the <see cref="Sites.Site"/> the location is created in
     /// (null = the default site); callers check the user may write to it. Throws
-    /// <see cref="LocationNameTakenException"/> when the name is taken for that game in that site.</summary>
+    /// <see cref="LocationNameTakenException"/> when the name is taken for that game in that site.
+    /// <paramref name="locationTypeId"/> is the user-named type (null = the built-in one of <paramref name="type"/>, which
+    /// must be its kind).</summary>
     StorageContainer Create(string name, ContainerType type, int slotsPerPage = 9,
         CardGame? game = null, int? deckTypeId = null, int? siteId = null,
-        IEnumerable<string>? defaultSets = null);
+        IEnumerable<string>? defaultSets = null, int? locationTypeId = null);
     /// <summary>Renames a location. Throws <see cref="LocationNameTakenException"/> when another location of
     /// the same game in the same site already uses the name.</summary>
     void Rename(int id, string newName);

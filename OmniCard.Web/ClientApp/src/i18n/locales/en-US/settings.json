@@ -29,7 +29,8 @@
       "importPersonal": "Import from OmniCard Personal",
       "audit": "Audit log",
       "customerHolds": "Customer holds",
-      "slabs": "Slab Verification (PSA)"
+      "slabs": "Slab Verification (PSA)",
+      "locationTypes": "Location types"
     },
     "roles": {
       "title": "Roles",
@@ -739,6 +740,29 @@
         "scopes": "Permissions",
         "notifications": "Notifications"
       }
+    },
+    "locationTypes": {
+      "title": "Location types",
+      "add": "Add location type",
+      "description": "What your locations are called and what each type holds. Rename the built-in types or add your own, and choose the departments each one takes. Cards and products of a department a type doesn't take can't be put in its locations.",
+      "colBehaves": "Works like",
+      "colRefuses": "Doesn't take",
+      "colLocations": "Locations",
+      "builtIn": "Built-in",
+      "builtInTooltip": "A built-in type: rename it freely, but it can't be deleted.",
+      "notOffered": "Not offered",
+      "takesEverything": "Takes everything",
+      "cantDelete": "Built-in types and types with locations can't be deleted. Stop offering it instead.",
+      "editTitle": "Edit {{name}}",
+      "deleteTitle": "Delete {{name}}?",
+      "deleteBody": "No location has this type. Deleting it can't be undone.",
+      "kindHelp": "How its locations behave. A type that works like a Binder has pages and pockets. This can't be changed later.",
+      "kindFixed": "Set when the type was made. It can't be changed.",
+      "takes": "Departments it takes",
+      "takesHelp": "Untick a department to keep it out. This is refused while a location of this type holds items from it.",
+      "takesNothing": "Choose at least one department.",
+      "bulkTakes": "Bulk takes everything: it's where items go when their own location is deleted or can't take them.",
+      "offer": "Offer this type for locations"
     }
   }
 }

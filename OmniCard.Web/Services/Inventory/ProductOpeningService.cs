@@ -1,3 +1,4 @@
+using OmniCard.Data.Locations;
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Api.Contracts;
 using OmniCard.CardMatching.Sealed;
@@ -296,7 +297,7 @@ public sealed class ProductOpeningService(
             string? section;
             try
             {
-                section = placer.SectionFor(row.LocationId, child.Game, row.Lane);
+                section = placer.SectionFor(row.LocationId, child.Game, row.Lane, department: LocationDepartments.Of(child));
             }
             catch (LocationRuleException ex)
             {
@@ -449,8 +450,11 @@ public sealed class ProductOpeningService(
             }
             else
             {
-                // The lot was emptied: the copies come back where they were (unplaced when that location is gone).
-                var locationId = opening.SourceLocationId is int loc && ctx.StorageContainers.Any(c => c.Id == loc) ? loc : (int?)null;
+                // The lot was emptied: the copies come back where they were (unplaced when that location is gone, or
+                // its type no longer takes them).
+                var locationId = opening.SourceLocationId is int loc && ctx.StorageContainers.Any(c => c.Id == loc)
+                    && LocationTypeRules.Load(ctx).Refused(ctx, loc, [LocationDepartments.Of(ctx.Products.First(p => p.Id == opening.ProductId))]) is null
+                        ? loc : (int?)null;
                 source = new InventoryLot
                 {
                     ProductId = opening.ProductId, Quantity = opening.Quantity, UnitCost = opening.UnitCost, LocationId = locationId,
