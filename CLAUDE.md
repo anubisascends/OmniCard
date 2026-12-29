@@ -90,7 +90,7 @@ Answer this first: **"Does a personal collector need this, does a store need thi
 | Scope | It is | How to build it | Examples |
 |---|---|---|---|
 | **Personal** | Useful only to one collector on one PC | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces | Backup, Move to OmniCard Server |
-| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk + customer accounts + public browsing page, Intake, Pre-orders, Events, Rewards |
+| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk + customer accounts + public browsing page, Intake, Pre-orders, Events, Rewards, Accounting export + sales tax |
 | **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Location types, Location movements (correcting one is Store), Sets, Lists, Trades, Slabs, Inventory, Orders, Listings, Customers, Ship, eBay |
 
 Selling (Orders, Listings, Customers, Ship, eBay, the sales reports) is **Both** by decision: collectors sell too.
@@ -144,6 +144,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - Finding a product by a scanned/typed code (barcode, other barcode, SKU) goes through `ProductCodes`; one product per code (`FindClash` → 409). `Product.Game` null = general retail: a singles-only path reads `RequiredGame()`, a game-lock check lets a null game in, a search narrowed to a game also offers products of no game.
 - Price overrides, discounts, voids, refunds, credit/gift-card/points adjusts, register close, reprices → `AuditLog.Add(...)` with `AuditActor.Of(...)`. A hand-set price locks it.
 - A cart mutation takes `revision` through `OpenCart`. An endpoint a register's PIN session needs gets `[CounterSurface]` (and nothing else does). Compare the walk-in through `CounterSettingsService.WalkInCustomerId(ctx)`.
+- A new path that moves money, stock value, store credit or tax is posted by `AccountingJournalService.Events` (balanced, through `JournalMath.Event`), or is listed as not posted in the Reports Help topic. Never rename an `AccountingAccount`.
 - A new value total counts singles through `BulkRules`; a new P&L view subtracts shrinkage; a new reader of Sell movements accounts for Return/Refund; one totalling Acquire/Open spend skips movements with an `OpeningId`.
 - Nothing under `/api/public` (the signed-out `/browse` page) writes, and it returns only `Public*` DTOs: a field added there is visible to the whole internet. An endpoint reachable without signing in is listed in `PublicBrowseTests.KnownOpen`.
 - A kiosk customer's session (`/api/kiosk/account`) names its own customer: an action there has `[KioskCustomer]`, takes the id from `SessionOf` only, and returns `Kiosk*` DTOs without staff notes. A table holding a secret or its hash goes in `DashboardSqlValidator.DeniedTables`.
@@ -190,7 +191,7 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 | `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk + customer accounts, public browsing page |
 | `counter.md` | Counter checkout + gift cards, store credit, customer tabs, register POS, departments + tax, staff controls, rewards |
 | `events.md` | Store events: seats, waitlist, entry-fee tickets, kiosk sign-up, Google Calendar sync |
-| `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, custom SQL, register shifts |
+| `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, accounting export + sales tax, custom SQL, register shifts |
 | `search.md` | Tag rules, owned-card search, query builder |
 | `spa.md` | Saved views, user preferences, dashboard widgets, sidebar + section routes, dropdowns, i18n |
 | `testing.md` | CI + release workflows, xUnit conventions, Playwright layout/isolation/fixtures/locators |

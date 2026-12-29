@@ -5253,6 +5253,114 @@ export interface WriteOffDto {
 export type ShrinkagePeriod = 'day' | 'week' | 'month';
 export type ShrinkageItemType = 'all' | 'card' | 'sealed';
 
+// ── Accounting (Settings ▸ Accounting, Reports ▸ Accounting export and Sales tax; OmniCard Server only) ──
+export type AccountingAccountType = 'Asset' | 'Liability' | 'Revenue' | 'ContraRevenue' | 'Expense';
+export interface AccountingAccountDto {
+  account: string;
+  type: AccountingAccountType;
+  defaultName: string;
+  basis: string;
+  /** Blank = not mapped. */
+  name: string;
+  code?: string | null;
+  note?: string | null;
+}
+export interface AccountingDepartmentDto {
+  departmentId: number;
+  name: string;
+  isActive: boolean;
+  account: string;
+  defaultAccount: string;
+}
+export interface AccountingChartDto {
+  accounts: AccountingAccountDto[];
+  departments: AccountingDepartmentDto[];
+  departmentTargets: string[];
+}
+export interface AccountingChartUpdateRequest {
+  accounts?: { account: string; name: string; code?: string | null; note?: string | null }[];
+  departments?: { departmentId: number; account: string }[];
+}
+export type AccountingFormat = 'QuickBooks' | 'Xero' | 'Generic';
+export type AccountingGranularity = 'Daily' | 'Monthly' | 'Shift';
+export interface AccountingJournalQuery {
+  from: string;
+  to: string;
+  siteId?: number;
+  granularity: AccountingGranularity;
+  format: AccountingFormat;
+  unexportedOnly?: boolean;
+}
+export interface AccountingJournalLineDto {
+  account: string;
+  accountName: string;
+  accountCode?: string | null;
+  department?: string | null;
+  debit: number;
+  credit: number;
+}
+export interface AccountingJournalEntryDto {
+  number: string;
+  date: string;
+  from: string;
+  shiftId?: number | null;
+  debits: number;
+  credits: number;
+  lines: AccountingJournalLineDto[];
+}
+export interface AccountingExportBatchDto {
+  id: number;
+  startDate: string;
+  endDate: string;
+  format: AccountingFormat;
+  granularity: AccountingGranularity;
+  /** null = every site. */
+  sites?: string[] | null;
+  totalDebits: number;
+  totalCredits: number;
+  rowCount: number;
+  isReExport: boolean;
+  exportedByName: string;
+  exportedAt: string;
+}
+export interface AccountingJournalPreviewDto {
+  entries: AccountingJournalEntryDto[];
+  totalDebits: number;
+  totalCredits: number;
+  balanced: boolean;
+  rowCount: number;
+  /** Accounts it posts to that lack a name (or, for Xero, a code), by their default names. */
+  unmapped: string[];
+  overlaps: AccountingExportBatchDto[];
+  skippedDays: number;
+  openShifts: { id: number; siteName: string; openedAt: string; openedByName: string }[];
+  partialOrders: number;
+  partialPayments: number;
+  includesToday: boolean;
+}
+export interface SalesTaxAmountsDto {
+  gross: number;
+  discounts: number;
+  taxable: number;
+  exempt: number;
+  taxableRefunds: number;
+  exemptRefunds: number;
+  netTaxable: number;
+  taxCollected: number;
+  taxRefunded: number;
+  netTax: number;
+}
+export interface SalesTaxReportDto {
+  /** The store's own sales; marketplaces' are only in `marketplaces`. */
+  store: SalesTaxAmountsDto;
+  /** rate null = untaxed sales. */
+  rates: { siteId: number; siteName: string; rate?: number | null; amounts: SalesTaxAmountsDto }[];
+  departments: { departmentId?: number | null; name?: string | null; amounts: SalesTaxAmountsDto }[];
+  exempt: { reason: 'ExemptSale' | 'NonTaxableItem' | 'ZeroRate' | 'NotCalculated' | 'Shipping'; sales: number; refunds: number; net: number }[];
+  marketplaces: { channel: string; orders: number; sales: number; shipping: number; refunds: number; taxRemitted?: number | null }[];
+  giftCardsLoaded: number;
+}
+
 export interface ShrinkageReportQuery {
   from: string;
   to: string;

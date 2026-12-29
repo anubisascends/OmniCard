@@ -52,7 +52,36 @@ public sealed class SalesReportService(
         DateTime At, bool Sale, int? OrderId, int? ReturnId, int SiteId, string? Channel, string? Game, string? Category,
         string? Cashier, int Items, decimal Gross, decimal Discounts, decimal Returns, decimal Tax, decimal Shipping,
         decimal Fees, decimal ShippingCost, decimal Cost, decimal GiftCards, decimal Refund = 0m, int? DepartmentId = null,
-        decimal Shrinkage = 0m);
+        decimal Shrinkage = 0m)
+    {
+        /// <summary>The rate (percent) the line was taxed at; null when it wasn't taxed.</summary>
+        public decimal? TaxRate { get; init; }
+        /// <summary>Why a sold line wasn't taxed (<see cref="UntaxedReasons"/>); null when it was.</summary>
+        public string? Untaxed { get; init; }
+        /// <summary>The order's own amounts (shipping, fees, an import's value), once per order.</summary>
+        public bool OrderLevel { get; init; }
+    }
+
+    /// <summary>Why a line carried no sales tax.</summary>
+    internal static class UntaxedReasons
+    {
+        public const string ExemptSale = "ExemptSale";
+        public const string NonTaxableItem = "NonTaxableItem";
+        public const string ZeroRate = "ZeroRate";
+        public const string NotCalculated = "NotCalculated";
+        public const string Shipping = "Shipping";
+    }
+
+    /// <summary>The rate a sold line was taxed at, or why it wasn't.</summary>
+    private static (decimal? Rate, string? Untaxed) TaxOf(Order order, OrderLine line, decimal tax)
+    {
+        if (tax != 0m) return (line.TaxRatePercent ?? order.TaxRate, null);
+        if (order.TaxExempt) return (null, UntaxedReasons.ExemptSale);
+        if (!line.Taxable) return (null, UntaxedReasons.NonTaxableItem);
+        // Taxed, but too little for a cent.
+        if (line.TaxRatePercent is > 0m) return (line.TaxRatePercent, null);
+        return (null, line.TaxRatePercent is null ? UntaxedReasons.NotCalculated : UntaxedReasons.ZeroRate);
+    }
 
     // ── Sales ────────────────────────────────────────────────────────────────────────────────────────
 
@@ -343,8 +372,10 @@ public sealed class SalesReportService(
                 }
                 var (game, category, department) = WhatOf(line);
                 var (gross, discount, _, tax) = Split(order, line, taxShares.GetValueOrDefault(line.Id));
+                var (rate, untaxed) = TaxOf(order, line, tax);
                 facts.Add(new Fact(when, true, order.Id, null, order.SiteId, channel, game, category, order.CashierName,
-                    line.Quantity, gross, discount, 0m, tax, 0m, 0m, 0m, line.Quantity * UnitCost(line), 0m, DepartmentId: department));
+                    line.Quantity, gross, discount, 0m, tax, 0m, 0m, 0m, line.Quantity * UnitCost(line), 0m, DepartmentId: department)
+                    { TaxRate = rate, Untaxed = untaxed });
             }
             // The order's own amounts, on the day it was completed or shipped.
             if (saleDate is DateTime sold && sold >= fromUtc && sold < toUtc)
@@ -352,7 +383,8 @@ public sealed class SalesReportService(
                 var imported = orderLines.Count == 0 && order.ImportedProductValue is decimal value;
                 facts.Add(new Fact(sold, true, order.Id, null, order.SiteId, channel, null, null, order.CashierName,
                     imported ? order.ImportedItemCount ?? 0 : 0, imported ? order.ImportedProductValue!.Value : 0m, 0m, 0m,
-                    0m, order.ShippingChargedToBuyer, order.MarketplaceFees, order.ShippingCost, 0m, 0m));
+                    0m, order.ShippingChargedToBuyer, order.MarketplaceFees, order.ShippingCost, 0m, 0m)
+                    { OrderLevel = true, Untaxed = UntaxedReasons.NotCalculated });
             }
         }
 
@@ -376,10 +408,12 @@ public sealed class SalesReportService(
                 // What the line paid: its net (tax included when prices include it) plus its tax otherwise.
                 var paid = Math.Max(0m, line.NetTotal) + (order.PricesIncludeTax ? 0m : tax);
                 var preTax = paid == 0m ? 0m : rl.Refund * Math.Max(0m, netEx) / paid;
+                var (rate, untaxed) = TaxOf(order, line, tax);
                 var copiesBack = rl.Restocked ? rl.Quantity : 0;
                 facts.Add(new Fact(ret.CreatedAt, false, order.Id, ret.Id, order.SiteId, order.Channel.ToString(), game, category,
                     ret.CreatedByName, -copiesBack, 0m, 0m, preTax, -(rl.Refund - preTax), 0m, 0m, 0m,
-                    -copiesBack * UnitCost(line), 0m, rl.Refund, department));
+                    -copiesBack * UnitCost(line), 0m, rl.Refund, department)
+                    { TaxRate = rate, Untaxed = untaxed });
             }
         }
 

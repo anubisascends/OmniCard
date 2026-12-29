@@ -16,6 +16,8 @@ import { ShiftsReportTab } from '../components/reports/ShiftsReportTab';
 import { WriteOffsReportTab } from '../components/reports/WriteOffsReportTab';
 import { ShrinkageReportTab } from '../components/reports/ShrinkageReportTab';
 import { DepartmentsReportTab } from '../components/reports/DepartmentsReportTab';
+import { SalesTaxTab } from '../components/reports/SalesTaxTab';
+import { AccountingExportTab } from '../components/reports/AccountingExportTab';
 import { CustomReportsTab } from '../components/reports/CustomReportsTab';
 import { PickReportsTab } from '../components/reports/PickReportsTab';
 import { CustomerPurchasesTab } from '../components/reports/CustomerPurchasesTab';
@@ -23,7 +25,9 @@ import { REPORT_LEGACY, REPORT_SECTIONS } from '../components/nav/navConfig';
 import { SectionHeading, useSectionRoute } from '../components/nav/useSectionRoute';
 
 /** Reports whose numbers are for the picked date range. */
-const DATED = ['sales', 'departments', 'payments', 'shifts', 'write-offs', 'shrinkage'];
+const DATED = ['sales', 'departments', 'payments', 'shifts', 'write-offs', 'shrinkage', 'sales-tax', 'accounting-export'];
+/** Reports with files of their own for the accountant: the daily journal's button would only compete with them. */
+const OWN_FILES = ['sales-tax', 'accounting-export'];
 
 /** Reports: sales, payments, stock aging and sealed stock for the site picked in the top bar, the daily
  * journal CSV for the accountant, and custom SQL reports. Each report is a sidebar item (`/reports/<report>`); one route serves them
@@ -72,10 +76,12 @@ export function ReportsPage() {
 
   return (
     <Box>
-      <Box sx={{ mb: 1 }}>
+      <Box sx={{ mb: OWN_FILES.includes(section.key) ? 2 : 1 }}>
         <SectionHeading pageKey="reports.title" section={section} />
       </Box>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('reports.intro')}</Typography>
+      {!OWN_FILES.includes(section.key) && (
+        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{t('reports.intro')}</Typography>
+      )}
 
       <Stack direction="row" spacing={1.5} flexWrap="wrap" useFlexGap alignItems="center" sx={{ mb: 2 }}>
         <SelectField size="small" label={t('reports.range.label')} value={preset} onChange={(e) => pickPreset(e.target.value as RangePreset)} sx={{ minWidth: 170 }}>
@@ -102,19 +108,21 @@ export function ReportsPage() {
           error={!validRange}
         />
         <Box sx={{ flex: 1 }} />
-        <Tooltip title={t('reports.journalHint')}>
-          <span>
-            <Button
-              variant="outlined"
-              startIcon={<DownloadIcon />}
-              component="a"
-              href={validRange ? api.reportJournalUrl(range.from, range.to, siteId) : undefined}
-              disabled={!validRange}
-            >
-              {t('reports.journal')}
-            </Button>
-          </span>
-        </Tooltip>
+        {!OWN_FILES.includes(section.key) && (
+          <Tooltip title={t('reports.journalHint')}>
+            <span>
+              <Button
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                component="a"
+                href={validRange ? api.reportJournalUrl(range.from, range.to, siteId) : undefined}
+                disabled={!validRange}
+              >
+                {t('reports.journal')}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
       </Stack>
 
       {datesApply && !validRange ? null : tab === 'sales' ? (
@@ -129,6 +137,10 @@ export function ReportsPage() {
         <WriteOffsReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
       ) : tab === 'shrinkage' ? (
         <ShrinkageReportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
+      ) : tab === 'sales-tax' ? (
+        <SalesTaxTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
+      ) : tab === 'accounting-export' ? (
+        <AccountingExportTab from={range.from} to={range.to} siteId={siteId} multiSite={multiSite} />
       ) : tab === 'aging' ? (
         <AgingReportTab siteId={siteId} game={game} />
       ) : (

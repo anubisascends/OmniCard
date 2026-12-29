@@ -9,6 +9,7 @@
       "pricing": "Pricing Rules",
       "labels": "Labels",
       "departments": "Departments",
+      "accounting": "Accounting",
       "deckTypes": "Deck Types",
       "appearance": "Appearance",
       "catalog": "Catalog Data",
@@ -763,6 +764,29 @@
       "takesNothing": "Choose at least one department.",
       "bulkTakes": "Bulk takes everything: it's where items go when their own location is deleted or can't take them.",
       "offer": "Offer this type for locations"
+    },
+    "accounting": {
+      "title": "Chart of accounts",
+      "help": "The accounts of your own books that Reports ▸ Accounting export posts to. Type each name exactly as it is in your accounting program. Xero also needs the account codes.",
+      "accountName": "Account name",
+      "code": "Code",
+      "note": "Note",
+      "bucket": "Used for",
+      "unmapped": "Not mapped",
+      "useDefault": "Use the default name",
+      "types": {
+        "Asset": "Assets",
+        "Liability": "Liabilities",
+        "Revenue": "Revenue",
+        "ContraRevenue": "Reductions of revenue",
+        "Expense": "Expenses"
+      },
+      "departmentsTitle": "Where department sales post",
+      "departmentsHelp": "The account each department's sales go to. Cost, discounts and tax have accounts of their own.",
+      "department": "Department",
+      "postsTo": "Posts to",
+      "archived": "Archived",
+      "saved": "Saved."
     }
   }
 }

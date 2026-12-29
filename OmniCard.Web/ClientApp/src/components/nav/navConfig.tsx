@@ -37,6 +37,8 @@ import HourglassBottomIcon from '@mui/icons-material/HourglassBottom';
 import FactCheckIcon from '@mui/icons-material/FactCheck';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import RedeemIcon from '@mui/icons-material/Redeem';
+import PercentIcon from '@mui/icons-material/Percent';
+import MenuBookIcon from '@mui/icons-material/MenuBook';
 import CodeIcon from '@mui/icons-material/Code';
 import AdminPanelSettingsIcon from '@mui/icons-material/AdminPanelSettings';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
@@ -140,7 +142,10 @@ export const OPEN_PRODUCT_SECTIONS: Section[] = [
   { key: 'history', labelKey: 'inventory.open.tabs.history', navLabelKey: 'nav.items.openingHistory', icon: <HistoryIcon /> },
 ];
 
-export const REPORT_SECTIONS: Section[] = [
+/** Reports take `reports.read`, except those that name their own permission. */
+const reportSections = (sections: Section[]): Section[] => sections.map((s) => ({ perm: ['reports.read'], ...s }));
+
+export const REPORT_SECTIONS: Section[] = reportSections([
   { key: 'sales', labelKey: 'reports.tabs.sales', icon: <TrendingUpIcon /> },
   { key: 'departments', labelKey: 'reports.tabs.departments', icon: <CategoryIcon /> },
   { key: 'payments', labelKey: 'reports.tabs.payments', icon: <PaymentsIcon /> },
@@ -155,9 +160,12 @@ export const REPORT_SECTIONS: Section[] = [
   { key: 'write-offs', labelKey: 'reports.tabs.writeOffs', icon: <RedeemIcon />, requiresStoreEdition: true },
   // Stolen, lost and damaged copies over time (write-offs whose reason is shrinkage).
   { key: 'shrinkage', labelKey: 'reports.tabs.shrinkage', keywordsKey: 'nav.keywords.shrinkage', icon: <ReportProblemOutlinedIcon />, requiresStoreEdition: true },
+  // For the bookkeeper: what tax is due, and the journal for QuickBooks, Xero or another program.
+  { key: 'sales-tax', labelKey: 'reports.tabs.salesTax', keywordsKey: 'nav.keywords.salesTax', icon: <PercentIcon />, perm: ['reports.financials'], requiresStoreEdition: true },
+  { key: 'accounting-export', labelKey: 'reports.tabs.accountingExport', keywordsKey: 'nav.keywords.accountingExport', icon: <MenuBookIcon />, perm: ['reports.financials'], requiresStoreEdition: true },
   // Saved read-only SQL queries: everyone with reports.read runs them, reports.sql writes them.
   { key: 'custom', labelKey: 'reports.tabs.custom', icon: <CodeIcon /> },
-];
+]);
 export const REPORT_LEGACY: Record<string, string> = { writeOffs: 'write-offs' };
 
 // Administration is always reachable (Appearance and Components are everyone's); each section gates itself.
@@ -172,6 +180,7 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'pricing', labelKey: 'settings.tabs.pricing', keywordsKey: 'nav.keywords.pricing', icon: <PriceChangeIcon />, perm: ['sales.pricing.manage'] },
   { key: 'labels', labelKey: 'settings.tabs.labels', icon: <LabelIcon />, perm: ['labels.edit', 'labels.print'] },
   { key: 'departments', labelKey: 'settings.tabs.departments', icon: <CategoryIcon />, requiresAdmin: true },
+  { key: 'accounting', labelKey: 'settings.tabs.accounting', keywordsKey: 'nav.keywords.accounting', icon: <MenuBookIcon />, perm: ['settings.edit'], requiresStoreEdition: true },
   { key: 'location-types', labelKey: 'settings.tabs.locationTypes', keywordsKey: 'nav.keywords.locationTypes', icon: <AllInboxIcon />, requiresAdmin: true },
   { key: 'customer-holds', labelKey: 'settings.tabs.customerHolds', keywordsKey: 'nav.keywords.customerHolds', icon: <BookmarkAddedIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'deck-types', labelKey: 'settings.tabs.deckTypes', icon: <StyleIcon />, perm: ['decktypes.view'] },
@@ -292,7 +301,7 @@ const GROUPS: NavGroup[] = [
     id: 'reports',
     labelKey: 'nav.groups.reports',
     icon: <AssessmentIcon />,
-    items: sectionItems('/reports', REPORT_SECTIONS, () => ({ perm: ['reports.read'] })),
+    items: sectionItems('/reports', REPORT_SECTIONS),
   },
   {
     id: 'administration',
