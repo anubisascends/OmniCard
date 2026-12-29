@@ -84,6 +84,8 @@ public sealed class PersonalEditionHostTests : IClassFixture<PersonalEditionHost
     [InlineData("/api/kiosk/account/buy-list")]
     [InlineData("/api/public/browse/info")]
     [InlineData("/api/public/browse/cards?game=Mtg")]
+    [InlineData("/api/stock-transfers")]
+    [InlineData("/api/stock-transfers/in-transit")]
     [InlineData("/api/purchasing/orders")]
     [InlineData("/api/purchasing/low-stock")]
     [InlineData("/api/purchasing/suppliers")]

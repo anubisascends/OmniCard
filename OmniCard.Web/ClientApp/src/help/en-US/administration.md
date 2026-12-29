@@ -131,6 +131,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Sets | View, Export want list |
 | Inventory | View, Create, Edit, Delete |
 | Purchasing | View purchase orders and low stock, Manage suppliers, purchase orders and reorder points, Receive deliveries ([Purchasing](help:purchasing)) |
+| Transfers | View, Create, request and dispatch, Receive, Cancel in transit ([Transfers](help:stock-transfers)) |
 | Lists | View, Create, Edit, Delete, Commit to collection |
 | Trades | View, Create, Finalize, Cancel |
 | Labels | Print labels, Manage label templates |

@@ -167,11 +167,20 @@ export function AppShell({ children }: { children: ReactNode }) {
     refetchInterval: 60_000,
     refetchIntervalInBackground: false,
   });
+  // Transfers from other sites on their way here — the Transfers item's badge.
+  const incomingTransfers = useQuery({
+    queryKey: ['transfers-incoming', siteId ?? null],
+    queryFn: () => api.incomingTransferCount(siteId),
+    enabled: canAny('transfers.view') && !pinSession,
+    refetchInterval: 60_000,
+    refetchIntervalInBackground: false,
+  });
   const badges = {
     scanBatches: batchCount.data?.unclaimed ?? 0,
     kioskQueue: kioskCount.data?.queued ?? 0,
     customerHolds: (holdCount.data?.pending ?? 0) + (holdCount.data?.expired ?? 0),
     ebayToShip: ebayToShip.data?.count ?? 0,
+    incomingTransfers: incomingTransfers.data ?? 0,
   };
 
   const withBadge = (icon: ReactNode, badge?: NavBadge) =>

@@ -192,6 +192,10 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
         if (category.HasValue) query = query.Where(l => l.Product.Category == category.Value);
 
         var lots = query.ToList();
+        // Copies on their way between two sites in view are in no lot, but still owned.
+        var inTransit = InTransitStock.AsLots(ctx, siteIds)
+            .Where(l => (game is null || l.Product.Game == game) && (category is null || l.Product.Category == category)).ToList();
+        lots.AddRange(inTransit);
         var totalUnits = lots.Sum(l => l.Quantity);
         var totalCost = lots.Sum(l => l.Quantity * (l.UnitCost ?? 0m));
         // Singles use the manually/live-set Product.MarketPrice (bulk singles at the bulk rate); sealed
@@ -201,6 +205,6 @@ public class InventoryService(IDbContextFactory<OmniCardDbContext> dbContextFact
             ? bulkRules.UnitValue(l.Product.RequiredGame(), l.Product.Foil, l.Product.FoilType, l.Product.MarketPrice, l.GradingCompany is not null)
             : (l.Product.LastMarketPrice ?? 0m)));
 
-        return new InventoryValuation(totalUnits, totalCost, totalMarket);
+        return new InventoryValuation(totalUnits, totalCost, totalMarket, inTransit.Sum(l => l.Quantity));
     }
 }

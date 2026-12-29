@@ -85,7 +85,8 @@
         "KioskAddress": "Address changed at kiosk",
         "KioskSignUp": "Signed up at kiosk",
         "Event": "Event",
-        "LocationMovementEdit": "Location movement corrected"
+        "LocationMovementEdit": "Location movement corrected",
+        "StockTransfer": "Stock transfer between sites"
       }
     }
   }

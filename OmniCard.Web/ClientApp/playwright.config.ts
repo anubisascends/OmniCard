@@ -123,6 +123,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], ...signedIn, viewport: { width: 1440, height: 900 } },
     },
     {
+      // Specs that add a second site, which changes what every other page asks for: only once `server` is done.
+      // OMNICARD_E2E_SITES_ONLY=1 with --project=server-sites leaves the other specs out.
+      name: 'server-sites',
+      testDir: './e2e/server-sites',
+      dependencies: [process.env.OMNICARD_E2E_SITES_ONLY === '1' ? 'setup' : 'server'],
+      use: { ...devices['Desktop Chrome'], ...signedIn, viewport: { width: 1440, height: 900 } },
+    },
+    {
       name: 'server-firefox',
       testDir: './e2e/server',
       dependencies: ['setup'],

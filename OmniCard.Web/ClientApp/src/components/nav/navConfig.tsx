@@ -9,6 +9,7 @@ import GridViewIcon from '@mui/icons-material/GridView';
 import ChecklistIcon from '@mui/icons-material/Checklist';
 import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
 import TrackChangesIcon from '@mui/icons-material/TrackChanges';
+import SyncAltIcon from '@mui/icons-material/SyncAlt';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import DocumentScannerIcon from '@mui/icons-material/DocumentScanner';
 import PhotoCameraIcon from '@mui/icons-material/PhotoCamera';
@@ -133,6 +134,8 @@ export const PURCHASING_LEGACY: Record<string, string> = { lowStock: 'low-stock'
 export const INVENTORY_SECTIONS: Section[] = [
   { key: 'products', labelKey: 'inventory.tabs.products', navLabelKey: 'nav.items.inventory', keywordsKey: 'nav.keywords.inventory', icon: <Inventory2Icon />, perm: ['inventory.view'] },
   { key: 'receive', labelKey: 'inventory.tabs.receive', navLabelKey: 'nav.items.receiveInventory', keywordsKey: 'nav.keywords.receiveInventory', icon: <QrCodeScannerIcon />, perm: ['inventory.create'] },
+  // Stock on its way between the store's sites (issue #339), which OmniCard Personal doesn't have.
+  { key: 'transfers', labelKey: 'inventory.tabs.transfers', navLabelKey: 'nav.items.transfers', keywordsKey: 'nav.keywords.transfers', icon: <SyncAltIcon />, perm: ['transfers.view'], requiresStoreEdition: true },
 ];
 
 export const OPEN_PRODUCT_SECTIONS: Section[] = [
@@ -221,7 +224,7 @@ const GROUPS: NavGroup[] = [
     icon: <LibraryBooksIcon />,
     items: [
       { id: 'collection', to: '/collection', labelKey: 'nav.items.cards', keywordsKey: 'nav.keywords.cards', icon: <CollectionsBookmarkIcon />, perm: ['collection.view'], owns: ['/card/'] },
-      ...sectionItems('/inventory', INVENTORY_SECTIONS),
+      ...sectionItems('/inventory', INVENTORY_SECTIONS, (s) => (s.key === 'transfers' ? { badge: 'incomingTransfers' } : {})),
       ...sectionItems('/open-product', OPEN_PRODUCT_SECTIONS, () => ({ perm: ['inventory.open'] })),
       {
         id: 'locations',

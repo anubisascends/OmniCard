@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OmniCard.Collection.Inventory;
 using OmniCard.Data;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
@@ -34,11 +35,16 @@ public class AnalyticsService : IAnalyticsService
         _countShrinkage = countShrinkage;
     }
 
+    /// <summary>The breakdown line of copies on their way between two sites.</summary>
+    public const string InTransitName = "In transit";
+
     public HoldingsValuation GetHoldings(IReadOnlyCollection<int>? siteIds = null)
     {
         using var ctx = _dbContextFactory.CreateDbContext();
         var lots = LotSiteScope.Apply(ctx.Lots.AsNoTracking(), ctx, siteIds)
             .Include(l => l.Product).Where(l => !l.IsTraded).ToList();
+        // Copies on their way between two sites in view are in no lot, but still owned.
+        lots.AddRange(InTransitStock.AsLots(ctx, siteIds));
         var containers = ctx.StorageContainers.AsNoTracking().Select(c => new { c.Id, c.Name, c.SiteId }).ToList();
         var containerNames = containers.ToDictionary(c => c.Id, c => c.Name);
         var siteOfContainer = containers.ToDictionary(c => c.Id, c => c.SiteId);
@@ -101,14 +107,17 @@ public class AnalyticsService : IAnalyticsService
 
         var byGame = Breakdown(l => l.Product.Game, g => g?.ToString() ?? "");
         var byCategory = Breakdown(l => l.Product.Category, c => c.ToString());
+        const int inTransit = -1;
         var byLocation = Breakdown(
-            l => l.LocationId,
-            locationId => locationId.HasValue && containerNames.TryGetValue(locationId.Value, out var name)
+            l => InTransitStock.IsInTransit(l) ? inTransit : l.LocationId,
+            locationId => locationId == inTransit ? InTransitName
+                : locationId.HasValue && containerNames.TryGetValue(locationId.Value, out var name)
                 ? name
                 : "Unassigned");
         var bySite = Breakdown(
-            l => l.LocationId is int id && siteOfContainer.TryGetValue(id, out var site) ? site : Site.DefaultSiteId,
-            site => siteNames.GetValueOrDefault(site) ?? $"#{site}");
+            l => InTransitStock.IsInTransit(l) ? inTransit
+                : l.LocationId is int id && siteOfContainer.TryGetValue(id, out var site) ? site : Site.DefaultSiteId,
+            site => site == inTransit ? InTransitName : siteNames.GetValueOrDefault(site) ?? $"#{site}");
 
         return new HoldingsValuation(totalUnits, totalCost, totalMarket, byGame, byCategory, byLocation, bySite,
             bulkUnits, bulkValue, unpricedBulkUnits);

@@ -118,6 +118,8 @@ public class OmniCardDbContext : DbContext
     public DbSet<ProductOpening> ProductOpenings => Set<ProductOpening>();
     public DbSet<ProductOpeningOutput> ProductOpeningOutputs => Set<ProductOpeningOutput>();
     public DbSet<InventoryWriteOff> InventoryWriteOffs => Set<InventoryWriteOff>();
+    public DbSet<StockTransfer> StockTransfers => Set<StockTransfer>();
+    public DbSet<StockTransferItem> StockTransferItems => Set<StockTransferItem>();
     public DbSet<PickReport> PickReports => Set<PickReport>();
     public DbSet<PickReportLine> PickReportLines => Set<PickReportLine>();
     public DbSet<Department> Departments => Set<Department>();
@@ -997,6 +999,55 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(x => x.OccurredAt);
             e.HasIndex(x => x.SiteId);
             e.HasIndex(x => x.CustomerId);
+        });
+
+        // Stock sent from one site to another. Items hold the copies while they're in transit (no foreign keys to sites,
+        // lots, locations or products: any may be gone later).
+        modelBuilder.Entity<StockTransfer>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.TransferNumber).IsRequired().HasMaxLength(20);
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(24);
+            e.Property(x => x.CarrierOrCourier).HasMaxLength(StockTransfer.MaxCarrierLength);
+            e.Property(x => x.TrackingNumber).HasMaxLength(StockTransfer.MaxTrackingLength);
+            e.Property(x => x.Notes).HasMaxLength(StockTransfer.MaxNotesLength);
+            e.Property(x => x.CreatedByName).HasMaxLength(256);
+            e.Property(x => x.DispatchedByName).HasMaxLength(256);
+            e.Property(x => x.ReceivedByName).HasMaxLength(256);
+            e.Property(x => x.CancelledByName).HasMaxLength(256);
+            e.Property(x => x.CancelReason).HasMaxLength(StockTransfer.MaxReasonLength);
+            e.Property(x => x.Revision).IsConcurrencyToken();
+            e.HasMany(x => x.Items).WithOne().HasForeignKey(i => i.StockTransferId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => x.TransferNumber).IsUnique();
+            e.HasIndex(x => new { x.ToSiteId, x.Status });
+            e.HasIndex(x => new { x.FromSiteId, x.Status });
+        });
+
+        modelBuilder.Entity<StockTransferItem>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedOnAdd();
+            e.Property(x => x.ItemType).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.ProductName).HasMaxLength(500);
+            e.Property(x => x.Category).HasConversion<string>().HasMaxLength(16);
+            e.Property(x => x.Game).HasConversion<string>().HasMaxLength(32);
+            e.Property(x => x.SetCode).HasMaxLength(64);
+            e.Property(x => x.CollectorNumber).HasMaxLength(50);
+            e.Property(x => x.Condition).HasMaxLength(50);
+            e.Property(x => x.Language).HasMaxLength(16);
+            e.Property(x => x.SlabLabel).HasMaxLength(100);
+            e.Property(x => x.Code).HasMaxLength(64);
+            e.Property(x => x.FromLocationName).HasMaxLength(256);
+            e.Property(x => x.FromSection).HasMaxLength(100);
+            e.Property(x => x.ToLocationName).HasMaxLength(256);
+            e.Property(x => x.ToSection).HasMaxLength(100);
+            e.Property(x => x.UnitCostSnapshot).HasPrecision(18, 4);
+            e.Property(x => x.DiscrepancyReason).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.DiscrepancyNotes).HasMaxLength(StockTransferItem.MaxNotesLength);
+            e.Ignore(x => x.Difference);
+            e.HasIndex(x => x.StockTransferId);
+            e.HasIndex(x => x.ProductId);
         });
 
         // Pick reports (Reports ▸ Stock aging ▸ Generate pick report): copies to move, printed and checked off later.

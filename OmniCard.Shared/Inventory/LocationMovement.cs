@@ -22,6 +22,7 @@ public enum LocationMoveSource
     LocationDeleted,
     LaneSplit,
     Trade,
+    SiteTransfer,
 }
 
 /// <summary>

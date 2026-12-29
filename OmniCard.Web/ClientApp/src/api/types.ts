@@ -1727,6 +1727,8 @@ export interface InventoryValuationDto {
   totalUnits: number;
   totalCost: number;
   totalMarket: number;
+  /** Units on their way between two sites, included in the totals (only when both sites are in view). */
+  inTransitUnits?: number;
 }
 
 export interface InventoryLotDto {
@@ -5126,6 +5128,164 @@ export type WriteOffReason =
   | 'Other';
 /** The write-off reasons that are shrinkage (theft, loss, damage). */
 export type ShrinkageReason = 'Stolen' | 'Lost' | 'Damaged';
+
+// Stock transfers between sites (OmniCard Server)
+export type StockTransferStatus = 'Draft' | 'Requested' | 'InTransit' | 'Received' | 'ReceivedWithDiscrepancy' | 'Cancelled';
+
+/** A site one end of a transfer can be, with the user's rights there. */
+export interface TransferSiteDto {
+  id: number;
+  name: string;
+  canRead: boolean;
+  canWrite: boolean;
+}
+
+export interface StockTransferSummaryDto {
+  id: number;
+  transferNumber: string;
+  fromSiteId: number;
+  fromSiteName: string;
+  toSiteId: number;
+  toSiteName: string;
+  status: StockTransferStatus;
+  /** The receiving site asked for it. */
+  isRequest: boolean;
+  carrierOrCourier?: string | null;
+  trackingNumber?: string | null;
+  createdAt: string;
+  createdByName: string;
+  dispatchedAt?: string | null;
+  dispatchedByName?: string | null;
+  receivedAt?: string | null;
+  receivedByName?: string | null;
+  cancelledAt?: string | null;
+  cancelledByName?: string | null;
+  lines: number;
+  copies: number;
+}
+
+export interface StockTransferDto extends StockTransferSummaryDto {
+  notes?: string | null;
+  cancelReason?: string | null;
+  /** Sent back with each change; a stale one is refused (409). */
+  revision: number;
+  /** What the user's sites allow; their permissions still apply. */
+  canEdit: boolean;
+  canDispatch: boolean;
+  canReceive: boolean;
+  canCancel: boolean;
+  items: StockTransferItemDto[];
+  /** Copies of a cancelled transfer that came back without a location. */
+  unplaced: number;
+  customerHolds?: CustomerHoldDto[] | null;
+  preOrders?: PreOrderAllocationDto[] | null;
+}
+
+export interface StockTransferItemDto {
+  id: number;
+  itemType: 'Card' | 'InventoryProduct';
+  productId: number;
+  productName: string;
+  category: string;
+  game?: string | null;
+  setCode?: string | null;
+  collectorNumber?: string | null;
+  foil: boolean;
+  condition?: string | null;
+  language?: string | null;
+  slabLabel?: string | null;
+  code?: string | null;
+  /** What a location must take to receive it. */
+  department: string;
+  sourceLotId: number;
+  fromLocation?: string | null;
+  quantityRequested: number;
+  quantityDispatched: number;
+  quantityReceived: number;
+  /** Copies that could go now, listed ones included; null once dispatched. */
+  available?: number | null;
+  listed?: number | null;
+  unitCost?: number | null;
+  acquiredDate?: string | null;
+  toLocationId?: number | null;
+  toLocationName?: string | null;
+  toSection?: string | null;
+  destinationLotId?: number | null;
+  /** None, ShortShipped, DamagedInTransit or FoundExtra. */
+  discrepancyReason: string;
+  discrepancyNotes?: string | null;
+  writeOffId?: number | null;
+}
+
+/** Stock that can go on a transfer. `available` counts the `listed` copies but not those on orders or holds. */
+export interface TransferStockDto {
+  lotId: number;
+  productId: number;
+  name: string;
+  setCode?: string | null;
+  collectorNumber?: string | null;
+  foil: boolean;
+  condition?: string | null;
+  language?: string | null;
+  slabLabel?: string | null;
+  category: string;
+  game?: string | null;
+  siteId: number;
+  location?: string | null;
+  quantity: number;
+  available: number;
+  listed: number;
+  unitCost?: number | null;
+}
+
+export interface StockTransferUpdateRequest {
+  revision: number;
+  carrierOrCourier: string | null;
+  trackingNumber: string | null;
+  notes: string | null;
+  items: { lotId: number; quantity: number }[];
+}
+
+export interface StockTransferCreateRequest extends Omit<StockTransferUpdateRequest, 'revision'> {
+  fromSiteId: number;
+  toSiteId: number;
+  isRequest: boolean;
+}
+
+export interface StockTransferDispatchRequest {
+  revision: number;
+  lines: { itemId: number; quantity: number }[];
+  carrierOrCourier: string | null;
+  trackingNumber: string | null;
+  endListings: boolean;
+}
+
+export interface StockTransferReceiveRequest {
+  revision: number;
+  lines: {
+    itemId: number;
+    quantity: number;
+    locationId: number | null;
+    section?: string | null;
+    reason: string | null;
+    notes: string | null;
+  }[];
+  /** Puts everything into stock; otherwise the counts are only saved. */
+  complete: boolean;
+}
+
+/** Copies on their way between two sites. */
+export interface InTransitItemDto {
+  transferId: number;
+  transferNumber: string;
+  productId: number;
+  name: string;
+  isCard: boolean;
+  game?: string | null;
+  quantity: number;
+  fromSiteName: string;
+  toSiteName: string;
+}
 
 export interface WriteOffTargetDto {
   lotId: number;

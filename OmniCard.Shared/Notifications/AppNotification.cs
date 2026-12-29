@@ -48,4 +48,10 @@ public static class NotificationKinds
     public const string EventWaitlistPromoted = "event.waitlistPromoted";
     /// <summary>An event couldn't be written to Google Calendar.</summary>
     public const string EventSyncFailed = "event.syncFailed";
+    /// <summary>Another site asks this one for stock.</summary>
+    public const string TransferRequested = "transfer.requested";
+    /// <summary>Stock is on its way to this site.</summary>
+    public const string TransferDispatched = "transfer.dispatched";
+    /// <summary>A transfer arrived with more or fewer copies than were sent.</summary>
+    public const string TransferDiscrepancy = "transfer.discrepancy";
 }

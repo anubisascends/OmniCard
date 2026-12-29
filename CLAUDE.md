@@ -43,7 +43,7 @@ dotnet test OmniCard.Tests/OmniCard.Tests.csproj --filter "FullyQualifiedName~In
 # SPA logic tests (Node's runner) and the Playwright browser suite (builds SPA + server itself; needs local SQL Server)
 cd OmniCard.Web/ClientApp && npm test
 cd OmniCard.Web/ClientApp && npm run test:e2e                      # = npx playwright test
-cd OmniCard.Web/ClientApp && npx playwright test --project=personal  # no SQL Server needed
+cd OmniCard.Web/ClientApp && npx playwright test --project=personal  # no SQL Server needed; specs that add a second site go in e2e/server-sites
 
 # Publish for IIS (framework-dependent; build the SPA first so wwwroot/app is populated)
 dotnet publish OmniCard.Web/OmniCard.Web.csproj -c Release -r win-x64 --self-contained false
@@ -90,7 +90,7 @@ Answer this first: **"Does a personal collector need this, does a store need thi
 | Scope | It is | How to build it | Examples |
 |---|---|---|---|
 | **Personal** | Useful only to one collector on one PC | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces | Backup, Move to OmniCard Server |
-| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk + customer accounts + public browsing page, Intake, Pre-orders, Events, Rewards |
+| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Transfers between sites, Register, Counter, Kiosk + customer accounts + public browsing page, Intake, Pre-orders, Events, Rewards |
 | **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Location types, Location movements (correcting one is Store), Sets, Lists, Trades, Slabs, Inventory, Orders, Listings, Customers, Ship, eBay |
 
 Selling (Orders, Listings, Customers, Ship, eBay, the sales reports) is **Both** by decision: collectors sell too.
@@ -141,6 +141,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - A completed sale calls `RewardService.Earn`; a refund/void calls `AfterReturn`/`Reverse` (+ `GiveBack` for a points tender).
 - An event's seats change only through `EventService`/`EventSeats` under the checkout's lock; a new path that pays, drops, voids or returns a counter ticket calls the `EventSeats` hooks (`events.md`).
 - Removing copies without a sale goes through `InventoryWriteOffService` (write-off + movement + audit event).
+- Copies in transit between sites are in no `InventoryLot`: a new total of what the store owns adds them through `InTransitStock.AsLots`. Ending a listing goes through `ListingEnder`.
 - Finding a product by a scanned/typed code (barcode, other barcode, SKU) goes through `ProductCodes`; one product per code (`FindClash` → 409). `Product.Game` null = general retail: a singles-only path reads `RequiredGame()`, a game-lock check lets a null game in, a search narrowed to a game also offers products of no game.
 - Price overrides, discounts, voids, refunds, credit/gift-card/points adjusts, register close, reprices → `AuditLog.Add(...)` with `AuditActor.Of(...)`. A hand-set price locks it.
 - A cart mutation takes `revision` through `OpenCart`. An endpoint a register's PIN session needs gets `[CounterSurface]` (and nothing else does). Compare the walk-in through `CounterSettingsService.WalkInCustomerId(ctx)`.
@@ -185,7 +186,7 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 | `scan-batches.md` | Watched folders, batch review, Save as batch, zip upload, diagnostics |
 | `locations.md` | Location types + department rules, location movements, location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins |
 | `buying-and-holds.md` | Intake, Buy List, customer buy lists + holds, purchasing |
-| `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, pick reports |
+| `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, stock transfers between sites, pick reports |
 | `slabs.md` | Graded cards: grading fields on a lot, PSA certificate look-ups + cache, what must treat slabs apart |
 | `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk + customer accounts, public browsing page |
 | `counter.md` | Counter checkout + gift cards, store credit, customer tabs, register POS, departments + tax, staff controls, rewards |

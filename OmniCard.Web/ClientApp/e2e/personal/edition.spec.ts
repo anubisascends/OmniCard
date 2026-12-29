@@ -44,7 +44,7 @@ test.describe('OmniCard Personal', () => {
     // It does find what Personal has.
     await search.fill('locations');
     await expect(nav.getByRole('link', { name: 'Locations & Binders' })).toBeVisible();
-    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists', 'tournaments', 'google calendar']) {
+    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists', 'tournaments', 'google calendar', 'stock transfer', 'packing slip']) {
       await search.fill(words);
       await expect(page.getByText('No matching menu items')).toBeVisible();
     }
@@ -62,6 +62,7 @@ test.describe('OmniCard Personal', () => {
     ['/reports/write-offs', /\/app\/reports\/sales$/],
     ['/sales/customer-buy-lists', /\/app\/sales\/orders$/],
     ['/sales/holds', /\/app\/sales\/orders$/],
+    ['/inventory/transfers', /\/app\/inventory\/products$/],
   ] as const) {
     test(`${path} goes to a page Personal has`, async ({ page }) => {
       await page.goto(`/app${path}`);
@@ -86,6 +87,7 @@ test.describe('OmniCard Personal', () => {
     await expect(drawer.getByRole('button', { name: /shrinkage/i })).toHaveCount(0);
     await expect(drawer.getByRole('button', { name: /remove from inventory/i })).toHaveCount(0);
     await expect(drawer.getByText('Reorder levels')).toHaveCount(0);
+    await expect(drawer.getByRole('button', { name: 'Transfer to another site' })).toHaveCount(0);
     await expect(page.getByRole('switch', { name: 'Low stock' })).toHaveCount(0);
   });
 

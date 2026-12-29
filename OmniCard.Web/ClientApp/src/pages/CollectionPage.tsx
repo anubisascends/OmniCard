@@ -5,6 +5,7 @@ import FactCheckIcon from '@mui/icons-material/FactCheck';
 import ShowChartIcon from '@mui/icons-material/ShowChart';
 import { useGame } from '../context/GameContext';
 import { useSite } from '../context/SiteContext';
+import { InTransitIndicator } from '../components/inventory/transfers/transferParts';
 import { CardTable } from '../components/CardTable';
 import { SearchBox } from '../components/SearchBox';
 import { DecklistCheckDialog } from '../components/dialogs/DecklistCheckDialog';
@@ -34,6 +35,7 @@ export function CollectionPage() {
       >
         <Typography variant="h4">{t('collection.title')}</Typography>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap justifyContent={{ sm: 'flex-end' }}>
+          <InTransitIndicator cards />
           <AddSlabButton />
           <Button variant="outlined" startIcon={<ShowChartIcon />} onClick={() => setMoversOpen(true)}>
             {t('collection.prices.movers')}

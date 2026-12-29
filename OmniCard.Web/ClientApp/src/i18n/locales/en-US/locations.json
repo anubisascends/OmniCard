@@ -72,7 +72,9 @@
         "soldFrom_one": "{{countText}} sold card's way back (for returns)",
         "soldFrom_other": "{{countText}} sold cards' way back (for returns)",
         "movements_one": "{{countText}} location movement",
-        "movements_other": "{{countText}} location movements"
+        "movements_other": "{{countText}} location movements",
+        "stockTransfers_one": "{{countText}} item of a transfer between sites",
+        "stockTransfers_other": "{{countText}} items of transfers between sites"
       }
     },
     "lanes": {
@@ -439,12 +441,14 @@
         "LocationMerged": "Locations merged",
         "LocationDeleted": "Location deleted",
         "LaneSplit": "Lane split off",
-        "Trade": "Trade"
+        "Trade": "Trade",
+        "SiteTransfer": "Transfer between sites"
       },
       "noEdit": {
         "newStock": "These items were new, not moved from another location, so there's nowhere to take them back to. Change them in the location itself.",
         "fromGone": "The location these items came from no longer exists, so this movement can't be edited.",
-        "toGone": "The location these items went to no longer exists, so this movement can't be edited."
+        "toGone": "The location these items went to no longer exists, so this movement can't be edited.",
+        "siteTransfer": "These items came from another site on a stock transfer, so this movement can't be edited. Send them back with a new transfer."
       },
       "changes": {
         "quantity": "{{item}}: {{before}} → {{after}}",
