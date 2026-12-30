@@ -747,7 +747,7 @@
       "add": "Add location type",
       "description": "What your locations are called and what each type holds. Rename the built-in types or add your own, and choose the departments each one takes. Cards and products of a department a type doesn't take can't be put in its locations.",
       "colBehaves": "Works like",
-      "colRefuses": "Doesn't take",
+      "colTakes": "Takes",
       "colLocations": "Locations",
       "builtIn": "Built-in",
       "builtInTooltip": "A built-in type: rename it freely, but it can't be deleted.",

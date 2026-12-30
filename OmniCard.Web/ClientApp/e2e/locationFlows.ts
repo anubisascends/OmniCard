@@ -31,7 +31,9 @@ export async function addLocationType(page: Page, refused: string): Promise<stri
   await expect(dialog).toHaveCount(0);
   const row = main.getByRole('row').filter({ hasText: name });
   await expect(row).toContainText('Box');
-  await expect(row).toContainText(refused);
+  // The list names what the type takes, not what it refuses.
+  await expect(row).toContainText('Sealed TCG');
+  await expect(row).not.toContainText(refused);
   return name;
 }
 

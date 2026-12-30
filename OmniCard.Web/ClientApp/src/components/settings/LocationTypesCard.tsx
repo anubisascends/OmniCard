@@ -87,7 +87,7 @@ export function LocationTypesCard() {
               <TableRow>
                 <TableCell>{t('common.labels.name')}</TableCell>
                 <TableCell>{t('settings.locationTypes.colBehaves')}</TableCell>
-                <TableCell>{t('settings.locationTypes.colRefuses')}</TableCell>
+                <TableCell>{t('settings.locationTypes.colTakes')}</TableCell>
                 <TableCell align="right">{t('settings.locationTypes.colLocations')}</TableCell>
                 <TableCell align="right">{t('settings.users.colActions')}</TableCell>
               </TableRow>
@@ -114,8 +114,8 @@ export function LocationTypesCard() {
                         </Typography>
                       ) : (
                         <Stack direction="row" gap={0.5} flexWrap="wrap" useFlexGap>
-                          {type.disallowedDepartments.map((d) => (
-                            <Chip key={d} size="small" color="warning" variant="outlined" label={t(`locations.departments.${d}`)} />
+                          {LOCATION_DEPARTMENTS.filter((d) => !type.disallowedDepartments.includes(d)).map((d) => (
+                            <Chip key={d} size="small" variant="outlined" label={t(`locations.departments.${d}`)} />
                           ))}
                         </Stack>
                       )}
