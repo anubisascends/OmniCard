@@ -409,6 +409,8 @@ A location type is what a location is called (Binder, Box, Snack Shelf…) and w
 
 ![The Location types section with two added types, Supply Rack and Snack Shelf](administration-location-types.png)
 
+The **Takes** column lists the departments a type can hold, or says *Takes everything* when nothing is left out.
+
 Click **Add location type**, or the pencil to change one:
 
 - **Works like**: how its locations behave. A type that works like a **Binder** has pages and pockets, and one that works like a **Deck Box** holds a deck of one game. You can't change this later.
