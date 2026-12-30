@@ -360,7 +360,7 @@ public static class DtoMapping
     };
 
     public static InventoryValuationDto ToDto(InventoryValuation v) =>
-        new(v.TotalUnits, v.TotalCost, v.TotalMarket);
+        new(v.TotalUnits, v.TotalCost, v.TotalMarket, v.InTransitUnits);
 
     public static DashboardDto ToDto(HoldingsValuation h, RealizedSummary r) => new()
     {

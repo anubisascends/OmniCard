@@ -262,6 +262,17 @@ public sealed partial class SellableStockService(
         return asCards.ToDictionary(c => c.Id, c => c.MarketPrice);
     }
 
+    /// <summary>What one copy of <paramref name="lot"/> (its product loaded; it needn't be saved) is worth now: a single's
+    /// catalog price for its printing and finish, a store product's market price. Null for a slab or without a price.</summary>
+    public decimal? MarketOf(InventoryLot lot)
+    {
+        if (lot.IsSlab()) return null;
+        var market = lot.Product.Category == ProductCategory.Single
+            ? SinglesMarketPrices([new Row { Lot = lot, Product = lot.Product }]).GetValueOrDefault(lot.Id)
+            : lot.Product.LastMarketPrice;
+        return market is > 0m ? market : null;
+    }
+
     /// <summary>The lot id of a scanned card label (<c>https://…/card/123</c>), else null.</summary>
     public static int? LabelLotId(string text)
     {

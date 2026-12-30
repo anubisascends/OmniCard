@@ -47,6 +47,7 @@ import DriveFileMoveIcon from '@mui/icons-material/DriveFileMove';
 import EditIcon from '@mui/icons-material/Edit';
 import FileDownloadIcon from '@mui/icons-material/FileDownload';
 import PrintIcon from '@mui/icons-material/Print';
+import SyncAltIcon from '@mui/icons-material/SyncAlt';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import SellIcon from '@mui/icons-material/Sell';
 import ViewWeekIcon from '@mui/icons-material/ViewWeek';
@@ -61,6 +62,8 @@ import { CardRowList } from './CardRowList';
 import { CardEditDrawer } from './dialogs/CardEditDrawer';
 import { LocationPickerDialog } from './dialogs/LocationPickerDialog';
 import { BulkEditCardsDialog } from './dialogs/BulkEditCardsDialog';
+import { TransferDialog } from './inventory/transfers/TransferDialog';
+import { useCanTransfer } from './inventory/transfers/transferParts';
 import { WriteOffDialog } from './inventory/WriteOffDialog';
 import { PrintLabelsDialog } from './dialogs/PrintLabelsDialog';
 import { usePermissions } from '../context/usePermissions';
@@ -151,6 +154,8 @@ export function CardTable({
   const [page, setPage] = useState(0);
   const pagination: GridPaginationModel = { page, pageSize };
   const sortModel: GridSortModel = [{ field: sortField, sort: sortDir }];
+  const canTransfer = useCanTransfer();
+  const [transferOpen, setTransferOpen] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
   // Selected rows by id, kept across pages so a selection can span them (and whole groups).
   const [selected, setSelected] = useState<Map<number, CardDto>>(new Map());
@@ -627,6 +632,9 @@ export function CardTable({
     ...(can('labels.print')
       ? [{ key: 'labels', icon: <PrintIcon />, label: t('labels.print'), onClick: () => setLabelsOpen(true) }]
       : []),
+    ...(canTransfer
+      ? [{ key: 'transfer', icon: <SyncAltIcon />, label: t('collection.transferToSite'), onClick: () => setTransferOpen(true) }]
+      : []),
     ...(can('inventory.writeoff')
       ? [
           {
@@ -903,6 +911,7 @@ export function CardTable({
         title={t('labels.printDialog.titleCount', { count: selectedLotIds.length, countText: fmt.number(selectedLotIds.length) })}
         onClose={() => setLabelsOpen(false)}
       />
+      {transferOpen && <TransferDialog lotIds={selectedLotIds} onClose={() => setTransferOpen(false)} />}
       <WriteOffDialog
         lotIds={shrinkageOpen ? selectedLotIds : null}
         mode="shrinkage"

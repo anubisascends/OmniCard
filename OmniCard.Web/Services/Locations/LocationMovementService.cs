@@ -167,6 +167,8 @@ public sealed class LocationMovementService(IDbContextFactory<OmniCardDbContext>
                     ?? throw new LocationAdminException(404, "That movement no longer exists.");
             if (m.IsNewStock)
                 throw new LocationAdminException(409, "These copies were new, not moved from anywhere, so there's nowhere to take them back to. Change them in the location itself.");
+            if (m.SourceAction == LocationMoveSource.SiteTransfer)
+                throw new LocationAdminException(409, "These copies came with a stock transfer from another site. Send them back with a new transfer instead.");
             if (request.Revision != m.Edits.Count)
                 throw new LocationAdminException(409, "Someone else has edited this movement. Reload and try again.");
 
@@ -383,6 +385,7 @@ public sealed class LocationMovementService(IDbContextFactory<OmniCardDbContext>
     {
         var noEdit = !canEdit ? "edition"
             : m.IsNewStock ? "newStock"
+            : m.SourceAction == LocationMoveSource.SiteTransfer ? "siteTransfer"
             : m.FromLocationId is int f && !existing.Contains(f) ? "fromGone"
             : m.ToLocationId is int t && !existing.Contains(t) ? "toGone"
             : null;

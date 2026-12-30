@@ -374,6 +374,9 @@ public sealed class InventoryController(
         if (!siteAccess.Current.IsUnrestricted
             && RequireSiteAccessAttribute.Check(siteAccess.Current, SitesOfProduct(id), SiteAccessLevel.Write) is { } denied)
             return IsHidden(id) ? NotFound() : denied;
+        using (var ctx = dbFactory.CreateDbContext())
+            if (OmniCard.Collection.Inventory.InTransitStock.HasProduct(ctx, id))
+                return Conflict(new { error = "Copies of this product are on their way to another site. Receive or cancel the transfer first." });
         inventory.DeleteProduct(id);
         return NoContent();
     }

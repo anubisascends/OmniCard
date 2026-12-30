@@ -83,10 +83,13 @@ public static class AuditKinds
     /// <summary>An admin corrected a recorded movement between locations (and the stock with it).</summary>
     public const string LocationMovementEdit = "LocationMovementEdit";
 
+    /// <summary>Stock dispatched to another site, received, received with a discrepancy, or called back.</summary>
+    public const string StockTransfer = "StockTransfer";
+
     public static readonly IReadOnlyList<string> All =
     [
         PriceOverride, Discount, Void, Refund, StoreCreditAdjust, GiftCardAdjust, RegisterClose, CashMovement, Reprice,
         PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff, WriteOffVoid, PointsAdjust, RewardLevel,
-        KioskPin, KioskAddress, KioskSignUp, Event, LocationMovementEdit,
+        KioskPin, KioskAddress, KioskSignUp, Event, LocationMovementEdit, StockTransfer,
     ];
 }

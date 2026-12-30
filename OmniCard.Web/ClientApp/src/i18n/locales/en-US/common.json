@@ -164,6 +164,11 @@
         "reservationExpired": "{{customer}} didn't pay for {{title}} in time. The seat is free again.",
         "waitlistPromoted": "{{customer}} moved up from the waitlist of {{title}}. Let them know.",
         "syncFailed": "{{title}} couldn't be written to Google Calendar. Open it to try again."
+      },
+      "transfer": {
+        "requested": "{{site}} asks for {{count}} item(s) from your site: transfer {{number}}.",
+        "dispatched": "Transfer {{number}} is on its way from {{site}} with {{count}} item(s).",
+        "discrepancy": "Transfer {{number}} to {{site}} didn't match: {{missing}} missing, {{extra}} extra."
       }
     }
   }

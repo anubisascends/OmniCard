@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using OmniCard.Collection.Inventory;
 using OmniCard.Data;
 using OmniCard.Shared.Accounting;
+using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sites;
 using OmniCard.Shared.Storage;
 
@@ -95,6 +96,14 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         if (db.RegisterShifts.Any(r => r.SiteId == id && r.ClosedAt == null))
             throw new InvalidOperationException("This site's register is open. Close it at the counter first.");
 
+        // Stock on its way to or from it has nowhere to arrive (or go back to) once it's gone.
+        var openTransfers = db.StockTransfers.Where(t => (t.FromSiteId == id || t.ToSiteId == id)
+            && (t.Status == StockTransferStatus.Draft || t.Status == StockTransferStatus.Requested || t.Status == StockTransferStatus.InTransit))
+            .OrderBy(t => t.Id).Select(t => t.TransferNumber).ToList();
+        if (openTransfers.Count > 0)
+            throw new InvalidOperationException(
+                $"This site has open stock transfers ({string.Join(", ", openTransfers.Take(5))}{(openTransfers.Count > 5 ? "…" : "")}). Receive or cancel them first.");
+
         var moving = db.StorageContainers.Where(c => c.SiteId == id).ToList();
         foreach (var container in moving)
             container.SiteId = targetId;
@@ -149,6 +158,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // Its openings and write-offs are kept for the record (and the P&L), under the target site.
         db.ProductOpenings.Where(o => o.SiteId == id).ExecuteUpdate(u => u.SetProperty(o => o.SiteId, targetId));
         db.InventoryWriteOffs.Where(w => w.SiteId == id).ExecuteUpdate(u => u.SetProperty(w => w.SiteId, targetId));
+        // Its finished stock transfers too (one between it and the target then reads as from and to the same site).
+        db.StockTransfers.Where(t => t.FromSiteId == id).ExecuteUpdate(u => u.SetProperty(t => t.FromSiteId, targetId));
+        db.StockTransfers.Where(t => t.ToSiteId == id).ExecuteUpdate(u => u.SetProperty(t => t.ToSiteId, targetId));
         // Its pick reports are kept under the target site (who may read one goes by its lines' sites).
         db.PickReports.Where(r => r.SiteId == id).ExecuteUpdate(u => u.SetProperty(r => r.SiteId, (int?)targetId));
         // Journals exported for it now count for the target site, whose sales include its own.

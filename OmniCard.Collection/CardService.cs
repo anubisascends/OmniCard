@@ -981,6 +981,9 @@ public sealed class CardService : ICardService
             .Where(l => l.ScanImagePath != null)
             .Select(l => l.ScanImagePath!)
             .ToHashSet();
+        // Cards on their way to another site keep their image too: their lot is made again when they arrive.
+        validPaths.UnionWith(context.StockTransferItems.AsNoTracking()
+            .Where(i => i.ScanImagePath != null).Select(i => i.ScanImagePath!).ToList());
 
         var deleted = 0;
         var errors = 0;

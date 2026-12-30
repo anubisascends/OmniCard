@@ -52,6 +52,10 @@ public sealed record AppEdition(Edition Edition)
         OmniCard.Shared.Security.Permissions.EventsCheckIn,
         OmniCard.Shared.Security.Permissions.EventsManage,
         OmniCard.Shared.Security.Permissions.ReportsFinancials,
+        OmniCard.Shared.Security.Permissions.TransfersView,
+        OmniCard.Shared.Security.Permissions.TransfersManage,
+        OmniCard.Shared.Security.Permissions.TransfersReceive,
+        OmniCard.Shared.Security.Permissions.TransfersCancel,
     };
 
     /// <summary>Whether this edition offers the feature behind <paramref name="permission"/>.</summary>

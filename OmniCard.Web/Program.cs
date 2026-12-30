@@ -545,6 +545,10 @@ builder.Services.AddSingleton<OmniCard.Web.Services.Purchasing.PurchasingService
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.ProductOpeningService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.DepartmentService>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.InventoryWriteOffService>();
+// Stock transfers between sites (Inventory ▸ Transfers); one singleton so its write lock is shared.
+builder.Services.AddSingleton<OmniCard.Web.Services.Ebay.ListingEnder>();
+builder.Services.AddSingleton<OmniCard.Web.Services.Inventory.StockTransferService>();
+builder.Services.AddSingleton<IStockTransferPdfExporter, StockTransferPdfExporter>();
 builder.Services.AddSingleton<OmniCard.Web.Services.Reports.ShrinkageReportService>();
 // Accounting (Reports ▸ Accounting export / Sales tax, Settings ▸ Accounting).
 builder.Services.AddSingleton<OmniCard.Web.Services.Accounting.AccountingChartService>();

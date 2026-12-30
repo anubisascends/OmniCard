@@ -238,6 +238,7 @@
         "listedAt": "Listed at"
       }
     },
-    "recordShrinkage": "Record shrinkage"
+    "recordShrinkage": "Record shrinkage",
+    "transferToSite": "Transfer to another site"
   }
 }

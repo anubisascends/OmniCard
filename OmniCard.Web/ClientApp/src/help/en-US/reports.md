@@ -170,7 +170,7 @@ In QuickBooks Online, choose **MM/DD/YYYY** as the date format when you import. 
 - **Inventory** goes up at cost for purchase orders received and cards bought at Intake, and down for sales and write-offs. A return puts its cost back only when the copy went back into stock.
 - **Register counts** that are over or short, and cash moved between the drawer and the safe, are posted too.
 
-Not posted: opening floats, stock you add by hand or by scanning, trades, opened product, and postage other than labels bought on eBay. Changing an order after you exported its dates isn't noticed: export those dates again.
+Not posted: opening floats, stock you add by hand or by scanning, stock transfers between sites (copies missing on arrival are posted as a write-off at the sending site), trades, opened product, and postage other than labels bought on eBay. Changing an order after you exported its dates isn't noticed: export those dates again.
 
 > [!NOTE]
 > OmniCard has no consignment or case-rental feature, so it can't split a consigned sale into your commission and the consignor's share. If you sell those through a department of their own, you can post that department to **Consignor Payable**, **Consignment Commission Revenue** or **Vendor Case Rental Income**.

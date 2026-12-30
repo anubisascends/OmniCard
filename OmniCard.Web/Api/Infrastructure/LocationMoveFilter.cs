@@ -39,6 +39,7 @@ public sealed class LocationMoveFilter : IAsyncActionFilter
         "Inventory" or "InventoryActions" => LocationMoveSource.Inventory,
         "Purchasing" => LocationMoveSource.Receiving,
         "Listings" => LocationMoveSource.Listing,
+        "StockTransfers" => LocationMoveSource.SiteTransfer,
         "PickReports" => LocationMoveSource.PickReport,
         "CustomerHolds" => LocationMoveSource.CustomerHold,
         "OrderReturns" => LocationMoveSource.Return,

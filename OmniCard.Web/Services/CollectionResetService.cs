@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using OmniCard.Collection.Inventory;
 using OmniCard.Data;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Sales;
@@ -78,7 +79,7 @@ public sealed class CollectionResetService(
 
         return new CollectionResetCounts(
             Lots: doomedLots.Count(),
-            Units: doomedLots.Sum(l => (int?)l.Quantity) ?? 0,
+            Units: (doomedLots.Sum(l => (int?)l.Quantity) ?? 0) + (InTransitStock.Items(db, null).Sum(i => (int?)i.QuantityDispatched) ?? 0),
             Products: doomedProducts,
             Movements: doomedMovementIds.Count,
             Locations: plan.DoomedContainerIds.Count,
@@ -147,6 +148,9 @@ public sealed class CollectionResetService(
             .ExecuteUpdate(s => s.SetProperty(l => l.SourceLocationId, (int?)null));
         db.PickReportLines.Where(l => l.DestinationLocationId != null && doomedContainers.Contains(l.DestinationLocationId.Value))
             .ExecuteUpdate(s => s.SetProperty(l => l.DestinationLocationId, (int?)null));
+        // Stock transfers are about it too; copies still in transit are part of what is wiped (items cascade).
+        units += InTransitStock.Items(db, null).Sum(i => (int?)i.QuantityDispatched) ?? 0;
+        db.StockTransfers.ExecuteDelete();
         // Who moved what where is about the collection being wiped (items and edits cascade).
         db.LocationMovements.ExecuteDelete();
         var locations = db.StorageContainers.Where(c => doomedContainers.Contains(c.Id)).ExecuteDelete();

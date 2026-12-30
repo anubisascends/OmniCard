@@ -298,6 +298,15 @@ import type {
   OpenProductDto,
   OpenProductRequest,
   OpeningDto,
+  InTransitItemDto,
+  StockTransferCreateRequest,
+  StockTransferDispatchRequest,
+  StockTransferDto,
+  StockTransferReceiveRequest,
+  StockTransferSummaryDto,
+  StockTransferUpdateRequest,
+  TransferSiteDto,
+  TransferStockDto,
   WriteOffTargetDto,
   WriteOffRequest,
   WriteOffBatchRequest,
@@ -1613,6 +1622,35 @@ export const api = {
   openings: (siteId?: number, take?: number) => request<OpeningDto[]>(`/api/inventory/openings${qs({ siteId, take })}`),
   opening: (id: number) => request<OpeningDto>(`/api/inventory/openings/${id}`),
   openingUndo: (id: number) => request<OpeningDto>(`/api/inventory/openings/${id}/undo`, { method: 'POST' }),
+  // Stock transfers between sites (OmniCard Server)
+  transfers: (view?: string, siteId?: number, q?: string) =>
+    request<StockTransferSummaryDto[]>(`/api/stock-transfers${qs({ view, siteId, q })}`),
+  incomingTransferCount: (siteId?: number) => request<number>(`/api/stock-transfers/incoming-count${qs({ siteId })}`),
+  transfersInTransit: (siteId?: number) => request<InTransitItemDto[]>(`/api/stock-transfers/in-transit${qs({ siteId })}`),
+  transferSites: () => request<TransferSiteDto[]>('/api/stock-transfers/sites'),
+  /** Stock to send: found by words (`q`), or by a scanned `code`. */
+  transferStock: (by: { siteId: number; q?: string; code?: string }) =>
+    request<TransferStockDto[]>(`/api/stock-transfers/stock${qs(by)}`),
+  transferStockOf: (lotIds: number[]) =>
+    request<TransferStockDto[]>('/api/stock-transfers/stock', { method: 'POST', body: JSON.stringify({ lotIds }) }),
+  transfer: (id: number) => request<StockTransferDto>(`/api/stock-transfers/${id}`),
+  createTransfer: (body: StockTransferCreateRequest) =>
+    request<StockTransferDto>('/api/stock-transfers', { method: 'POST', body: JSON.stringify(body) }),
+  updateTransfer: (id: number, body: StockTransferUpdateRequest) =>
+    request<StockTransferDto>(`/api/stock-transfers/${id}`, { method: 'PUT', body: JSON.stringify(body) }),
+  submitTransfer: (id: number, revision: number) =>
+    request<StockTransferDto>(`/api/stock-transfers/${id}/submit`, { method: 'POST', body: JSON.stringify({ revision }) }),
+  /** 409 with `code: "listed"` when listings must end first: ask, then send `endListings`. */
+  dispatchTransfer: (id: number, body: StockTransferDispatchRequest) =>
+    request<StockTransferDto>(`/api/stock-transfers/${id}/dispatch`, { method: 'POST', body: JSON.stringify(body) }),
+  cancelTransfer: (id: number, revision: number, reason: string | null) =>
+    request<StockTransferDto>(`/api/stock-transfers/${id}/cancel`, { method: 'POST', body: JSON.stringify({ revision, reason }) }),
+  /** The ids of the transfer's items a scanned code names. */
+  findInTransfer: (id: number, code: string) => request<number[]>(`/api/stock-transfers/${id}/find${qs({ code })}`),
+  receiveTransfer: (id: number, body: StockTransferReceiveRequest) =>
+    request<StockTransferDto>(`/api/stock-transfers/${id}/receive`, { method: 'POST', body: JSON.stringify(body) }),
+  transferPdf: (id: number, kind: 'packing-slip' | 'discrepancies', number: string) =>
+    download(`/api/stock-transfers/${id}/${kind}.pdf`, `${number}-${kind}.pdf`),
   writeOffTarget: (lotId: number) => request<WriteOffTargetDto>(`/api/inventory/lots/${lotId}/write-off`),
   writeOffTargets: (lotIds: number[]) =>
     request<WriteOffTargetDto[]>(`/api/inventory/lots/write-off?${lotIds.map((id) => `ids=${id}`).join('&')}`),

@@ -194,6 +194,8 @@ public sealed class CollectionRepairService(
                     mv.ProductId = canonical.Id;
                 foreach (var ol in ctx.OrderLines.Where(o => o.ProductId == orphan.Id))
                     ol.ProductId = canonical.Id;
+                foreach (var item in ctx.StockTransferItems.Where(i => i.ProductId == orphan.Id))
+                    item.ProductId = canonical.Id;
 
                 ctx.Products.Remove(orphan);
                 merged++;

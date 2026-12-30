@@ -39,26 +39,7 @@ public sealed class ListingsController(
     RequestSiteAccess siteAccess) : ApiControllerBase
 {
     private readonly IReadOnlyDictionary<CardGame, ICardGameService> _gameServices = gameServices.ToDictionary(s => s.Game);
-
-    /// <summary>Loads a single-card lot (with its product) as a <see cref="CollectionCard"/>, or null.
-    /// The card's image is hydrated from the game catalog when the stored one is missing so the eBay
-    /// listing always has a public photo URL (eBay rejects a publish with no photo — errorId 25002).</summary>
-    private CollectionCard? LoadSingleCard(int lotId)
-    {
-        using var ctx = dbFactory.CreateDbContext();
-        var lot = ctx.Lots.AsNoTracking()
-            .Include(l => l.Product)
-            .FirstOrDefault(l => l.Id == lotId && l.Product.Category == ProductCategory.Single);
-        if (lot is null)
-            return null;
-
-        var card = CollectionCardMapper.ToDto(lot, lot.Product, 0m);
-        // Resolve a public CDN image from the catalog when the lot has none stored (scanned/imported
-        // cards often do). eBay fetches listing photos from public URLs, so this is what lets a
-        // relist/first-list actually publish instead of failing with "Add at least 1 photo".
-        CardArtHydrator.HydrateMissingImageUris(cards, [card]);
-        return card;
-    }
+    private readonly ListingEnder _ebayCopies = new(dbFactory, listings, ebayListings, cards);
 
     [HttpGet]
     [RequirePermission(Permissions.SalesListingsView)]
@@ -306,7 +287,7 @@ public sealed class ListingsController(
     [RequireSiteAccess(SiteAccessLevel.Read, Lots = "lotId")]
     public ActionResult<EbayListingDraftDto> PrepareEbay([FromQuery] int lotId)
     {
-        var card = LoadSingleCard(lotId);
+        var card = _ebayCopies.LoadSingle(lotId);
         if (card is null)
             return NotFound(new { error = "Card lot not found." });
 
@@ -320,7 +301,7 @@ public sealed class ListingsController(
         };
 
         return new EbayListingDraftDto(
-            BuildEbayTitle(card), BuildEbayDescription(card),
+            ListingEnder.Title(card), ListingEnder.Description(card),
             card.Condition, card.IsFoil, card.Game.ToString(), categories);
     }
 
@@ -373,7 +354,7 @@ public sealed class ListingsController(
         if (listedLotId == 0)
             return NotFound(new { error = "Card lot not found." });
 
-        var card = LoadSingleCard(listedLotId);
+        var card = _ebayCopies.LoadSingle(listedLotId);
         if (card is null)
             return NotFound(new { error = "Listed lot not found." });
 
@@ -382,7 +363,7 @@ public sealed class ListingsController(
             Price = req.Price,
             Quantity = req.Quantity, // list all copies as one multi-quantity listing
             Condition = string.IsNullOrWhiteSpace(req.Condition) ? card.Condition : req.Condition,
-            Title = string.IsNullOrWhiteSpace(req.Title) ? BuildEbayTitle(card) : req.Title.Trim(),
+            Title = string.IsNullOrWhiteSpace(req.Title) ? ListingEnder.Title(card) : req.Title.Trim(),
             Description = req.Description?.Trim() ?? "",
             ListingType = string.Equals(req.ListingType, "Auction", StringComparison.OrdinalIgnoreCase)
                 ? EbayListingType.Auction
@@ -465,19 +446,19 @@ public sealed class ListingsController(
             catch (InvalidOperationException ex) { return Conflict(new { error = ex.Message }); }
         }
 
-        var backing = LoadSingleCard(backingLotId);
+        var backing = _ebayCopies.LoadSingle(backingLotId);
         if (backing is null)
             return NotFound(new { error = "Existing listed lot not found." });
 
         // eBay quantity = every identical copy now listed on the Ebay channel.
-        var newQuantity = SumActiveEbayQuantity(productId, condition);
+        var newQuantity = _ebayCopies.ActiveEbayQuantity(productId, condition);
         var options = new EbayListingOptions
         {
             Price = existingPrice,   // keep the live listing's price; adding a copy shouldn't reprice it
             Quantity = newQuantity,
             Condition = backing.Condition,
-            Title = BuildEbayTitle(backing),
-            Description = BuildEbayDescription(backing),
+            Title = ListingEnder.Title(backing),
+            Description = ListingEnder.Description(backing),
             EbayCategoryId = EbayListingService.SinglesCategoryId,
         };
 
@@ -490,35 +471,6 @@ public sealed class ListingsController(
         return new EbayListingResultDto(
             backingLotId, ok, ebay?.EbayItemId,
             ok ? null : ebay?.ErrorMessage ?? "eBay quantity update failed. Check the server logs for details.");
-    }
-
-    /// <summary>Total quantity of every lot of the same printing + condition currently listed on the
-    /// eBay channel (optionally excluding one lot) — i.e. the quantity the eBay multi-quantity listing
-    /// should show.</summary>
-    private int SumActiveEbayQuantity(int productId, string? condition, int? excludeLotId = null)
-    {
-        using var ctx = dbFactory.CreateDbContext();
-        return (from listing in ctx.Listings.AsNoTracking()
-                where listing.Channel == SalesChannel.Ebay
-                    && (listing.Status == ListingStatus.Listed || listing.Status == ListingStatus.Picked)
-                join lot in ctx.Lots.AsNoTracking() on listing.LotId equals lot.Id
-                where lot.ProductId == productId && lot.Condition == condition && lot.GradingCompany == null
-                    && (excludeLotId == null || lot.Id != excludeLotId)
-                select (int?)listing.Quantity).Sum() ?? 0;
-    }
-
-    /// <summary>The lot whose SKU backs the live eBay listing for a printing + condition (the one that
-    /// owns the eBay inventory item), plus its listed price; null if none.</summary>
-    private (int BackingLotId, decimal Price)? FindBackingEbayListing(int productId, string? condition)
-    {
-        using var ctx = dbFactory.CreateDbContext();
-        var match =
-            (from e in ctx.EbayListings.AsNoTracking()
-             where e.EbayItemId != "" && e.Status != EbayListingStatus.Ended && e.Status != EbayListingStatus.Sold
-             join l in ctx.Lots.AsNoTracking() on e.LotId equals l.Id
-             where l.ProductId == productId && l.Condition == condition && l.GradingCompany == null
-             select new { l.Id, e.ListedPrice }).FirstOrDefault();
-        return match is null ? null : (match.Id, match.ListedPrice);
     }
 
     /// <summary>Update (revise) an already-published eBay listing: re-pushes the offer with the edited
@@ -546,7 +498,7 @@ public sealed class ListingsController(
             listing = ctx.Listings.AsNoTracking().FirstOrDefault(l => l.Id == req.ListingId);
         }
 
-        var card = LoadSingleCard(req.LotId);
+        var card = _ebayCopies.LoadSingle(req.LotId);
         if (card is null)
             return NotFound(new { error = "Card lot not found." });
 
@@ -555,7 +507,7 @@ public sealed class ListingsController(
             Price = req.Price,
             Quantity = Math.Max(1, listing?.Quantity ?? 1), // preserve a multi-quantity listing's count
             Condition = string.IsNullOrWhiteSpace(req.Condition) ? card.Condition : req.Condition,
-            Title = string.IsNullOrWhiteSpace(req.Title) ? BuildEbayTitle(card) : req.Title.Trim(),
+            Title = string.IsNullOrWhiteSpace(req.Title) ? ListingEnder.Title(card) : req.Title.Trim(),
             Description = req.Description?.Trim() ?? "",
             ListingType = string.Equals(req.ListingType, "Auction", StringComparison.OrdinalIgnoreCase)
                 ? EbayListingType.Auction
@@ -579,36 +531,6 @@ public sealed class ListingsController(
             ok,
             ebay?.EbayItemId,
             ok ? null : ebay?.ErrorMessage ?? "eBay update failed. Check the server logs for details.");
-    }
-
-    // eBay listing titles are capped at 80 characters.
-    private static string BuildEbayTitle(CollectionCard card)
-    {
-        var parts = new List<string> { card.Name };
-        // The grade goes first: a long set name must not push it past the title limit.
-        if (card.GradingCompany is { } company) parts.Insert(0, $"{GradingCompanies.Label(company)} {card.Grade}".Trim());
-        if (!string.IsNullOrWhiteSpace(card.SetName)) parts.Add(card.SetName);
-        if (!string.IsNullOrWhiteSpace(card.Number)) parts.Add($"#{card.Number}");
-        if (card.IsFoil) parts.Add("Foil");
-        // Buyers filter on language — call out a non-English copy in the title as well as the aspect.
-        if (!CardLanguages.IsEnglish(card.Language)) parts.Add(EbayListingService.EbayLanguageAspect(card.Language));
-        if (!card.IsSlab() && !string.IsNullOrWhiteSpace(card.Condition)) parts.Add(card.Condition);
-        var title = string.Join(" ", parts);
-        return title.Length <= 80 ? title : title[..80];
-    }
-
-    private static string BuildEbayDescription(CollectionCard card)
-    {
-        var foil = card.IsFoil
-            ? (string.IsNullOrWhiteSpace(card.FoilType) ? "Foil" : card.FoilType)
-            : "Non-foil";
-        var set = string.IsNullOrWhiteSpace(card.SetName) ? "" : $" — {card.SetName}";
-        var num = string.IsNullOrWhiteSpace(card.Number) ? "" : $" (#{card.Number})";
-        var rarity = string.IsNullOrWhiteSpace(card.Rarity) ? "" : $" {card.Rarity}.";
-        var state = card.GradingCompany is { } company
-            ? $"graded {GradingCompanies.Label(company)} {card.GradeDescription ?? card.Grade}{(card.CertNumber is null ? "" : $", certification number {card.CertNumber}")}"
-            : $"condition {card.Condition}";
-        return $"{card.Name}{set}{num}. {foil}, {state}.{rarity}".Trim();
     }
 
     /// <summary>List several whole lots for sale at once, each at its own price.</summary>
@@ -663,52 +585,7 @@ public sealed class ListingsController(
     [RequireSiteAccess(SiteAccessLevel.Write, Lots = "lotId")]
     public async Task<IActionResult> Unlist(int lotId)
     {
-        int? productId = null;
-        string? condition = null;
-        bool onEbay = false, slab = false;
-        using (var ctx = dbFactory.CreateDbContext())
-        {
-            var lot = ctx.Lots.AsNoTracking().FirstOrDefault(l => l.Id == lotId);
-            if (lot is not null) { productId = lot.ProductId; condition = lot.Condition; slab = lot.IsSlab(); }
-            onEbay = ctx.Listings.AsNoTracking().Any(l => l.LotId == lotId
-                && l.Channel == SalesChannel.Ebay
-                && (l.Status == ListingStatus.Listed || l.Status == ListingStatus.Picked));
-        }
-
-        if (onEbay && productId is int pid)
-        {
-            // A slab has an eBay listing of its own; raw copies of one card share theirs.
-            var backing = slab ? (BackingLotId: lotId, Price: 0m) : FindBackingEbayListing(pid, condition);
-            if (backing is not null)
-            {
-                var remaining = slab ? 0 : SumActiveEbayQuantity(pid, condition, excludeLotId: lotId);
-                if (remaining > 0)
-                {
-                    // Other identical copies remain — reduce the multi-quantity listing, don't end it.
-                    var card = LoadSingleCard(backing.Value.BackingLotId);
-                    if (card is not null)
-                        await ebayListings.UpdateQuantityAsync(card, new EbayListingOptions
-                        {
-                            Price = backing.Value.Price,
-                            Quantity = remaining,
-                            Condition = card.Condition,
-                            Title = BuildEbayTitle(card),
-                            Description = BuildEbayDescription(card),
-                            EbayCategoryId = EbayListingService.SinglesCategoryId,
-                        });
-                }
-                else
-                {
-                    // Last copy — end the eBay listing (removes the item from the marketplace).
-                    using var ctx = dbFactory.CreateDbContext();
-                    var ebay = ctx.EbayListings.AsNoTracking().FirstOrDefault(l => l.LotId == backing.Value.BackingLotId);
-                    if (ebay is not null)
-                        await ebayListings.EndListingAsync(ebay);
-                }
-            }
-        }
-
-        listings.Unlist([lotId]);
+        await _ebayCopies.EndAsync(lotId, requireEbay: false);
         return NoContent();
     }
 

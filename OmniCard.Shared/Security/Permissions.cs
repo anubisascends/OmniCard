@@ -65,6 +65,16 @@ public static class Permissions
     /// <summary>Receive deliveries into stock.</summary>
     public const string PurchasingReceive = "purchasing.receive";
 
+    // Stock transfers between sites.
+    /// <summary>See the transfers of the sites one can read.</summary>
+    public const string TransfersView = "transfers.view";
+    /// <summary>Create, change, request and dispatch transfers, and cancel ones not dispatched yet.</summary>
+    public const string TransfersManage = "transfers.manage";
+    /// <summary>Receive transfers. A shortage found while receiving is written off as shrinkage.</summary>
+    public const string TransfersReceive = "transfers.receive";
+    /// <summary>Cancel a transfer that is already on its way: its copies go back to the sending site.</summary>
+    public const string TransfersCancel = "transfers.cancel";
+
     // Lists
     public const string ListsView = "lists.view";
     public const string ListsCreate = "lists.create";
@@ -248,6 +258,13 @@ public static class Permissions
             new(PurchasingView, "view", "View purchase orders and low stock"),
             new(PurchasingManage, "manage", "Manage suppliers, purchase orders and reorder points"),
             new(PurchasingReceive, "receive", "Receive deliveries"),
+        ]),
+        new("transfers", "Stock transfers",
+        [
+            new(TransfersView, "view", "View transfers"),
+            new(TransfersManage, "manage", "Create, request and dispatch transfers"),
+            new(TransfersReceive, "receive", "Receive transfers"),
+            new(TransfersCancel, "cancel", "Cancel transfers in transit"),
         ]),
         new("lists", "Lists",
         [

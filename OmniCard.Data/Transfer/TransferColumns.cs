@@ -62,6 +62,10 @@ public static class TransferColumns
         new(typeof(InventoryWriteOff), nameof(InventoryWriteOff.CreatedByUserId)),
         new(typeof(InventoryWriteOff), nameof(InventoryWriteOff.VoidedByUserId)),
         new(typeof(PickReport), nameof(PickReport.CreatedByUserId)),
+        new(typeof(StockTransfer), nameof(StockTransfer.CreatedByUserId)),
+        new(typeof(StockTransfer), nameof(StockTransfer.DispatchedByUserId)),
+        new(typeof(StockTransfer), nameof(StockTransfer.ReceivedByUserId)),
+        new(typeof(StockTransfer), nameof(StockTransfer.CancelledByUserId)),
         new(typeof(PickReportLine), nameof(PickReportLine.VerifiedByUserId)),
         new(typeof(CustomSqlReport), nameof(CustomSqlReport.CreatedByUserId)),
         new(typeof(AccountingExportBatch), nameof(AccountingExportBatch.ExportedByUserId)),
@@ -76,6 +80,7 @@ public static class TransferColumns
     [
         new(typeof(InventoryLot), nameof(InventoryLot.ScanImagePath)),
         new(typeof(InventoryLot), nameof(InventoryLot.TradePhotoPath)),
+        new(typeof(StockTransferItem), nameof(StockTransferItem.ScanImagePath)),
         new(typeof(Trade), nameof(Trade.PhotoPath)),
         new(typeof(Trade), nameof(Trade.OffDbPhotoPath)),
         new(typeof(TradeSession), nameof(TradeSession.ReceivedPhotoPath)),

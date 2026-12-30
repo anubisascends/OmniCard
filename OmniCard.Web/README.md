@@ -18,7 +18,8 @@ same app:
 | `OmniCard-Web-v{VERSION}-win-x64.zip` | **OmniCard Server**: a shop or group, several users, phones on the network, sites, kiosk, intake. | SQL Server 2019+, the ASP.NET Core 10 runtime, IIS or a Windows service (see below). |
 
 Personal leaves out users/roles, sites, SQL dashboard widgets and the store tools (register and counter, kiosk,
-intake/store credit, pre-orders, events, purchasing, customer buy lists, shrinkage and write-offs), and only
+intake/store credit, pre-orders, events, purchasing, customer buy lists, transfers between sites, shrinkage and
+write-offs), and only
 answers on the PC it runs on. See [OmniCard Personal](#omnicard-personal-single-user-no-sql-server). A Personal
 collection moves to a new OmniCard Server with a transfer file: see [Upgrading from OmniCard Personal](#upgrading-from-omnicard-personal).
 
@@ -265,7 +266,7 @@ dotnet run --project OmniCard.Web/OmniCard.Web.csproj -- --edition personal --db
   answered, each as the owner. With the Vite dev server, `http://localhost:5173` is allowed in
   Development; other origins go in `Personal:AllowedOrigins`.
 - Users, roles, sites admin, the register and counter, the kiosk, intake/store credit, pre-orders, events, rewards, purchasing
-  (purchase orders, low stock, suppliers), customer buy lists and holds, shrinkage, write-offs and SQL dashboard widgets are
+  (purchase orders, low stock, suppliers), customer buy lists and holds, transfers between sites, shrinkage, write-offs and SQL dashboard widgets are
   Server-only (404 in Personal). Their tables exist in both editions, so a transfer to Server carries every row.
 - Backups go to `<data folder>/backups` (daily, before every migration, and on demand from
   Settings ▸ Backup). Restoring from Settings stops the app with exit code **75**; the restore is applied
@@ -1242,6 +1243,16 @@ and it stops counting, but stays on record. The `AddShrinkageTracking` migration
 write-offs' date to when they were recorded. API: `lots/write-off?ids=`, `write-off-targets?q=`,
 `write-offs/batch`, `write-offs/{id}/void`; `/api/reports/shrinkage` (+ `.csv`, `.pdf`).
 
+**Transfers** (`/inventory/transfers`, OmniCard Server only) move stock between two sites. The sending site drafts
+and dispatches (or answers a request from the receiving site), the copies are in neither site's stock while in
+transit, and the receiving site counts them in, saving progress if needed. Cost and acquired date are kept, and
+nothing is booked as a sale or purchase. Copies on orders or holds can't go; listings of copies that go are ended
+after a prompt. Missing copies are written off as shrinkage at cost, and managers are notified. PDFs: packing slip,
+discrepancy summary. Permissions: `transfers.view`, `transfers.manage`, `transfers.receive`, `transfers.cancel` (call
+back one that's on its way). A site with open transfers can't be deleted. The `AddStockTransfers` migration adds the
+tables. API: `/api/stock-transfers` (+ `incoming-count`, `in-transit`, `sites`, `stock`, `{id}`, `{id}/submit`,
+`/dispatch`, `/cancel`, `/find`, `/receive`, `/packing-slip.pdf`, `/discrepancies.pdf`).
+
 ## Pre-orders
 
 **Pre-orders** (`/preorders`, OmniCard Server only; permissions `sales.preorders.view`,
@@ -1445,7 +1456,7 @@ always show the rail, with the full sidebar sliding over the page.
 Pages that used to have a row of tabs now have one address per section, shown as sidebar items:
 `/app/sales/{orders|listings|customers|kiosk}`, `/app/reports/{sales|departments|payments|shifts|aging|sealed|write-offs|shrinkage}`,
 `/app/purchasing/{orders|low-stock|suppliers}`, `/app/preorders/{list|products}`,
-`/app/open-product/{open|history}` and `/app/settings/<section>` (e.g. `/app/settings/catalog`). The bare
+`/app/inventory/{products|receive|transfers}`, `/app/open-product/{open|history}` and `/app/settings/<section>` (e.g. `/app/settings/catalog`). The bare
 page and old `?tab=` links (bookmarks, links in emails or notes) redirect to the matching section, keeping
 any other query parameters; a section the user can't see redirects to the first one they can. The eBay
 connect callback returns to `/app/settings/ebay`.

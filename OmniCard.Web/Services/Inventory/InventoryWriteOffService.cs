@@ -200,7 +200,6 @@ public sealed class InventoryWriteOffService(
         var location = lot.LocationId is int locId
             ? ctx.StorageContainers.AsNoTracking().Where(c => c.Id == locId).Select(c => c.Name).FirstOrDefault()
             : null;
-        var tagIds = ctx.LotTags.AsNoTracking().Where(t => t.LotId == lot.Id).Select(t => t.TagId).ToList();
         return new InventoryWriteOff
         {
             ProductId = product.Id, ProductName = product.Name, Category = product.Category, Game = product.Game, LotId = lot.Id,
@@ -208,8 +207,7 @@ public sealed class InventoryWriteOffService(
             CustomerId = customerId, RecipientName = recipient, Note = note, SiteId = siteId, CreatedAt = now,
             OccurredAt = occurredAt, CreatedByUserId = who.UserId, CreatedByName = who.Name, SetCode = product.SetCode,
             LocationId = location is null ? null : lot.LocationId, LocationName = location, Section = location is null ? null : lot.Section,
-            LotSnapshot = JsonSerializer.Serialize(new WriteOffLotSnapshot(lot.Condition, lot.Language, lot.Note, lot.Source,
-                lot.AcquisitionDate, lot.Page, lot.Slot, tagIds.Count == 0 ? null : tagIds, lot.Slab), Json),
+            LotSnapshot = SnapshotOf(ctx, lot),
         };
     }
 
@@ -300,7 +298,7 @@ public sealed class InventoryWriteOffService(
             var lot = writeOff.LotId is int lotId
                 ? ctx.Lots.FirstOrDefault(l => l.Id == lotId && l.ProductId == writeOff.ProductId && !l.IsMissing && !l.IsTraded)
                 : null;
-            if (lot is not null && lot.GradingCompany is null && Snapshot(writeOff.LotSnapshot)?.Slab is null)
+            if (lot is not null && lot.GradingCompany is null && InTransitStock.Snapshot(writeOff.LotSnapshot)?.Slab is null)
             {
                 if (!access.CanWrite(InventoryActions.SiteOf(ctx, lot.LocationId)))
                     throw new InventoryActionException(403, "Those copies' lot is now at a site you can't change.");
@@ -309,7 +307,8 @@ public sealed class InventoryWriteOffService(
             }
             else
             {
-                lot = Remake(ctx, writeOff, product, access, now);
+                lot = Remake(ctx, product, writeOff.Quantity, writeOff.UnitCost, writeOff.LocationId, writeOff.Section,
+                    InTransitStock.Snapshot(writeOff.LotSnapshot), $"Write-off #{writeOff.Id} voided", access, now);
                 newLot = true;
             }
             ctx.SaveChanges();
@@ -340,13 +339,13 @@ public sealed class InventoryWriteOffService(
         return ToDtos(done, done.InventoryWriteOffs.AsNoTracking().Where(w => w.Id == id).ToList())[0];
     }
 
-    /// <summary>The lot a void makes again when the written-off lot is gone: its copy details from the snapshot, back
-    /// where it was when that location still exists and the caller can change its site (else unplaced at the default
-    /// site, which everyone can change).</summary>
-    private static InventoryLot Remake(OmniCardDbContext ctx, InventoryWriteOff writeOff, Product product, SiteAccess access, DateTime now)
+    /// <summary>Makes a lot again whose copies left (a voided write-off, a transfer called back) when theirs is gone:
+    /// its copy details from the snapshot, back where it was when that location still exists and the caller can change
+    /// its site (else unplaced at the default site, which everyone can change). Saves.</summary>
+    internal static InventoryLot Remake(OmniCardDbContext ctx, Product product, int quantity, decimal? unitCost, int? locationId,
+        string? oldSection, WriteOffLotSnapshot? snapshot, string source, SiteAccess access, DateTime now)
     {
-        var snapshot = Snapshot(writeOff.LotSnapshot);
-        var location = writeOff.LocationId is int locId ? ctx.StorageContainers.AsNoTracking().FirstOrDefault(c => c.Id == locId) : null;
+        var location = locationId is int locId ? ctx.StorageContainers.AsNoTracking().FirstOrDefault(c => c.Id == locId) : null;
         if (location is not null && !access.CanWrite(location.SiteId)) location = null;
 
         string? section = null;
@@ -356,7 +355,7 @@ public sealed class InventoryWriteOffService(
             {
                 var placer = new LanePlacer(ctx);
                 if (product.Category == ProductCategory.Single)
-                    section = placer.SectionFor(location.Id, product.Game, writeOff.Section, LaneChoice.Lenient);
+                    section = placer.SectionFor(location.Id, product.Game, oldSection, LaneChoice.Lenient);
                 else
                     placer.ValidateGames(location.Id, [product.Game], LocationDepartments.Of(product));
             }
@@ -369,11 +368,11 @@ public sealed class InventoryWriteOffService(
 
         var lot = new InventoryLot
         {
-            ProductId = writeOff.ProductId,
-            Quantity = writeOff.Quantity,
-            UnitCost = writeOff.UnitCost,
+            ProductId = product.Id,
+            Quantity = quantity,
+            UnitCost = unitCost,
             AcquisitionDate = snapshot?.AcquisitionDate ?? now,
-            Source = snapshot?.Source ?? $"Write-off #{writeOff.Id} voided",
+            Source = snapshot?.Source ?? source,
             LocationId = location?.Id,
             Section = section,
             Condition = snapshot?.Condition,
@@ -392,25 +391,25 @@ public sealed class InventoryWriteOffService(
         ctx.Lots.Add(lot);
         ctx.SaveChanges();
 
-        // Its tags, those that still exist.
-        IReadOnlyList<int> tagIds = snapshot?.TagIds ?? [];
-        if (tagIds.Count > 0)
-            foreach (var tagId in ctx.Tags.AsNoTracking().Where(t => tagIds.Contains(t.Id)).Select(t => t.Id).ToList())
-                ctx.LotTags.Add(new LotTag { LotId = lot.Id, TagId = tagId });
+        RestoreTags(ctx, lot.Id, snapshot);
         return lot;
     }
 
-    private static WriteOffLotSnapshot? Snapshot(string? json)
+    /// <summary>The copy's own details, to make its lot again later. Read before the lot is changed.</summary>
+    internal static string SnapshotOf(OmniCardDbContext ctx, InventoryLot lot)
     {
-        if (string.IsNullOrWhiteSpace(json)) return null;
-        try
-        {
-            return JsonSerializer.Deserialize<WriteOffLotSnapshot>(json, Json);
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
+        var tagIds = ctx.LotTags.AsNoTracking().Where(t => t.LotId == lot.Id).Select(t => t.TagId).ToList();
+        return JsonSerializer.Serialize(new WriteOffLotSnapshot(lot.Condition, lot.Language, lot.Note, lot.Source,
+            lot.AcquisitionDate, lot.Page, lot.Slot, tagIds.Count == 0 ? null : tagIds, lot.Slab), Json);
+    }
+
+    /// <summary>Gives a lot made again its tags, those that still exist. The caller saves.</summary>
+    internal static void RestoreTags(OmniCardDbContext ctx, int lotId, WriteOffLotSnapshot? snapshot)
+    {
+        IReadOnlyList<int> tagIds = snapshot?.TagIds ?? [];
+        if (tagIds.Count > 0)
+            foreach (var tagId in ctx.Tags.AsNoTracking().Where(t => tagIds.Contains(t.Id)).Select(t => t.Id).ToList())
+                ctx.LotTags.Add(new LotTag { LotId = lotId, TagId = tagId });
     }
 
     // ── Reading ──────────────────────────────────────────────────────────────────────────────────────

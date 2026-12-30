@@ -1565,7 +1565,7 @@ public sealed record InventoryLotDto
     public int? ListedQuantity { get; init; }
 }
 
-public sealed record InventoryValuationDto(int TotalUnits, decimal TotalCost, decimal TotalMarket);
+public sealed record InventoryValuationDto(int TotalUnits, decimal TotalCost, decimal TotalMarket, int InTransitUnits = 0);
 
 // --- Customer / inventory writes ---
 

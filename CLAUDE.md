@@ -43,7 +43,7 @@ dotnet test OmniCard.Tests/OmniCard.Tests.csproj --filter "FullyQualifiedName~In
 # SPA logic tests (Node's runner) and the Playwright browser suite (builds SPA + server itself; needs local SQL Server)
 cd OmniCard.Web/ClientApp && npm test
 cd OmniCard.Web/ClientApp && npm run test:e2e                      # = npx playwright test
-cd OmniCard.Web/ClientApp && npx playwright test --project=personal  # no SQL Server needed
+cd OmniCard.Web/ClientApp && npx playwright test --project=personal  # no SQL Server needed; specs that add a second site go in e2e/server-sites
 
 # Publish for IIS (framework-dependent; build the SPA first so wwwroot/app is populated)
 dotnet publish OmniCard.Web/OmniCard.Web.csproj -c Release -r win-x64 --self-contained false
@@ -87,15 +87,16 @@ tools/ebay-broker/     Cloudflare Worker holding the eBay CertId: token proxy + 
 
 Answer this first: **"Does a personal collector need this, does a store need this, or do both need it?"** Write the answer as the feature's **Edition scope** in its PRD/plan and PR description.
 
-| Scope | It is | How to build it | Examples |
-|---|---|---|---|
-| **Personal** | Useful only to one collector on one PC | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces | Backup, Move to OmniCard Server |
-| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Register, Counter, Kiosk + customer accounts + public browsing page, Intake, Pre-orders, Events, Rewards, Accounting export + sales tax |
-| **Both** | Collection and inventory work a collector and a shop share | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Location types, Location movements (correcting one is Store), Sets, Lists, Trades, Slabs, Inventory, Orders, Listings, Customers, Ship, eBay |
+| Scope                         | It is                                                                                                             | How to build it                                                                                          | Examples                                                                                                                                                                                                                                                            |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Personal**                  | Useful only to one collector on one PC                                                                            | `[PersonalEditionOnly]`, `personalOnly: true` in `navConfig.tsx`; never on the counter surfaces          | Backup, Move to OmniCard Server                                                                                                                                                                                                                                     |
+| **Store** (= OmniCard Server) | Suppliers and purchasing, customer requests, shrinkage and write-offs, staff, the counter, several users or sites | The checklist below                                                                                      | Purchase orders, Low stock, Suppliers, Customer buy lists + holds, Shrinkage, Write-offs & gifts, Transfers between sites, Register, Counter, Kiosk + customer accounts + public browsing page, Intake, Pre-orders, Events, Rewards , Accounting export + sales tax |
+| **Both**                      | Collection and inventory work a collector and a shop share                                                        | Build it for both; hide each store-only sub-action in Personal, and list those sub-actions in the PRD/PR | Scanning, Collection, Binders, Location types, Location movements (correcting one is Store), Sets, Lists, Trades, Slabs, Inventory, Orders, Listings, Customers, Ship, eBay                                                                                         |
 
 Selling (Orders, Listings, Customers, Ship, eBay, the sales reports) is **Both** by decision: collectors sell too.
 
 Checklist for a **Store** feature, or a store-only part of a **Both** one:
+
 - [ ] Its permissions are in `AppEdition.ServerOnlyPermissions` (drops them for the owner, so `can()` hides buttons).
 - [ ] Its controller/actions have `[ServerEditionOnly]` (404 in Personal; this is the "StoreEditionOnly" gate). `EditionGatingTests` fails for an endpoint that also takes a permission Personal has.
 - [ ] `requiresStoreEdition: true` on its `navConfig.tsx` items (hides the sidebar item, the menu search result and the section; an empty group goes too) and `requiresStoreEdition` on its route's `<RequirePermission>`.
@@ -110,6 +111,7 @@ Checklist for a **Store** feature, or a store-only part of a **Both** one:
 These are the cross-cutting "a new X must Y" rules. The area files explain why and list the exceptions.
 
 **Data + editions** (`editions-and-data.md`)
+
 - Build contexts / connection strings through `StoreDb` (or `SqliteStore`/`SqlServerDb`), never `UseSqlServer`/`UseSqlite` directly.
 - A store model change needs a migration in **both** `OmniCard.Web/Migrations` and `OmniCard.Migrations.Sqlite`; a new catalog column goes through `CatalogSchema.AddColumnIfMissing`.
 - Web edits **load-then-patch** through the DB factory — a detached `Update()` fails the rowversion check on SQL Server.
@@ -118,6 +120,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - A new permission an already-seeded built-in role should have → `UserService.LaterPermissions`.
 
 **Sites + locations** (`sites.md`, `locations.md`)
+
 - Any endpoint that reads or writes cards/locations applies site access (`[RequireSiteAccess]`, `siteAccess.Current.ScopeTo(siteId)` / `ReadableSiteIds`, `LotSiteScope.Apply`).
 - A path that changes a location's name, game or site checks `StorageContainerService.FindNameClashes` (→ 409). Never look a location up by name alone.
 - A new entity or settings file that stores a location id → `LocationMergeService` (`Apply`/`Repoints`/`RepointSettings`) and bulk delete. A new per-site setting → moved by `SiteService.Delete`, repointed by `LocationMergeService`.
@@ -125,6 +128,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - A path that renumbers binder pages renumbers dividers (`BinderDividerService.ApplyRemap`) and sold pockets (`StorageContainerService.RemapSoldPockets`).
 
 **Card-in paths** (anything that creates singles or moves them into a location)
+
 - Anything that puts a product other than a single into a location passes its `department` (`LocationDepartments.Of`) to `LocationGameGuard`/`LanePlacer`; its location picker gets `departments`. The save hook refuses what a type doesn't take either way.
 - Location movements are recorded by the save hook (`LocationMoveTracker`): take copies out of one lot and add them to another in **one** `SaveChanges`. A new controller that moves stock gets a line in `LocationMoveFilter.SourceOf`.
 - `LocationGameGuard.ValidateIncoming`; section through `LanePlacer.SectionFor` (catch `LocationRuleException` → 409).
@@ -134,6 +138,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - Buying or scanning in on purpose: claim Buy List copies (`ScanCommitService.CommitWithBuyList` / `BuyListService.Allocate`).
 
 **Selling, money + stock** (`sales.md`, `counter.md`, `inventory.md`, `pricing-and-reports.md`)
+
 - Availability/reservations through `SellableStockService` (open orders, kiosk holds, customer holds, pre-orders). Stock goes out through `SaleRecorder` (sets `OrderLine.StockRecordedAt`, ends/lowers eBay listings).
 - New order lines come from `OrderLineFactory.For`; per-line department/tax through `LineDepartments.Of` / `OrderTax.LineShares`; a completed taxed sale uses department rates + `RecordTax`.
 - Every `OrderPayment` is stamped `ShiftId = RegisterShiftService.Stamp(...)` inside `RegisterShiftService.Locked`. Payments are append-only (a void is a negative payment); net them only through `PaymentLedger`.
@@ -141,6 +146,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - A completed sale calls `RewardService.Earn`; a refund/void calls `AfterReturn`/`Reverse` (+ `GiveBack` for a points tender).
 - An event's seats change only through `EventService`/`EventSeats` under the checkout's lock; a new path that pays, drops, voids or returns a counter ticket calls the `EventSeats` hooks (`events.md`).
 - Removing copies without a sale goes through `InventoryWriteOffService` (write-off + movement + audit event).
+- Copies in transit between sites are in no `InventoryLot`: a new total of what the store owns adds them through `InTransitStock.AsLots`. Ending a listing goes through `ListingEnder`.
 - Finding a product by a scanned/typed code (barcode, other barcode, SKU) goes through `ProductCodes`; one product per code (`FindClash` → 409). `Product.Game` null = general retail: a singles-only path reads `RequiredGame()`, a game-lock check lets a null game in, a search narrowed to a game also offers products of no game.
 - Price overrides, discounts, voids, refunds, credit/gift-card/points adjusts, register close, reprices → `AuditLog.Add(...)` with `AuditActor.Of(...)`. A hand-set price locks it.
 - A cart mutation takes `revision` through `OpenCart`. An endpoint a register's PIN session needs gets `[CounterSurface]` (and nothing else does). Compare the walk-in through `CounterSettingsService.WalkInCustomerId(ctx)`.
@@ -151,6 +157,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - A new SQL-running path on SQLite installs `SqliteReadGuard`. A new notification kind needs its en-US string; a new eBay API scope goes in `EbayScopes` + `HasScope`.
 
 **Search + catalogs** (`search.md`, `card-matching.md`)
+
 - Hand-built search expressions use `QueryValue.Of(value)`, never `Expression.Constant(value)`; never put an id list under OR/NOT in SQL (`ApplyInMemory`).
 - A new search field sets `SupportedOps`/`ValueKind`/`Choices`; a new query box gets the Query builder button with the right context and `useQueryAutocomplete`.
 - A new entity or settings file that stores set codes or a search query → `SetCodeChangeService`.
@@ -158,6 +165,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - A new dashboard widget type → `Sanitize`, `DashboardDataService.GetAsync`, `widgetModel.ts`, the editor's `SourceFields`. A new groupable column → `CollectionGrouping.Fields`/`KeyOf` + `GROUPABLE_FIELDS`.
 
 **SPA** (`spa.md`)
+
 - No hard-coded text: `t('<ns>.<key>')` with strings in `src/i18n/locales/en-US/*.json`; format numbers/money/dates with `useFormatters()`, never `toLocaleString`/`toFixed`. Don't translate server data.
 - Dropdowns are `SelectField`, never `<TextField select>`/bare `<Select>`; picking one game is `GameSelector`.
 - A new page needs an item in `NAV_TREE`; split pages are `/<page>/:section?` via `useSectionRoute` — link by path, never `?tab=`.
@@ -178,20 +186,20 @@ xUnit, one class per service/feature under `OmniCard.Tests/<Area>/`; DB tests us
 
 ## Architecture notes index (`docs/architecture/`)
 
-| File | Covers |
-|---|---|
-| `editions-and-data.md` | DI root, Server vs Personal (middleware, backups, launcher, transfer to Server), databases, SQLite parity |
-| `sites.md` | Site access enforcement, site picker, per-site sales/intake settings |
-| `card-matching.md` | Per-game matching + OCR (every game), padded scans, set-code corrections, card languages, artwork, scheduled catalog updates |
-| `scan-batches.md` | Watched folders, batch review, Save as batch, zip upload, diagnostics |
-| `locations.md` | Location types + department rules, location movements, location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins |
-| `buying-and-holds.md` | Intake, Buy List, customer buy lists + holds, purchasing |
-| `inventory.md` | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, pick reports |
-| `slabs.md` | Graded cards: grading fields on a lot, PSA certificate look-ups + cache, what must treat slabs apart |
-| `sales.md` | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk + customer accounts, public browsing page |
-| `counter.md` | Counter checkout + gift cards, store credit, customer tabs, register POS, departments + tax, staff controls, rewards |
-| `events.md` | Store events: seats, waitlist, entry-fee tickets, kiosk sign-up, Google Calendar sync |
-| `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, accounting export + sales tax, custom SQL, register shifts |
-| `search.md` | Tag rules, owned-card search, query builder |
-| `spa.md` | Saved views, user preferences, dashboard widgets, sidebar + section routes, dropdowns, i18n |
-| `testing.md` | CI + release workflows, xUnit conventions, Playwright layout/isolation/fixtures/locators |
+| File                     | Covers                                                                                                                                                  |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `editions-and-data.md`   | DI root, Server vs Personal (middleware, backups, launcher, transfer to Server), databases, SQLite parity                                               |
+| `sites.md`               | Site access enforcement, site picker, per-site sales/intake settings                                                                                    |
+| `card-matching.md`       | Per-game matching + OCR (every game), padded scans, set-code corrections, card languages, artwork, scheduled catalog updates                            |
+| `scan-batches.md`        | Watched folders, batch review, Save as batch, zip upload, diagnostics                                                                                   |
+| `locations.md`           | Location types + department rules, location movements, location game + default sets, box lanes + merge, binder dividers, deck box links, deck origins   |
+| `buying-and-holds.md`    | Intake, Buy List, customer buy lists + holds, purchasing                                                                                                |
+| `inventory.md`           | Store products (retail categories, barcodes, Receive), sealed catalog, open product, write-offs, shrinkage, stock transfers between sites, pick reports |
+| `slabs.md`               | Graded cards: grading fields on a lot, PSA certificate look-ups + cache, what must treat slabs apart                                                    |
+| `sales.md`               | Selling stock, eBay order sync + notifications, pre-orders, customer kiosk + customer accounts, public browsing page                                    |
+| `counter.md`             | Counter checkout + gift cards, store credit, customer tabs, register POS, departments + tax, staff controls, rewards                                    |
+| `events.md`              | Store events: seats, waitlist, entry-fee tickets, kiosk sign-up, Google Calendar sync                                                                   |
+| `pricing-and-reports.md` | Price history, pricing rules + reprice, bulk pricing, reports, accounting export + sales tax, custom SQL, register shifts                               |
+| `search.md`              | Tag rules, owned-card search, query builder                                                                                                             |
+| `spa.md`                 | Saved views, user preferences, dashboard widgets, sidebar + section routes, dropdowns, i18n                                                             |
+| `testing.md`             | CI + release workflows, xUnit conventions, Playwright layout/isolation/fixtures/locators                                                                |

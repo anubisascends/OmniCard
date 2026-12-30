@@ -7,7 +7,7 @@ OmniCard Personal is OmniCard for one person on one PC. It keeps your collection
 OmniCard Personal has the same collection, scanning, locations, binders, deck boxes, lists, trades, sales, eBay and [graded card](help:slabs) tools as OmniCard Server. These are left out because they only make sense with more than one person, or in a store:
 
 - **Users and roles.** You are the only user, and you can do everything. There is no sign-in and no account menu.
-- **Sites.** Everything is in one place.
+- **Sites, and transfers between them.** Everything is in one place.
 - **Intake, store credit, the reward program and the customer kiosk with its public browsing page.** Buying cards over the counter, customer points and letting customers browse are shop features.
 - **Events.** Tournaments, sign-ups and their Google Calendar are for stores.
 - **The register, the counter and pre-orders.** You can still sell with [orders and listings](help:sales).

@@ -179,6 +179,19 @@ public sealed class LocationMergeService(
             writeOff.LocationId = keep.Id;
             writeOff.Section = SectionAt(idx);
         }
+        // Stock transfers put copies back into (or receive them into) the merged location.
+        foreach (var item in context.StockTransferItems.Where(i => i.FromLocationId != null && ids.Contains(i.FromLocationId.Value)))
+        {
+            var idx = plan.IndexFor(item.FromLocationId!.Value, item.FromSection);
+            item.FromLocationId = keep.Id;
+            item.FromSection = SectionAt(idx);
+        }
+        foreach (var item in context.StockTransferItems.Where(i => i.ToLocationId != null && ids.Contains(i.ToLocationId.Value)))
+        {
+            var idx = plan.IndexFor(item.ToLocationId!.Value, item.ToSection);
+            item.ToLocationId = keep.Id;
+            item.ToSection = SectionAt(idx);
+        }
         // Pick reports keep naming where their copies came from and went: the merged location now.
         foreach (var line in context.PickReportLines.Where(l => l.SourceLocationId != null && sourceIds.Contains(l.SourceLocationId.Value)))
         {
@@ -405,6 +418,8 @@ public sealed class LocationMergeService(
         Add("writeOffs", context.InventoryWriteOffs.Count(w => w.LocationId != null && sourceIds.Contains(w.LocationId.Value) && w.VoidedAt == null));
         Add("pickReports", context.PickReportLines.Count(l => (l.SourceLocationId != null && sourceIds.Contains(l.SourceLocationId.Value))
                                                              || (l.DestinationLocationId != null && sourceIds.Contains(l.DestinationLocationId.Value))));
+        Add("stockTransfers", context.StockTransferItems.Count(i => (i.FromLocationId != null && sourceIds.Contains(i.FromLocationId.Value))
+                                                                 || (i.ToLocationId != null && sourceIds.Contains(i.ToLocationId.Value))));
         Add("movements", context.LocationMovements.Count(m => (m.FromLocationId != null && sourceIds.Contains(m.FromLocationId.Value))
                                                              || (m.ToLocationId != null && sourceIds.Contains(m.ToLocationId.Value))));
         Add("deckOrigins", context.Lots.Count(l => l.OriginLocationId != null && ids.Contains(l.OriginLocationId.Value)));

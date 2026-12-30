@@ -36,6 +36,7 @@ import SearchIcon from '@mui/icons-material/Search';
 import PriceChangeIcon from '@mui/icons-material/PriceChange';
 import UnarchiveIcon from '@mui/icons-material/Unarchive';
 import QrCodeScannerIcon from '@mui/icons-material/QrCodeScanner';
+import SyncAltIcon from '@mui/icons-material/SyncAlt';
 import RemoveCircleOutlineIcon from '@mui/icons-material/RemoveCircleOutline';
 import ReportProblemOutlinedIcon from '@mui/icons-material/ReportProblemOutlined';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -48,6 +49,9 @@ import type { InventoryLotDto, ProductDto } from '../api/types';
 import { LinkToCatalogDialog } from '../components/inventory/LinkToCatalogDialog';
 import { ProductDialog, type SavedProduct } from '../components/inventory/ProductDialog';
 import { LotDialog } from '../components/inventory/LotDialog';
+import { TransferDialog } from '../components/inventory/transfers/TransferDialog';
+import { TransfersSection } from '../components/inventory/transfers/TransfersSection';
+import { InTransitIndicator, useCanTransfer } from '../components/inventory/transfers/transferParts';
 import { ReceivePanel } from '../components/inventory/ReceivePanel';
 import { useEdition } from '../context/useEdition';
 import { usePermissions } from '../context/usePermissions';
@@ -157,6 +161,8 @@ function ProductDrawer({
     queryFn: () => api.inventoryLots(product.id, siteId),
   });
   const [listing, setListing] = useState<ListForSaleTarget | null>(null);
+  const canTransfer = useCanTransfer();
+  const [transferLot, setTransferLot] = useState<number | null>(null);
   const [writeOffLot, setWriteOffLot] = useState<{ id: number; mode: 'all' | 'shrinkage' } | null>(null);
   const navigate = useNavigate();
   const [editingProduct, setEditingProduct] = useState(false);
@@ -277,6 +283,9 @@ function ProductDrawer({
           </Button>
         </Stack>
 
+        <Box sx={{ mb: 1 }}>
+          <InTransitIndicator productId={product.id} />
+        </Box>
         {lots.isLoading || !lots.data ? (
           <CircularProgress size={24} />
         ) : lots.data.length === 0 ? (
@@ -363,6 +372,13 @@ function ProductDrawer({
                         </IconButton>
                       </Tooltip>
                     )}
+                    {canTransfer && (
+                      <Tooltip title={t('inventory.transfers.sendLot')}>
+                        <IconButton size="small" aria-label={t('inventory.transfers.sendLot')} onClick={() => setTransferLot(lot.id)}>
+                          <SyncAltIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                     {can('inventory.writeoff') && (
                       <Tooltip title={t('inventory.drawer.writeOff')}>
                         <IconButton
@@ -419,6 +435,7 @@ function ProductDrawer({
         initial={lotDialog.lot}
         onClose={() => setLotDialog({ open: false, lot: null })}
       />
+      {transferLot != null && <TransferDialog lotIds={[transferLot]} onClose={() => setTransferLot(null)} />}
       <ListForSaleDialog target={listing} onClose={() => setListing(null)} />
       <WriteOffDialog
         lotId={writeOffLot?.id ?? null}
@@ -512,7 +529,7 @@ function ProductsSection() {
     <Stack spacing={2} sx={{ height: { xs: 'auto', sm: 'calc(100vh - 120px)' } }}>
       <Stack direction="row" alignItems="center" spacing={1} flexWrap="wrap" useFlexGap>
         <Box sx={{ flexGrow: 1 }}>
-          <Typography variant="h4">{t('inventory.title')}</Typography>
+          <Typography variant="h4" component="h1">{t('inventory.title')}</Typography>
           <Typography variant="body2" color="text.secondary">
             {t('inventory.subtitle')}
           </Typography>
@@ -545,6 +562,14 @@ function ProductsSection() {
         <Stat label={t('inventory.stats.totalUnits')} value={valuation.data ? fmt.number(valuation.data.totalUnits) : '…'} />
         <Stat label={t('inventory.stats.cost')} value={valuation.data ? fmt.money(valuation.data.totalCost) : '…'} />
         <Stat label={t('inventory.stats.market')} value={valuation.data ? fmt.money(valuation.data.totalMarket) : '…'} />
+      </Stack>
+      <Stack direction="row" spacing={1} alignItems="center" sx={{ '&:empty': { display: 'none' } }}>
+        <InTransitIndicator cards={false} />
+        {!!valuation.data?.inTransitUnits && (
+          <Typography variant="body2" color="text.secondary">
+            {t('inventory.transfers.inTotals', { count: valuation.data.inTransitUnits, countText: fmt.number(valuation.data.inTransitUnits) })}
+          </Typography>
+        )}
       </Stack>
       <Stack direction={{ xs: 'column', md: 'row' }} spacing={1.5} alignItems={{ md: 'center' }}>
         <TextField
@@ -662,7 +687,7 @@ function ReceiveSection() {
   return (
     <Stack spacing={2}>
       <Box>
-        <Typography variant="h4">{t('inventory.receive.title')}</Typography>
+        <Typography variant="h4" component="h1">{t('inventory.receive.title')}</Typography>
         <Typography variant="body2" color="text.secondary">
           {t('inventory.receive.intro')}
         </Typography>
@@ -674,12 +699,13 @@ function ReceiveSection() {
 
 /**
  * The store's inventory (`/inventory/:section?`): Products lists TCG sealed product and general retail products
- * (sleeves, board games, snacks…) with their lots; Receive takes in a delivery by scanning barcodes. Plain
+ * (sleeves, board games, snacks…) with their lots; Receive takes in a delivery by scanning barcodes; Transfers moves stock between sites (Server). Plain
  * `/inventory` (old links) opens Products.
  */
 export function InventoryPage() {
   const { section, redirect } = useSectionRoute('/inventory', INVENTORY_SECTIONS);
   if (redirect) return redirect;
   if (!section) return null;
+  if (section.key === 'transfers') return <TransfersSection />;
   return section.key === 'receive' ? <ReceiveSection /> : <ProductsSection />;
 }
