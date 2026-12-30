@@ -32,7 +32,7 @@ test.describe('OmniCard Personal', () => {
     const nav = sideNav(page);
     await expect(nav.getByRole('link', { name: 'Stock aging' })).toBeVisible();
     await expect(nav.getByRole('button', { name: 'Buying' })).toHaveCount(0);
-    for (const item of ['Shrinkage', 'Write-offs & gifts', 'Register shifts']) {
+    for (const item of ['Shrinkage', 'Write-offs & gifts', 'Register shifts', 'Sales tax', 'Accounting export']) {
       await expect(nav.getByRole('link', { name: item, exact: true })).toHaveCount(0);
     }
   });
@@ -44,7 +44,7 @@ test.describe('OmniCard Personal', () => {
     // It does find what Personal has.
     await search.fill('locations');
     await expect(nav.getByRole('link', { name: 'Locations & Binders' })).toBeVisible();
-    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists', 'tournaments', 'google calendar', 'stock transfer', 'packing slip']) {
+    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists', 'tournaments', 'google calendar', 'stock transfer', 'packing slip', 'quickbooks']) {
       await search.fill(words);
       await expect(page.getByText('No matching menu items')).toBeVisible();
     }
@@ -60,6 +60,9 @@ test.describe('OmniCard Personal', () => {
   for (const [path, lands] of [
     ['/reports/shrinkage', /\/app\/reports\/sales$/],
     ['/reports/write-offs', /\/app\/reports\/sales$/],
+    ['/reports/sales-tax', /\/app\/reports\/sales$/],
+    ['/reports/accounting-export', /\/app\/reports\/sales$/],
+    ['/settings/accounting', /\/app\/settings\/sales$/],
     ['/sales/customer-buy-lists', /\/app\/sales\/orders$/],
     ['/sales/holds', /\/app\/sales\/orders$/],
     ['/inventory/transfers', /\/app\/inventory\/products$/],

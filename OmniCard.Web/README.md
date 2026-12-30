@@ -1126,6 +1126,14 @@ with optional order dates and an order filter (all but cancelled by default). Op
 voided sales and returned copies are marked; an imported order without lines is one row. Filtered, sorted
 and paged in SQL. API: `GET /api/reports/customer-purchases`. On screen only (no PDF/CSV).
 
+**Accounting export and sales tax** (OmniCard Server; permission `reports.financials`, migration
+`AddAccountingExports`): Reports ▸ Accounting export turns sales, payments, store credit, gift cards, inventory
+and register counts into balanced journal entries per day, month or register shift, as a QuickBooks Online,
+Xero or generic CSV. Accounts are mapped on Administration ▸ Accounting (`settings.edit`). Exported dates are
+remembered, and exporting them again asks first. Reports ▸ Sales tax sums the tax due by site and rate,
+department and exemption, with marketplace-remitted sales apart (CSV and PDF). API: `/api/accounting`
+(`chart`, `journal`, `journal.pdf`, `exports`, `sales-tax`, `sales-tax.csv`, `sales-tax.pdf`).
+
 **Pick reports** (both editions, migration `AddPickReports`): items ticked on Stock aging become a saved pick
 report with a short code (`PK-7KQ2MX`) and a printable sheet carrying the code as a Code 128 barcode
 (`GET /api/pick-reports/{id}.pdf`). Reports ▸ Pick reports opens one by code (typed, or scanned with a

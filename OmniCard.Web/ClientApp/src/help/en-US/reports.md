@@ -6,7 +6,7 @@
 
 At the top of the page, choose a range under **Dates** (**Today**, **This week**, **Last month** and so on), or type a **From** and **To** day. Both days are included. Days follow the server's clock: a sale at 11:30 PM counts on that day even if your browser is in another time zone.
 
-The dates apply to **Sales**, **Payments** and **Register shifts**. **Customer purchases** has its own **From** and **To**, which you can leave empty. **Stock aging** and **Sealed stock** always show stock as it is now, and **Pick reports** have no dates.
+The dates apply to **Sales**, **Departments**, **Payments**, **Register shifts**, **Write-offs & gifts**, **Shrinkage**, **Sales tax** and **Accounting export**. **Customer purchases** has its own **From** and **To**, which you can leave empty. **Stock aging** and **Sealed stock** always show stock as it is now, and **Pick reports** have no dates.
 
 ## Sales
 
@@ -120,6 +120,60 @@ Copies are removed with **Remove from inventory**. See [Open product and remove 
 ## Daily journal
 
 **Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved. Copies removed from inventory show as **Write-off** rows, or **Shrinkage** rows when they were stolen, lost or damaged, on the day it happened (voided ones are left out): the reason, product and note under **Reference**, who got them under **Customer**, and what they cost and were worth at market under **Cost** and **Market value**.
+
+## Sales tax
+
+This report is part of OmniCard Server and needs the **Accounting export and sales tax** permission.
+
+**Sales tax** shows what the store owes for the dates, ready to copy into your tax return. The totals at the top are your own sales only: **Gross sales** (before tax, with shipping), **Refunds**, **Exempt and non-taxable**, **Net taxable sales** and **Net sales tax due**. Below them:
+
+![The Sales tax report: totals, sales by rate and sales by department](reports-sales-tax.png)
+
+- **By site and rate**: one row per site and tax rate, with sales that weren't taxed under **Untaxed**. OmniCard knows the rate you charged, not the county or city behind it, so a rate that covers several authorities is one row.
+- **By department**: the same figures for each department.
+- **Why sales weren't taxed**: tax-exempt customers, non-taxable items, a 0% rate, shipping, and orders that weren't rung up at the counter, which have no tax calculated.
+- **Marketplace sales**: eBay and TCGplayer orders, kept out of the figures above because the marketplace collects that tax and pays it itself. **Tax remitted** is what eBay says it paid; for TCGplayer it says **Not reported**.
+
+A refund counts in the period you made it, not the period of the sale. A ticket that isn't paid off yet isn't in the report. **Export CSV** has every table in one file, with a **Section** column: don't add up rows from different sections. **Export PDF** makes a summary to file with your return.
+
+> [!NOTE]
+> OmniCard adds up what it charged. It doesn't know your state's rules, so check with your accountant what counts as taxable before you file.
+
+## Accounting export
+
+This page is part of OmniCard Server and needs the **Accounting export and sales tax** permission.
+
+**Accounting export** turns the dates into journal entries for your accounting program, so nobody has to type in register reports. Set up your [chart of accounts](help:administration#accounting) first.
+
+1. Pick the dates, then **Entries**: **One per day**, **One per month** or **One per register shift**.
+2. Pick the **File format**: **QuickBooks Online (CSV)**, **Xero (CSV)** or **Generic journal (CSV)** for any other program.
+3. Check the entries and any warning. **Total debits** and **Total credits** always match.
+4. Click **Export** and import the file. **Journal PDF** makes a copy to read or file; it doesn't count as an export.
+
+![Accounting export: a balanced journal entry for one day, and the notice that Xero still needs account codes](reports-accounting-export.png)
+
+In QuickBooks Online, choose **MM/DD/YYYY** as the date format when you import. For Xero, every account needs its code. Try your first file on a short range and look the result over before you import a whole month.
+
+### What it checks
+
+- **An account has no name**, or no code for Xero: the export waits until you set it.
+- **Some of these dates were exported before**: importing the same dates twice counts them twice in your books. Tick **Only dates not exported yet** to leave those days out, or click **Export again** and confirm. **Earlier exports** at the bottom lists who exported what, and when. Exports in any format count.
+- **A register is still open**, or the range includes today: more can still happen. Close the register and wait for the day to end before you export it.
+- **Unfinished orders hold payments**: money on [customer tabs](help:register#customer-tabs) and other open orders goes to **Customer Deposits & Open Orders** until the sale is complete.
+
+### What is posted where
+
+- **Sales** post before discounts and tax, to the account of their [department](help:administration#accounting). Discounts, returns, sales tax and shipping each have an account.
+- **Payments** post to the drawer, the card processor or another clearing account on the day they were taken.
+- **Store credit** and **gift cards** are money you owe until they're spent.
+- **eBay and TCGplayer** sales, fees and labels bought on eBay go through one clearing account. Tax the marketplace collected isn't posted.
+- **Inventory** goes up at cost for purchase orders received and cards bought at Intake, and down for sales and write-offs. A return puts its cost back only when the copy went back into stock.
+- **Register counts** that are over or short, and cash moved between the drawer and the safe, are posted too.
+
+Not posted: opening floats, stock you add by hand or by scanning, stock transfers between sites (copies missing on arrival are posted as a write-off at the sending site), trades, opened product, and postage other than labels bought on eBay. Changing an order after you exported its dates isn't noticed: export those dates again.
+
+> [!NOTE]
+> OmniCard has no consignment or case-rental feature, so it can't split a consigned sale into your commission and the consignor's share. If you sell those through a department of their own, you can post that department to **Consignor Payable**, **Consignment Commission Revenue** or **Vendor Case Rental Income**.
 
 ## Custom SQL reports
 

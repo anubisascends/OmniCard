@@ -21,7 +21,7 @@ public sealed record AppEdition(Edition Edition)
 
     /// <summary>Permissions of store features OmniCard Personal doesn't offer: the customer kiosk, buying over
     /// the counter (Intake) with its store credit, selling at the counter, purchasing (purchase orders, low stock,
-    /// suppliers), customer buy lists and holds, write-offs and shrinkage, events, and SQL dashboard widgets (T-SQL only). Users,
+    /// suppliers), customer buy lists and holds, write-offs and shrinkage, events, accounting exports and the sales tax report, and SQL dashboard widgets (T-SQL only). Users,
     /// roles and sites admin are admin-only endpoints instead, closed by <c>[ServerEditionOnly]</c>; so is an endpoint of a
     /// store feature that also takes a permission Personal does offer (<c>EditionGatingTests</c>).</summary>
     public static readonly IReadOnlySet<string> ServerOnlyPermissions = new HashSet<string>(StringComparer.Ordinal)
@@ -51,6 +51,7 @@ public sealed record AppEdition(Edition Edition)
         OmniCard.Shared.Security.Permissions.EventsView,
         OmniCard.Shared.Security.Permissions.EventsCheckIn,
         OmniCard.Shared.Security.Permissions.EventsManage,
+        OmniCard.Shared.Security.Permissions.ReportsFinancials,
         OmniCard.Shared.Security.Permissions.TransfersView,
         OmniCard.Shared.Security.Permissions.TransfersManage,
         OmniCard.Shared.Security.Permissions.TransfersReceive,

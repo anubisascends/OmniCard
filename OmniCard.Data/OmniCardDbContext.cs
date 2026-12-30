@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using OmniCard.Data.Locations;
+using OmniCard.Shared.Accounting;
 using OmniCard.Shared.Binder;
 using OmniCard.Shared.BuyList;
 using OmniCard.Shared.CustomerHolds;
@@ -77,6 +78,9 @@ public class OmniCardDbContext : DbContext
     public DbSet<SavedView> SavedViews => Set<SavedView>();
     public DbSet<SavedSearch> SavedSearches => Set<SavedSearch>();
     public DbSet<CustomSqlReport> CustomSqlReports => Set<CustomSqlReport>();
+    public DbSet<AccountingAccountMapping> AccountingAccountMappings => Set<AccountingAccountMapping>();
+    public DbSet<AccountingDepartmentRule> AccountingDepartmentRules => Set<AccountingDepartmentRule>();
+    public DbSet<AccountingExportBatch> AccountingExportBatches => Set<AccountingExportBatch>();
     public DbSet<SavedViewDefault> SavedViewDefaults => Set<SavedViewDefault>();
     public DbSet<TagRule> TagRules => Set<TagRule>();
     public DbSet<ScanValidationRule> ScanValidationRules => Set<ScanValidationRule>();
@@ -1353,6 +1357,40 @@ public class OmniCardDbContext : DbContext
             e.Property(r => r.CreatedByName).IsRequired().HasMaxLength(200);
             e.Property(r => r.UpdatedByName).IsRequired().HasMaxLength(200);
             e.HasIndex(r => r.Name).IsUnique();
+        });
+
+        // Accounting export: the store's chart of accounts and the journals already exported (no foreign keys to users
+        // or sites: a batch is a record of what was handed over).
+        modelBuilder.Entity<AccountingAccountMapping>(e =>
+        {
+            e.HasKey(m => m.Id);
+            e.Property(m => m.Id).ValueGeneratedOnAdd();
+            e.Property(m => m.Account).HasConversion<string>().HasMaxLength(40);
+            e.Property(m => m.Name).IsRequired().HasMaxLength(AccountingAccountMapping.MaxNameLength);
+            e.Property(m => m.Code).HasMaxLength(AccountingAccountMapping.MaxCodeLength);
+            e.Property(m => m.Note).HasMaxLength(AccountingAccountMapping.MaxNoteLength);
+            e.Property(m => m.UpdatedByName).IsRequired().HasMaxLength(200);
+            e.HasIndex(m => m.Account).IsUnique();
+        });
+        modelBuilder.Entity<AccountingDepartmentRule>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.Account).HasConversion<string>().HasMaxLength(40);
+            e.HasIndex(r => r.DepartmentId).IsUnique();
+            e.HasOne<Department>().WithMany().HasForeignKey(r => r.DepartmentId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<AccountingExportBatch>(e =>
+        {
+            e.HasKey(b => b.Id);
+            e.Property(b => b.Id).ValueGeneratedOnAdd();
+            e.Property(b => b.SiteIds).HasMaxLength(AccountingExportBatch.MaxSiteIdsLength);
+            e.Property(b => b.Format).HasConversion<string>().HasMaxLength(16);
+            e.Property(b => b.Granularity).HasConversion<string>().HasMaxLength(16);
+            e.Property(b => b.TotalDebits).HasPrecision(18, 2);
+            e.Property(b => b.TotalCredits).HasPrecision(18, 2);
+            e.Property(b => b.ExportedByName).IsRequired().HasMaxLength(200);
+            e.HasIndex(b => new { b.StartDate, b.EndDate });
         });
 
         // Admin-defined auto-tagging rules (search query → tags), one game each.

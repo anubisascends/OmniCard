@@ -183,6 +183,8 @@ public static class Permissions
     /// <summary>Write and run your own read-only SQL in Reports ▸ Custom SQL reports, and save, change or delete
     /// the saved ones (running a saved report needs only <see cref="ReportsRead"/>).</summary>
     public const string ReportsSql = "reports.sql";
+    /// <summary>The store's books: accounting journal exports and the sales tax report.</summary>
+    public const string ReportsFinancials = "reports.financials";
 
     // Audit log. Deliberately no "view" action: the Viewer baseline (every *.view) must not read who overrode what.
     /// <summary>Read the audit log (price overrides, discounts, voids, refunds, adjustments, register counts).</summary>
@@ -361,6 +363,7 @@ public static class Permissions
         [
             new(ReportsRead, "read", "Sales and stock reports"),
             new(ReportsSql, "sql", "Write custom SQL reports"),
+            new(ReportsFinancials, "financials", "Accounting export and sales tax"),
         ]),
         new("audit", "Audit log",
         [

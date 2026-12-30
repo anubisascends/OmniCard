@@ -103,6 +103,10 @@ public sealed class PersonalEditionHostTests : IClassFixture<PersonalEditionHost
     [InlineData("/api/reports/shrinkage?from=2026-01-01&to=2026-01-31")]
     [InlineData("/api/reports/shrinkage.csv?from=2026-01-01&to=2026-01-31")]
     [InlineData("/api/reports/write-offs?from=2026-01-01&to=2026-01-31")]
+    [InlineData("/api/accounting/chart")]
+    [InlineData("/api/accounting/exports")]
+    [InlineData("/api/accounting/journal?from=2026-01-01&to=2026-01-31")]
+    [InlineData("/api/accounting/sales-tax?from=2026-01-01&to=2026-01-31")]
     public async Task ServerOnlyFeatures_AreNotThere(string path)
     {
         var response = await _app.CreateClient().GetAsync(path);

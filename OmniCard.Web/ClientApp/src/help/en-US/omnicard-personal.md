@@ -14,6 +14,7 @@ OmniCard Personal has the same collection, scanning, locations, binders, deck bo
 - **Purchasing.** Purchase orders, low stock, reorder levels and suppliers are for stores that order from distributors. You add sealed product on the [Inventory](help:inventory) page.
 - **Customer buy lists and holds.** Your own [Buy List](help:buy-list) is still there.
 - **Shrinkage, and write-offs and gifts.** To take a card or box out of your collection, delete it. Your realized profit counts sales only.
+- **The accounting export and the sales tax report.** Journals for QuickBooks or Xero and a tax summary to file are for stores. The other [reports](help:reports) are all there.
 - **Correcting location movements.** You can see [what moved where](help:locations#location-movements), but not change the record.
 - **SQL dashboard widgets.** The other [Dashboard](help:dashboard) widgets all work.
 

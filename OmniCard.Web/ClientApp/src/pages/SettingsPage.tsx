@@ -79,6 +79,7 @@ import { CounterSettingsCard } from '../components/counter/CounterSettingsCard';
 import { AuditLogCard } from '../components/settings/AuditLogCard';
 import { RewardProgramCard } from '../components/settings/RewardProgramCard';
 import { DepartmentsCard } from '../components/settings/DepartmentsCard';
+import { AccountingCard } from '../components/settings/AccountingCard';
 import { LocationTypesCard } from '../components/settings/LocationTypesCard';
 import { CustomerHoldSettingsCard } from '../components/customerHolds/CustomerHoldSettingsCard';
 import { EventSettingsCard } from '../components/events/EventSettingsCard';
@@ -1860,6 +1861,7 @@ const SECTION_CONTENT: Record<string, () => JSX.Element> = {
   ),
   labels: () => <LabelTemplatesCard />,
   departments: () => <DepartmentsCard />,
+  accounting: () => <AccountingCard />,
   'location-types': () => <LocationTypesCard />,
   'customer-holds': () => <CustomerHoldSettingsCard />,
   'deck-types': () => <DeckTypesCard />,

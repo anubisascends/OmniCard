@@ -77,6 +77,7 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         (StaffRole, Permissions.EventsView),
         (StaffRole, Permissions.EventsCheckIn),
         (ViewerRole, Permissions.EventsView),
+        (AdministratorRole, Permissions.ReportsFinancials),
         (AdministratorRole, Permissions.TransfersView),
         (AdministratorRole, Permissions.TransfersManage),
         (AdministratorRole, Permissions.TransfersReceive),

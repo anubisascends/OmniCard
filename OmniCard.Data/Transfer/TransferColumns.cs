@@ -1,4 +1,5 @@
 using System.Reflection;
+using OmniCard.Shared.Accounting;
 using OmniCard.Shared.Dashboard;
 using OmniCard.Shared.Intake;
 using OmniCard.Shared.Inventory;
@@ -67,6 +68,7 @@ public static class TransferColumns
         new(typeof(StockTransfer), nameof(StockTransfer.CancelledByUserId)),
         new(typeof(PickReportLine), nameof(PickReportLine.VerifiedByUserId)),
         new(typeof(CustomSqlReport), nameof(CustomSqlReport.CreatedByUserId)),
+        new(typeof(AccountingExportBatch), nameof(AccountingExportBatch.ExportedByUserId)),
         new(typeof(LocationMovement), nameof(LocationMovement.MovedByUserId)),
         new(typeof(LocationMovement), nameof(LocationMovement.LastEditedByUserId)),
         new(typeof(LocationMovementEdit), nameof(LocationMovementEdit.EditedByUserId)),

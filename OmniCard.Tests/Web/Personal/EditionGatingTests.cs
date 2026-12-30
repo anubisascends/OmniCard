@@ -38,6 +38,7 @@ public class EditionGatingTests
         Permissions.SalesHoldsView, Permissions.SalesHoldsManage, Permissions.InventoryWriteOff,
         Permissions.EventsView, Permissions.EventsCheckIn, Permissions.EventsManage,
         Permissions.TransfersView, Permissions.TransfersManage, Permissions.TransfersReceive, Permissions.TransfersCancel,
+        Permissions.ReportsFinancials,
     ];
 
     [Theory]
@@ -67,6 +68,7 @@ public class EditionGatingTests
     [InlineData(typeof(EventsController))]
     [InlineData(typeof(GoogleCalendarController))]
     [InlineData(typeof(StockTransfersController))]
+    [InlineData(typeof(AccountingController))]
     public void StoreControllers_AreServerEditionOnly(Type controller) =>
         Assert.NotNull(controller.GetCustomAttribute<ServerEditionOnlyAttribute>());
 
