@@ -154,6 +154,8 @@ export interface CardDto {
   isTraded: boolean;
   /** "Listed" or "Picked" when this lot is already on the market, else null. Used to block re-listing. */
   listingStatus?: string | null;
+  /** How its CardNexus listing is doing (see CardNexusListingDto.status), else null. */
+  cardNexusStatus?: string | null;
   /** Copies of this lot held for customers (pending, held or contacted holds), and for whom (names, comma-separated). */
   heldCopies?: number;
   heldFor?: string | null;
@@ -230,7 +232,92 @@ export interface CardNexusSettingsDto {
   lastOrderSyncAt?: string | null;
   lastOrderSyncError?: string | null;
   lastWebhookAt?: string | null;
+  /** Replaces the account's whole CardNexus stock by OmniCard's every night. */
+  nightlyReconcile: boolean;
   webhookUrl: string;
+}
+
+/** A copy about to be listed on CardNexus. */
+export interface CardNexusPreviewItemDto {
+  lotId: number;
+  name: string;
+  setCode?: string | null;
+  collectorNumber?: string | null;
+  condition?: string | null;
+  isFoil: boolean;
+  language?: string | null;
+  free: number;
+  omniCardPrice?: number | null;
+  /** The CardNexus price set for it already. */
+  price?: number | null;
+  isListed: boolean;
+  currency?: string | null;
+  connected: boolean;
+}
+
+export interface CardNexusListingDto {
+  lotId: number;
+  /** Missing when the copies are gone. */
+  name?: string | null;
+  setCode?: string | null;
+  collectorNumber?: string | null;
+  condition?: string | null;
+  isFoil: boolean;
+  slab?: string | null;
+  locationName?: string | null;
+  siteName?: string | null;
+  customId: string;
+  /** "listed", "pending", "soldOut", "error", "removing" or "notConnected". */
+  status: string;
+  free: number;
+  onCardNexus: number;
+  price?: number | null;
+  targetPrice?: number | null;
+  listedPrice?: number | null;
+  currency?: string | null;
+  errorCode?: string | null;
+  error?: string | null;
+  settleUntil?: string | null;
+  lastSyncedAt?: string | null;
+}
+
+export interface CardNexusListingAccountDto {
+  settingsId: number;
+  siteId?: number | null;
+  siteName?: string | null;
+  username?: string | null;
+  currency?: string | null;
+  lastSyncAt?: string | null;
+  lastError?: string | null;
+  nightlyReconcile: boolean;
+}
+
+export interface CardNexusListingPageDto extends PagedResult<CardNexusListingDto> {
+  statusCounts: Record<string, number>;
+  accounts: CardNexusListingAccountDto[];
+}
+
+/** A full reconciliation. */
+export interface CardNexusJobDto {
+  id: number;
+  siteName?: string | null;
+  status: 'pending' | 'processing' | 'completed' | 'failed';
+  isNightly: boolean;
+  startedBy?: string | null;
+  startedAt: string;
+  completedAt?: string | null;
+  total: number;
+  succeeded: number;
+  failed: number;
+  error?: string | null;
+  hasRowErrors: boolean;
+}
+
+export interface CardNexusJobErrorDto {
+  lotId?: number | null;
+  name?: string | null;
+  code: string;
+  message?: string | null;
 }
 
 /** The CardNexus order sync of the account(s) used at a site; not connected = none set up and turned on. */
@@ -304,6 +391,8 @@ export interface UpdateCardNexusSettingsRequest {
   webhookSecret?: string | null;
   isEnabled: boolean;
   pollingIntervalMinutes: number;
+  /** Left out: stays as it is. */
+  nightlyReconcile?: boolean;
 }
 
 export interface CardNexusConnectionTestResultDto {
@@ -1861,6 +1950,7 @@ export interface InventoryLotDto {
   /** The lot's active listing, if any. */
   listingChannel?: string | null;
   listingStatus?: string | null;
+  cardNexusStatus?: string | null;
   listedPrice?: number | null;
   listedQuantity?: number | null;
 }

@@ -52,6 +52,15 @@ public class CardNexusSettings
     /// <summary>Why the last sync failed; null when it worked.</summary>
     public string? LastOrderSyncError { get; set; }
     public DateTime? LastWebhookAt { get; set; }
+
+    // Stock sync.
+    /// <summary>Replaces the account's whole CardNexus stock by OmniCard's every night.</summary>
+    public bool NightlyReconcile { get; set; }
+    public DateTime? LastNightlyReconcileAt { get; set; }
+    /// <summary>When stock changes last reached CardNexus, or it was found to be up to date.</summary>
+    public DateTime? LastStockSyncAt { get; set; }
+    /// <summary>Why the account's stock can't be sent now (a refused key, say); null when it can.</summary>
+    public string? LastStockSyncError { get; set; }
 }
 
 /// <summary>How a connection test went.</summary>

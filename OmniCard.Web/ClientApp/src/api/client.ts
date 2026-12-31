@@ -343,6 +343,11 @@ import type {
   CardNexusSyncStatusDto,
   CardNexusSyncResultDto,
   CardNexusOrderDto,
+  CardNexusListingAccountDto,
+  CardNexusListingPageDto,
+  CardNexusPreviewItemDto,
+  CardNexusJobDto,
+  CardNexusJobErrorDto,
   SlabTestResultDto,
   VerifySlabResultDto,
 } from './types';
@@ -1148,6 +1153,30 @@ export const api = {
   cardNexusOrder: (orderId: number) => request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}`),
   cardNexusOrderRefresh: (orderId: number) =>
     request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}/refresh`, { method: 'POST' }),
+
+  // What is for sale on CardNexus. Changes are sent there in the background.
+  cardNexusAccounts: (siteId?: number) => request<CardNexusListingAccountDto[]>(`/api/cardnexus/listings/accounts${cardNexusSite(siteId)}`),
+  cardNexusListings: (p: { siteId?: number; q: string; status: string; skip: number; take: number }) => {
+    const query = new URLSearchParams({ q: p.q, status: p.status, skip: String(p.skip), take: String(p.take) });
+    if (p.siteId != null) query.set('siteId', String(p.siteId));
+    return request<CardNexusListingPageDto>(`/api/cardnexus/listings?${query}`);
+  },
+  cardNexusPreview: (lotIds: number[]) =>
+    request<CardNexusPreviewItemDto[]>('/api/cardnexus/listings/preview', { method: 'POST', body: JSON.stringify({ lotIds }) }),
+  /** Lists copies or changes their price; a null price follows OmniCard's. */
+  cardNexusList: (items: { lotId: number; price: number | null }[]) =>
+    request<void>('/api/cardnexus/listings', { method: 'POST', body: JSON.stringify({ items }) }),
+  cardNexusDelist: (lotIds: number[]) =>
+    request<void>('/api/cardnexus/listings/delist', { method: 'POST', body: JSON.stringify({ lotIds }) }),
+  /** Sends copies again now that were put off after a refusal. */
+  cardNexusRetry: (lotIds: number[]) =>
+    request<void>('/api/cardnexus/listings/sync', { method: 'POST', body: JSON.stringify({ lotIds }) }),
+  cardNexusLink: (settingsId: number) =>
+    request<{ linked: number; unknown: number }>('/api/cardnexus/listings/link', { method: 'POST', body: JSON.stringify({ settingsId }) }),
+  cardNexusReconcile: (settingsId: number) =>
+    request<CardNexusJobDto>('/api/cardnexus/listings/reconcile', { method: 'POST', body: JSON.stringify({ settingsId }) }),
+  cardNexusJobs: (siteId?: number) => request<CardNexusJobDto[]>(`/api/cardnexus/listings/jobs${cardNexusSite(siteId)}`),
+  cardNexusJobErrors: (id: number) => request<CardNexusJobErrorDto[]>(`/api/cardnexus/listings/jobs/${id}/errors`),
 
   // Graded cards (slabs)
   slabSettings: () => request<SlabSettingsDto>('/api/slabs/settings'),

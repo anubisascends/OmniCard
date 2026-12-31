@@ -70,10 +70,16 @@ function CardNexusForm({ data, siteId, siteName, multiSite }: FormProps) {
   const [enabled, setEnabled] = useState(data.isEnabled);
   const [polling, setPolling] = useState(String(data.pollingIntervalMinutes));
 
-  const apply = (s: CardNexusSettingsDto) => qc.setQueryData(queryKey(siteId), s);
+  const [nightly, setNightly] = useState(data.nightlyReconcile);
+
+  const apply = (s: CardNexusSettingsDto) => {
+    qc.setQueryData(queryKey(siteId), s);
+    // Whether other pages offer CardNexus.
+    void qc.invalidateQueries({ queryKey: ['cardnexus-accounts'] });
+  };
   const save = useMutation({
     mutationFn: async (test: boolean) => {
-      const saved = await api.cardNexusSave({ apiKey, webhookSecret, isEnabled: enabled, pollingIntervalMinutes: Number(polling) }, siteId);
+      const saved = await api.cardNexusSave({ apiKey, webhookSecret, isEnabled: enabled, pollingIntervalMinutes: Number(polling), nightlyReconcile: nightly }, siteId);
       // Saved even if the test below fails: the typed secrets are done with.
       apply(saved);
       setApiKey('');
@@ -89,13 +95,14 @@ function CardNexusForm({ data, siteId, siteName, multiSite }: FormProps) {
       setApiKey('');
       setWebhookSecret('');
       setEnabled(s.isEnabled);
+      setNightly(s.nightlyReconcile);
       setPolling(String(s.pollingIntervalMinutes));
     },
   });
 
   const busy = save.isPending || remove.isPending;
   const pollingOk = /^\d+$/.test(polling.trim()) && Number(polling) <= MAX_POLLING;
-  const dirty = !!apiKey.trim() || !!webhookSecret.trim() || enabled !== data.isEnabled || Number(polling) !== data.pollingIntervalMinutes;
+  const dirty = !!apiKey.trim() || !!webhookSecret.trim() || enabled !== data.isEnabled || nightly !== data.nightlyReconcile || Number(polling) !== data.pollingIntervalMinutes;
   const error = save.error ?? remove.error;
 
   return (
@@ -161,6 +168,15 @@ function CardNexusForm({ data, siteId, siteName, multiSite }: FormProps) {
             slotProps={{ htmlInput: { min: 0, max: MAX_POLLING } }}
             sx={{ maxWidth: 320 }}
           />
+          <Box>
+            <FormControlLabel
+              control={<Switch checked={nightly} disabled={!canEdit} onChange={(e) => setNightly(e.target.checked)} />}
+              label={t('settings.cardNexus.nightly')}
+            />
+            <Typography variant="body2" color="text.secondary">
+              {t('settings.cardNexus.nightlyHelp')}
+            </Typography>
+          </Box>
 
           <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
             <Button

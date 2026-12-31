@@ -43,6 +43,10 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import type { TFunction } from 'i18next';
 import { WriteOffDialog } from '../components/inventory/WriteOffDialog';
 import { RepriceDialog } from '../components/pricing/RepriceDialog';
+import HubIcon from '@mui/icons-material/Hub';
+import { CardNexusChip } from '../components/cardnexus/CardNexusChip';
+import { CardNexusListDialog } from '../components/cardnexus/CardNexusListDialog';
+import { useCardNexusConnected } from '../components/cardnexus/useCardNexus';
 import { ListForSaleDialog, type ListForSaleTarget } from '../components/dialogs/ListForSaleDialog';
 import { api } from '../api/client';
 import type { InventoryLotDto, ProductDto } from '../api/types';
@@ -161,6 +165,8 @@ function ProductDrawer({
     queryFn: () => api.inventoryLots(product.id, siteId),
   });
   const [listing, setListing] = useState<ListForSaleTarget | null>(null);
+  const cardNexus = useCardNexusConnected(siteId);
+  const [cardNexusLot, setCardNexusLot] = useState<number | null>(null);
   const canTransfer = useCanTransfer();
   const [transferLot, setTransferLot] = useState<number | null>(null);
   const [writeOffLot, setWriteOffLot] = useState<{ id: number; mode: 'all' | 'shrinkage' } | null>(null);
@@ -340,6 +346,7 @@ function ProductDrawer({
                         })}
                       />
                     )}
+                    <CardNexusChip status={lot.cardNexusStatus} />
                   </TableCell>
                   <TableCell align="right">
                     {!lot.listingStatus && can('sales.listings.create') && (
@@ -358,6 +365,17 @@ function ProductDrawer({
                           }
                         >
                           <SellIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                    {cardNexus && can('sales.listings.create') && (
+                      <Tooltip title={t(lot.cardNexusStatus ? 'sales.cardNexus.change' : 'sales.cardNexus.list')}>
+                        <IconButton
+                          size="small"
+                          aria-label={t(lot.cardNexusStatus ? 'sales.cardNexus.change' : 'sales.cardNexus.list')}
+                          onClick={() => setCardNexusLot(lot.id)}
+                        >
+                          <HubIcon fontSize="small" />
                         </IconButton>
                       </Tooltip>
                     )}
@@ -436,6 +454,7 @@ function ProductDrawer({
         onClose={() => setLotDialog({ open: false, lot: null })}
       />
       {transferLot != null && <TransferDialog lotIds={[transferLot]} onClose={() => setTransferLot(null)} />}
+      {cardNexusLot != null && <CardNexusListDialog lotIds={[cardNexusLot]} onClose={() => setCardNexusLot(null)} />}
       <ListForSaleDialog target={listing} onClose={() => setListing(null)} />
       <WriteOffDialog
         lotId={writeOffLot?.id ?? null}

@@ -10,6 +10,7 @@ import { useFormatters } from '../i18n/format';
 import { LONG_PRESS_SX, useLongPress } from '../lib/responsive';
 import type { CardHover } from './CardHoverPreview';
 import { SlabChip } from './slabs/SlabChip';
+import { CardNexusChip } from './cardnexus/CardNexusChip';
 import { HeldChip } from './customerHolds/HeldChip';
 
 type Row = CardDto & { group?: CardGroupDto };
@@ -157,6 +158,7 @@ export function CardRowList({
                     label={t(`common.listingStatus.${row.listingStatus}`, { defaultValue: row.listingStatus })}
                   />
                 )}
+                <CardNexusChip status={row.cardNexusStatus} small />
                 {!!row.heldCopies && <HeldChip copies={row.heldCopies} heldFor={row.heldFor} small />}
               </Stack>
               {showLocation && row.containerName && (

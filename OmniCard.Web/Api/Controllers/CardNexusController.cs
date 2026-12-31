@@ -26,7 +26,8 @@ public sealed class CardNexusController(CardNexusSettingsService settings) : Api
     {
         try
         {
-            return ToDto(siteId, settings.Save(siteId, request.ApiKey, request.WebhookSecret, request.IsEnabled, request.PollingIntervalMinutes));
+            return ToDto(siteId, settings.Save(siteId, request.ApiKey, request.WebhookSecret, request.IsEnabled, request.PollingIntervalMinutes,
+                request.NightlyReconcile));
         }
         catch (CardNexusSettingsException ex)
         {
@@ -96,6 +97,7 @@ public sealed class CardNexusController(CardNexusSettingsService settings) : Api
             LastOrderSyncAt = Utc(s.LastOrderSyncAt),
             LastOrderSyncError = s.LastOrderSyncError,
             LastWebhookAt = Utc(s.LastWebhookAt),
+            NightlyReconcile = s.NightlyReconcile,
             WebhookUrl = webhookUrl,
         };
     }

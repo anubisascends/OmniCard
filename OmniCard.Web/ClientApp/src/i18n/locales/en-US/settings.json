@@ -88,10 +88,12 @@
       "allScopes": "Full access",
       "missingScopes": "The key lacks: {{scopes}}. Parts of the integration that need them won't work.",
       "webhooks": "Webhooks",
-      "webhooksHelp": "CardNexus announces new orders at this address. Add it in CardNexus under Settings → API → Webhooks with the events order.created, order.status.changed and order.ship_by.changed, then paste the signing secret it shows above. It works only if the internet can reach this server over https; otherwise OmniCard asks CardNexus at the polling interval.",
+      "webhooksHelp": "CardNexus announces new orders and stock changes at this address. Add it in CardNexus under Settings → API → Webhooks with the events order.created, order.status.changed, order.ship_by.changed, inventory.quantity.changed and inventory.import.completed, then paste the signing secret it shows above. It works only if the internet can reach this server over https; otherwise OmniCard asks CardNexus at the polling interval.",
       "webhookUrl": "Webhook endpoint URL",
       "copyUrl": "Copy the webhook URL",
-      "copied": "Copied"
+      "copied": "Copied",
+      "nightly": "Replace the whole CardNexus stock every night",
+      "nightlyHelp": "Between 3:00 and 6:00 on the server's clock. Puts right what was changed by hand on CardNexus. Lines that aren't listed from OmniCard go to 0."
     },
     "roles": {
       "title": "Roles",

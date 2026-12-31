@@ -28,6 +28,7 @@ import PersonSearchIcon from '@mui/icons-material/PersonSearch';
 import SearchIcon from '@mui/icons-material/Search';
 import FilterAltIcon from '@mui/icons-material/FilterAlt';
 import { useTranslation } from 'react-i18next';
+import { useDebounced } from '../../lib/useDebounced';
 import { api } from '../../api/client';
 import type {
   CustomerPurchaseQuery,
@@ -57,16 +58,6 @@ const COLUMNS: { key: string; sort?: CustomerPurchaseSort; right?: boolean }[] =
 ];
 /** Sorts that start newest / largest first, like the server's defaults. */
 const DESC_FIRST = new Set<CustomerPurchaseSort>(['date', 'quantity', 'price', 'total', 'order']);
-
-/** What's typed, sent once typing pauses so each key doesn't run a search. */
-function useDebounced(value: string, ms = 300) {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const id = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(id);
-  }, [value, ms]);
-  return debounced;
-}
 
 /** Reports ▸ Customer purchases: who bought what, one row per order line, searched by customer and/or product. A
  * customer's name pins the search to them (their whole history); a product's name searches for it (everyone who bought

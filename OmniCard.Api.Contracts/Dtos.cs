@@ -134,6 +134,9 @@ public sealed record CardDto
     /// market. For a stacked row it's only set when every underlying lot is listed, so partially-listed
     /// stacks stay listable. The client uses it to disable "List for sale" on cards already on the market.</summary>
     public string? ListingStatus { get; init; }
+    /// <summary>How the lot's CardNexus listing is doing ("listed", "pending", "soldOut", "error", "removing",
+    /// "notConnected"); null when there is none. A stacked row shows it when any of its lots is on CardNexus.</summary>
+    public string? CardNexusStatus { get; init; }
     /// <summary>Copies held for customers (their buy lists), and the customers' names; 0 / null when none.</summary>
     public int HeldCopies { get; init; }
     public string? HeldFor { get; init; }
@@ -1566,6 +1569,8 @@ public sealed record InventoryLotDto
     /// lots read.</summary>
     public string? ListingChannel { get; init; }
     public string? ListingStatus { get; init; }
+    /// <summary>As on a card: how the lot's CardNexus listing is doing. Filled by the Inventory lots read.</summary>
+    public string? CardNexusStatus { get; init; }
     public decimal? ListedPrice { get; init; }
     public int? ListedQuantity { get; init; }
 }

@@ -133,6 +133,9 @@ public class OmniCardDbContext : DbContext
     public DbSet<CardNexusOrder> CardNexusOrders => Set<CardNexusOrder>();
     public DbSet<CardNexusOrderLine> CardNexusOrderLines => Set<CardNexusOrderLine>();
     public DbSet<CardNexusWebhookEvent> CardNexusWebhookEvents => Set<CardNexusWebhookEvent>();
+    public DbSet<CardNexusListing> CardNexusListings => Set<CardNexusListing>();
+    public DbSet<CardNexusPush> CardNexusPushes => Set<CardNexusPush>();
+    public DbSet<CardNexusBulkJob> CardNexusBulkJobs => Set<CardNexusBulkJob>();
     public DbSet<StoreEvent> StoreEvents => Set<StoreEvent>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
@@ -296,6 +299,8 @@ public class OmniCardDbContext : DbContext
             e.Property(s => s.LastTestStatus).HasConversion<string?>().HasMaxLength(20);
             e.Property(s => s.LastTestError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
             e.Property(s => s.LastOrderSyncError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            e.Property(s => s.LastStockSyncError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            e.Property(s => s.NightlyReconcile).HasDefaultValue(false);
             // Unfiltered, so on SQL Server there is one row without a site too.
             e.HasIndex(s => s.SiteId).IsUnique().HasFilter(null);
             e.HasOne<Site>().WithMany().HasForeignKey(s => s.SiteId).OnDelete(DeleteBehavior.Restrict);
@@ -355,6 +360,47 @@ public class OmniCardDbContext : DbContext
             e.Property(w => w.Type).IsRequired().HasMaxLength(64);
             e.Property(w => w.OrderNumber).IsRequired().HasMaxLength(64);
             e.Property(w => w.Error).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+        });
+
+        // What the store sells on CardNexus. No FK to Lots: a deleted lot's line has to be taken off CardNexus first.
+        modelBuilder.Entity<CardNexusListing>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.HasIndex(l => l.LotId).IsUnique();
+            e.HasIndex(l => l.SettingsId);
+            e.Property(l => l.CustomId).IsRequired().HasMaxLength(40);
+            e.Property(l => l.InventoryLineId).HasMaxLength(100);
+            e.Property(l => l.Identity).HasMaxLength(400);
+            e.Property(l => l.Finish).HasMaxLength(60);
+            e.Property(l => l.Language).HasMaxLength(20);
+            e.Property(l => l.Price).HasPrecision(18, 2);
+            e.Property(l => l.TargetPrice).HasPrecision(18, 2);
+            e.Property(l => l.ListedPrice).HasPrecision(18, 2);
+            e.Property(l => l.ListedCurrency).HasMaxLength(3);
+            e.Property(l => l.ErrorCode).HasMaxLength(64);
+            e.Property(l => l.Error).HasMaxLength(CardNexusListing.MaxErrorLength);
+        });
+
+        modelBuilder.Entity<CardNexusPush>(e =>
+        {
+            e.HasKey(p => p.Id);
+            e.Property(p => p.Id).ValueGeneratedOnAdd();
+            e.HasIndex(p => p.SettingsId);
+            e.Property(p => p.Kind).HasConversion<string>().HasMaxLength(10);
+            e.Property(p => p.IdempotencyKey).IsRequired().HasMaxLength(64);
+            e.Property(p => p.Body).IsRequired();
+        });
+
+        modelBuilder.Entity<CardNexusBulkJob>(e =>
+        {
+            e.HasKey(j => j.Id);
+            e.Property(j => j.Id).ValueGeneratedOnAdd();
+            e.HasIndex(j => new { j.SettingsId, j.StartedAt });
+            e.Property(j => j.JobId).HasMaxLength(100);
+            e.Property(j => j.Status).HasConversion<string>().HasMaxLength(20);
+            e.Property(j => j.StartedBy).HasMaxLength(256);
+            e.Property(j => j.Error).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
         });
 
         modelBuilder.Entity<InventoryMovement>(e =>

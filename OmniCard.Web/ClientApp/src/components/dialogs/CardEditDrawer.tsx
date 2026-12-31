@@ -43,6 +43,10 @@ import { ListForSaleDialog } from './ListForSaleDialog';
 import { PriceHistoryChart } from '../prices/PriceHistoryChart';
 
 import { SlabSection } from '../slabs/SlabSection';
+import HubIcon from '@mui/icons-material/Hub';
+import { CardNexusChip } from '../cardnexus/CardNexusChip';
+import { CardNexusListDialog } from '../cardnexus/CardNexusListDialog';
+import { useCardNexusConnected } from '../cardnexus/useCardNexus';
 import { SelectField } from '../SelectField';
 const CONDITIONS = ['NM', 'LP', 'MP', 'HP', 'DMG'];
 
@@ -143,6 +147,8 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
 
   const [listOpen, setListOpen] = useState(false);
   const [listToast, setListToast] = useState(false);
+  const cardNexus = useCardNexusConnected();
+  const [cardNexusOpen, setCardNexusOpen] = useState(false);
   const { can } = usePermissions();
   const [writeOffMode, setWriteOffMode] = useState<'all' | 'shrinkage' | null>(null);
 
@@ -212,6 +218,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
                   label={card.listingStatus === 'Picked' ? t('dialogs.cardEdit.pickedForSale') : t('dialogs.cardEdit.listedForSale')}
                 />
               )}
+              <CardNexusChip status={card.cardNexusStatus} />
             </Stack>
             <TcgPlayerButton card={{ ...card, isFoil }} sx={{ alignSelf: 'flex-start' }} />
             {card.gameCardId && (
@@ -340,6 +347,12 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
                 </Button>
               </span>
             </Tooltip>
+
+            {cardNexus && can('sales.listings.create') && (
+              <Button variant="outlined" startIcon={<HubIcon />} onClick={() => setCardNexusOpen(true)} disabled={readOnly} fullWidth>
+                {t(card.cardNexusStatus ? 'sales.cardNexus.change' : 'sales.cardNexus.list')}
+              </Button>
+            )}
 
             <Button
               variant="outlined"
@@ -490,6 +503,7 @@ export function CardEditDrawer({ cardId, onClose }: { cardId: number | null; onC
         </Dialog>
       )}
 
+      {cardNexusOpen && card && <CardNexusListDialog lotIds={[card.id]} onClose={() => setCardNexusOpen(false)} />}
       <ListForSaleDialog
         target={
           listOpen && card

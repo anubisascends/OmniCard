@@ -231,7 +231,7 @@ This is part of OmniCard Server. Once [CardNexus is connected](help:administrati
 The first time, OmniCard only brings in the orders you still have to ship.
 
 - Copies that OmniCard can link to your inventory are reserved, so they can't be sold twice.
-- Copies it can't link show as **Unlinked** in the order. [Add them by hand](#add-cards-to-an-order) so their stock is counted. For now this is every item, unless you gave it an OmniCard ID on CardNexus yourself.
+- Copies it can't link show as **Unlinked** in the order. [Add them by hand](#add-cards-to-an-order) so their stock is counted. This happens with items you listed on CardNexus yourself.
 - If the buyer cancels before you ship, the order moves to **Cancelled** and its copies are free again. If you had already shipped it, you only get a notification.
 
 Open an order to see its **CardNexus order** section: what CardNexus says about it, the ship-by date, the fee and your payout, the address, and the tax number for the customs form if there is one. **Refresh from CardNexus** reads it again.
@@ -243,6 +243,30 @@ Open an order to see its **CardNexus order** section: what CardNexus says about 
 
 > [!WARNING]
 > Moving an order to **Shipped** in OmniCard doesn't tell CardNexus. Confirm the shipment on CardNexus too, and answer cancellation requests and disputes there.
+
+### Sell on CardNexus
+
+This is part of OmniCard Server, and needs a [connected CardNexus account](help:administration#cardnexus).
+
+To list copies:
+
+1. In **Collection** or a location, click **Select**, pick the cards and click **List on CardNexus**. You can also use the button in a card's own panel, or on a lot in **Inventory** for sealed products.
+2. Leave the price empty to use OmniCard's price, which is then kept up to date on CardNexus. Or type a CardNexus price that stays as it is.
+3. Click **List on CardNexus**.
+
+All free copies are offered. When you sell one at the register or on eBay, hold it for a customer or write it off, CardNexus follows a few seconds later. When one sells on CardNexus, OmniCard reserves it and lowers or ends its eBay listing. If the order is cancelled, the copy goes back on CardNexus, but not on eBay: list it there again yourself.
+
+**Sales ▸ CardNexus** shows everything you list there. **Refused** items say why: for example, OmniCard has no price, or CardNexus doesn't know the product. Pick rows to change their price, try again or take them off.
+
+![Sales ▸ CardNexus with the account, the listed copies and the full replacements](sales-cardnexus-listings.png)
+
+- **Link existing listings** takes over lines on CardNexus that already carry an OmniCard ID, for example after the database was restored. They keep the price they have there.
+- **Replace CardNexus stock** sends everything in one file. Use it when quantities have drifted apart.
+
+> [!WARNING]
+> A full replacement sets every other line on your CardNexus account to 0, also the ones you added there yourself.
+
+If copies disappear from CardNexus without an order, a buyer may not have paid yet. OmniCard doesn't offer them again for a day, unless you click **Try again now**.
 
 ### Edit a shipped or completed order
 

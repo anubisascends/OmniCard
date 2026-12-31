@@ -168,7 +168,9 @@
         "cancellationRequested": "The buyer of CardNexus order {{orderNumber}} asks to cancel it. Answer on CardNexus before you ship it.",
         "disputeOpened": "The buyer of CardNexus order {{orderNumber}} opened a dispute. Answer it on CardNexus.",
         "refund": "CardNexus refunded {{amount}} on order {{orderNumber}}.",
-        "unlinked": "CardNexus order {{orderNumber}} has {{count}} item(s) OmniCard couldn't link to a copy. Add them to the order by hand."
+        "unlinked": "CardNexus order {{orderNumber}} has {{count}} item(s) OmniCard couldn't link to a copy. Add them to the order by hand.",
+        "ebayNotEnded": "{{name}} sold on CardNexus, but eBay still offers it. End or lower the eBay listing by hand if this doesn't clear up. OmniCard keeps trying.",
+        "reconcileFailed": "Last night's CardNexus stock replacement had problems: {{failed}} line(s) refused. {{error}}"
       },
       "event": {
         "reservationExpired": "{{customer}} didn't pay for {{title}} in time. The seat is free again.",

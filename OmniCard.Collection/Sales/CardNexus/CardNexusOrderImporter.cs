@@ -198,6 +198,7 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
         };
         ctx.Orders.Add(order);
         ctx.SaveChanges();
+        CountCopies(ctx, row, sold: true);
 
         var linked = new List<(CardNexusOrderLine Sold, OrderLine Line)>();
         for (var i = 0; i < row.Lines.Count; i++)
@@ -241,6 +242,30 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
         return (order, unlinked);
     }
 
+    /// <summary>CardNexus took the copies it sold off its own lines, or put them back: the listings' last synced quantity
+    /// follows in the same transaction as the order that reserves them, so the stock sync sees no difference to send.</summary>
+    private static void CountCopies(OmniCardDbContext ctx, CardNexusOrder row, bool sold)
+    {
+        foreach (var line in row.Lines)
+        {
+            if (CardNexusCustomId.LotId(line.CustomId) is not int lotId) continue;
+            var quantity = line.Quantity;
+            var listing = ctx.CardNexusListings.Where(l => l.LotId == lotId);
+            if (sold)
+            {
+                // Its copies were already missing when the line was last read: reading it again is the only way to be sure.
+                listing.Where(l => l.SettleUntil != null).ExecuteUpdate(s => s
+                    .SetProperty(l => l.SettleUntil, (DateTime?)null).SetProperty(l => l.NeedsCheck, true));
+                listing.ExecuteUpdate(s => s.SetProperty(l => l.LastSyncedQuantity, l => l.LastSyncedQuantity - quantity));
+                listing.Where(l => l.LastSyncedQuantity < 0).ExecuteUpdate(s => s.SetProperty(l => l.NeedsCheck, true));
+            }
+            else
+                // Without a line there is nothing it could have been put back on.
+                listing.Where(l => l.InventoryLineId != null)
+                    .ExecuteUpdate(s => s.SetProperty(l => l.LastSyncedQuantity, l => l.LastSyncedQuantity + quantity));
+        }
+    }
+
     /// <summary>A later look at an order already made: a cancellation, refunds, money or a deadline that changed. Returns
     /// whether this cancelled the OmniCard order.</summary>
     private static bool UpdateOrder(OmniCardDbContext ctx, CardNexusOrder row, Order order, decimal previousShipping, string? previousNote, DateTime now)
@@ -250,6 +275,7 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
         {
             row.CancelHandled = true;
             row.RefundNotified = row.Refunded; // a cancellation's refund needs no notice of its own
+            CountCopies(ctx, row, sold: false);
             var stockOut = ctx.OrderLines.Any(l => l.OrderId == order.Id && l.StockRecordedAt != null);
             if (order.Status is OrderStatus.Created or OrderStatus.Packed && !stockOut)
             {

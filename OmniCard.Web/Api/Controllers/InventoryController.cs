@@ -145,6 +145,7 @@ public sealed class InventoryController(
             .AsEnumerable()
             .GroupBy(l => l.LotId)
             .ToDictionary(g => g.Key, g => g.OrderByDescending(l => l.Id).First());
+        var cardNexus = ctx.CardNexusListings.AsNoTracking().Where(l => lotIds.Contains(l.LotId)).ToDictionary(l => l.LotId, OmniCard.Shared.CardNexus.CardNexusListingStatus.Of);
         return lots.Select(l =>
         {
             var location = l.LocationId is int lid ? locations.GetValueOrDefault(lid) : null;
@@ -155,6 +156,7 @@ public sealed class InventoryController(
                 SiteName = siteNames.GetValueOrDefault(location?.SiteId ?? Site.DefaultSiteId),
                 ListingChannel = listing?.Channel.ToString(),
                 ListingStatus = listing?.Status.ToString(),
+                CardNexusStatus = cardNexus.GetValueOrDefault(l.Id),
                 ListedPrice = listing?.ListedPrice,
                 ListedQuantity = listing?.Quantity,
             };

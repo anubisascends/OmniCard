@@ -90,6 +90,7 @@ public static class DtoMapping
         IsMissing = c.IsMissing,
         IsTraded = c.IsTraded,
         ListingStatus = c.ListingStatus?.ToString(),
+        CardNexusStatus = c.CardNexusStatus,
         HeldCopies = c.HeldCopies,
         HeldFor = c.HeldFor,
         Slab = ToSlabDto(c),

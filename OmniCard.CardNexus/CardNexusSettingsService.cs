@@ -57,7 +57,8 @@ public sealed class CardNexusSettingsService(
     }
 
     /// <summary>Saves the settings. A blank or masked secret keeps the one saved.</summary>
-    public CardNexusSettings Save(int? siteId, string? apiKey, string? webhookSecret, bool isEnabled, int pollingMinutes)
+    public CardNexusSettings Save(int? siteId, string? apiKey, string? webhookSecret, bool isEnabled, int pollingMinutes,
+        bool? nightlyReconcile = null)
     {
         apiKey = Clean(apiKey, "API key");
         webhookSecret = Clean(webhookSecret, "webhook signing secret");
@@ -75,6 +76,7 @@ public sealed class CardNexusSettingsService(
             if (row is null) ctx.CardNexusSettings.Add(row = new CardNexusSettings { SiteId = siteId });
             row.IsEnabled = isEnabled;
             row.PollingIntervalMinutes = pollingMinutes;
+            row.NightlyReconcile = nightlyReconcile ?? row.NightlyReconcile;
             if (webhookSecret is not null) row.EncryptedWebhookSecret = secrets.Protect(webhookSecret);
             if (apiKey is not null && apiKey != secrets.Unprotect(row.EncryptedApiKey))
             {
@@ -86,6 +88,9 @@ public sealed class CardNexusSettingsService(
                 // Maybe another account: its orders are read from the start.
                 row.OrdersPlacedThrough = row.LastOrderSyncAt = null;
                 row.LastOrderSyncError = null;
+                row.LastStockSyncAt = null;
+                row.LastStockSyncError = null;
+                if (row.Id != 0) CardNexusListingState.AccountChanged(ctx, row.Id);
             }
             ctx.SaveChanges();
             return row;
@@ -96,7 +101,11 @@ public sealed class CardNexusSettingsService(
     public void Remove(int? siteId)
     {
         using var ctx = dbFactory.CreateDbContext();
+        using var tx = ctx.Database.BeginTransaction();
+        if (ctx.CardNexusSettings.AsNoTracking().FirstOrDefault(s => s.SiteId == siteId) is { } row)
+            CardNexusListingState.AccountRemoved(ctx, row.Id);
         ctx.CardNexusSettings.Where(s => s.SiteId == siteId).ExecuteDelete();
+        tx.Commit();
     }
 
     /// <summary>Asks CardNexus whose key it is and keeps the answer. A refusal is a result, not an exception.</summary>

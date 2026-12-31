@@ -31,11 +31,15 @@ public sealed record CardNexusSettingsDto(int? SiteId)
     public string? LastOrderSyncError { get; init; }
     public DateTime? LastWebhookAt { get; init; }
 
+    /// <summary>Replaces the account's whole CardNexus stock by OmniCard's every night.</summary>
+    public bool NightlyReconcile { get; init; }
+
     public string WebhookUrl { get; init; } = "";
 }
 
-/// <summary>A null, blank or masked secret keeps the one saved.</summary>
-public sealed record UpdateCardNexusSettingsRequest(string? ApiKey, string? WebhookSecret, bool IsEnabled, int PollingIntervalMinutes);
+/// <summary>A null, blank or masked secret keeps the one saved, and so does a null nightly switch.</summary>
+public sealed record UpdateCardNexusSettingsRequest(string? ApiKey, string? WebhookSecret, bool IsEnabled, int PollingIntervalMinutes,
+    bool? NightlyReconcile = null);
 
 public sealed record CardNexusConnectionTestResultDto(bool Success, string Status, string? Error, CardNexusSettingsDto Settings);
 
@@ -91,3 +95,94 @@ public sealed record CardNexusOrderDto
 /// <summary><paramref name="UnlinkedQuantity"/>: copies OmniCard found no copy of its own for.</summary>
 public sealed record CardNexusOrderLineDto(string ProductName, string? Condition, string? Language, string? Finish, int Quantity,
     decimal UnitPrice, string? CustomId, int? LotId, int UnlinkedQuantity);
+
+/// <summary>What a set of copies would cost on CardNexus, before they are listed.</summary>
+public sealed record CardNexusLotsRequest(IReadOnlyList<int> LotIds);
+
+public sealed record CardNexusPreviewItemDto(int LotId, string Name, string? SetCode, string? CollectorNumber, string? Condition,
+    bool IsFoil, string? Language)
+{
+    /// <summary>Copies free to sell: all of them are offered, held and reserved ones are not.</summary>
+    public int Free { get; init; }
+    /// <summary>OmniCard's price; null when it has none.</summary>
+    public decimal? OmniCardPrice { get; init; }
+    /// <summary>The CardNexus price set for it already; null = OmniCard's.</summary>
+    public decimal? Price { get; init; }
+    public bool IsListed { get; init; }
+    /// <summary>The currency it is sold in there; null when no account is connected for its site.</summary>
+    public string? Currency { get; init; }
+    public bool Connected { get; init; }
+}
+
+/// <summary><paramref name="Price"/> null = OmniCard's price, whatever it becomes.</summary>
+public sealed record CardNexusListItem(int LotId, decimal? Price);
+
+public sealed record ListOnCardNexusRequest(IReadOnlyList<CardNexusListItem> Items)
+{
+    /// <summary>Whose sites are checked.</summary>
+    public IReadOnlyList<int> LotIds => Items.Select(i => i.LotId).ToList();
+}
+
+public sealed record CardNexusListingDto
+{
+    public int LotId { get; init; }
+    /// <summary>Null when the copies are gone.</summary>
+    public string? Name { get; init; }
+    public string? SetCode { get; init; }
+    public string? CollectorNumber { get; init; }
+    public string? Condition { get; init; }
+    public bool IsFoil { get; init; }
+    public string? Language { get; init; }
+    public string? Slab { get; init; }
+    public string? ImageUri { get; init; }
+    public bool IsSingle { get; init; }
+    public string? LocationName { get; init; }
+    public string? SiteName { get; init; }
+    public string CustomId { get; init; } = "";
+
+    /// <summary>"listed", "pending", "soldOut", "error", "removing" or "notConnected".</summary>
+    public string Status { get; init; } = "";
+    public int Free { get; init; }
+    /// <summary>Copies for sale on CardNexus as far as OmniCard knows.</summary>
+    public int OnCardNexus { get; init; }
+    public decimal? Price { get; init; }
+    /// <summary>What it should cost there; <see cref="ListedPrice"/> is what it costs now.</summary>
+    public decimal? TargetPrice { get; init; }
+    public decimal? ListedPrice { get; init; }
+    public string? Currency { get; init; }
+    public string? ErrorCode { get; init; }
+    public string? Error { get; init; }
+    /// <summary>Copies went missing there; they aren't offered again before this unless told to.</summary>
+    public DateTime? SettleUntil { get; init; }
+    public DateTime? LastSyncedAt { get; init; }
+}
+
+public sealed record CardNexusListingAccountDto(int SettingsId, int? SiteId, string? SiteName, string? Username, string? Currency,
+    DateTime? LastSyncAt, string? LastError, bool NightlyReconcile);
+
+public sealed record CardNexusListingPageDto(int Total, int Skip, int Take, IReadOnlyList<CardNexusListingDto> Items,
+    IReadOnlyDictionary<string, int> StatusCounts, IReadOnlyList<CardNexusListingAccountDto> Accounts);
+
+public sealed record CardNexusLinkResultDto(int Linked, int Unknown);
+
+public sealed record CardNexusReconcileRequest(int SettingsId);
+
+public sealed record CardNexusJobDto
+{
+    public int Id { get; init; }
+    public int SettingsId { get; init; }
+    public string? SiteName { get; init; }
+    /// <summary>"pending", "processing", "completed" or "failed".</summary>
+    public string Status { get; init; } = "";
+    public bool IsNightly { get; init; }
+    public string? StartedBy { get; init; }
+    public DateTime StartedAt { get; init; }
+    public DateTime? CompletedAt { get; init; }
+    public int Total { get; init; }
+    public int Succeeded { get; init; }
+    public int Failed { get; init; }
+    public string? Error { get; init; }
+    public bool HasRowErrors { get; init; }
+}
+
+public sealed record CardNexusJobErrorDto(int? LotId, string? Name, string Code, string? Message);

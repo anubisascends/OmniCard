@@ -160,7 +160,13 @@ builder.Services.AddOpenApi();
 // {dataDir}/db/omnicard.db + catalog-<game>.db). Catalog schemas are EnsureCreated at startup (they're
 // disposable reference caches — refresh wipes + reloads — so no migrations). One-time data copy from the
 // old desktop SQLite files: OmniCard.DbMigrator.
-builder.Services.AddDbContextFactory<OmniCardDbContext>(storeDb.ConfigureStore);
+// OmniCard Server: tells the CardNexus stock sync when stock is saved.
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusStockSignal>();
+builder.Services.AddDbContextFactory<OmniCardDbContext>((sp, options) =>
+{
+    storeDb.ConfigureStore(options);
+    if (!edition.IsPersonal) options.AddInterceptors(sp.GetRequiredService<OmniCard.Web.Services.CardNexus.CardNexusStockSignal>());
+});
 builder.Services.AddDbContextFactory<ScryfallDbContext>(storeDb.ConfigureCatalog<ScryfallDbContext>);
 builder.Services.AddDbContextFactory<OptcgDbContext>(storeDb.ConfigureCatalog<OptcgDbContext>);
 builder.Services.AddDbContextFactory<RiftboundDbContext>(storeDb.ConfigureCatalog<RiftboundDbContext>);
@@ -279,6 +285,10 @@ builder.Services.AddSingleton<OmniCard.Collection.Sales.CardNexus.CardNexusOrder
 builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusOrderSync>();
 builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusOrderPollingService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<OmniCard.Web.Services.CardNexus.CardNexusOrderPollingService>());
+// Its listings (issue #346): the stock sync makes the lines there equal to the copies free to sell.
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusStockSync>();
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusEbayGuard>();
+builder.Services.AddHostedService<OmniCard.Web.Services.CardNexus.CardNexusStockWorker>();
 // Slabs: certificates are checked with the grading company (PSA) through one provider each, and the answers kept.
 builder.Services.AddSingleton<OmniCard.Shared.Slabs.ISlabVerificationProvider, OmniCard.Collection.Slabs.PsaSlabVerificationProvider>();
 builder.Services.AddSingleton<OmniCard.Collection.Slabs.SlabSettingsService>();
