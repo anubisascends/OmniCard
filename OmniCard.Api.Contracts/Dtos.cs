@@ -1428,6 +1428,11 @@ public sealed record CustomerDto
     /// <summary>eBay orders not cancelled and what was paid for them less refunds (list reads only).</summary>
     public int EbayOrders { get; init; }
     public decimal EbaySpend { get; init; }
+    /// <summary>The buyer's CardNexus user name.</summary>
+    public string? CardNexusUsername { get; init; }
+    /// <summary>CardNexus orders not cancelled, and what the buyer paid for them less refunds.</summary>
+    public int CardNexusOrders { get; init; }
+    public decimal CardNexusSpend { get; init; }
 }
 
 public sealed record ProductDto

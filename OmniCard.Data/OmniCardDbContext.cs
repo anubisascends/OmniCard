@@ -130,6 +130,9 @@ public class OmniCardDbContext : DbContext
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<SlabCertCache> SlabCertCaches => Set<SlabCertCache>();
     public DbSet<CardNexusSettings> CardNexusSettings => Set<CardNexusSettings>();
+    public DbSet<CardNexusOrder> CardNexusOrders => Set<CardNexusOrder>();
+    public DbSet<CardNexusOrderLine> CardNexusOrderLines => Set<CardNexusOrderLine>();
+    public DbSet<CardNexusWebhookEvent> CardNexusWebhookEvents => Set<CardNexusWebhookEvent>();
     public DbSet<StoreEvent> StoreEvents => Set<StoreEvent>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
@@ -292,9 +295,66 @@ public class OmniCardDbContext : DbContext
             e.Property(s => s.GrantedScopes).HasMaxLength(2000);
             e.Property(s => s.LastTestStatus).HasConversion<string?>().HasMaxLength(20);
             e.Property(s => s.LastTestError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            e.Property(s => s.LastOrderSyncError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
             // Unfiltered, so on SQL Server there is one row without a site too.
             e.HasIndex(s => s.SiteId).IsUnique().HasFilter(null);
             e.HasOne<Site>().WithMany().HasForeignKey(s => s.SiteId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // CardNexus sales. The unique order numbers and event ids keep webhooks and polls that overlap from adding rows.
+        modelBuilder.Entity<CardNexusOrder>(e =>
+        {
+            e.HasKey(o => o.Id);
+            e.Property(o => o.Id).ValueGeneratedOnAdd();
+            e.Property(o => o.OrderNumber).IsRequired().HasMaxLength(64);
+            e.HasIndex(o => o.OrderNumber).IsUnique();
+            // No FK to Orders: deleting the OmniCard order keeps this row, so the order isn't made again.
+            e.HasIndex(o => o.OrderId);
+            e.HasIndex(o => o.BuyerUsername);
+            e.Property(o => o.Status).IsRequired().HasMaxLength(40);
+            e.Property(o => o.ShippingService).HasMaxLength(20);
+            e.Property(o => o.BuyerUsername).IsRequired().HasMaxLength(200);
+            e.Property(o => o.BuyerCountry).HasMaxLength(2);
+            e.Property(o => o.BuyerContactEmail).HasMaxLength(320);
+            e.Property(o => o.ShipToName).HasMaxLength(256);
+            e.Property(o => o.ShipToAddress).HasMaxLength(1000);
+            e.Property(o => o.ImportVatScheme).HasMaxLength(20);
+            e.Property(o => o.ImportVatNumber).HasMaxLength(64);
+            e.Property(o => o.Currency).IsRequired().HasMaxLength(3);
+            e.Property(o => o.WebUrl).HasMaxLength(500);
+            e.Property(o => o.CancelReason).HasMaxLength(500);
+            e.Property(o => o.StampError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            foreach (var money in new[] { nameof(CardNexusOrder.Subtotal), nameof(CardNexusOrder.ShippingAmount), nameof(CardNexusOrder.SellerFee),
+                         nameof(CardNexusOrder.PayoutAmount), nameof(CardNexusOrder.Refunded), nameof(CardNexusOrder.FeesApplied),
+                         nameof(CardNexusOrder.RefundNotified) })
+                e.Property(money).HasPrecision(18, 2);
+            e.Property(o => o.SellerFeePercent).HasPrecision(9, 4);
+            e.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.CardNexusOrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CardNexusOrderLine>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.ProductName).IsRequired().HasMaxLength(300);
+            e.Property(l => l.Condition).HasMaxLength(20);
+            e.Property(l => l.Language).HasMaxLength(20);
+            e.Property(l => l.Finish).HasMaxLength(60);
+            e.Property(l => l.InventoryId).HasMaxLength(100);
+            e.Property(l => l.CustomId).HasMaxLength(200);
+            e.Property(l => l.UnitPrice).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<CardNexusWebhookEvent>(e =>
+        {
+            e.HasKey(w => w.Id);
+            e.Property(w => w.Id).ValueGeneratedOnAdd();
+            e.Property(w => w.EventId).IsRequired().HasMaxLength(CardNexusWebhookEvent.MaxIdLength);
+            e.HasIndex(w => w.EventId).IsUnique();
+            e.HasIndex(w => w.ProcessedAt);
+            e.Property(w => w.Type).IsRequired().HasMaxLength(64);
+            e.Property(w => w.OrderNumber).IsRequired().HasMaxLength(64);
+            e.Property(w => w.Error).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
         });
 
         modelBuilder.Entity<InventoryMovement>(e =>
@@ -727,6 +787,8 @@ public class OmniCardDbContext : DbContext
             e.HasIndex(c => c.Name);
             e.Property(c => c.EbayUsername).HasMaxLength(256);
             e.HasIndex(c => c.EbayUsername);
+            e.Property(c => c.CardNexusBuyerUsername).HasMaxLength(200);
+            e.HasIndex(c => c.CardNexusBuyerUsername);
             e.Property(c => c.TaxExempt).HasDefaultValue(false);
             e.Property(c => c.RewardLevelLocked).HasDefaultValue(false);
             e.Property(c => c.PointsBalance).HasDefaultValue(0);

@@ -70,6 +70,8 @@ public class EditionGatingTests
     [InlineData(typeof(StockTransfersController))]
     [InlineData(typeof(AccountingController))]
     [InlineData(typeof(CardNexusController))]
+    [InlineData(typeof(CardNexusOrdersController))]
+    [InlineData(typeof(CardNexusWebhooksController))]
     public void StoreControllers_AreServerEditionOnly(Type controller) =>
         Assert.NotNull(controller.GetCustomAttribute<ServerEditionOnlyAttribute>());
 

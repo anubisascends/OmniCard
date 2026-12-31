@@ -302,6 +302,8 @@ public sealed class OrdersController(
             return BadRequest(new { error = $"Invalid channel '{req.Channel}'" });
         if (channel == SalesChannel.Counter)
             return BadRequest(new { error = "Counter sales are rung up on Sales ▸ Counter." });
+        if (channel == SalesChannel.CardNexus)
+            return BadRequest(new { error = "CardNexus orders come in by themselves (Sync CardNexus orders)." });
         if (req.SiteId is int siteId && SiteProblem(siteId) is { } problem)
             return problem;
 
@@ -330,6 +332,8 @@ public sealed class OrdersController(
             return NotFound();
         if (channel != order.Channel && (channel == SalesChannel.Counter || order.Channel == SalesChannel.Counter))
             return BadRequest(new { error = "A counter sale stays a counter sale, and no other order can become one." });
+        if (channel != order.Channel && (channel == SalesChannel.CardNexus || order.Channel == SalesChannel.CardNexus))
+            return BadRequest(new { error = "A CardNexus order stays a CardNexus order, and no other order can become one." });
 
         order.Channel = channel;
         order.OrderNumber = string.IsNullOrWhiteSpace(req.OrderNumber) ? null : req.OrderNumber;

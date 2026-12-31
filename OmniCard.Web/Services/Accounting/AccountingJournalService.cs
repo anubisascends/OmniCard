@@ -330,7 +330,7 @@ public sealed class AccountingJournalService(
 
     /// <summary>Whether the marketplace takes the buyer's money and remits the tax. A sale with no order is an old eBay one.</summary>
     internal static bool IsMarketplace(string? channel) =>
-        channel is null or nameof(SalesChannel.Ebay) or nameof(SalesChannel.TcgPlayer);
+        channel is null or nameof(SalesChannel.Ebay) or nameof(SalesChannel.TcgPlayer) or nameof(SalesChannel.CardNexus);
 
     /// <summary>Labels bought on eBay (taken out of its payouts), per order.</summary>
     private static Dictionary<int, decimal> EbayLabelCosts(OmniCardDbContext ctx, IEnumerable<SalesReportService.Fact> facts)

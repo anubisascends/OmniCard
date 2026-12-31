@@ -260,6 +260,8 @@ function Account({ data }: { data: CardNexusSettingsDto }) {
       canSell ? t(data.shippingManagedByCardNexus ? 'settings.cardNexus.shippingYes' : 'settings.cardNexus.shippingNo') : '—',
     ],
     [t('settings.cardNexus.lastTested'), data.lastTestedAt ? fmt.dateTime(data.lastTestedAt) : '—'],
+    [t('settings.cardNexus.lastSync'), data.lastOrderSyncAt ? fmt.dateTime(data.lastOrderSyncAt) : '—'],
+    [t('settings.cardNexus.lastWebhook'), data.lastWebhookAt ? fmt.dateTime(data.lastWebhookAt) : '—'],
   ];
   return (
     <Paper variant="outlined" sx={{ p: 2 }} data-testid="cardnexus-account">
@@ -277,6 +279,7 @@ function Account({ data }: { data: CardNexusSettingsDto }) {
             </Box>
           ))}
         </Box>
+        {data.lastOrderSyncError && <Alert severity="error">{t('settings.cardNexus.syncFailed', { error: data.lastOrderSyncError })}</Alert>}
         {!canSell && <Alert severity="warning">{t('settings.cardNexus.notASeller')}</Alert>}
         <Typography variant="body2" color="text.secondary">
           {t('settings.cardNexus.scopes')}
@@ -301,7 +304,6 @@ function Webhooks({ url }: { url: string }) {
     <Paper variant="outlined" sx={{ p: 2 }}>
       <Stack spacing={1.5}>
         <Typography variant="subtitle1">{t('settings.cardNexus.webhooks')}</Typography>
-        <Alert severity="info">{t('settings.cardNexus.notYet')}</Alert>
         <Typography variant="body2" color="text.secondary">
           {t('settings.cardNexus.webhooksHelp')}
         </Typography>

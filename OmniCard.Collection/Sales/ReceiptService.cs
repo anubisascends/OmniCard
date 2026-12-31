@@ -156,6 +156,7 @@ public class ReceiptService(
     {
         SalesChannel.TcgPlayer => "TCGplayer",
         SalesChannel.Ebay => "eBay",
+        SalesChannel.CardNexus => "CardNexus",
         SalesChannel.Manual => "Manual",
         SalesChannel.Counter => "In store",
         _ => channel.ToString(),

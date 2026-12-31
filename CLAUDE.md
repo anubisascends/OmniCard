@@ -65,7 +65,7 @@ OmniCard.Imaging/      Perceptual hashing (pHash, foil-aware edge hash), OCR, im
 OmniCard.CardMatching/ Per-game ICardGameService implementations (Scryfall, OPTCG, Riftbound, TCGCSV-backed games)
 OmniCard.Collection/   Business logic: collection queries, CSV import/export, decklists, inventory, sales/fulfillment
 OmniCard.eBay/         eBay OAuth, catalog lookup, listing create/sync, seller setup
-OmniCard.CardNexus/    CardNexus API client (retries, idempotency keys) + the encrypted connection settings (Server only)
+OmniCard.CardNexus/    CardNexus API client (retries, idempotency keys) + the encrypted connection settings + webhook signatures (Server only)
 OmniCard.Audit/        Location auditing + PDF export (QuestPDF)
 OmniCard.Api.Contracts/ Pure DTO records — the SPA's request/response contract (never serialize EF/domain types)
 OmniCard.Web/          ASP.NET Core API + React/TS SPA (ClientApp/, built to wwwroot/app). The app.
@@ -150,7 +150,7 @@ These are the cross-cutting "a new X must Y" rules. The area files explain why a
 - Copies in transit between sites are in no `InventoryLot`: a new total of what the store owns adds them through `InTransitStock.AsLots`. Ending a listing goes through `ListingEnder`.
 - Finding a product by a scanned/typed code (barcode, other barcode, SKU) goes through `ProductCodes`; one product per code (`FindClash` → 409). `Product.Game` null = general retail: a singles-only path reads `RequiredGame()`, a game-lock check lets a null game in, a search narrowed to a game also offers products of no game.
 - Price overrides, discounts, voids, refunds, credit/gift-card/points adjusts, register close, reprices → `AuditLog.Add(...)` with `AuditActor.Of(...)`. A hand-set price locks it.
-- A CardNexus call goes through `CardNexusApiClient.SendAsync`; set `honoursKey` only for a write endpoint whose reference page documents `Idempotency-Key` (it is then repeated after a lost connection).
+- A CardNexus call goes through `CardNexusApiClient.SendAsync`; set `honoursKey` only for a write endpoint whose reference page documents `Idempotency-Key` (it is then repeated after a lost connection). Inventory sent to CardNexus carries `CardNexusCustomId`'s `oc-card-{lotId}` / `oc-inv-{lotId}`: a sale is linked to its copies by it.
 - A cart mutation takes `revision` through `OpenCart`. An endpoint a register's PIN session needs gets `[CounterSurface]` (and nothing else does). Compare the walk-in through `CounterSettingsService.WalkInCustomerId(ctx)`.
 - A new path that moves money, stock value, store credit or tax is posted by `AccountingJournalService.Events` (balanced, through `JournalMath.Event`), or is listed as not posted in the Reports Help topic. Never rename an `AccountingAccount`.
 - A new value total counts singles through `BulkRules`; a new P&L view subtracts shrinkage; a new reader of Sell movements accounts for Return/Refund; one totalling Acquire/Open spend skips movements with an `OpeningId`.

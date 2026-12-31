@@ -340,6 +340,9 @@ import type {
   CardNexusSettingsDto,
   CardNexusConnectionTestResultDto,
   UpdateCardNexusSettingsRequest,
+  CardNexusSyncStatusDto,
+  CardNexusSyncResultDto,
+  CardNexusOrderDto,
   SlabTestResultDto,
   VerifySlabResultDto,
 } from './types';
@@ -1138,6 +1141,13 @@ export const api = {
     request<CardNexusSettingsDto>(`/api/cardnexus/settings${cardNexusSite(siteId)}`, { method: 'DELETE' }),
   cardNexusTest: (siteId?: number) =>
     request<CardNexusConnectionTestResultDto>(`/api/cardnexus/test-connection${cardNexusSite(siteId)}`, { method: 'POST' }),
+  cardNexusSyncStatus: (siteId?: number) => request<CardNexusSyncStatusDto>(`/api/cardnexus/orders/status${cardNexusSite(siteId)}`),
+  /** Reads the CardNexus orders now. */
+  cardNexusSync: (siteId?: number) =>
+    request<CardNexusSyncResultDto>(`/api/cardnexus/orders/sync${cardNexusSite(siteId)}`, { method: 'POST' }),
+  cardNexusOrder: (orderId: number) => request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}`),
+  cardNexusOrderRefresh: (orderId: number) =>
+    request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}/refresh`, { method: 'POST' }),
 
   // Graded cards (slabs)
   slabSettings: () => request<SlabSettingsDto>('/api/slabs/settings'),

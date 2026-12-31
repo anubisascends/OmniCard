@@ -302,6 +302,7 @@ public static class DtoMapping
         StoreCredit = c.StoreCreditBalance,
         Points = c.PointsBalance,
         EbayUsername = c.EbayUsername,
+        CardNexusUsername = c.CardNexusBuyerUsername,
     };
 
     /// <summary>A product as the Inventory page shows it; <paramref name="alternateBarcodes"/> = its other barcodes

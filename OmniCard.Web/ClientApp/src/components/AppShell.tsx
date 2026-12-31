@@ -159,7 +159,7 @@ export function AppShell({ children }: { children: ReactNode }) {
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
-  // eBay orders waiting to be shipped here — the Orders item's badge.
+  // eBay and CardNexus orders waiting to be shipped here — the Orders item's badge.
   const ebayToShip = useQuery({
     queryKey: ['ebay-to-ship', siteId ?? null],
     queryFn: () => api.ebayToShip(siteId),

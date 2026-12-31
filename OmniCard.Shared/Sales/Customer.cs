@@ -12,6 +12,10 @@ public class Customer
     /// <summary>The date of the eBay order the contact details last came from: an older order (re-synced) never
     /// overwrites them, and eBay's masked details (orders over 90 days old) never do.</summary>
     public DateTime? EbayContactAsOf { get; set; }
+    /// <summary>The buyer's CardNexus user name: CardNexus orders find their customer by it.</summary>
+    public string? CardNexusBuyerUsername { get; set; }
+    /// <summary>The date of the CardNexus order the ship-to details last came from: an older one never overwrites them.</summary>
+    public DateTime? CardNexusContactAsOf { get; set; }
     public string? AddressLine1 { get; set; }
     public string? AddressLine2 { get; set; }
     public string? City { get; set; }

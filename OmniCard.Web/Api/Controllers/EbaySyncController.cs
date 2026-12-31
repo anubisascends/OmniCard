@@ -57,7 +57,7 @@ public sealed class EbaySyncController(
             LastWebhookAt = Utc(state.LastWebhookAt),
             Errors = state.Errors.Where(kv => kv.Key != "scopes").ToDictionary(kv => kv.Key, kv => kv.Value),
             Funds = state.Funds is { } f ? new EbayFundsDto(f.TotalFunds, f.AvailableFunds, f.ProcessingFunds, f.FundsOnHold, f.Currency, Utc(f.At)!.Value) : null,
-            OrdersToShip = CountToShip(null),
+            OrdersToShip = CountToShip(null, SalesChannel.Ebay),
         };
     }
 
@@ -167,17 +167,18 @@ public sealed class EbaySyncController(
             pending.Sum(o => o.NetProceeds ?? 0m), pending.Count);
     }
 
-    /// <summary>eBay orders here still to ship (the Orders item's badge).</summary>
+    /// <summary>Orders synced from a marketplace (eBay, CardNexus) still to ship (the Orders item's badge).</summary>
     [HttpGet("to-ship")]
     [RequirePermission(Permissions.SalesOrdersView)]
-    public ActionResult<object> ToShip([FromQuery] int? siteId = null) => new { count = CountToShip(siteId) };
+    public ActionResult<object> ToShip([FromQuery] int? siteId = null) =>
+        new { count = CountToShip(siteId, SalesChannel.Ebay, SalesChannel.CardNexus) };
 
-    private int CountToShip(int? siteId)
+    private int CountToShip(int? siteId, params SalesChannel[] channels)
     {
         var sites = siteAccess.Current.ScopeTo(siteId);
         using var ctx = factory.CreateDbContext();
         var orders = ctx.Orders.AsNoTracking()
-            .Where(o => o.Channel == SalesChannel.Ebay && !o.IsPreOrder
+            .Where(o => channels.Contains(o.Channel) && !o.IsPreOrder
                         && (o.Status == OrderStatus.Created || o.Status == OrderStatus.Packed));
         if (sites is not null) orders = orders.Where(o => sites.Contains(o.SiteId));
         return orders.Count();

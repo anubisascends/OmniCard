@@ -1,9 +1,11 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using OmniCard.Shared.CardNexus;
 using Polly.Timeout;
 
 namespace OmniCard.CardNexus;
@@ -34,6 +36,48 @@ public sealed class CardNexusApiClient(
     /// <summary>The account the key belongs to. Needs <c>account:read</c>.</summary>
     public Task<CardNexusAccount> GetAccountAsync(string apiKey, CancellationToken ct = default) =>
         SendAsync<CardNexusAccount>(apiKey, HttpMethod.Get, "account/me", ct: ct);
+
+    /// <summary>Pages read of one list at most (100 sales each).</summary>
+    private const int MaxPages = 100;
+
+    /// <summary>Every sale the filters let through, newest first. Needs <c>sales:read</c>.</summary>
+    /// <param name="needsAction">Only the ones waiting on the seller (to ship, a cancellation request, an open dispute).</param>
+    public async Task<IReadOnlyList<CardNexusSale>> GetSalesAsync(string apiKey, DateTime? placedFrom = null, bool needsAction = false,
+        CancellationToken ct = default)
+    {
+        var query = "sales?limit=100";
+        if (placedFrom is DateTime from)
+            query += "&placedFrom=" + Uri.EscapeDataString(from.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
+        if (needsAction) query += "&needsAction=true";
+
+        var sales = new List<CardNexusSale>();
+        string? cursor = null;
+        for (var page = 0; page < MaxPages; page++)
+        {
+            // A cursor only goes with the filters it came from.
+            var result = await SendAsync<SalesPage>(apiKey, HttpMethod.Get,
+                cursor is null ? query : $"{query}&cursor={Uri.EscapeDataString(cursor)}", ct: ct);
+            sales.AddRange(result.Data);
+            cursor = result.Pagination.NextCursor;
+            if (string.IsNullOrEmpty(cursor)) return sales;
+        }
+        logger.LogWarning("CardNexus has more than {Count} sales for {Query}; the oldest weren't read", sales.Count, query);
+        return sales;
+    }
+
+    /// <summary>One sale in full. Needs <c>sales:read</c>; a 404 when the account isn't its seller.</summary>
+    public Task<CardNexusSale> GetSaleAsync(string apiKey, string orderNumber, CancellationToken ct = default) =>
+        SendAsync<CardNexusSale>(apiKey, HttpMethod.Get, $"sales/{Uri.EscapeDataString(orderNumber)}", ct: ct);
+
+    /// <summary>Sets the store's own keys on a sale (others keep their value; the buyer never sees them). Needs
+    /// <c>sales:write</c>.</summary>
+    public Task<CardNexusSale> SetSaleMetadataAsync(string apiKey, string orderNumber, IReadOnlyDictionary<string, string> metadata,
+        CancellationToken ct = default) =>
+        SendAsync<CardNexusSale>(apiKey, HttpMethod.Patch, $"sales/{Uri.EscapeDataString(orderNumber)}/metadata", new { metadata },
+            honoursKey: true, ct: ct);
+
+    private sealed record SalesPage(IReadOnlyList<CardNexusSale> Data, SalesPagination Pagination);
+    private sealed record SalesPagination(string? NextCursor = null);
 
     /// <summary>
     /// Sends a call and reads its answer.

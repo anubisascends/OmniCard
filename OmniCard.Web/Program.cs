@@ -274,6 +274,11 @@ builder.Services.AddSingleton<IEbaySyncService, OmniCard.eBay.EbaySyncService>()
 builder.Services.AddSingleton<IEbayListingService, OmniCard.eBay.EbayListingService>();
 // CardNexus (issue #344): the API client and the store's connection. Server only (CardNexusController).
 builder.Services.AddCardNexus(builder.Configuration);
+// Its orders (issue #345): webhooks (CardNexusWebhooksController) and polling both end in CardNexusOrderSync.
+builder.Services.AddSingleton<OmniCard.Collection.Sales.CardNexus.CardNexusOrderImporter>();
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusOrderSync>();
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusOrderPollingService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<OmniCard.Web.Services.CardNexus.CardNexusOrderPollingService>());
 // Slabs: certificates are checked with the grading company (PSA) through one provider each, and the answers kept.
 builder.Services.AddSingleton<OmniCard.Shared.Slabs.ISlabVerificationProvider, OmniCard.Collection.Slabs.PsaSlabVerificationProvider>();
 builder.Services.AddSingleton<OmniCard.Collection.Slabs.SlabSettingsService>();

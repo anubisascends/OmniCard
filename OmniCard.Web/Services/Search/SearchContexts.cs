@@ -97,7 +97,7 @@ public static class SearchContexts
 
         if (context == SearchContext.Listings)
         {
-            fields.Add(ListingToken("channel", Enum.GetNames<SalesChannel>(),
+            fields.Add(ListingToken("channel", [.. Enum.GetValues<SalesChannel>().Where(c => c is not SalesChannel.CardNexus).Select(c => c.ToString())],
                 "Where the copy is listed (Sales ▸ Listings only).", "channel:ebay"));
             fields.Add(ListingToken("status", Enum.GetNames<ListingStatus>(),
                 "Listing status (Sales ▸ Listings only).", "status:picked"));
