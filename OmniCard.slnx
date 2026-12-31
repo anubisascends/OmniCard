@@ -4,6 +4,7 @@
   <Project Path="OmniCard.Migrations.Sqlite/OmniCard.Migrations.Sqlite.csproj" />
   <Project Path="OmniCard.Imaging/OmniCard.Imaging.csproj" />
   <Project Path="OmniCard.CardMatching/OmniCard.CardMatching.csproj" />
+  <Project Path="OmniCard.CardNexus/OmniCard.CardNexus.csproj" />
   <Project Path="OmniCard.Collection/OmniCard.Collection.csproj" />
   <Project Path="OmniCard.eBay/OmniCard.eBay.csproj" />
   <Project Path="OmniCard.Audit/OmniCard.Audit.csproj" />

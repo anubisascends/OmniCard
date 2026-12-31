@@ -34,6 +34,7 @@
     <ProjectReference Include="..\OmniCard.eBay\OmniCard.eBay.csproj" />
     <ProjectReference Include="..\OmniCard.Web\OmniCard.Web.csproj" />
     <ProjectReference Include="..\OmniCard.Personal\OmniCard.Personal.csproj" />
+    <ProjectReference Include="..\OmniCard.CardNexus\OmniCard.CardNexus.csproj" />
   </ItemGroup>
 
   <ItemGroup>

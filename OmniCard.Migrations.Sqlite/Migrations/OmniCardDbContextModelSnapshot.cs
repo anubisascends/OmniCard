@@ -271,6 +271,72 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.ToTable("BuyListEntries");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("EncryptedApiKey")
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("EncryptedWebhookSecret")
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("GrantedScopes")
+                        .HasMaxLength(2000)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<bool>("IsEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LastTestError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("LastTestStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastTestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PollingIntervalMinutes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SellerAccountId")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("SellerCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("SellerUsername")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<bool>("ShippingManagedByCardNexus")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SiteId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SiteId")
+                        .IsUnique();
+
+                    b.ToTable("CardNexusSettings");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.CustomerHolds.CustomerBuyListItem", b =>
                 {
                     b.Property<int>("Id")
@@ -6153,6 +6219,14 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                 });
 
             modelBuilder.Entity("OmniCard.Shared.BuyList.BuyListEntry", b =>
+                {
+                    b.HasOne("OmniCard.Shared.Sites.Site", null)
+                        .WithMany()
+                        .HasForeignKey("SiteId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusSettings", b =>
                 {
                     b.HasOne("OmniCard.Shared.Sites.Site", null)
                         .WithMany()

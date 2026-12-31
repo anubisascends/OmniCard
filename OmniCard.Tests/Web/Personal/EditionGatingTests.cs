@@ -69,6 +69,7 @@ public class EditionGatingTests
     [InlineData(typeof(GoogleCalendarController))]
     [InlineData(typeof(StockTransfersController))]
     [InlineData(typeof(AccountingController))]
+    [InlineData(typeof(CardNexusController))]
     public void StoreControllers_AreServerEditionOnly(Type controller) =>
         Assert.NotNull(controller.GetCustomAttribute<ServerEditionOnlyAttribute>());
 

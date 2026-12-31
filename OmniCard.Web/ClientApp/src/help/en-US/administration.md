@@ -23,6 +23,7 @@ Open the **Administration** group in the sidebar and click a section. Everyone h
 | **Catalog Data** | Download card catalogs, prices and artwork | People with the Catalog Data view permission |
 | **Slab Verification (PSA)** | The PSA API token that checks graded cards' certification numbers ([Graded cards](help:slabs)) | People with the Settings view permission (changing it needs Settings edit) |
 | **eBay** | Connect eBay and set seller details | People with the eBay view permission |
+| **CardNexus** | Connect your CardNexus seller account ([CardNexus](#cardnexus)) | People with the Settings view permission (changing it needs Settings edit; OmniCard Server) |
 | **Roles** | Permission bundles | Administrators only |
 | **Sites** | Major physical places and who can see them | Administrators only |
 | **Kiosk** | The customer kiosk: what customers can browse, and the kiosk devices | Administrators only |
@@ -527,6 +528,33 @@ Fill these in before you run seller setup.
 4. Click **Save seller settings**, then click **Run seller setup** above.
 
 **Setup status** shows whether the inventory location and the three business policies have been created, and when setup last completed.
+
+## CardNexus
+
+This section is part of OmniCard Server. Seeing it needs the **Settings: View** permission, changing it **Settings: Edit**.
+
+It connects OmniCard to your seller account on [CardNexus](https://cardnexus.com).
+
+> [!NOTE]
+> This version only sets up the connection. Orders, stock and payouts don't come in from CardNexus yet.
+
+1. In CardNexus, open **Settings → API keys** and create a key for OmniCard, with the scopes the page in OmniCard lists. CardNexus shows the key only once, so copy it right away.
+2. In OmniCard, go to **Administration ▸ CardNexus** and paste it into **API key**.
+3. Click **Save & Test Connection**.
+
+![The CardNexus section showing a Connected status, the saved key's last characters and the seller account](administration-cardnexus.png)
+
+**Connected** means CardNexus accepts the key. **CardNexus account** then shows the seller, the currency, whether CardNexus manages shipping, and what the key may do. If the key lacks a scope, a warning names it. **Error** comes with the reason and what to do. **Disconnected** means no key is saved, or it hasn't been tested yet.
+
+- **Webhook signing secret** belongs to the webhook endpoint you add in CardNexus. Leave it empty until OmniCard can receive webhooks.
+- **Enable the CardNexus integration** turns it off without losing the key.
+- **Polling interval (minutes)** is how often OmniCard will ask CardNexus for changes. `0` turns it off.
+- **Save** keeps your changes without a test. An empty key or secret box keeps the saved one.
+- **Remove connection** deletes the saved key and secret from OmniCard. Also revoke the key in CardNexus if you no longer need it.
+
+The key and secret are encrypted, and OmniCard only shows their last characters.
+
+If you have several [sites](#sites), pick **All Sites** at the top of the page to set up the account the whole store uses. If one site has a CardNexus account of its own, pick that site first and save its key there.
 
 ## Reset Collection
 

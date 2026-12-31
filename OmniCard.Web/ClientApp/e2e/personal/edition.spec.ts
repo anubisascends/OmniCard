@@ -44,7 +44,7 @@ test.describe('OmniCard Personal', () => {
     // It does find what Personal has.
     await search.fill('locations');
     await expect(nav.getByRole('link', { name: 'Locations & Binders' })).toBeVisible();
-    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists', 'tournaments', 'google calendar', 'stock transfer', 'packing slip', 'quickbooks']) {
+    for (const words of ['suppliers', 'purchase orders', 'low stock', 'shrinkage', 'customer buy lists', 'tournaments', 'google calendar', 'stock transfer', 'packing slip', 'quickbooks', 'cardnexus']) {
       await search.fill(words);
       await expect(page.getByText('No matching menu items')).toBeVisible();
     }
@@ -63,6 +63,7 @@ test.describe('OmniCard Personal', () => {
     ['/reports/sales-tax', /\/app\/reports\/sales$/],
     ['/reports/accounting-export', /\/app\/reports\/sales$/],
     ['/settings/accounting', /\/app\/settings\/sales$/],
+    ['/settings/cardnexus', /\/app\/settings\/sales$/],
     ['/sales/customer-buy-lists', /\/app\/sales\/orders$/],
     ['/sales/holds', /\/app\/sales\/orders$/],
     ['/inventory/transfers', /\/app\/inventory\/products$/],

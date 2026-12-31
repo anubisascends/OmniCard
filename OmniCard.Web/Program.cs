@@ -13,6 +13,7 @@ using OmniCard.Shared.Kiosk;
 using OmniCard.Shared.Audit;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Collection;
+using OmniCard.CardNexus;
 using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Games;
 using OmniCard.Shared.ImportExport;
@@ -271,6 +272,8 @@ builder.Services.AddSingleton<IEbayCatalogService, OmniCard.eBay.EbayCatalogServ
 builder.Services.AddSingleton<IEbaySellerSetupService, OmniCard.eBay.EbaySellerSetupService>();
 builder.Services.AddSingleton<IEbaySyncService, OmniCard.eBay.EbaySyncService>();
 builder.Services.AddSingleton<IEbayListingService, OmniCard.eBay.EbayListingService>();
+// CardNexus (issue #344): the API client and the store's connection. Server only (CardNexusController).
+builder.Services.AddCardNexus(builder.Configuration);
 // Slabs: certificates are checked with the grading company (PSA) through one provider each, and the answers kept.
 builder.Services.AddSingleton<OmniCard.Shared.Slabs.ISlabVerificationProvider, OmniCard.Collection.Slabs.PsaSlabVerificationProvider>();
 builder.Services.AddSingleton<OmniCard.Collection.Slabs.SlabSettingsService>();

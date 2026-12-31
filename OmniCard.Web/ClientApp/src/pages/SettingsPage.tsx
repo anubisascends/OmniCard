@@ -52,6 +52,7 @@ import { SitesCard } from '../components/settings/SitesCard';
 import { ResetCollectionCard } from '../components/settings/ResetCollectionCard';
 import { ScanFoldersCard } from '../components/settings/ScanFoldersCard';
 import { ScannerProfilesCard } from '../components/settings/ScannerProfilesCard';
+import { CardNexusCard } from '../components/settings/CardNexusCard';
 import { SlabVerificationCard } from '../components/settings/SlabVerificationCard';
 import { CatalogScheduleCard } from '../components/settings/CatalogScheduleCard';
 import { SetCodesCard } from '../components/settings/SetCodesCard';
@@ -1881,6 +1882,7 @@ const SECTION_CONTENT: Record<string, () => JSX.Element> = {
       <EbaySellingCard />
     </Stack>
   ),
+  cardnexus: () => <CardNexusCard />,
   roles: () => <RolesCard />,
   sites: () => <SitesCard />,
   kiosk: () => <KioskSettingsCard />,
