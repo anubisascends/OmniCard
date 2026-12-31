@@ -53,6 +53,8 @@ public static class NotificationKinds
     public const string CardNexusUnlinked = "cardnexus.unlinked";
     /// <summary>Copies sold on CardNexus are still for sale on eBay, which didn't take the change.</summary>
     public const string CardNexusEbayNotEnded = "cardnexus.ebayNotEnded";
+    /// <summary>An order shipped here, but CardNexus refused to mark it shipped.</summary>
+    public const string CardNexusShipFailed = "cardnexus.shipFailed";
     /// <summary>A nightly reconciliation failed, or CardNexus refused some of its lines.</summary>
     public const string CardNexusReconcileFailed = "cardnexus.reconcileFailed";
     /// <summary>A player didn't pay for their seat in time.</summary>

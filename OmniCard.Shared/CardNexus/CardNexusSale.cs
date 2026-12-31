@@ -37,9 +37,16 @@ public sealed record CardNexusSale
     /// <summary>An address made for this sale, forwarded to the buyer: not the buyer's own.</summary>
     public string? BuyerContactEmail { get; init; }
 
+    /// <summary>"none" or "created" when CardNexus manages the shipping, else null.</summary>
+    public string? LabelState { get; init; }
+
     /// <summary>Only on a single sale (<c>GET /sales/{orderNumber}</c>), not in the list.</summary>
     public CardNexusCancellation? Cancellation { get; init; }
+    /// <summary>Only on a single sale, once it shipped or has a label.</summary>
+    public CardNexusShipping? Shipping { get; init; }
 }
+
+public sealed record CardNexusShipping(string? TrackingNumber = null, string? Carrier = null, string? TrackingUrl = null, string? Status = null);
 
 public sealed record CardNexusMoney(decimal Amount, string Currency);
 
@@ -81,6 +88,9 @@ public sealed record CardNexusCancellation(string? Reason = null, string? Reason
 /// <summary>Where a sale is in its life (CardNexus's own words).</summary>
 public static class CardNexusSaleStatus
 {
+    public const string LabelCreated = "created";
+    public const string Untracked = "untracked";
+
     /// <summary>Only ever in a webhook: not paid yet, so not a sale yet.</summary>
     public const string PendingPayment = "pending_payment";
     public const string PendingShipment = "pending_shipment";

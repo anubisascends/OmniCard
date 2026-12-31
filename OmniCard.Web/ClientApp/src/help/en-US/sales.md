@@ -234,15 +234,45 @@ The first time, OmniCard only brings in the orders you still have to ship.
 - Copies it can't link show as **Unlinked** in the order. [Add them by hand](#add-cards-to-an-order) so their stock is counted. This happens with items you listed on CardNexus yourself.
 - If the buyer cancels before you ship, the order moves to **Cancelled** and its copies are free again. If you had already shipped it, you only get a notification.
 
-Open an order to see its **CardNexus order** section: what CardNexus says about it, the ship-by date, the fee and your payout, the address, and the tax number for the customs form if there is one. **Refresh from CardNexus** reads it again.
+Open an order to see its **CardNexus order** section: what CardNexus says about it, the ship-by date, the fee and your payout, the address, and the tax number for the customs form if there is one. You also [ship it](#ship-cardnexus-orders) from there. **Refresh from CardNexus** reads it again.
 
-![The CardNexus part of an order: status, ship-by date, an unlinked item, the fee and payout, and the address](sales-cardnexus-order.png)
+![The CardNexus part of an order: status, ship-by date, tracking number, buttons for the label and packing slip, the fee and payout, and the address](sales-cardnexus-order.png)
 
 > [!NOTE]
 > OmniCard doesn't convert currencies. If your CardNexus account is in another currency than your store, the same numbers appear on the board and in your reports as if they were in the store's currency. The **CardNexus order** section shows the real one.
 
-> [!WARNING]
-> Moving an order to **Shipped** in OmniCard doesn't tell CardNexus. Confirm the shipment on CardNexus too, and answer cancellation requests and disputes there.
+Answer disputes on CardNexus.
+
+### Ship CardNexus orders
+
+Open the order. **Packing slip** opens the slip to print. What comes next depends on who arranges the shipping.
+
+**CardNexus arranges it** (the order says **Shipping (paid to CardNexus)**):
+
+1. Click **Get a label**, pick a service and click **Make the label**. It costs you nothing.
+2. Click **Print label**, or **Show QR code** if the drop-off point prints it for you. **Print customs form** appears when the parcel may need one.
+3. Hand in the parcel. The order moves to **Shipped** by itself after the carrier first scans it.
+
+**You ship it yourself:**
+
+1. Click **Mark as shipped** and enter the tracking number. It is only optional if the buyer chose untracked shipping.
+2. Confirm. CardNexus tells the buyer, the order moves to **Shipped** and its copies leave your stock.
+
+You can also ship these orders the usual way: save the tracking number on the order, then move it on the board or [scan its label](help:shipping). OmniCard then tells CardNexus within a minute. If CardNexus refuses, the order shows **Not shipped on CardNexus** with the reason.
+
+To ship several at once, click **Ship CardNexus orders** above the board, fill in the tracking numbers and confirm. Each order shows whether it worked.
+
+If a tracking number is wrong, click **Correct tracking number** on the shipped order. CardNexus allows this twice, at least 15 minutes apart, and only until the carrier scans the parcel.
+
+### Answer a CardNexus cancellation
+
+When a buyer asks to cancel, the order's card shows **Cancel request** with the time left. Don't ship it. Open the order and click **Accept Cancellation**: CardNexus refunds the buyer in full and the copies are free to sell again.
+
+If the order had already left your stock in OmniCard, **Put the copies back into stock** takes them back and removes the sale from your profit figures. To refuse a request, answer on CardNexus. If nobody answers in time, CardNexus cancels the order.
+
+### Postpone CardNexus pre-orders
+
+Click **Postpone pre-orders** above the board, or **Postpone** in one order. Tick the orders, pick a new ship date up to 90 days ahead and confirm. CardNexus tells the buyers the date. Your reason stays in OmniCard's audit log.
 
 ### Sell on CardNexus
 

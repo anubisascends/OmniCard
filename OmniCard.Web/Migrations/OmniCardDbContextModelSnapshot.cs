@@ -455,6 +455,10 @@ namespace OmniCard.Web.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("Carrier")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
@@ -478,6 +482,32 @@ namespace OmniCard.Web.Migrations
                         .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("ImportVatScheme")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("LabelDocumentKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<bool?>("LabelHasCustoms")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("LabelRequestKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("LabelRequestMethodId")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("LabelRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LabelService")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("LabelState")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
@@ -527,7 +557,26 @@ namespace OmniCard.Web.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("decimal(9,4)");
 
+                    b.Property<int>("ShipAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("ShipBatchId")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
                     b.Property<DateTime?>("ShipBy")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ShipError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime?>("ShipHandledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ShipNextAttemptAt")
                         .HasColumnType("datetime2");
 
                     b.Property<string>("ShipToAddress")
@@ -573,6 +622,18 @@ namespace OmniCard.Web.Migrations
                     b.Property<decimal>("Subtotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("TrackingNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TrackingStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TrackingUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("nvarchar(2048)");
 
                     b.Property<DateTime?>("UntrackedCloseAt")
                         .HasColumnType("datetime2");

@@ -690,8 +690,9 @@ grant ([`tools/ebay-broker`](../tools/ebay-broker/README.md)); servers with thei
 
 OmniCard Server only. **Settings → CardNexus** saves the store's CardNexus API key (`cnk_live_…`) and Svix webhook signing
 secret and tests the key with `GET /account/me`. Once connected and enabled, sales come into **Sales → Orders** and their
-buyers into **Customers** (issue #345), and copies listed there follow OmniCard's stock and prices (issue #346). Shipping
-and payouts aren't synced yet.
+buyers into **Customers** (issue #345), and copies listed there follow OmniCard's stock and prices (issue #346).
+Orders ship from OmniCard: CardNexus labels, tracking numbers, cancellations and postponed pre-orders (issue #347).
+Payouts aren't synced yet.
 
 - **Polling** needs no inbound access, so it works on a LAN-only server. The interval is on the settings page (0 = off);
   **Sync CardNexus orders** on the Orders board reads them at once.
@@ -700,7 +701,7 @@ and payouts aren't synced yet.
   `order.ship_by.changed`, `inventory.quantity.changed` and `inventory.import.completed`, and save its signing secret (`whsec_…`) in OmniCard. The endpoint is reachable without signing in;
   it answers 404 until a secret is saved and 400 to a delivery whose signature is wrong or more than 5 minutes off, so
   the server's clock has to be right.
-- The API key needs `sales:read`, `sales:write` to write OmniCard's order number onto the sale, and the inventory and
+- The API key needs `sales:read`, `sales:write` to ship and cancel orders and write OmniCard's order number onto them, and the inventory and
   listing scopes the settings page names to list copies.
 - **Stock** is sent in the background a few seconds after a change. **Replace the whole CardNexus stock every night** (off by
   default) sends everything as one file between 3:00 and 6:00 server time; lines that didn't come from OmniCard go to 0.
@@ -711,7 +712,9 @@ and payouts aren't synced yet.
 - One row without a site is the whole store's; a site with its own CardNexus account has its own row.
 - The server needs outbound HTTPS to `public-api.cardnexus.com`. CardNexus allows 60 requests a minute per account.
 - Endpoints: `/api/cardnexus/settings` (`GET`, `PUT`, `DELETE`) and `POST /api/cardnexus/test-connection`, each with an
-  optional `?siteId=`; `/api/cardnexus/orders` (`GET status`, `POST sync`, `GET {orderId}`, `POST {orderId}/refresh`);
+  optional `?siteId=`; `/api/cardnexus/orders` (`GET status`, `POST sync`, `GET {orderId}`, `POST {orderId}/refresh`,
+  `GET {orderId}/shipping-options`, `POST {orderId}/label`, `GET {orderId}/label/{label|qr|customs}`, `GET {orderId}/packing-slip`,
+  `POST {orderId}/mark-shipped`, `POST {orderId}/tracking`, `POST {orderId}/accept-cancellation`, `POST`/`GET ship-batch`, `POST postpone`);
   `/api/cardnexus/listings` (`GET`, `POST`, `PUT`, and `accounts`, `preview`, `delist`, `sync`, `link`, `reconcile`, `jobs`).
 
 ## Deck URL import (Moxfield / Archidekt)

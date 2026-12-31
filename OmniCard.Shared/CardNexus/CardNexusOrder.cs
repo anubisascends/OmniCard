@@ -34,6 +34,37 @@ public class CardNexusOrder
     public string? ShippingService { get; set; }
     public DateTime? UntrackedCloseAt { get; set; }
 
+    /// <summary>The parcel's number, carrier and tracking page as CardNexus knows them (null until it ships or has a label).</summary>
+    public string? TrackingNumber { get; set; }
+    public string? Carrier { get; set; }
+    public string? TrackingUrl { get; set; }
+    /// <summary>The carrier's latest status, in its own words.</summary>
+    public string? TrackingStatus { get; set; }
+
+    /// <summary>"none" or "created" while <see cref="ShippingManagedByCardNexus"/>, else null.</summary>
+    public string? LabelState { get; set; }
+    /// <summary>The label made from OmniCard: its service, what to print ("label", "qr", "external") and whether a customs
+    /// form comes with it. Null for a label made on CardNexus itself.</summary>
+    public string? LabelService { get; set; }
+    public string? LabelDocumentKind { get; set; }
+    public bool? LabelHasCustoms { get; set; }
+    /// <summary>A label request that may have gone through without an answer: asking for the same service again repeats
+    /// this key, so CardNexus never makes a second label.</summary>
+    public string? LabelRequestKey { get; set; }
+    public string? LabelRequestMethodId { get; set; }
+    public DateTime? LabelRequestedAt { get; set; }
+
+    /// <summary>The CardNexus ship batch it is in, until that has an outcome for it.</summary>
+    public string? ShipBatchId { get; set; }
+    /// <summary>Why CardNexus wasn't told that it shipped.</summary>
+    public string? ShipError { get; set; }
+    /// <summary>Tries at telling it by itself; <see cref="MaxShipAttempts"/> = not tried again.</summary>
+    public int ShipAttempts { get; set; }
+    public DateTime? ShipNextAttemptAt { get; set; }
+    /// <summary>The OmniCard order was moved to Shipped (or left alone, once) because CardNexus says it shipped.</summary>
+    public DateTime? ShipHandledAt { get; set; }
+    public const int MaxShipAttempts = 5;
+
     public string BuyerUsername { get; set; } = "";
     public string? BuyerCountry { get; set; }
     /// <summary>Reaches the buyer about this sale (for the carrier); not the buyer's own address.</summary>

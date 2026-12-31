@@ -1,7 +1,7 @@
 /**
  * A stand-in for CardNexus's API (`CardNexus:BaseUrl`), answered by the TCGCSV stub's server. The API key decides the
  * answer: the seller's account, one whose key lacks scopes, or a refusal for any other key.
- * Its sales are the ones a spec puts there (`sellOnCardNexus`). Its inventory is what OmniCard sends, plus the lines a
+ * Its sales are the ones a spec puts there (`sellOnCardNexus`), and it ships, cancels and postpones those. Its inventory is what OmniCard sends, plus the lines a
  * spec adds as if by hand; it knows every TCGplayer id as a product.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -47,7 +47,7 @@ const sales = new Map<string, StubSale>();
 /** Puts a sale of `quantity` × €4.50 on the stub at `stubUrl`, or changes the one with the same number. */
 export async function sellOnCardNexus(
   stubUrl: string,
-  sale: { orderNumber: string; buyer: string; name: string; customId: string | null; quantity: number; status?: string },
+  sale: { orderNumber: string; buyer: string; name: string; customId: string | null; quantity: number; status?: string; more?: Record<string, unknown> },
 ) {
   const money = (amount: number) => ({ amount, currency: 'EUR' });
   const now = new Date();
@@ -63,10 +63,91 @@ export async function sellOnCardNexus(
     sellerFee: { percentage: 5, amount: money(0.45) }, payout: { amount: money(8.55), eligibleAt: null, paidOutAt: null }, refunded: money(0),
     buyer: { id: sale.buyer, username: sale.buyer, country: 'FR' },
     shippingAddress: { recipientName: `Buyer ${sale.buyer}`, line1: '1 Rue Exemple', line2: null, city: 'Lyon', state: null, postalCode: '69001', countryCode: 'FR', phone: null },
-    importVat: { scheme: 'ioss', number: 'IM0000000000' }, buyerContactEmail: `${sale.buyer}@buyers.example.com`, metadata: {}, cancellation: null,
+    importVat: { scheme: 'ioss', number: 'IM0000000000' }, buyerContactEmail: `${sale.buyer}@buyers.example.com`, metadata: {}, cancellation: null, labelState: 'none', shipping: null, ...sale.more,
   };
   const res = await fetch(stubUrl + testSalesPath, { method: 'POST', body: JSON.stringify(body) });
   if (!res.ok) throw new Error(`CardNexus stub: ${res.status}`);
+}
+
+/** The sale as the stub has it now. */
+export async function cardNexusSale(stubUrl: string, orderNumber: string): Promise<StubSale> {
+  return (await (await fetch(`${stubUrl}${testSalesPath}?number=${orderNumber}`)).json()) as StubSale;
+}
+
+const pdf = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 288 432]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
+const filesPath = '/cardnexus/files/';
+let batch: { id: string; orders: { orderNumber: string; outcome: string; trackingNumber: string | null; carrier: string | null }[]; reads: number } | null = null;
+
+function shipSale(sale: StubSale, trackingNumber: string | null) {
+  sale.status = 'shipped';
+  sale.shippedAt = new Date().toISOString();
+  sale.shipping = { trackingNumber, carrier: trackingNumber ? 'Colissimo' : null, trackingUrl: null, status: null };
+}
+
+/** The calls that ship, cancel or postpone a sale; null for any other. */
+async function answerShipping(req: IncomingMessage, path: string): Promise<[number, unknown] | null> {
+  const refuse = (status: number, code: string): [number, unknown] => [status, { code, status, message: code, data: {} }];
+  const batchJson = () => ({ id: batch!.id, status: batch!.reads > 1 ? 'completed' : 'processing', counts: { total: batch!.orders.length } });
+  if (path === '/sales/ship-batches') {
+    const { orders } = (await readJson(req)) as { orders: { orderNumber: string; trackingNumber: string | null }[] };
+    batch = { id: `batch${nextLine++}`, reads: 0, orders: orders.map((o) => ({ ...o, outcome: 'pending', carrier: 'Colissimo' })) };
+    return [202, { batch: batchJson() }];
+  }
+  if (batch && path === `/sales/ship-batches/${batch.id}`) {
+    // Done at the second look, like the real one takes its time.
+    if (++batch.reads === 2)
+      for (const o of batch.orders) {
+        const sale = sales.get(o.orderNumber);
+        o.outcome = sale ? 'shipped' : 'failed';
+        if (sale) shipSale(sale, o.trackingNumber);
+      }
+    return [200, { batch: batchJson(), results: { data: batch.orders, pagination: { nextCursor: null } } }];
+  }
+  if (path === '/sales/postpone') {
+    const { orderNumbers, shipsOn } = (await readJson(req)) as { orderNumbers: string[]; shipsOn: string };
+    const data = orderNumbers.map((orderNumber) => {
+      const sale = sales.get(orderNumber);
+      if (!sale?.shipsOn) return { orderNumber, outcome: sale ? 'not_preorder' : 'not_found', shipsOn: null, shipBy: null };
+      Object.assign(sale, { shipsOn, shipBy: `${shipsOn}T22:00:00.000Z` });
+      return { orderNumber, outcome: 'postponed', shipsOn, shipBy: sale.shipBy };
+    });
+    return [200, { data }];
+  }
+  const [, number, action] = /^\/sales\/([^/]+)\/(.+)$/.exec(path) ?? [];
+  const sale = number ? sales.get(number) : undefined;
+  if (!sale || action === 'metadata') return null;
+  if (action === 'packing-slip' || action.startsWith('shipping-label/documents/'))
+    return [200, { url: `http://${req.headers.host}${filesPath}${action.split('/').pop()}?signature=${nextLine++}`, expiresAt: new Date(Date.now() + 900_000).toISOString() }];
+  if (action === 'shipping-options')
+    return [200, {
+      data: [
+        { methodId: 'relay', carrier: { code: 'mondial_relay', name: 'Mondial Relay' }, service: 'Point Relais', deliveryType: 'service_point', labelless: false, dropOff: true, signatureOnDelivery: false },
+        { methodId: 'home', carrier: { code: 'colissimo', name: 'Colissimo' }, service: 'Domicile', deliveryType: 'home_delivery', labelless: false, dropOff: true, signatureOnDelivery: true },
+      ],
+      computedWeightGrams: 40, customsRequired: false,
+    }];
+  if (action === 'shipping-label') {
+    const { methodId } = (await readJson(req)) as { methodId: string };
+    if (sale.labelState === 'created') return refuse(409, 'LABEL_ALREADY_EXISTS');
+    const label = { trackingNumber: `MR${nextLine++}00012345`, carrier: methodId === 'relay' ? 'Mondial Relay' : 'Colissimo' };
+    Object.assign(sale, { labelState: 'created', shipping: { ...label, trackingUrl: null, status: null } });
+    return [200, { ...label, service: 'Point Relais', documentKind: 'label', customsDocument: false }];
+  }
+  if (action === 'mark-shipped') {
+    if (sale.status !== 'pending_shipment') return refuse(409, 'INVALID_STATUS');
+    shipSale(sale, ((await readJson(req)).trackingNumber as string | null) ?? null);
+    return [200, sale];
+  }
+  if (action === 'tracking') {
+    sale.shipping = { ...(sale.shipping as object), trackingNumber: (await readJson(req)).trackingNumber };
+    return [200, sale];
+  }
+  if (action === 'accept-cancellation') {
+    if (sale.status !== 'cancellation_requested') return refuse(409, 'INVALID_STATUS');
+    sale.status = 'cancelled_buyer';
+    return [200, sale];
+  }
+  return null;
 }
 
 async function readText(req: IncomingMessage): Promise<string> {
@@ -159,6 +240,15 @@ const account = (scopes: string[]) => ({
 
 /** Answers a request for CardNexus's API; false when it isn't one. */
 export async function answerCardNexus(req: IncomingMessage, res: ServerResponse, pathname: string): Promise<boolean> {
+  if (pathname.startsWith(filesPath)) {
+    res.writeHead(200, { 'Content-Type': 'application/pdf' }).end(pdf);
+    return true;
+  }
+  if (pathname === testSalesPath && req.method === 'GET') {
+    const number = new URL(req.url ?? '/', 'http://stub').searchParams.get('number') ?? '';
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(sales.get(number) ?? null));
+    return true;
+  }
   if (pathname === testSalesPath) {
     const sale = (await readJson(req)) as StubSale;
     sales.set(sale.orderNumber, { ...sale, metadata: sales.get(sale.orderNumber)?.metadata ?? {} });
@@ -172,7 +262,8 @@ export async function answerCardNexus(req: IncomingMessage, res: ServerResponse,
   }
   if (!pathname.startsWith(`${cardNexusBasePath}/`)) return false;
   if (req.headers.authorization === `Bearer ${cardNexusKey}`) {
-    const answer = await answerStock(req, pathname.slice(cardNexusBasePath.length));
+    const path = pathname.slice(cardNexusBasePath.length);
+    const answer = path.startsWith('/sales/') ? await answerShipping(req, path) : await answerStock(req, path);
     if (answer) {
       res.writeHead(answer[0], { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(answer[1]));
       return true;

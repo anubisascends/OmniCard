@@ -77,6 +77,104 @@ public sealed class CardNexusApiClient(
         SendAsync<CardNexusSale>(apiKey, HttpMethod.Patch, $"sales/{Uri.EscapeDataString(orderNumber)}/metadata", new { metadata },
             honoursKey: true, ct: ct);
 
+    // ── Shipping ──
+
+    private static string Sale(string orderNumber, string action) => $"sales/{Uri.EscapeDataString(orderNumber)}/{action}";
+
+    /// <summary>The carrier services a sale can get a label with. They have no price: CardNexus pays for the label. Needs
+    /// <c>sales:read</c>.</summary>
+    public Task<CardNexusShippingOptions> GetShippingOptionsAsync(string apiKey, string orderNumber, CancellationToken ct = default) =>
+        SendAsync<CardNexusShippingOptions>(apiKey, HttpMethod.Get, Sale(orderNumber, "shipping-options"), ct: ct);
+
+    /// <summary>Makes the sale's one label. Pass the same <paramref name="idempotencyKey"/> to ask again after no answer.</summary>
+    public Task<CardNexusLabel> CreateLabelAsync(string apiKey, string orderNumber, string methodId, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync<CardNexusLabel>(apiKey, HttpMethod.Post, Sale(orderNumber, "shipping-label"), new { methodId }, idempotencyKey, honoursKey: true, ct: ct);
+
+    /// <summary>A fresh link to the sale's "label", "qr" or "customs" document. It works for 15 minutes and without signing
+    /// in: never store it or hand it out (<see cref="DownloadAsync"/>).</summary>
+    public async Task<string> GetLabelDocumentUrlAsync(string apiKey, string orderNumber, string kind, CancellationToken ct = default) =>
+        (await SendAsync<DocumentLink>(apiKey, HttpMethod.Get, Sale(orderNumber, $"shipping-label/documents/{Uri.EscapeDataString(kind)}"), ct: ct)).Url;
+
+    /// <summary>A fresh link to the packing slip, like <see cref="GetLabelDocumentUrlAsync"/>. In French or English.</summary>
+    public async Task<string> GetPackingSlipUrlAsync(string apiKey, string orderNumber, bool french, CancellationToken ct = default) =>
+        (await SendAsync<DocumentLink>(apiKey, HttpMethod.Get, Sale(orderNumber, "packing-slip"), language: french ? "fr" : "en", ct: ct)).Url;
+
+    /// <summary>Marks a sale shipped that the seller ships without a CardNexus label; the buyer is told.</summary>
+    public Task<CardNexusSale> MarkShippedAsync(string apiKey, string orderNumber, CardNexusShipment shipment,
+        IReadOnlyDictionary<string, string>? metadata, CancellationToken ct = default) =>
+        SendAsync<CardNexusSale>(apiKey, HttpMethod.Post, Sale(orderNumber, "mark-shipped"),
+            new { shipment.TrackingNumber, shipment.TrackingUrl, shipment.SignatureConfirmed, metadata }, honoursKey: true, ct: ct);
+
+    /// <summary>Starts marking several sales shipped in the background; one batch at a time per account.</summary>
+    public async Task<CardNexusShipBatch> StartShipBatchAsync(string apiKey, IReadOnlyList<CardNexusBatchShipment> orders, CancellationToken ct = default) =>
+        (await SendAsync<BatchEnvelope>(apiKey, HttpMethod.Post, "sales/ship-batches", new { orders }, honoursKey: true, ct: ct)).Batch;
+
+    /// <summary>Every order of a batch with how it went so far.</summary>
+    public async Task<(CardNexusShipBatch Batch, IReadOnlyList<CardNexusShipOutcome> Orders)> GetShipBatchAsync(string apiKey, string batchId, CancellationToken ct = default)
+    {
+        var path = $"sales/ship-batches/{Uri.EscapeDataString(batchId)}?limit=100";
+        var orders = new List<CardNexusShipOutcome>();
+        string? cursor = null;
+        while (true)
+        {
+            var page = await SendAsync<BatchPage>(apiKey, HttpMethod.Get,
+                cursor is null ? path : $"{path}&cursor={Uri.EscapeDataString(cursor)}", ct: ct);
+            orders.AddRange(page.Results.Data);
+            cursor = page.Results.Pagination.NextCursor;
+            if (string.IsNullOrEmpty(cursor) || orders.Count >= page.Batch.Counts.Total) return (page.Batch, orders);
+        }
+    }
+
+    /// <summary>Corrects a shipped sale's tracking number (twice at most, before the first scan). It does not honour an
+    /// idempotency key.</summary>
+    public Task<CardNexusSale> CorrectTrackingAsync(string apiKey, string orderNumber, string trackingNumber, string reason, string? reasonDetails,
+        CancellationToken ct = default) =>
+        SendAsync<CardNexusSale>(apiKey, HttpMethod.Post, Sale(orderNumber, "tracking"), new { trackingNumber, reason, reasonDetails }, ct: ct);
+
+    /// <summary>Accepts the buyer's cancellation request: full refund, and the copies go back on CardNexus. It does not honour
+    /// an idempotency key.</summary>
+    public Task<CardNexusSale> AcceptCancellationAsync(string apiKey, string orderNumber, CancellationToken ct = default) =>
+        SendAsync<CardNexusSale>(apiKey, HttpMethod.Post, Sale(orderNumber, "accept-cancellation"), new { }, ct: ct);
+
+    /// <summary>Moves up to 100 pre-orders to a new ship date; each has an outcome of its own. It does not honour an
+    /// idempotency key.</summary>
+    public async Task<IReadOnlyList<CardNexusPostponed>> PostponeAsync(string apiKey, IReadOnlyList<string> orderNumbers, DateOnly shipsOn, CancellationToken ct = default) =>
+        (await SendAsync<PostponeResult>(apiKey, HttpMethod.Post, "sales/postpone", new { orderNumbers, shipsOn }, ct: ct)).Data;
+
+    /// <summary>Bigger than any label or packing slip.</summary>
+    private const int MaxDocumentBytes = 25 * 1024 * 1024;
+
+    /// <summary>Reads a file behind a link CardNexus signed. It gets no API key, and must be https unless CardNexus itself is
+    /// configured without.</summary>
+    public async Task<(byte[] Bytes, string? ContentType)> DownloadAsync(string link, CancellationToken ct = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, SignedLink(link));
+            request.Options.Set(RepeatSafe, true);
+            using var response = await httpClientFactory.CreateClient(HttpClientName).SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            response.EnsureSuccessStatusCode();
+            await response.Content.LoadIntoBufferAsync(MaxDocumentBytes, ct);
+            return (await response.Content.ReadAsByteArrayAsync(ct), response.Content.Headers.ContentType?.MediaType);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TimeoutRejectedException || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new CardNexusApiException(CardNexusApiException.BadResponse, null, "The document can't be read from CardNexus.", ex);
+        }
+    }
+
+    private Uri SignedLink(string link) =>
+        Uri.TryCreate(link, UriKind.Absolute, out var url)
+        && (url.Scheme == Uri.UriSchemeHttps || (url.Scheme == Uri.UriSchemeHttp && options.Value.BaseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+            ? url
+            : throw new CardNexusApiException(CardNexusApiException.BadResponse, null, "CardNexus sent a link OmniCard can't use.");
+
+    private sealed record DocumentLink(string Url);
+    private sealed record BatchEnvelope(CardNexusShipBatch Batch);
+    private sealed record BatchPage(CardNexusShipBatch Batch, BatchResults Results);
+    private sealed record BatchResults(IReadOnlyList<CardNexusShipOutcome> Data, SalesPagination Pagination);
+    private sealed record PostponeResult(IReadOnlyList<CardNexusPostponed> Data);
+
     // ── Stock ──
 
     /// <summary>The catalogue products carrying these TCGplayer ids (200 at most). Ids CardNexus doesn't know are left out.</summary>
@@ -160,12 +258,9 @@ public sealed class CardNexusApiClient(
     /// key, and must be https unless CardNexus itself is configured without.</summary>
     public async Task<IReadOnlyList<CardNexusRowError>> GetErrorReportAsync(string reportUrl, CancellationToken ct = default)
     {
-        if (!Uri.TryCreate(reportUrl, UriKind.Absolute, out var url)
-            || (url.Scheme != Uri.UriSchemeHttps && !options.Value.BaseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
-            throw new CardNexusApiException(CardNexusApiException.BadResponse, null, "CardNexus's error report has no usable address.");
         try
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            using var request = new HttpRequestMessage(HttpMethod.Get, SignedLink(reportUrl));
             request.Options.Set(RepeatSafe, true);
             using var response = await httpClientFactory.CreateClient(HttpClientName).SendAsync(request, ct);
             response.EnsureSuccessStatusCode();
@@ -196,11 +291,12 @@ public sealed class CardNexusApiClient(
     /// only a 429, which did nothing, is tried again.</para>
     /// </summary>
     public async Task<T> SendAsync<T>(string apiKey, HttpMethod method, string path, object? body = null,
-        string? idempotencyKey = null, bool honoursKey = false, CancellationToken ct = default)
+        string? idempotencyKey = null, bool honoursKey = false, string? language = null, CancellationToken ct = default)
     {
         using var request = new HttpRequestMessage(method, $"{options.Value.BaseUrl.TrimEnd('/')}/{path.TrimStart('/')}");
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+        if (language is not null) request.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue(language));
         if (method == HttpMethod.Post || method == HttpMethod.Patch)
             request.Headers.Add(IdempotencyHeader, idempotencyKey ?? Guid.NewGuid().ToString());
         if (body is not null)

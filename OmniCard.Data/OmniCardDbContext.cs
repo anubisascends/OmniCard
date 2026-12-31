@@ -329,6 +329,18 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.WebUrl).HasMaxLength(500);
             e.Property(o => o.CancelReason).HasMaxLength(500);
             e.Property(o => o.StampError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            e.Property(o => o.TrackingNumber).HasMaxLength(100);
+            e.Property(o => o.Carrier).HasMaxLength(100);
+            e.Property(o => o.TrackingUrl).HasMaxLength(2048);
+            e.Property(o => o.TrackingStatus).HasMaxLength(100);
+            e.Property(o => o.LabelState).HasMaxLength(20);
+            e.Property(o => o.LabelService).HasMaxLength(200);
+            e.Property(o => o.LabelDocumentKind).HasMaxLength(20);
+            e.Property(o => o.LabelRequestKey).HasMaxLength(64);
+            e.Property(o => o.LabelRequestMethodId).HasMaxLength(200);
+            e.Property(o => o.ShipBatchId).HasMaxLength(64);
+            e.Property(o => o.ShipAttempts).HasDefaultValue(0);
+            e.Property(o => o.ShipError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
             foreach (var money in new[] { nameof(CardNexusOrder.Subtotal), nameof(CardNexusOrder.ShippingAmount), nameof(CardNexusOrder.SellerFee),
                          nameof(CardNexusOrder.PayoutAmount), nameof(CardNexusOrder.Refunded), nameof(CardNexusOrder.FeesApplied),
                          nameof(CardNexusOrder.RefundNotified) })

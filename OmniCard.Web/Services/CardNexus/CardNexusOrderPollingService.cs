@@ -1,14 +1,17 @@
 namespace OmniCard.Web.Services.CardNexus;
 
-/// <summary>Runs <see cref="CardNexusOrderSync"/> when an account is due and as soon as a webhook comes in. OmniCard Server
-/// only.</summary>
+/// <summary>Runs <see cref="CardNexusOrderSync"/> when an account is due and as soon as a webhook comes in, then
+/// <see cref="CardNexusFulfillment.RunAsync"/>. OmniCard Server only.</summary>
 public sealed class CardNexusOrderPollingService(
-    CardNexusOrderSync sync, OmniCard.Web.Data.AppEdition edition, ILogger<CardNexusOrderPollingService> logger) : BackgroundService
+    CardNexusOrderSync sync, OmniCard.Web.Data.AppEdition edition, ILogger<CardNexusOrderPollingService> logger,
+    CardNexusFulfillment? fulfillment = null) : BackgroundService
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(15);
+    /// <summary>While somebody watches a ship batch.</summary>
+    private static readonly TimeSpan BatchTick = TimeSpan.FromSeconds(4);
     private readonly SemaphoreSlim _wake = new(0, 1);
 
-    /// <summary>A webhook is waiting.</summary>
+    /// <summary>A webhook is waiting, or an order shipped here.</summary>
     public void Wake()
     {
         try { _wake.Release(); }
@@ -22,7 +25,7 @@ public sealed class CardNexusOrderPollingService(
         {
             while (true)
             {
-                await _wake.WaitAsync(Tick, stoppingToken);
+                await _wake.WaitAsync(fulfillment?.HasOpenBatches == true ? BatchTick : Tick, stoppingToken);
                 try
                 {
                     await sync.RunDueAsync(stoppingToken);
@@ -30,6 +33,14 @@ public sealed class CardNexusOrderPollingService(
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logger.LogError(ex, "The CardNexus order sync failed");
+                }
+                try
+                {
+                    if (fulfillment is not null) await fulfillment.RunAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "Telling CardNexus what shipped failed");
                 }
             }
         }

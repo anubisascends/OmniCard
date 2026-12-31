@@ -480,7 +480,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
 
             {/* What eBay says about the order: its money, ship-to, payout and tracking (issue #308). */}
             {detail.data.order.channel === 'Ebay' && <EbayOrderSection orderId={orderId!} />}
-            {isCardNexus && !isPersonal && <CardNexusOrderSection orderId={orderId!} />}
+            {isCardNexus && !isPersonal && <CardNexusOrderSection key={orderId} order={detail.data.order} />}
 
             <Divider />
 
