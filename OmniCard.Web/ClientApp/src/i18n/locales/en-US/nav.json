@@ -93,6 +93,7 @@
       "accountingExport": "QuickBooks, Xero, journal, bookkeeping, accountant, ledger, debits, credits",
       "accounting": "chart of accounts, QuickBooks, Xero, bookkeeping, general ledger",
       "shrinkage": "theft, stolen, lost, damaged, loss, missing, write-off, P&L",
+      "cardNexus": "marketplace, sales channel, API key, webhook",
       "slabs": "graded cards, PSA, grading, certification, cert, API token",
       "ebayPayouts": "payout, bank, funds, money, transactions, fees, finances",
       "locationMovements": "moved, transfer, history, who moved, audit, log",

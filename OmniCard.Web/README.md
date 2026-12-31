@@ -186,8 +186,9 @@ loaded automatically if present). Key settings:
 | `ConnectionStrings:OmniCardReports` | Optional. A login Reports ▸ Custom SQL reports run under; falls back to `OmniCardDashboard`, then the app's own. See [Custom SQL reports](#custom-sql-reports). |
 | `CustomReports:MaxRows` / `CustomReports:TimeoutSeconds` | Custom SQL reports' row cap (default 5000, at most 50000) and timeout (default 15 s, at most 300). |
 | `eBay` section | eBay app credentials — see [eBay](#ebay-setup). |
+| `CardNexus:BaseUrl` | Optional. Where [CardNexus](#cardnexus)'s API is called; default `https://public-api.cardnexus.com/v1`. Set it only for a mock or test server: the API key is sent there. |
 
-DataProtection keys (used to encrypt stored eBay tokens and the PSA API token) are persisted to
+DataProtection keys (used to encrypt stored eBay tokens, the PSA API token and the CardNexus secrets) are persisted to
 `<DataDirectory>/dataprotection-keys` so they survive app-pool recycles.
 
 ## First-time data migration (SQLite → SQL Server)
@@ -684,6 +685,20 @@ itself. With no address saved, both verbs answer 404.
 **Built-in broker.** Checking notification signatures needs an *application* token
 (`grant_type=client_credentials`). Servers on the built-in broker need the broker redeployed with that
 grant ([`tools/ebay-broker`](../tools/ebay-broker/README.md)); servers with their own `CertId` need nothing.
+
+## CardNexus
+
+OmniCard Server only. **Settings → CardNexus** saves the store's CardNexus API key (`cnk_live_…`) and Svix webhook signing
+secret and tests the key with `GET /account/me`. So far this is only the connection (issue #344): nothing is synced, and
+`/api/webhooks/cardnexus`, the address the page shows, doesn't answer yet.
+
+- Both secrets are in the store's `CardNexusSettings` table, encrypted with the DataProtection keys in
+  `<DataDirectory>/dataprotection-keys`. Restoring the database without that folder means entering them again. The API only
+  returns them masked, and SQL widgets and reports can't read the table.
+- One row without a site is the whole store's; a site with its own CardNexus account has its own row.
+- The server needs outbound HTTPS to `public-api.cardnexus.com`. CardNexus allows 60 requests a minute per account.
+- Endpoints: `/api/cardnexus/settings` (`GET`, `PUT`, `DELETE`) and `POST /api/cardnexus/test-connection`, each with an
+  optional `?siteId=`.
 
 ## Deck URL import (Moxfield / Archidekt)
 
@@ -1863,7 +1878,7 @@ Playwright starts two throwaway servers:
   Jungle) in `e2e/data/tcgcsv`, without images. The `setup` project loads them on Server through
   `POST /api/catalog/refresh` (card data, then prices); on Personal, `personal-setup` downloads them through the
   first-run Welcome dialog. It also answers for PSA's certificate API (`e2e/stubs/psa.ts`, `CatalogSources:Psa`) and Google
-  Calendar (`e2e/stubs/google.ts`).
+  Calendar (`e2e/stubs/google.ts`) and CardNexus (`e2e/stubs/cardnexus.ts`, `CardNexus:BaseUrl`).
   Rebuild the fixture from the real TCGCSV with
   `node e2e/tools/make-tcgcsv-fixture.ts` (its product list is in the script).
 

@@ -5,6 +5,7 @@
  * e2e/data/tcgcsv/…json (made by e2e/tools/make-tcgcsv-fixture.ts) and 404s everything else.
  * It also stands in for PSA's certificate API (`CatalogSources:Psa`, e2e/stubs/psa.ts) and for Google Calendar
  * (`CatalogSources:GoogleApi`/`GoogleToken`, e2e/stubs/google.ts).
+ * And for CardNexus's API (`CardNexus:BaseUrl`, e2e/stubs/cardnexus.ts).
  * Started by playwright.config.ts as a web server: `node e2e/stubs/tcgcsv.ts <port>`.
  */
 import { createServer } from 'node:http';
@@ -12,6 +13,7 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { answerCardNexus } from './cardnexus.ts';
 import { answerGoogle } from './google.ts';
 import { answerPsa } from './psa.ts';
 
@@ -20,7 +22,7 @@ const port = Number(process.argv[2] ?? 5057);
 
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://stub');
-  if (answerPsa(req, res, pathname) || (await answerGoogle(req, res, pathname))) return;
+  if (answerPsa(req, res, pathname) || answerCardNexus(req, res, pathname) || (await answerGoogle(req, res, pathname))) return;
   // Only what the real service serves, so a path can never climb out of the fixture folder.
   const ok = req.method === 'GET' && /^\/tcgplayer\/\d+\/(groups|\d+\/(products|prices))$/.test(pathname);
   if (ok) {

@@ -314,6 +314,23 @@ public class CollectionResetServiceTests : IDisposable
     }
 
     [Fact]
+    public void Reset_KeepsASiteWithItsOwnCardNexusAccount()
+    {
+        var shop = AddSite("Shop");
+        AddSite("Empty");
+        using (var db = Db())
+        {
+            db.CardNexusSettings.Add(new OmniCard.Shared.CardNexus.CardNexusSettings { SiteId = shop });
+            db.SaveChanges();
+        }
+
+        Assert.Equal(1, _reset.Reset(CollectionResetService.ConfirmationPhrase, "admin").Sites);
+        using var after = Db();
+        Assert.Contains(after.Sites, s => s.Id == shop);
+        Assert.Single(after.CardNexusSettings);
+    }
+
+    [Fact]
     public void Reset_OnAnEmptyCollection_IsANoOp()
     {
         var result = _reset.Reset(CollectionResetService.ConfirmationPhrase, "admin");

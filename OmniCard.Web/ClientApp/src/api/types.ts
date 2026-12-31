@@ -205,6 +205,45 @@ export interface SlabCertDto {
   imageUrls?: string[] | null;
 }
 
+/** Administration ▸ CardNexus, for the whole store (no site) or one site. Secrets are only ever masked. */
+export interface CardNexusSettingsDto {
+  siteId?: number | null;
+  /** A site without its own settings, while the store has some. */
+  usesStoreSettings: boolean;
+  hasApiKey: boolean;
+  maskedApiKey?: string | null;
+  hasWebhookSecret: boolean;
+  maskedWebhookSecret?: string | null;
+  isEnabled: boolean;
+  pollingIntervalMinutes: number;
+  connection: 'connected' | 'disconnected' | 'error';
+  sellerAccountId?: string | null;
+  sellerUsername?: string | null;
+  /** Missing when the account can't sell yet. */
+  sellerCurrency?: string | null;
+  shippingManagedByCardNexus: boolean;
+  grantedScopes: string[];
+  missingScopes: string[];
+  lastTestedAt?: string | null;
+  lastTestStatus?: string | null;
+  lastTestError?: string | null;
+  webhookUrl: string;
+}
+
+export interface UpdateCardNexusSettingsRequest {
+  apiKey?: string | null;
+  webhookSecret?: string | null;
+  isEnabled: boolean;
+  pollingIntervalMinutes: number;
+}
+
+export interface CardNexusConnectionTestResultDto {
+  success: boolean;
+  status: string;
+  error?: string | null;
+  settings: CardNexusSettingsDto;
+}
+
 export interface SlabSettingsDto {
   configured: boolean;
   maskedToken?: string | null;

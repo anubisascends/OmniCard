@@ -51,6 +51,7 @@ import StyleIcon from '@mui/icons-material/Style';
 import PaletteIcon from '@mui/icons-material/Palette';
 import CloudSyncIcon from '@mui/icons-material/CloudSync';
 import VerifiedIcon from '@mui/icons-material/Verified';
+import HubIcon from '@mui/icons-material/Hub';
 import StorefrontIcon from '@mui/icons-material/Storefront';
 import BadgeIcon from '@mui/icons-material/Badge';
 import StoreMallDirectoryIcon from '@mui/icons-material/StoreMallDirectory';
@@ -191,6 +192,7 @@ export const SETTINGS_SECTIONS: Section[] = [
   { key: 'catalog', labelKey: 'settings.tabs.catalog', keywordsKey: 'nav.keywords.catalog', icon: <CloudSyncIcon />, perm: ['catalog.view'] },
   { key: 'slabs', labelKey: 'settings.tabs.slabs', keywordsKey: 'nav.keywords.slabs', icon: <VerifiedIcon />, perm: SETTINGS },
   { key: 'ebay', labelKey: 'settings.tabs.ebay', icon: <StorefrontIcon />, perm: ['ebay.view'] },
+  { key: 'cardnexus', labelKey: 'settings.tabs.cardNexus', keywordsKey: 'nav.keywords.cardNexus', icon: <HubIcon />, perm: SETTINGS, requiresStoreEdition: true },
   { key: 'roles', labelKey: 'settings.tabs.roles', keywordsKey: 'nav.keywords.roles', icon: <BadgeIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'sites', labelKey: 'settings.tabs.sites', icon: <StoreMallDirectoryIcon />, requiresAdmin: true, requiresStoreEdition: true },
   { key: 'kiosk', labelKey: 'settings.tabs.kiosk', icon: <TabletMacIcon />, requiresAdmin: true, requiresStoreEdition: true },

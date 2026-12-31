@@ -337,6 +337,9 @@ import type {
   AddSlabResultDto,
   SlabInput,
   SlabSettingsDto,
+  CardNexusSettingsDto,
+  CardNexusConnectionTestResultDto,
+  UpdateCardNexusSettingsRequest,
   SlabTestResultDto,
   VerifySlabResultDto,
 } from './types';
@@ -606,6 +609,8 @@ function qs(params: Record<string, string | number | boolean | undefined | null>
   const s = sp.toString();
   return s ? `?${s}` : '';
 }
+
+const cardNexusSite = (siteId?: number) => (siteId == null ? '' : `?siteId=${siteId}`);
 
 export const api = {
   // Auth
@@ -1123,6 +1128,16 @@ export const api = {
    *  loose lot (returns the new lot ids). */
   cardSplitSingles: (id: number) =>
     request<{ lotIds: number[] }>(`/api/collection/${id}/split-singles`, { method: 'POST' }),
+
+  // CardNexus. No site is the whole store's connection.
+  cardNexusSettings: (siteId?: number) => request<CardNexusSettingsDto>(`/api/cardnexus/settings${cardNexusSite(siteId)}`),
+  /** A blank secret keeps the one saved. */
+  cardNexusSave: (body: UpdateCardNexusSettingsRequest, siteId?: number) =>
+    request<CardNexusSettingsDto>(`/api/cardnexus/settings${cardNexusSite(siteId)}`, { method: 'PUT', body: JSON.stringify(body) }),
+  cardNexusRemove: (siteId?: number) =>
+    request<CardNexusSettingsDto>(`/api/cardnexus/settings${cardNexusSite(siteId)}`, { method: 'DELETE' }),
+  cardNexusTest: (siteId?: number) =>
+    request<CardNexusConnectionTestResultDto>(`/api/cardnexus/test-connection${cardNexusSite(siteId)}`, { method: 'POST' }),
 
   // Graded cards (slabs)
   slabSettings: () => request<SlabSettingsDto>('/api/slabs/settings'),

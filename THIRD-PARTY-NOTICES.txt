@@ -52,11 +52,21 @@ Components:  Entity Framework Core + Microsoft.EntityFrameworkCore.Sqlite (10.0.
              Microsoft.Data.Sqlite (10.0.9),
              Microsoft.Extensions.* — Hosting, Hosting.WindowsServices, Http,
                Logging.Abstractions, Options (10.0.9),
+             Microsoft.AspNetCore.DataProtection.Abstractions (10.0.9),
+             Microsoft.Extensions.Http.Resilience (10.7.0),
              Microsoft.AspNetCore.SignalR.Client (10.0.9),
              Microsoft.Xaml.Behaviors.Wpf (1.1.142)
 Homepage:    https://github.com/dotnet
 License:     MIT License
 Copyright (c) .NET Foundation and Contributors / Microsoft Corporation.
+
+--------------------------------------------------------------------------------
+Polly.Core 8.4.2 (through Microsoft.Extensions.Http.Resilience) — BSD 3-Clause License
+--------------------------------------------------------------------------------
+Homepage:    https://github.com/App-vNext/Polly
+License:     https://github.com/App-vNext/Polly/blob/main/LICENSE
+Copyright (c) App vNext.
+Includes Polly.Extensions and Polly.RateLimiting (same license).
 
 --------------------------------------------------------------------------------
 Microsoft.OpenApi 2.12.2 / Microsoft.AspNetCore.OpenApi 10.0.0 — MIT License

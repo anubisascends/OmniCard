@@ -223,6 +223,8 @@ public sealed class CollectionResetService(
         keptSiteIds.UnionWith(db.PurchaseOrders.AsNoTracking().Select(p => p.SiteId).Distinct().ToList());
         // So are registers (a register's row points at its site).
         keptSiteIds.UnionWith(db.RegisterDevices.AsNoTracking().Select(r => r.SiteId).Distinct().ToList());
+        // And a site's own CardNexus account (its settings point at the site).
+        keptSiteIds.UnionWith(db.CardNexusSettings.AsNoTracking().Where(c => c.SiteId != null).Select(c => c.SiteId!.Value).ToList());
         var doomedSiteIds = db.Sites.AsNoTracking()
             .Where(s => !s.IsDefault && s.Id != Site.DefaultSiteId)
             .Select(s => s.Id).ToList()

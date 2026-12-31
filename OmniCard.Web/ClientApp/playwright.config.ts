@@ -12,6 +12,7 @@ import {
   webProjectDir,
   type E2EServer,
 } from './e2e/env';
+import { cardNexusBasePath } from './e2e/stubs/cardnexus';
 
 /**
  * OmniCard's browser (E2E) suite: real OmniCard.Web + the built SPA, started by Playwright per project.
@@ -61,6 +62,8 @@ function omniCard(s: E2EServer, extraArgs: string[], env: Record<string, string>
       // Store events are written to a pretend Google Calendar on it too, never to googleapis.com.
       CatalogSources__GoogleApi: tcgcsvStub.baseURL,
       CatalogSources__GoogleToken: tcgcsvStub.baseURL,
+      // And CardNexus's API, never public-api.cardnexus.com.
+      CardNexus__BaseUrl: `${tcgcsvStub.baseURL}${cardNexusBasePath}`,
       ...env,
     },
     name: `OmniCard ${s.edition} (${configuration})`,

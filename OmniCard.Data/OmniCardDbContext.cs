@@ -3,6 +3,7 @@ using OmniCard.Data.Locations;
 using OmniCard.Shared.Accounting;
 using OmniCard.Shared.Binder;
 using OmniCard.Shared.BuyList;
+using OmniCard.Shared.CardNexus;
 using OmniCard.Shared.CustomerHolds;
 using OmniCard.Shared.Dashboard;
 using OmniCard.Shared.Ebay;
@@ -128,6 +129,7 @@ public class OmniCardDbContext : DbContext
     public DbSet<PickReportLine> PickReportLines => Set<PickReportLine>();
     public DbSet<Department> Departments => Set<Department>();
     public DbSet<SlabCertCache> SlabCertCaches => Set<SlabCertCache>();
+    public DbSet<CardNexusSettings> CardNexusSettings => Set<CardNexusSettings>();
     public DbSet<StoreEvent> StoreEvents => Set<StoreEvent>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
@@ -277,6 +279,22 @@ public class OmniCardDbContext : DbContext
             e.Property(c => c.Company).HasConversion<string>().HasMaxLength(16);
             e.Property(c => c.CertNumber).IsRequired().HasMaxLength(SlabInfo.MaxCertLength);
             e.HasIndex(c => new { c.Company, c.CertNumber }).IsUnique();
+        });
+
+        // The CardNexus connection: the store's (no site) and those of sites with an account of their own.
+        modelBuilder.Entity<CardNexusSettings>(e =>
+        {
+            e.HasKey(s => s.Id);
+            e.Property(s => s.Id).ValueGeneratedOnAdd();
+            e.Property(s => s.SellerAccountId).HasMaxLength(100);
+            e.Property(s => s.SellerUsername).HasMaxLength(200);
+            e.Property(s => s.SellerCurrency).HasMaxLength(3);
+            e.Property(s => s.GrantedScopes).HasMaxLength(2000);
+            e.Property(s => s.LastTestStatus).HasConversion<string?>().HasMaxLength(20);
+            e.Property(s => s.LastTestError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            // Unfiltered, so on SQL Server there is one row without a site too.
+            e.HasIndex(s => s.SiteId).IsUnique().HasFilter(null);
+            e.HasOne<Site>().WithMany().HasForeignKey(s => s.SiteId).OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<InventoryMovement>(e =>
