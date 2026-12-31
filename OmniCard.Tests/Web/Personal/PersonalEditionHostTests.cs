@@ -104,6 +104,7 @@ public sealed class PersonalEditionHostTests : IClassFixture<PersonalEditionHost
     [InlineData("/api/reports/shrinkage.csv?from=2026-01-01&to=2026-01-31")]
     [InlineData("/api/reports/write-offs?from=2026-01-01&to=2026-01-31")]
     [InlineData("/api/cardnexus/settings")]
+    [InlineData("/api/cardnexus/orders/status")]
     [InlineData("/api/accounting/chart")]
     [InlineData("/api/accounting/exports")]
     [InlineData("/api/accounting/journal?from=2026-01-01&to=2026-01-31")]

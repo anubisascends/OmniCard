@@ -161,6 +161,9 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         db.AuditEvents.Where(a => a.SiteId == id).ExecuteUpdate(u => u.SetProperty(a => a.SiteId, (int?)targetId));
         // So are its in-app notifications (an eBay order at the site is now the target's).
         db.Notifications.Where(n => n.SiteId == id).ExecuteUpdate(u => u.SetProperty(n => n.SiteId, (int?)targetId));
+        // Orders that came through its CardNexus account are asked about through the one used at the target now.
+        int? cardNexusSite = db.CardNexusSettings.Any(c => c.SiteId == targetId) ? targetId : null;
+        db.CardNexusOrders.Where(o => o.AccountSiteId == id).ExecuteUpdate(u => u.SetProperty(o => o.AccountSiteId, cardNexusSite));
         // Its openings and write-offs are kept for the record (and the P&L), under the target site.
         db.ProductOpenings.Where(o => o.SiteId == id).ExecuteUpdate(u => u.SetProperty(o => o.SiteId, targetId));
         db.InventoryWriteOffs.Where(w => w.SiteId == id).ExecuteUpdate(u => u.SetProperty(w => w.SiteId, targetId));

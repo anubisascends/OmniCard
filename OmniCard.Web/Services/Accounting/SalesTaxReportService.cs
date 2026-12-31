@@ -171,7 +171,12 @@ public sealed class SalesTaxReportService(
             AccountingJournalService.Scope(ctx, siteIds), (clock ?? TimeProvider.System).GetLocalNow().DateTime, sections, Landscape: true));
     }
 
-    private static string Channel(string channel) => channel == nameof(SalesChannel.TcgPlayer) ? "TCGplayer" : "eBay";
+    private static string Channel(string channel) => channel switch
+    {
+        nameof(SalesChannel.TcgPlayer) => "TCGplayer",
+        nameof(SalesChannel.CardNexus) => "CardNexus",
+        _ => "eBay",
+    };
     private static string Rate(decimal? rate) => rate?.ToString("0.####", CultureInfo.InvariantCulture) ?? "";
     private static string Money(decimal v) => v.ToString("0.00", CultureInfo.InvariantCulture);
 }

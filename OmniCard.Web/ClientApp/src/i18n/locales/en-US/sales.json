@@ -786,6 +786,67 @@
       "refresh": "Refresh from eBay",
       "synced": "Last read from eBay {{at}}"
     },
+    "cardNexusSync": {
+      "button": "Sync CardNexus orders",
+      "syncing": "Syncing…",
+      "last": "Last synced {{at}}",
+      "never": "Not synced yet",
+      "result": "CardNexus: {{created}} new, {{updated}} changed, {{cancelled}} cancelled.",
+      "unlinked_one": "{{count}} copy couldn't be linked.",
+      "unlinked_other": "{{count}} copies couldn't be linked."
+    },
+    "cardNexusOrder": {
+      "title": "CardNexus order {{number}}",
+      "view": "View on CardNexus",
+      "buyer": "Buyer: {{name}}",
+      "status": {
+        "pending_payment": "Waiting for payment",
+        "pending_shipment": "To ship",
+        "cancellation_requested": "Cancellation requested",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "completed": "Completed",
+        "dispute_open": "Dispute open",
+        "dispute_escalated": "Dispute with CardNexus",
+        "cancelled_buyer": "Cancelled by the buyer",
+        "cancelled_seller": "Cancelled by you",
+        "cancelled_auto": "Cancelled automatically"
+      },
+      "shipBy": "Ship by {{date}}",
+      "shipsOn": "Pre-order: ships from {{date}}",
+      "service": {
+        "tracked": "Tracked",
+        "untracked": "Untracked"
+      },
+      "cancelDeadline": "The buyer asks to cancel. Answer on CardNexus, or it is cancelled automatically {{at}}.",
+      "unlinkedHelp_one": "{{count}} copy isn't linked to your inventory, so its stock isn't reserved. Add it to this order by hand.",
+      "unlinkedHelp_other": "{{count}} copies aren't linked to your inventory, so their stock isn't reserved. Add them to this order by hand.",
+      "unlinked_one": "Unlinked",
+      "unlinked_other": "{{count}} unlinked",
+      "items": "Items sold on CardNexus",
+      "item": "Item",
+      "quantity": "Qty",
+      "price": "Price",
+      "money": "Money",
+      "subtotal": "Items",
+      "shipping": "Shipping charged",
+      "shippingManaged": "Shipping (paid to CardNexus)",
+      "fee": "CardNexus fee ({{percent}}%)",
+      "refunded": "Refunded",
+      "payout": "Your payout",
+      "payoutFrom": "Can be paid out from {{date}}",
+      "paidOut": "Paid out {{date}}",
+      "shipTo": "Ship to",
+      "importVat": {
+        "ioss": "IOSS number for the customs form: {{number}}",
+        "uk_omp": "UK VAT number for the customs form: {{number}}"
+      },
+      "contactEmail": "Contact email for this order: {{email}}",
+      "untrackedClose": "Closes by itself on {{date}}, as it ships without tracking",
+      "stampFailed": "OmniCard's order number couldn't be saved on CardNexus: {{error}}",
+      "refresh": "Refresh from CardNexus",
+      "synced": "Last read from CardNexus {{at}}"
+    },
     "ebayOffer": {
       "title": "Send an offer",
       "watchers_one": "{{count}} watcher",

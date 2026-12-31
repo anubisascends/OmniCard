@@ -1,5 +1,5 @@
 import { test, expect } from '../fixtures';
-import { sideNav, unique } from '../helpers';
+import { openLoaded, sideNav, unique } from '../helpers';
 
 test.describe('OmniCard Personal', () => {
   test('opens straight into the app with no sign-in', async ({ page, request }) => {
@@ -104,6 +104,15 @@ test.describe('OmniCard Personal', () => {
     await expect(row.getByRole('button', { name: /Kiosk PIN/ })).toHaveCount(0);
     await expect(page.getByRole('columnheader', { name: 'Email' })).toBeVisible();
     await expect(page.getByRole('columnheader', { name: 'Store credit' })).toHaveCount(0);
+  });
+
+  test('the Orders board never asks about CardNexus', async ({ page }) => {
+    const asked: string[] = [];
+    page.on('request', (r) => r.url().includes('/api/cardnexus') && asked.push(r.url()));
+    await openLoaded(page, '/app/sales/orders', '/api/orders');
+    await expect(page.getByRole('button', { name: 'New order' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Sync CardNexus orders' })).toHaveCount(0);
+    expect(asked).toEqual([]);
   });
 
   test('the Dashboard P&L has no shrinkage line', async ({ page }) => {

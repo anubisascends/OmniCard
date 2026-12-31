@@ -224,6 +224,26 @@ When an order enters a shipped lane:
 
 Each line is sold only once. Moving an order back and shipping it again sells only the lines added in between.
 
+### CardNexus orders
+
+This is part of OmniCard Server. Once [CardNexus is connected](help:administration#cardnexus), its orders appear on the board by themselves, in **Created**, with the buyer as a [customer](#manage-customers). The bell at the top tells you about each one. Click **Sync CardNexus orders** to check for new ones now.
+
+The first time, OmniCard only brings in the orders you still have to ship.
+
+- Copies that OmniCard can link to your inventory are reserved, so they can't be sold twice.
+- Copies it can't link show as **Unlinked** in the order. [Add them by hand](#add-cards-to-an-order) so their stock is counted. For now this is every item, unless you gave it an OmniCard ID on CardNexus yourself.
+- If the buyer cancels before you ship, the order moves to **Cancelled** and its copies are free again. If you had already shipped it, you only get a notification.
+
+Open an order to see its **CardNexus order** section: what CardNexus says about it, the ship-by date, the fee and your payout, the address, and the tax number for the customs form if there is one. **Refresh from CardNexus** reads it again.
+
+![The CardNexus part of an order: status, ship-by date, an unlinked item, the fee and payout, and the address](sales-cardnexus-order.png)
+
+> [!NOTE]
+> OmniCard doesn't convert currencies. If your CardNexus account is in another currency than your store, the same numbers appear on the board and in your reports as if they were in the store's currency. The **CardNexus order** section shows the real one.
+
+> [!WARNING]
+> Moving an order to **Shipped** in OmniCard doesn't tell CardNexus. Confirm the shipment on CardNexus too, and answer cancellation requests and disputes there.
+
 ### Edit a shipped or completed order
 
 Once an order is past **Packed**, its details panel is locked. A message says that header and line edits are locked until you move the order back to Created or Packed.

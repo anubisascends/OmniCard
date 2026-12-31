@@ -36,11 +36,33 @@ public sealed class CardNexusSettingsService(
     public string? MaskedWebhookSecret(CardNexusSettings s) => Masked(s.EncryptedWebhookSecret);
     private string? Masked(string? encrypted) => encrypted is null ? null : CardNexusSecretProtector.Mask(secrets.Unprotect(encrypted));
 
+    /// <summary>Every connection that is turned on and has a key.</summary>
+    public IReadOnlyList<CardNexusSettings> Active()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.CardNexusSettings.AsNoTracking().Where(s => s.IsEnabled && s.EncryptedApiKey != null).OrderBy(s => s.Id).ToList();
+    }
+
+    /// <summary>The key to call CardNexus with; null when it can't be read any more.</summary>
+    public string? ApiKey(CardNexusSettings s) => secrets.Unprotect(s.EncryptedApiKey);
+
+    /// <summary>The connections with a webhook signing secret, turned off or not. All sites' webhooks come to one address:
+    /// the secret that signed one tells whose it is.</summary>
+    public IReadOnlyList<(CardNexusSettings Settings, string Secret)> WebhookAccounts()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.CardNexusSettings.AsNoTracking().Where(s => s.EncryptedWebhookSecret != null).OrderBy(s => s.Id).ToList()
+            .Select(s => (s, Secret: secrets.Unprotect(s.EncryptedWebhookSecret)))
+            .Where(x => x.Secret is not null).Select(x => (x.s, x.Secret!)).ToList();
+    }
+
     /// <summary>Saves the settings. A blank or masked secret keeps the one saved.</summary>
     public CardNexusSettings Save(int? siteId, string? apiKey, string? webhookSecret, bool isEnabled, int pollingMinutes)
     {
         apiKey = Clean(apiKey, "API key");
         webhookSecret = Clean(webhookSecret, "webhook signing secret");
+        if (webhookSecret is not null && CardNexusWebhookVerifier.KeyOf(webhookSecret) is null)
+            throw new CardNexusSettingsException("That can't be the webhook signing secret. It starts with whsec_; copy it from CardNexus again.");
         if (pollingMinutes is < 0 or > CardNexusSettings.MaxPollingMinutes)
             throw new CardNexusSettingsException($"The polling interval is 0 (never) to {CardNexusSettings.MaxPollingMinutes} minutes.");
 
@@ -61,6 +83,9 @@ public sealed class CardNexusSettingsService(
                 row.ShippingManagedByCardNexus = false;
                 row.LastTestedAt = null;
                 row.LastTestStatus = null;
+                // Maybe another account: its orders are read from the start.
+                row.OrdersPlacedThrough = row.LastOrderSyncAt = null;
+                row.LastOrderSyncError = null;
             }
             ctx.SaveChanges();
             return row;
@@ -123,7 +148,7 @@ public sealed class CardNexusSettingsService(
         _ => ex.Code == CardNexusApiException.Unreachable ? CardNexusTestStatus.Unreachable : CardNexusTestStatus.Failed,
     };
 
-    private static string Describe(CardNexusApiException ex)
+    public static string Describe(CardNexusApiException ex)
     {
         var text = $"{ex.Code}: {ex.Message}";
         if (ex.RequiredScopes.Count > 0) text += $" ({string.Join(", ", ex.RequiredScopes)})";

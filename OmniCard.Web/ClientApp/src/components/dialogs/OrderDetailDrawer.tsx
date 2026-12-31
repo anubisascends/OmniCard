@@ -43,6 +43,7 @@ import { PaymentHistory } from '../counter/PaymentHistory';
 import { OrderPaymentsSection } from './OrderPaymentsSection';
 import { OrderReturnsSection, ReturnButton } from './OrderReturns';
 import { EbayOrderSection } from '../ebay/EbayOrderSection';
+import { CardNexusOrderSection } from '../cardnexus/CardNexusOrderSection';
 import { useGame } from '../../context/GameContext';
 import { useFormatters } from '../../i18n/format';
 
@@ -380,6 +381,8 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
   // A counter sale is finished when it shows up here (open carts live on the Counter page): it has no
   // shipping header to edit, but shows its discounts, tax and payments.
   const isCounter = detail.data?.order.channel === 'Counter';
+  // Only the CardNexus sync makes these orders: the channel stays as it is.
+  const isCardNexus = detail.data?.order.channel === 'CardNexus';
   const editable = !isCounter && (status === 'Created' || status === 'Packed');
 
   const set = (k: keyof HeaderForm) => (e: { target: { value: string } }) =>
@@ -415,8 +418,8 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
             {/* Header */}
             {!isCounter && (<>
             <Stack direction="row" spacing={2}>
-              <SelectField size="small" label={t('common.labels.channel')} value={form.channel} onChange={set('channel')} disabled={!editable} sx={{ minWidth: 130 }}>
-                {CHANNELS.map((c) => (
+              <SelectField size="small" label={t('common.labels.channel')} value={form.channel} onChange={set('channel')} disabled={!editable || isCardNexus} sx={{ minWidth: 130 }}>
+                {(isCardNexus ? ['CardNexus'] : CHANNELS).map((c) => (
                   <MenuItem key={c} value={c}>{t(`common.channels.${c}`)}</MenuItem>
                 ))}
               </SelectField>
@@ -477,6 +480,7 @@ export function OrderDetailDrawer({ orderId, onClose }: { orderId: number | null
 
             {/* What eBay says about the order: its money, ship-to, payout and tracking (issue #308). */}
             {detail.data.order.channel === 'Ebay' && <EbayOrderSection orderId={orderId!} />}
+            {isCardNexus && !isPersonal && <CardNexusOrderSection orderId={orderId!} />}
 
             <Divider />
 

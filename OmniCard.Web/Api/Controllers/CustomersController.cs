@@ -70,6 +70,19 @@ public sealed class CustomersController(
             .ToDictionary(g => g.Key, g => (g.Count(), g.Sum(x => x.Total - x.RefundTotal)));
     }
 
+    /// <summary>The same for CardNexus orders.</summary>
+    private Dictionary<int, (int Orders, decimal Spend)> CardNexusSpend()
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        return (from c in ctx.CardNexusOrders.AsNoTracking()
+                join o in ctx.Orders.AsNoTracking() on c.OrderId equals o.Id
+                where o.Status != OrderStatus.Cancelled
+                select new { o.CustomerId, Spend = c.Subtotal + c.ShippingAmount - c.Refunded })
+            .AsEnumerable()
+            .GroupBy(x => x.CustomerId)
+            .ToDictionary(g => g.Key, g => (g.Count(), g.Sum(x => x.Spend)));
+    }
+
     [HttpGet]
     [CounterSurface]
     [RequirePermission(Permissions.SalesCustomersView, Permissions.IntakeBuy, Permissions.SalesCounterSell, Permissions.EventsCheckIn)]
@@ -78,6 +91,7 @@ public sealed class CustomersController(
         var levels = RewardLevels();
         var (wants, holds) = BuyListCounts();
         var ebay = EbaySpend();
+        var cardNexus = CardNexusSpend();
         var pins = KioskPins();
         return customers.GetAll()
             .Select(c => DtoMapping.ToDto(c) with
@@ -86,6 +100,10 @@ public sealed class CustomersController(
                 BuyListOpen = wants.GetValueOrDefault(c.Id),
                 HoldsActive = holds.GetValueOrDefault(c.Id),
                 KioskPinSet = pins.Contains(c.Id),
+                EbayOrders = ebay.GetValueOrDefault(c.Id).Orders,
+                EbaySpend = ebay.GetValueOrDefault(c.Id).Spend,
+                CardNexusOrders = cardNexus.GetValueOrDefault(c.Id).Orders,
+                CardNexusSpend = cardNexus.GetValueOrDefault(c.Id).Spend,
             })
             .ToList();
     }

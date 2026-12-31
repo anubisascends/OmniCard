@@ -70,6 +70,10 @@ public sealed class CardNexusSettingsTests : IDisposable
         Assert.Contains("CardNexusSettings", DashboardSqlValidator.DeniedTables);
     }
 
+    [Fact]
+    public void ASecretThatIsntOne_IsRefused() =>
+        Assert.IsType<BadRequestObjectResult>(_api.Save(new UpdateCardNexusSettingsRequest(null, "whsec_not base64", true, 5)).Result);
+
     [Theory]
     [InlineData("cnk_live_short", "cnk_live_••••")]
     [InlineData("abcdefghijklmnop", "••••mnop")]

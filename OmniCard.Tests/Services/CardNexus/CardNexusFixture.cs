@@ -70,6 +70,8 @@ internal sealed class CardNexusFixture : IDisposable
         private readonly Queue<Func<HttpResponseMessage>> _answers = new();
         public List<(HttpMethod Method, string Url, string? Authorization, string? IdempotencyKey, string? Body)> Sent { get; } = [];
         public Action? BeforeAnswer { get; set; }
+        /// <summary>Answers by request instead of in order.</summary>
+        public Func<HttpRequestMessage, (HttpStatusCode Status, string Body)>? Respond { get; set; }
 
         public Script Answer(HttpStatusCode status, string body, string? retryAfter = null)
         {
@@ -95,6 +97,11 @@ internal sealed class CardNexusFixture : IDisposable
                 request.Headers.TryGetValues(CardNexusApiClient.IdempotencyHeader, out var keys) ? keys.Single() : null,
                 request.Content is null ? null : await request.Content.ReadAsStringAsync(ct)));
             BeforeAnswer?.Invoke();
+            if (Respond is not null)
+            {
+                var (status, body) = Respond(request);
+                return new HttpResponseMessage(status) { Content = new StringContent(body, Encoding.UTF8, "application/json") };
+            }
             return (_answers.Count > 1 ? _answers.Dequeue() : _answers.Peek())();
         }
     }

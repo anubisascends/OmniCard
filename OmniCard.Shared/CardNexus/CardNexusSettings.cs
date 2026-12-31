@@ -43,6 +43,15 @@ public class CardNexusSettings
     public DateTime? LastTestedAt { get; set; }
     public CardNexusTestStatus? LastTestStatus { get; set; }
     public string? LastTestError { get; set; }
+
+    // Order sync.
+    /// <summary>Orders placed up to here have been read. Null = never synced: only orders still to ship come in then.</summary>
+    public DateTime? OrdersPlacedThrough { get; set; }
+    /// <summary>When a sync last ran, whether it worked or not.</summary>
+    public DateTime? LastOrderSyncAt { get; set; }
+    /// <summary>Why the last sync failed; null when it worked.</summary>
+    public string? LastOrderSyncError { get; set; }
+    public DateTime? LastWebhookAt { get; set; }
 }
 
 /// <summary>How a connection test went.</summary>

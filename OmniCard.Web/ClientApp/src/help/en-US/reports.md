@@ -132,7 +132,7 @@ This report is part of OmniCard Server and needs the **Accounting export and sal
 - **By site and rate**: one row per site and tax rate, with sales that weren't taxed under **Untaxed**. OmniCard knows the rate you charged, not the county or city behind it, so a rate that covers several authorities is one row.
 - **By department**: the same figures for each department.
 - **Why sales weren't taxed**: tax-exempt customers, non-taxable items, a 0% rate, shipping, and orders that weren't rung up at the counter, which have no tax calculated.
-- **Marketplace sales**: eBay and TCGplayer orders, kept out of the figures above because the marketplace collects that tax and pays it itself. **Tax remitted** is what eBay says it paid; for TCGplayer it says **Not reported**.
+- **Marketplace sales**: eBay, TCGplayer and CardNexus orders, kept out of the figures above because the marketplace collects that tax and pays it itself. **Tax remitted** is what eBay says it paid; for TCGplayer and CardNexus it says **Not reported**.
 
 A refund counts in the period you made it, not the period of the sale. A ticket that isn't paid off yet isn't in the report. **Export CSV** has every table in one file, with a **Section** column: don't add up rows from different sections. **Export PDF** makes a summary to file with your return.
 
@@ -166,7 +166,7 @@ In QuickBooks Online, choose **MM/DD/YYYY** as the date format when you import. 
 - **Sales** post before discounts and tax, to the account of their [department](help:administration#accounting). Discounts, returns, sales tax and shipping each have an account.
 - **Payments** post to the drawer, the card processor or another clearing account on the day they were taken.
 - **Store credit** and **gift cards** are money you owe until they're spent.
-- **eBay and TCGplayer** sales, fees and labels bought on eBay go through one clearing account. Tax the marketplace collected isn't posted.
+- **eBay, TCGplayer and CardNexus** sales, fees and labels bought on eBay go through one clearing account. Tax the marketplace collected isn't posted.
 - **Inventory** goes up at cost for purchase orders received and cards bought at Intake, and down for sales and write-offs. A return puts its cost back only when the copy went back into stock.
 - **Register counts** that are over or short, and cash moved between the drawer and the safe, are posted too.
 

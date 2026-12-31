@@ -689,8 +689,17 @@ grant ([`tools/ebay-broker`](../tools/ebay-broker/README.md)); servers with thei
 ## CardNexus
 
 OmniCard Server only. **Settings → CardNexus** saves the store's CardNexus API key (`cnk_live_…`) and Svix webhook signing
-secret and tests the key with `GET /account/me`. So far this is only the connection (issue #344): nothing is synced, and
-`/api/webhooks/cardnexus`, the address the page shows, doesn't answer yet.
+secret and tests the key with `GET /account/me`. Once connected and enabled, sales come into **Sales → Orders** and their
+buyers into **Customers** (issue #345). Stock, shipping and payouts aren't synced yet.
+
+- **Polling** needs no inbound access, so it works on a LAN-only server. The interval is on the settings page (0 = off);
+  **Sync CardNexus orders** on the Orders board reads them at once.
+- **Webhooks** (optional) need this server reachable from the internet over https. In CardNexus add the endpoint
+  `https://<your host>/api/webhooks/cardnexus` with the events `order.created`, `order.status.changed` and
+  `order.ship_by.changed`, and save its signing secret (`whsec_…`) in OmniCard. The endpoint is reachable without signing in;
+  it answers 404 until a secret is saved and 400 to a delivery whose signature is wrong or more than 5 minutes off, so
+  the server's clock has to be right.
+- The API key needs `sales:read`, and `sales:write` to write OmniCard's order number onto the sale.
 
 - Both secrets are in the store's `CardNexusSettings` table, encrypted with the DataProtection keys in
   `<DataDirectory>/dataprotection-keys`. Restoring the database without that folder means entering them again. The API only
@@ -698,7 +707,7 @@ secret and tests the key with `GET /account/me`. So far this is only the connect
 - One row without a site is the whole store's; a site with its own CardNexus account has its own row.
 - The server needs outbound HTTPS to `public-api.cardnexus.com`. CardNexus allows 60 requests a minute per account.
 - Endpoints: `/api/cardnexus/settings` (`GET`, `PUT`, `DELETE`) and `POST /api/cardnexus/test-connection`, each with an
-  optional `?siteId=`.
+  optional `?siteId=`; `/api/cardnexus/orders` (`GET status`, `POST sync`, `GET {orderId}`, `POST {orderId}/refresh`).
 
 ## Deck URL import (Moxfield / Archidekt)
 

@@ -42,6 +42,15 @@ public static class NotificationKinds
     public const string EbayTrackingFailed = "ebay.trackingFailed";
     public const string EbayPriceDrift = "ebay.priceDrift";
     public const string EbayReconnect = "ebay.reconnect";
+    public const string CardNexusOrderReceived = "cardnexus.orderReceived";
+    public const string CardNexusOrderCancelled = "cardnexus.orderCancelled";
+    public const string CardNexusOrderCancelledAfterShip = "cardnexus.orderCancelledAfterShip";
+    /// <summary>The buyer asks to cancel; CardNexus accepts by itself after 48 hours.</summary>
+    public const string CardNexusCancellationRequested = "cardnexus.cancellationRequested";
+    public const string CardNexusDisputeOpened = "cardnexus.disputeOpened";
+    public const string CardNexusRefund = "cardnexus.refund";
+    /// <summary>An order sold copies OmniCard couldn't find.</summary>
+    public const string CardNexusUnlinked = "cardnexus.unlinked";
     /// <summary>A player didn't pay for their seat in time.</summary>
     public const string EventReservationExpired = "event.reservationExpired";
     /// <summary>A player moved up from the waitlist: tell them.</summary>

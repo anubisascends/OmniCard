@@ -90,10 +90,15 @@ public sealed class CardNexusController(CardNexusSettingsService settings) : Api
             ShippingManagedByCardNexus = s.ShippingManagedByCardNexus,
             GrantedScopes = scopes,
             MissingScopes = s.GrantedScopes is null ? [] : CardNexusScopes.Missing(scopes),
-            LastTestedAt = s.LastTestedAt is DateTime at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null,
+            LastTestedAt = Utc(s.LastTestedAt),
             LastTestStatus = s.LastTestStatus is { } status ? JsonNamingPolicy.CamelCase.ConvertName(status.ToString()) : null,
             LastTestError = s.LastTestError,
+            LastOrderSyncAt = Utc(s.LastOrderSyncAt),
+            LastOrderSyncError = s.LastOrderSyncError,
+            LastWebhookAt = Utc(s.LastWebhookAt),
             WebhookUrl = webhookUrl,
         };
     }
+
+    private static DateTime? Utc(DateTime? d) => d is DateTime v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
 }

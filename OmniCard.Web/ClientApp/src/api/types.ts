@@ -227,7 +227,76 @@ export interface CardNexusSettingsDto {
   lastTestedAt?: string | null;
   lastTestStatus?: string | null;
   lastTestError?: string | null;
+  lastOrderSyncAt?: string | null;
+  lastOrderSyncError?: string | null;
+  lastWebhookAt?: string | null;
   webhookUrl: string;
+}
+
+/** The CardNexus order sync of the account(s) used at a site; not connected = none set up and turned on. */
+export interface CardNexusSyncStatusDto {
+  connected: boolean;
+  lastSyncAt?: string | null;
+  lastError?: string | null;
+  lastWebhookAt?: string | null;
+}
+
+export interface CardNexusSyncResultDto {
+  created: number;
+  updated: number;
+  cancelled: number;
+  unlinkedCopies: number;
+  errors: string[];
+}
+
+/** What CardNexus says about an order; amounts are in `currency`. */
+export interface CardNexusOrderDto {
+  orderNumber: string;
+  /** CardNexus's own status, e.g. "pending_shipment". */
+  status: string;
+  webUrl?: string | null;
+  placedAt: string;
+  shipBy?: string | null;
+  /** Pre-orders only: the day (no time) it ships from. */
+  shipsOn?: string | null;
+  shippingManagedByCardNexus: boolean;
+  /** "tracked" or "untracked". */
+  shippingService?: string | null;
+  untrackedCloseAt?: string | null;
+  buyerUsername: string;
+  buyerContactEmail?: string | null;
+  shipToName?: string | null;
+  shipToAddress?: string | null;
+  /** "ioss" or "uk_omp". */
+  importVatScheme?: string | null;
+  importVatNumber?: string | null;
+  currency: string;
+  subtotal: number;
+  shippingAmount: number;
+  sellerFeePercent: number;
+  sellerFee: number;
+  refunded: number;
+  payoutAmount?: number | null;
+  payoutEligibleAt?: string | null;
+  paidOutAt?: string | null;
+  cancelReason?: string | null;
+  cancelAutoAcceptAt?: string | null;
+  stampError?: string | null;
+  lines: CardNexusOrderLineDto[];
+  lastSyncedAt: string;
+}
+
+export interface CardNexusOrderLineDto {
+  productName: string;
+  condition?: string | null;
+  language?: string | null;
+  finish?: string | null;
+  quantity: number;
+  unitPrice: number;
+  customId?: string | null;
+  lotId?: number | null;
+  /** Copies OmniCard found no copy of its own for. */
+  unlinkedQuantity: number;
 }
 
 export interface UpdateCardNexusSettingsRequest {
@@ -1534,6 +1603,10 @@ export interface CustomerDto {
   /** eBay orders not cancelled, and what was paid for them less refunds (list reads only). */
   ebayOrders?: number;
   ebaySpend?: number;
+  /** The same for CardNexus. */
+  cardNexusUsername?: string | null;
+  cardNexusOrders?: number;
+  cardNexusSpend?: number;
 }
 
 // --- Reward program (OmniCard Server) ---

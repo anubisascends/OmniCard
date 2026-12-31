@@ -397,6 +397,8 @@ public sealed class PublicBrowseTests : IAsyncLifetime
         "Auth.CompleteSetup", "Auth.GetSignInStep", "Auth.Login", "Auth.Logout", "Auth.PinLogin", "Auth.Register", "Auth.Status",
         // eBay calling back: checked by OAuth state and by signature.
         "Ebay.Callback", "EbayNotifications.Challenge", "EbayNotifications.Receive",
+        // CardNexus calling: checked by signature.
+        "CardNexusWebhooks.Receive",
         // Setting up a kiosk takes an administrator's password; its status says only that it isn't one yet.
         "Kiosk.Enroll", "Kiosk.Status", "Kiosk.Unenroll",
     ];

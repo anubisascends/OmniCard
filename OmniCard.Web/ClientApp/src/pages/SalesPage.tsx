@@ -57,6 +57,7 @@ import { ListingsTab } from '../components/sales/ListingsTab';
 import { HoldsQueue } from '../components/customerHolds/HoldsQueue';
 import { CustomerBuyListsSection } from '../components/customerHolds/CustomerBuyListsSection';
 import { CustomerBuyListDialog } from '../components/customerHolds/CustomerBuyListDialog';
+import { CardNexusSyncButton } from '../components/cardnexus/CardNexusSyncButton';
 import { EbayPayoutsSection } from '../components/ebay/EbayPayoutsSection';
 
 import { SelectField } from '../components/SelectField';
@@ -188,13 +189,14 @@ function OrdersBoard() {
 
   return (
     <Stack spacing={1.5} alignItems="flex-start">
-      <Stack direction="row" spacing={1}>
+      <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>
           {t('sales.orders.newOrder')}
         </Button>
         <Button variant="outlined" startIcon={<UploadFileIcon />} onClick={() => setImportOpen(true)}>
           {t('sales.orders.importCsv')}
         </Button>
+        <CardNexusSyncButton siteId={siteId} />
       </Stack>
       {/* On a phone each lane is most of the screen wide and the board snaps to it as you swipe. */}
       <Box
@@ -439,6 +441,7 @@ function CustomersTable() {
   if (isLoading || !data) return <CircularProgress />;
   // The eBay column only once the eBay sync made a customer of a buyer.
   const showEbay = data.some((c) => !!c.ebayUsername);
+  const showCardNexus = !isPersonal && data.some((c) => !!c.cardNexusUsername);
   return (
     <Stack spacing={1} alignItems="flex-start">
       <Button
@@ -468,6 +471,7 @@ function CustomersTable() {
               {showRewards && <TableCell>{t('rewards.customer.columnLevel')}</TableCell>}
               {showRewards && <TableCell align="right">{t('rewards.customer.columnPoints')}</TableCell>}
               {showEbay && <TableCell>{t('sales.customers.ebay')}</TableCell>}
+              {showCardNexus && <TableCell>{t('common.channels.CardNexus')}</TableCell>}
               <TableCell align="right"></TableCell>
             </TableRow>
           </TableHead>
@@ -505,6 +509,18 @@ function CustomersTable() {
                         <Typography variant="body2">{c.ebayUsername}</Typography>
                         <Typography variant="caption" color="text.secondary">
                           {t('sales.customers.ebaySpend', { count: c.ebayOrders ?? 0, spend: fmt.money(c.ebaySpend ?? 0) })}
+                        </Typography>
+                      </>
+                    )}
+                  </TableCell>
+                )}
+                {showCardNexus && (
+                  <TableCell>
+                    {c.cardNexusUsername && (
+                      <>
+                        <Typography variant="body2">{c.cardNexusUsername}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {t('sales.customers.ebaySpend', { count: c.cardNexusOrders ?? 0, spend: fmt.money(c.cardNexusSpend ?? 0) })}
                         </Typography>
                       </>
                     )}

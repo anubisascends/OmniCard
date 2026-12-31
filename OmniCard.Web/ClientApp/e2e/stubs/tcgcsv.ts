@@ -22,7 +22,7 @@ const port = Number(process.argv[2] ?? 5057);
 
 createServer(async (req, res) => {
   const { pathname } = new URL(req.url ?? '/', 'http://stub');
-  if (answerPsa(req, res, pathname) || answerCardNexus(req, res, pathname) || (await answerGoogle(req, res, pathname))) return;
+  if (answerPsa(req, res, pathname) || (await answerCardNexus(req, res, pathname)) || (await answerGoogle(req, res, pathname))) return;
   // Only what the real service serves, so a path can never climb out of the fixture folder.
   const ok = req.method === 'GET' && /^\/tcgplayer\/\d+\/(groups|\d+\/(products|prices))$/.test(pathname);
   if (ok) {
