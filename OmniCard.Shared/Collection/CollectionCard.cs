@@ -150,6 +150,10 @@ public class CollectionCard : INotifyPropertyChanged, ISlabbed
     [NotMapped]
     public ListingStatus? ListingStatus { get; set; }
 
+    /// <summary>How the lot's CardNexus listing is doing (<c>CardNexusListingStatus</c>), or null. Not persisted.</summary>
+    [NotMapped]
+    public string? CardNexusStatus { get; set; }
+
     /// <summary>Copies held for customers (customer buy list holds), and whom for. Not persisted.</summary>
     [NotMapped]
     public int HeldCopies { get; set; }

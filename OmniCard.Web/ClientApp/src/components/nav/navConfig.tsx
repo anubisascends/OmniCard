@@ -96,6 +96,7 @@ const PURCHASING_PERMS = ['purchasing.view', 'purchasing.manage', 'purchasing.re
 export const SALES_SECTIONS: Section[] = [
   { key: 'orders', labelKey: 'sales.tabs.orders', icon: <ViewKanbanIcon />, perm: ['sales.orders.view'] },
   { key: 'listings', labelKey: 'sales.tabs.listings', icon: <SellIcon />, perm: ['sales.listings.view'] },
+  { key: 'cardnexus', labelKey: 'sales.tabs.cardNexus', navLabelKey: 'nav.items.cardNexusListings', keywordsKey: 'nav.keywords.cardNexusListings', icon: <HubIcon />, perm: ['sales.listings.view'], requiresStoreEdition: true },
   { key: 'customers', labelKey: 'sales.tabs.customers', keywordsKey: 'nav.keywords.customers', icon: <PeopleAltIcon />, perm: ['sales.customers.view'] },
   {
     key: 'kiosk',

@@ -8,7 +8,8 @@
       "kiosk": "Kiosk",
       "holds": "Customer holds",
       "customerBuyLists": "Customer buy lists",
-      "ebay": "eBay payouts"
+      "ebay": "eBay payouts",
+      "cardNexus": "CardNexus"
     },
     "orders": {
       "newOrder": "New order",
@@ -877,6 +878,104 @@
       "remove": "Remove PIN",
       "tell": "Tell the customer their new PIN:",
       "once": "It isn't shown again. They can change it at the kiosk."
+    },
+    "cardNexus": {
+      "list": "List on CardNexus",
+      "change": "Change on CardNexus",
+      "delist": "Take off CardNexus",
+      "changePrice": "Change price",
+      "sendAgain": "Try again now",
+      "chip": "CardNexus: {{state}}",
+      "status": {
+        "listed": "Listed",
+        "pending": "On its way",
+        "soldOut": "No free copies",
+        "error": "Refused",
+        "removing": "Being taken off",
+        "notConnected": "No account"
+      },
+      "statusHelp": {
+        "listed": "For sale on CardNexus",
+        "pending": "OmniCard is sending it to CardNexus",
+        "soldOut": "Every copy is sold, held or reserved. It is offered again when one is free",
+        "error": "CardNexus can't take it. Sales ▸ CardNexus says why",
+        "removing": "OmniCard is taking it off CardNexus",
+        "notConnected": "No CardNexus account is connected for its site"
+      },
+      "statusCount": "{{state}} ({{count}})",
+      "notConnected": "CardNexus isn't connected, or is turned off.",
+      "connect": "Set it up in Administration ▸ CardNexus",
+      "search": "Search by name, set or number",
+      "selected_one": "{{count}} selected",
+      "selected_other": "{{count}} selected",
+      "noMatch": "Nothing matches.",
+      "empty": "Nothing is for sale on CardNexus yet. Pick cards in Collection, or a lot in Inventory, and choose List on CardNexus.",
+      "tableLabel": "CardNexus listings",
+      "selectPage": "Select everything on this page",
+      "selectRow": "Select {{name}}",
+      "onCardNexus": "On CardNexus",
+      "free": "Free here",
+      "gone": "Copies no longer in OmniCard",
+      "ownPrice": "CardNexus price",
+      "settling": "Copies disappeared from CardNexus without an order OmniCard knows, maybe one that isn't paid yet. They aren't offered again until {{until}}, unless you choose Try again now.",
+      "errors": {
+        "NO_PRODUCT_ID": "OmniCard doesn't know this product's TCGplayer ID, which CardNexus finds products by. For sealed products, link it to the catalog in Inventory.",
+        "UNKNOWN_PRODUCT": "CardNexus doesn't have this product.",
+        "NO_FINISH": "CardNexus doesn't have this card in this finish.",
+        "GRADE": "CardNexus doesn't take slabs from this grading company, or the grade is missing.",
+        "NO_PRICE": "There is no price. Set one with Change price.",
+        "UNRELEASED_SEALED_PRO_ONLY": "This product isn't released yet. Only CardNexus Pro sellers can list sealed products before their release."
+      },
+      "storeAccount": "Whole store",
+      "lastSync": "Stock last checked {{at}}.",
+      "neverSynced": "Stock hasn't been sent yet.",
+      "nightlyOn": "Everything is replaced every night.",
+      "syncFailed": "Stock changes can't reach CardNexus: {{error}}",
+      "link": "Link existing listings",
+      "linked_one": "{{count}} listing linked. Its CardNexus price is kept.",
+      "linked_other": "{{count}} listings linked. Their CardNexus prices are kept.",
+      "linkUnknown_one": "{{count}} names a copy OmniCard doesn't have here.",
+      "linkUnknown_other": "{{count}} name copies OmniCard doesn't have here.",
+      "reconcile": "Replace CardNexus stock",
+      "reconcileDialog": {
+        "title": "Replace the whole CardNexus stock?",
+        "text": "OmniCard sends everything listed here with its free copies and price, in one file. Use it when quantities on CardNexus have drifted, for example after changes made there by hand.",
+        "warning": "Every other line on the CardNexus account goes to 0, also ones you added on CardNexus yourself. Other stock changes wait until it is done.",
+        "confirm": "Replace stock"
+      },
+      "jobs": {
+        "title": "Full replacements",
+        "started": "Started",
+        "by": "By",
+        "nightly": "Every night",
+        "lines": "Lines taken",
+        "refused": "Refused",
+        "progress": "{{done}} of {{total}}",
+        "showErrors_one": "{{count}} refused",
+        "showErrors_other": "{{count}} refused",
+        "errorsTitle": "Lines CardNexus refused",
+        "status": {
+          "pending": "Waiting",
+          "processing": "Running",
+          "completed": "Done",
+          "failed": "Failed"
+        }
+      },
+      "dialog": {
+        "title": "List on CardNexus",
+        "help": "All free copies are offered, and the quantity follows your stock: copies you sell, hold or remove come off by themselves. Without a price here, OmniCard's price is used and kept up to date.",
+        "notConnected_one": "{{count}} copy is in a site without a CardNexus account and is left out.",
+        "notConnected_other": "{{count}} lots are in a site without a CardNexus account and are left out.",
+        "free_zero": "No free copies now",
+        "free_one": "{{count}} free copy",
+        "free_other": "{{count}} free copies",
+        "price": "CardNexus price",
+        "priceOf": "CardNexus price of {{name}}",
+        "omniCardPrice": "Empty: {{price}}",
+        "noPrice": "OmniCard has no price: type one",
+        "more_one": "And {{count}} more, at OmniCard's price or the CardNexus price it has.",
+        "more_other": "And {{count}} more, at OmniCard's price or the CardNexus price they have."
+      }
     }
   }
 }

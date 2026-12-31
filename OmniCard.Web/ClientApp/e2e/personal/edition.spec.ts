@@ -64,6 +64,7 @@ test.describe('OmniCard Personal', () => {
     ['/reports/accounting-export', /\/app\/reports\/sales$/],
     ['/settings/accounting', /\/app\/settings\/sales$/],
     ['/settings/cardnexus', /\/app\/settings\/sales$/],
+    ['/sales/cardnexus', /\/app\/sales\/orders$/],
     ['/sales/customer-buy-lists', /\/app\/sales\/orders$/],
     ['/sales/holds', /\/app\/sales\/orders$/],
     ['/inventory/transfers', /\/app\/inventory\/products$/],
@@ -106,12 +107,15 @@ test.describe('OmniCard Personal', () => {
     await expect(page.getByRole('columnheader', { name: 'Store credit' })).toHaveCount(0);
   });
 
-  test('the Orders board never asks about CardNexus', async ({ page }) => {
+  test('no page asks about CardNexus', async ({ page }) => {
     const asked: string[] = [];
     page.on('request', (r) => r.url().includes('/api/cardnexus') && asked.push(r.url()));
     await openLoaded(page, '/app/sales/orders', '/api/orders');
     await expect(page.getByRole('button', { name: 'New order' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sync CardNexus orders' })).toHaveCount(0);
+    await openLoaded(page, '/app/collection', '/api/collection');
+    await openLoaded(page, '/app/inventory/products', '/api/inventory/products');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     expect(asked).toEqual([]);
   });
 

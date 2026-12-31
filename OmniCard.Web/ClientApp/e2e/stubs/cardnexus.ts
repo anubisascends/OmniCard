@@ -1,7 +1,8 @@
 /**
  * A stand-in for CardNexus's API (`CardNexus:BaseUrl`), answered by the TCGCSV stub's server. The API key decides the
  * answer: the seller's account, one whose key lacks scopes, or a refusal for any other key.
- * Its sales are the ones a spec puts there (`sellOnCardNexus`).
+ * Its sales are the ones a spec puts there (`sellOnCardNexus`). Its inventory is what OmniCard sends, plus the lines a
+ * spec adds as if by hand; it knows every TCGplayer id as a product.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -10,6 +11,29 @@ export const cardNexusLimitedKey = 'cnk_live_e2e0000000000009999';
 export const cardNexusBasePath = '/cardnexus/v1';
 /** Where a spec adds or changes a sale; not part of CardNexus's API. */
 const testSalesPath = '/cardnexus/test/sales';
+/** GET: the inventory. POST: replaces it. */
+const testInventoryPath = '/cardnexus/test/inventory';
+
+export interface StubLine {
+  id: string;
+  customId: string | null;
+  quantity: number;
+  /** In EUR; null when it isn't for sale. */
+  price: number | null;
+}
+let lines: StubLine[] = [];
+let nextLine = 1;
+let job: { id: string; total: number; refused: number } | null = null;
+
+export async function cardNexusLines(stubUrl: string): Promise<StubLine[]> {
+  return (await (await fetch(stubUrl + testInventoryPath)).json()) as StubLine[];
+}
+
+/** Replaces the inventory on the stub. */
+export async function setCardNexusLines(stubUrl: string, next: Omit<StubLine, 'id'>[]) {
+  const res = await fetch(stubUrl + testInventoryPath, { method: 'POST', body: JSON.stringify(next) });
+  if (!res.ok) throw new Error(`CardNexus stub: ${res.status}`);
+}
 
 export interface StubSale {
   orderNumber: string;
@@ -45,10 +69,86 @@ export async function sellOnCardNexus(
   if (!res.ok) throw new Error(`CardNexus stub: ${res.status}`);
 }
 
-async function readJson(req: IncomingMessage): Promise<Record<string, unknown>> {
+async function readText(req: IncomingMessage): Promise<string> {
   const chunks: Buffer[] = [];
   for await (const chunk of req) chunks.push(chunk as Buffer);
-  return JSON.parse(Buffer.concat(chunks).toString('utf8')) as Record<string, unknown>;
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+const readJson = async (req: IncomingMessage) => JSON.parse(await readText(req)) as Record<string, unknown>;
+
+interface SentLine {
+  customId: string;
+  quantity?: number | { adjust: number };
+  listing?: { price: { amount: number } };
+}
+
+const lineJson = (l: StubLine) => ({
+  id: l.id, customId: l.customId, quantity: l.quantity, forSale: l.price != null,
+  listing: l.price == null ? null : { price: { amount: l.price, currency: 'EUR' } },
+});
+
+function changeLine(sent: SentLine, index: number, remove: boolean) {
+  const line = lines.find((l) => l.customId === sent.customId);
+  if (remove) lines = lines.filter((l) => l !== line);
+  else if (!line) return { index, status: 'error', code: 'NOT_FOUND', data: {} };
+  else {
+    const adjust = typeof sent.quantity === 'object' ? sent.quantity.adjust : 0;
+    if (line.quantity + adjust <= 0) return { index, status: 'error', code: 'INSUFFICIENT_QUANTITY', data: {} };
+    line.quantity += adjust;
+    if (sent.listing) line.price = sent.listing.price.amount;
+  }
+  return { index, status: 'ok', inventoryId: line?.id ?? null };
+}
+
+/** The catalogue, inventory and import calls; null for any other. */
+async function answerStock(req: IncomingMessage, path: string): Promise<[number, unknown] | null> {
+  const query = new URL(req.url ?? '/', 'http://stub').searchParams;
+  const jobJson = () => ({
+    job: { id: job!.id, status: 'completed', counts: { total: job!.total, succeeded: job!.total - job!.refused, failed: job!.refused } },
+  });
+  if (path === '/products/search') {
+    const { tcgplayerId } = (await readJson(req)) as { tcgplayerId: number[] };
+    const data = tcgplayerId.map((id) => ({
+      id: id + 1_000_000, name: `Product ${id}`, finishes: ['Standard', 'Holofoil', 'Reverse Holo'], languages: ['en'],
+      externalIds: { tcgplayer: [{ id }] },
+    }));
+    return [200, { data, pagination: { hasMore: false } }];
+  }
+  if (req.method === 'GET' && (path === '/inventory' || path === '/listings')) {
+    const [id, prefix] = [query.get('customId'), query.get('customIdPrefix') ?? ''];
+    const data = lines
+      .filter((l) => (id ? l.customId === id : (l.customId ?? '').startsWith(prefix)))
+      .filter((l) => path === '/inventory' || (l.price != null && l.quantity > 0));
+    return [200, { data: data.map(lineJson), pagination: { nextCursor: null } }];
+  }
+  if (path === '/inventory') {
+    const created = ((await readJson(req)).lines as (SentLine & { quantity: number })[]).map((l) => {
+      const line: StubLine = { id: `inv${nextLine++}`, customId: l.customId, quantity: l.quantity, price: l.listing?.price.amount ?? null };
+      lines.push(line);
+      return lineJson(line);
+    });
+    return [200, { created, errors: [] }];
+  }
+  if (path === '/inventory/bulk/update' || path === '/inventory/bulk/delete') {
+    const items = (await readJson(req)).items as SentLine[];
+    return [200, { results: items.map((item, i) => changeLine(item, i, path.endsWith('delete'))) }];
+  }
+  if (path === '/inventory/bulk/import') {
+    // The file is the only JSON array in the form.
+    const form = await readText(req);
+    const rows = JSON.parse(form.slice(form.indexOf('['), form.lastIndexOf(']') + 1)) as { customId: string; quantity: number; listingPrice: number }[];
+    for (const l of lines) l.quantity = 0;
+    for (const row of rows) {
+      let line = lines.find((l) => l.customId === row.customId);
+      if (!line) lines.push((line = { id: `inv${nextLine++}`, customId: row.customId, quantity: 0, price: null }));
+      Object.assign(line, { quantity: row.quantity, price: row.listingPrice });
+    }
+    job = { id: `job${nextLine++}`, total: rows.length, refused: 0 };
+    return [202, jobJson()];
+  }
+  if (job && path === `/inventory/bulk/jobs/${job.id}`) return [200, jobJson()];
+  return null;
 }
 
 const account = (scopes: string[]) => ({
@@ -64,6 +164,19 @@ export async function answerCardNexus(req: IncomingMessage, res: ServerResponse,
     sales.set(sale.orderNumber, { ...sale, metadata: sales.get(sale.orderNumber)?.metadata ?? {} });
     res.writeHead(204).end();
     return true;
+  }
+  if (pathname === testInventoryPath) {
+    if (req.method === 'POST') lines = (JSON.parse(await readText(req)) as StubLine[]).map((l) => ({ ...l, id: `inv${nextLine++}` }));
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(lines));
+    return true;
+  }
+  if (!pathname.startsWith(`${cardNexusBasePath}/`)) return false;
+  if (req.headers.authorization === `Bearer ${cardNexusKey}`) {
+    const answer = await answerStock(req, pathname.slice(cardNexusBasePath.length));
+    if (answer) {
+      res.writeHead(answer[0], { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(answer[1]));
+      return true;
+    }
   }
   const [, number, metadata] = new RegExp(`^${cardNexusBasePath}/sales(?:/([^/]+)(/metadata)?)?$`).exec(pathname) ?? [null];
   const isSales = pathname.startsWith(`${cardNexusBasePath}/sales`);

@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -76,6 +77,113 @@ public sealed class CardNexusApiClient(
         SendAsync<CardNexusSale>(apiKey, HttpMethod.Patch, $"sales/{Uri.EscapeDataString(orderNumber)}/metadata", new { metadata },
             honoursKey: true, ct: ct);
 
+    // ── Stock ──
+
+    /// <summary>The catalogue products carrying these TCGplayer ids (200 at most). Ids CardNexus doesn't know are left out.</summary>
+    public async Task<IReadOnlyList<CardNexusProduct>> FindProductsAsync(string apiKey, IReadOnlyCollection<int> tcgplayerIds, CancellationToken ct = default)
+    {
+        const int limit = 200;
+        var found = new List<CardNexusProduct>();
+        for (var page = 0; page < MaxPages; page++)
+        {
+            // Only reads, so it may be repeated.
+            var result = await SendAsync<ProductsPage>(apiKey, HttpMethod.Post, "products/search",
+                new { tcgplayerId = tcgplayerIds, limit, offset = page * limit }, honoursKey: true, ct: ct);
+            found.AddRange(result.Data);
+            if (!result.Pagination.HasMore || result.Data.Count == 0) break;
+        }
+        return found;
+    }
+
+    /// <summary>Every inventory line with a <c>customId</c> of OmniCard's, for sale or not (at quantity 0 too); with
+    /// <paramref name="customId"/> just that one. Needs <c>inventory:read</c>.</summary>
+    public Task<IReadOnlyList<CardNexusLine>> GetLinesAsync(string apiKey, string? customId = null, CancellationToken ct = default) =>
+        ReadLinesAsync(apiKey, "inventory", customId is null ? $"customIdPrefix={CardNexusCustomId.Prefix}" : $"customId={Uri.EscapeDataString(customId)}", ct);
+
+    /// <summary>The lines with a <c>customId</c> of OmniCard's that are for sale. Needs <c>listings:read</c>.</summary>
+    public Task<IReadOnlyList<CardNexusLine>> GetListingsAsync(string apiKey, CancellationToken ct = default) =>
+        ReadLinesAsync(apiKey, "listings", $"customIdPrefix={CardNexusCustomId.Prefix}", ct);
+
+    /// <summary>A list that can't be read to its end throws: a line taken as missing would be listed twice.</summary>
+    private async Task<IReadOnlyList<CardNexusLine>> ReadLinesAsync(string apiKey, string path, string filter, CancellationToken ct)
+    {
+        var lines = new List<CardNexusLine>();
+        string? cursor = null;
+        for (var page = 0; page < MaxLinePages; page++)
+        {
+            var query = $"{path}?limit=100&{filter}";
+            var result = await SendAsync<LinesPage>(apiKey, HttpMethod.Get,
+                cursor is null ? query : $"{query}&cursor={Uri.EscapeDataString(cursor)}", ct: ct);
+            lines.AddRange(result.Data);
+            cursor = result.Pagination.NextCursor;
+            if (string.IsNullOrEmpty(cursor)) return lines;
+        }
+        throw new CardNexusApiException(CardNexusApiException.BadResponse, null, "CardNexus has more lines than OmniCard can read.");
+    }
+
+    private const int MaxLinePages = 1000;
+
+    /// <summary>Lines in one call that only sets prices, adds or removes lines: CardNexus's own limit.</summary>
+    public const int MaxLines = 200;
+    /// <summary>Lines in one call that adjusts quantities. CardNexus only remembers an answer of up to 8 KB for its
+    /// idempotency key; with more lines than this a repeat could take the copies off twice.</summary>
+    public const int MaxAdjustments = 50;
+
+    /// <summary>Adds lines (<c>{ lines: [...] }</c>). Lines refused are in the answer. Needs <c>inventory:write</c>.</summary>
+    public Task<CardNexusCreateResult> CreateLinesAsync(string apiKey, JsonNode body, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync<CardNexusCreateResult>(apiKey, HttpMethod.Post, "inventory", body, idempotencyKey, honoursKey: true, ct: ct);
+
+    /// <summary>Changes lines (<c>{ items: [...] }</c>), each with a result of its own. Needs <c>inventory:write</c>.</summary>
+    public Task<CardNexusItemResults> UpdateLinesAsync(string apiKey, JsonNode body, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync<CardNexusItemResults>(apiKey, HttpMethod.Post, "inventory/bulk/update", body, idempotencyKey, honoursKey: true, ct: ct);
+
+    /// <summary>Removes lines, listed or not; one that is gone already counts as removed. Needs <c>inventory:write</c>.</summary>
+    public Task<CardNexusItemResults> DeleteLinesAsync(string apiKey, JsonNode body, string idempotencyKey, CancellationToken ct = default) =>
+        SendAsync<CardNexusItemResults>(apiKey, HttpMethod.Post, "inventory/bulk/delete", body, idempotencyKey, honoursKey: true, ct: ct);
+
+    /// <summary>Replaces the account's whole inventory with <paramref name="rows"/>: every line they don't name goes to 0.</summary>
+    public async Task<CardNexusJob> StartReplaceImportAsync(string apiKey, JsonArray rows, string idempotencyKey, CancellationToken ct = default)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new ByteArrayContent(Encoding.UTF8.GetBytes(rows.ToJsonString()));
+        file.Headers.ContentType = new MediaTypeHeaderValue("application/json");
+        form.Add(file, "file", "inventory.json");
+        form.Add(new StringContent("replace"), "mode");
+        form.Add(new StringContent("json"), "format");
+        return (await SendAsync<JobEnvelope>(apiKey, HttpMethod.Post, "inventory/bulk/import", form, idempotencyKey, honoursKey: true, ct: ct)).Job;
+    }
+
+    public async Task<CardNexusJob> GetJobAsync(string apiKey, string jobId, CancellationToken ct = default) =>
+        (await SendAsync<JobEnvelope>(apiKey, HttpMethod.Get, $"inventory/bulk/jobs/{Uri.EscapeDataString(jobId)}", ct: ct)).Job;
+
+    /// <summary>The rows an import refused. <paramref name="reportUrl"/> is a storage link CardNexus signed: it gets no API
+    /// key, and must be https unless CardNexus itself is configured without.</summary>
+    public async Task<IReadOnlyList<CardNexusRowError>> GetErrorReportAsync(string reportUrl, CancellationToken ct = default)
+    {
+        if (!Uri.TryCreate(reportUrl, UriKind.Absolute, out var url)
+            || (url.Scheme != Uri.UriSchemeHttps && !options.Value.BaseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase)))
+            throw new CardNexusApiException(CardNexusApiException.BadResponse, null, "CardNexus's error report has no usable address.");
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Options.Set(RepeatSafe, true);
+            using var response = await httpClientFactory.CreateClient(HttpClientName).SendAsync(request, ct);
+            response.EnsureSuccessStatusCode();
+            return JsonSerializer.Deserialize<ErrorReport>(await response.Content.ReadAsStringAsync(ct), Json)?.Errors ?? [];
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or TimeoutRejectedException
+                                   || (ex is OperationCanceledException && !ct.IsCancellationRequested))
+        {
+            throw new CardNexusApiException(CardNexusApiException.BadResponse, null, "CardNexus's error report can't be read.", ex);
+        }
+    }
+
+    private sealed record ProductsPage(IReadOnlyList<CardNexusProduct> Data, ProductsPagination Pagination);
+    private sealed record ProductsPagination(bool HasMore = false);
+    private sealed record LinesPage(IReadOnlyList<CardNexusLine> Data, SalesPagination Pagination);
+    private sealed record JobEnvelope(CardNexusJob Job);
+    private sealed record ErrorReport(IReadOnlyList<CardNexusRowError> Errors);
+
     private sealed record SalesPage(IReadOnlyList<CardNexusSale> Data, SalesPagination Pagination);
     private sealed record SalesPagination(string? NextCursor = null);
 
@@ -96,7 +204,7 @@ public sealed class CardNexusApiClient(
         if (method == HttpMethod.Post || method == HttpMethod.Patch)
             request.Headers.Add(IdempotencyHeader, idempotencyKey ?? Guid.NewGuid().ToString());
         if (body is not null)
-            request.Content = new StringContent(JsonSerializer.Serialize(body, Json), Encoding.UTF8, "application/json");
+            request.Content = body as HttpContent ?? new StringContent(JsonSerializer.Serialize(body, Json), Encoding.UTF8, "application/json");
         request.Options.Set(RepeatSafe, method == HttpMethod.Get || honoursKey);
 
         try

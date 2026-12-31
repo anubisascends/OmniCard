@@ -151,7 +151,11 @@ public sealed class SiteService(IDbContextFactory<OmniCardDbContext> factory, Si
         // Its CardNexus account becomes the target site's, unless one is used there already (its own or the store's).
         if (db.CardNexusSettings.FirstOrDefault(c => c.SiteId == id) is { } cardNexus)
         {
-            if (db.CardNexusSettings.Any(c => c.SiteId == targetId || c.SiteId == null)) db.CardNexusSettings.Remove(cardNexus);
+            if (db.CardNexusSettings.Any(c => c.SiteId == targetId || c.SiteId == null))
+            {
+                OmniCard.CardNexus.CardNexusListingState.AccountRemoved(db, cardNexus.Id);
+                db.CardNexusSettings.Remove(cardNexus);
+            }
             else cardNexus.SiteId = targetId;
         }
         db.Sites.Remove(site);

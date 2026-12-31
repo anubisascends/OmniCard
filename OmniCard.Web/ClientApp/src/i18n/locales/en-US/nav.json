@@ -40,7 +40,8 @@
       "customerHolds": "Customer holds",
       "ebayPayouts": "eBay payouts",
       "events": "Events",
-      "locationMovements": "Location movements"
+      "locationMovements": "Location movements",
+      "cardNexusListings": "CardNexus listings"
     },
     "navigation": "Main navigation",
     "collapseSidebar": "Collapse sidebar",
@@ -97,7 +98,8 @@
       "slabs": "graded cards, PSA, grading, certification, cert, API token",
       "ebayPayouts": "payout, bank, funds, money, transactions, fees, finances",
       "locationMovements": "moved, transfer, history, who moved, audit, log",
-      "locationTypes": "binder, box, shelf, display case, departments, rules"
+      "locationTypes": "binder, box, shelf, display case, departments, rules",
+      "cardNexusListings": "marketplace, listings, reconcile, sync stock"
     }
   }
 }

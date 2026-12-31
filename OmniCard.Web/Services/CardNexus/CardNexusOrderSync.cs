@@ -107,7 +107,42 @@ public sealed class CardNexusOrderSync(
         }
     }
 
-    private const string KeyUnreadable = "The saved API key can't be read any more. Enter it again (Administration ▸ CardNexus).";
+    /// <summary>Runs <paramref name="work"/> while no order can come in, so that free copies and the listings' last synced
+    /// quantities are read as they belong together.</summary>
+    public async Task<T> ExclusiveAsync<T>(Func<T> work, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>Reads the account's orders and, when that worked, runs <paramref name="work"/> before any other order can
+    /// come in: what CardNexus then says it has can be compared with OmniCard's stock. Returns why it didn't work.</summary>
+    public async Task<string?> SyncThenAsync(CardNexusSettings account, Func<Task> work, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            // The sync before this one may have changed how far the orders were read.
+            var current = settings.Active().FirstOrDefault(a => a.Id == account.Id);
+            if (current is null) return "Not connected any more.";
+            var (_, error) = await SyncAsync(current, ct);
+            if (error is null) await work();
+            return error;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    internal const string KeyUnreadable = "The saved API key can't be read any more. Enter it again (Administration ▸ CardNexus).";
 
     // ── One account ──
 
@@ -273,6 +308,11 @@ public sealed class CardNexusOrderSync(
     {
         Update(account, s => s.SetProperty(x => x.LastWebhookAt, Now));
         var type = Text(payload, "type");
+        // Stock CardNexus changed because of an order: the order is what OmniCard acts on. Every other reason (edit, import,
+        // listing) is either OmniCard's own change coming back or one the reconciliation puts right; reacting to it would loop.
+        if (type == "inventory.quantity.changed")
+            return payload.TryGetProperty("data", out var change) && Text(change, "reason") is "order" or "order_cancelled"
+                && Keep(account, type, Text(payload, "eventId"), AnyOrder);
         if (type is not ("order.created" or "order.status.changed" or "order.ship_by.changed")) return false;
         if (Text(payload, "recipientRole") != "seller") return false;
         var eventId = Text(payload, "eventId");
@@ -282,7 +322,15 @@ public sealed class CardNexusOrderSync(
             logger.LogWarning("A CardNexus {Type} webhook names no order or event OmniCard can use", type);
             return false;
         }
-        if (!account.IsEnabled) return false;
+        return Keep(account, type, eventId, orderNumber);
+    }
+
+    /// <summary>The order number of an event that doesn't say which order it is about.</summary>
+    private const string AnyOrder = "";
+
+    private bool Keep(CardNexusSettings account, string type, string? eventId, string orderNumber)
+    {
+        if (!account.IsEnabled || eventId is not { Length: > 0 and <= CardNexusWebhookEvent.MaxIdLength }) return false;
 
         using var ctx = factory.CreateDbContext();
         if (ctx.CardNexusWebhookEvents.Any(e => e.EventId == eventId)) return false;
@@ -304,6 +352,8 @@ public sealed class CardNexusOrderSync(
         }
     }
 
+    public static bool IsImportCompleted(JsonElement payload) => Text(payload, "type") == "inventory.import.completed";
+
     private async Task ProcessEventsAsync(IReadOnlyList<CardNexusSettings> accounts, CancellationToken ct)
     {
         var now = Now;
@@ -318,7 +368,9 @@ public sealed class CardNexusOrderSync(
         foreach (var events in pending.GroupBy(e => (e.SettingsId, e.OrderNumber)).Take(MaxSingleCalls))
         {
             var account = accounts.FirstOrDefault(a => a.Id == events.Key.SettingsId);
-            var error = account is null ? "Not connected any more." : await ReadForEventAsync(account, events.Key.OrderNumber, now, ct);
+            var error = account is null ? "Not connected any more."
+                : events.Key.OrderNumber == AnyOrder ? (await SyncAsync(account, ct)).Error
+                : await ReadForEventAsync(account, events.Key.OrderNumber, now, ct);
             foreach (var e in events)
             {
                 e.Attempts++;

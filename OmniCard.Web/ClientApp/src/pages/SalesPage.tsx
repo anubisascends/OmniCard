@@ -57,6 +57,7 @@ import { ListingsTab } from '../components/sales/ListingsTab';
 import { HoldsQueue } from '../components/customerHolds/HoldsQueue';
 import { CustomerBuyListsSection } from '../components/customerHolds/CustomerBuyListsSection';
 import { CustomerBuyListDialog } from '../components/customerHolds/CustomerBuyListDialog';
+import { CardNexusSection } from '../components/cardnexus/CardNexusSection';
 import { CardNexusSyncButton } from '../components/cardnexus/CardNexusSyncButton';
 import { EbayPayoutsSection } from '../components/ebay/EbayPayoutsSection';
 
@@ -616,6 +617,7 @@ export function SalesPage() {
       <SectionHeading pageKey="sales.title" section={section} />
       {section.key === 'orders' && <OrdersBoard />}
       {section.key === 'listings' && <ListingsTab />}
+      {section.key === 'cardnexus' && <CardNexusSection />}
       {section.key === 'customers' && <CustomersTable />}
       {section.key === 'kiosk' && <KioskQueue />}
       {section.key === 'holds' && <HoldsQueue />}

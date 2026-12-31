@@ -76,6 +76,10 @@ import { CardContextMenu, useCardMenu } from './TcgPlayerLink';
 import { combineQueries } from './locationCardFilter';
 
 import { SlabChip } from './slabs/SlabChip';
+import HubIcon from '@mui/icons-material/Hub';
+import { CardNexusChip } from './cardnexus/CardNexusChip';
+import { CardNexusListDialog } from './cardnexus/CardNexusListDialog';
+import { useCardNexusConnected } from './cardnexus/useCardNexus';
 import { SelectField } from './SelectField';
 import { useSite } from '../context/SiteContext';
 /** A grid row: a card, or (in grouped mode) a group header dressed as an empty card with a negative id. */
@@ -409,6 +413,8 @@ export function CardTable({
   );
   const slabsLeftOut = useMemo(() => selectedRows.filter((r) => r.slab && !r.listingStatus).length, [selectedRows]);
   const [bulkListOpen, setBulkListOpen] = useState(false);
+  const [cardNexusLots, setCardNexusLots] = useState<number[] | null>(null);
+  const cardNexus = useCardNexusConnected();
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
   const [labelsOpen, setLabelsOpen] = useState(false);
   const [shrinkageOpen, setShrinkageOpen] = useState(false);
@@ -543,6 +549,7 @@ export function CardTable({
               />
             </Tooltip>
           )}
+          <CardNexusChip status={p.row.cardNexusStatus} />
           {!!p.row.heldCopies && <HeldChip copies={p.row.heldCopies} heldFor={p.row.heldFor} />}
         </>
       ),
@@ -622,6 +629,9 @@ export function CardTable({
       : []),
     { key: 'edit', icon: <EditIcon />, label: t('collection.bulkEdit'), onClick: () => setBulkEditOpen(true) },
     { key: 'list', icon: <SellIcon />, label: t('collection.listForSale'), onClick: () => setBulkListOpen(true) },
+    ...(cardNexus && can('sales.listings.create')
+      ? [{ key: 'cardnexus', icon: <HubIcon />, label: t('sales.cardNexus.list'), onClick: () => setCardNexusLots(selectedRows.flatMap(lotIdsOf)) }]
+      : []),
     {
       key: 'export',
       icon: <FileDownloadIcon />,
@@ -937,6 +947,8 @@ export function CardTable({
         }}
         onClose={() => setMoveOpen(false)}
       />
+
+      {cardNexusLots && <CardNexusListDialog lotIds={cardNexusLots} onClose={() => setCardNexusLots(null)} />}
 
       <Dialog open={bulkListOpen} onClose={() => setBulkListOpen(false)} fullWidth maxWidth="xs">
         <DialogTitle>{t('collection.bulkList.title', { count: selectedListItems.length })}</DialogTitle>

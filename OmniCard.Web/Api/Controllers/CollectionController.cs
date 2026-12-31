@@ -53,6 +53,7 @@ public sealed class CollectionController(
 
         var allLotIds = cards.SelectMany(lotIdsFor).Distinct().ToList();
         AnnotateHolds(cards, allLotIds, lotIdsFor);
+        AnnotateCardNexus(cards, allLotIds, lotIdsFor);
         var statusByLot = listings.GetActiveListingStatusByLot(allLotIds);
         if (statusByLot.Count == 0) return;
 
@@ -64,6 +65,18 @@ public sealed class CollectionController(
             if (statuses.All(s => s.HasValue))
                 c.ListingStatus = statuses.Max(); // Picked outranks Listed (higher enum value)
         }
+    }
+
+    /// <summary>Stamps rows on sale on CardNexus. Of a stack, the lot that needs looking at first.</summary>
+    private void AnnotateCardNexus(IReadOnlyList<CollectionCard> cards, List<int> lotIds, Func<CollectionCard, List<int>> lotIdsFor)
+    {
+        using var ctx = dbFactory.CreateDbContext();
+        var status = ctx.CardNexusListings.AsNoTracking().Where(l => lotIds.Contains(l.LotId)).ToList()
+            .ToDictionary(l => l.LotId, OmniCard.Shared.CardNexus.CardNexusListingStatus.Of);
+        if (status.Count == 0) return;
+        string[] order = ["error", "listed", "pending", "removing", "soldOut", "notConnected"];
+        foreach (var card in cards)
+            card.CardNexusStatus = lotIdsFor(card).Select(status.GetValueOrDefault).OfType<string>().OrderBy(s => Array.IndexOf(order, s)).FirstOrDefault();
     }
 
     /// <summary>Stamps copies held for customers (and whom for) on each row, so the table can flag them.</summary>

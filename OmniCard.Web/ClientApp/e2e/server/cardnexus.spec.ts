@@ -1,10 +1,12 @@
 import { createHmac, randomUUID } from 'node:crypto';
 import type { Page } from '@playwright/test';
 import { tcgcsvStub } from '../env';
+import { addCardToNewBox } from '../cardFlows';
+import { pokemon } from '../catalog';
 import { expect, test } from '../fixtures';
 import { createLocation, openLoaded, unique } from '../helpers';
 import { suppliesIn } from '../locationFlows';
-import { cardNexusKey, cardNexusLimitedKey, sellOnCardNexus } from '../stubs/cardnexus';
+import { cardNexusKey, cardNexusLimitedKey, cardNexusLines, sellOnCardNexus, setCardNexusLines } from '../stubs/cardnexus';
 
 const SETTINGS = '/api/cardnexus/settings';
 const open = (page: Page) => openLoaded(page, '/app/settings/cardnexus', SETTINGS);
@@ -147,4 +149,107 @@ test('CardNexus orders come in by webhook and by the sync button, and follow a c
   await openLoaded(page, '/app/sales/orders', '/api/orders');
   await expect(page.getByRole('button', { name: 'New order' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Sync CardNexus orders' })).toHaveCount(0);
+});
+
+test('copies are listed on CardNexus, follow stock and price, and are replaced in full', async ({ page }) => {
+  test.slow(); // the sync works in the background, several times over
+  const url = tcgcsvStub.baseURL;
+  await setCardNexusLines(url, []);
+  const saved = await page.request.put(SETTINGS, { data: { apiKey: cardNexusKey, isEnabled: true, pollingIntervalMinutes: 0 } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  // Which tells OmniCard the account's currency.
+  const tested = await page.request.post('/api/cardnexus/test-connection', { data: {} });
+  expect(tested.ok(), await tested.text()).toBe(true);
+  try {
+    const card = pokemon.bulbasaur;
+    const box = unique('E2E Marketplace');
+    const boxId = await addCardToNewBox(page, box, card, 'Bulbasaur', 3);
+    const lots = (await (await page.request.get(`/api/collection?q=${encodeURIComponent(`loc:"${box}"`)}`)).json()) as { items: { id: number }[] };
+    const lotId = lots.items[0].id;
+    const customId = `oc-card-${lotId}`;
+    const line = async () => {
+      const found = (await cardNexusLines(url)).find((l) => l.customId === customId);
+      return found ? `${found.quantity} at ${found.price}` : 'none';
+    };
+    const sent = (what: string) => expect.poll(line, { timeout: 60_000 }).toBe(what);
+    const main = page.getByRole('main');
+
+    // From Collection, at a price of its own.
+    await page.goto('/app/collection');
+    const search = main.getByRole('textbox', { name: /^Search/ });
+    await search.fill(`loc:"${box}"`);
+    await search.press('Enter');
+    const row = main.getByRole('row').filter({ hasText: card.name });
+    await expect(row).toHaveCount(1);
+    await main.getByRole('button', { name: 'Select', exact: true }).click();
+    await row.getByRole('checkbox').check();
+    await page.getByRole('button', { name: 'List on CardNexus' }).click();
+    const dialog = page.getByTestId('cardnexus-list-dialog');
+    await expect(dialog).toContainText('3 free copies');
+    await expect(dialog).toContainText('Empty: €0.20');
+    const price = dialog.getByRole('textbox', { name: `CardNexus price of ${card.name}` });
+    await price.fill('nope');
+    await expect(dialog.getByRole('button', { name: 'List on CardNexus' })).toBeDisabled();
+    await price.fill('7.25');
+    await dialog.getByRole('button', { name: 'List on CardNexus' }).click();
+    await expect(dialog).toHaveCount(0);
+    await sent('3 at 7.25');
+
+    // A copy leaves another way: CardNexus follows.
+    const gone = await page.request.post('/api/inventory/write-offs', { data: { lotId, quantity: 1, reason: 'Damaged' } });
+    expect(gone.ok(), await gone.text()).toBe(true);
+    await sent('2 at 7.25');
+
+    // Sales ▸ CardNexus shows it; without a price of its own it takes OmniCard's.
+    await openLoaded(page, '/app/sales/cardnexus', '/api/cardnexus/listings');
+    const section = page.getByTestId('cardnexus-section');
+    const listed = section.getByRole('row').filter({ hasText: box });
+    await expect(listed).toContainText('Listed');
+    await expect(listed).toContainText('€7.25');
+    await listed.getByRole('checkbox').check();
+    await section.getByRole('button', { name: 'Change price' }).click();
+    await price.fill('');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await sent('2 at 0.2');
+
+    // Something CardNexus can't know says why.
+    const supplies = await suppliesIn(page, boxId, 1);
+    const listing = await page.request.post('/api/cardnexus/listings', { data: { items: [{ lotId: supplies.lotId, price: 2 }] } });
+    expect(listing.ok(), await listing.text()).toBe(true);
+    const refused = section.getByRole('row').filter({ hasText: supplies.name });
+    await expect(async () => {
+      await page.reload();
+      await expect(refused).toContainText("OmniCard doesn't know this product's TCGplayer ID", { timeout: 3000 });
+    }).toPass({ timeout: 60_000 });
+    await refused.getByRole('checkbox').check();
+    await section.getByRole('button', { name: 'Take off CardNexus' }).click();
+    await expect(refused).toHaveCount(0, { timeout: 60_000 });
+
+    // Somebody changed CardNexus by hand: a full replacement puts it right, and empties what isn't OmniCard's.
+    await setCardNexusLines(url, [
+      { customId, quantity: 9, price: 1 },
+      { customId: 'by-hand', quantity: 4, price: 3 },
+    ]);
+    await section.getByRole('button', { name: 'Replace CardNexus stock' }).click();
+    const ask = page.getByRole('dialog', { name: 'Replace the whole CardNexus stock?' });
+    await expect(ask).toContainText('Every other line on the CardNexus account goes to 0');
+    await ask.getByRole('button', { name: 'Replace stock' }).click();
+    await sent('2 at 0.2');
+    expect((await cardNexusLines(url)).find((l) => l.customId === 'by-hand')?.quantity).toBe(0);
+    await expect(section.getByTestId('cardnexus-jobs').getByRole('row').nth(1)).toContainText('Done', { timeout: 60_000 });
+    await expect(section.getByTestId('cardnexus-jobs').getByRole('row').nth(1)).toContainText('1 of 1');
+
+    // The card's own drawer takes it off again.
+    await page.goto('/app/collection');
+    await search.fill(`loc:"${box}" bulbasaur`);
+    await search.press('Enter');
+    await expect(row).toHaveCount(1);
+    await row.getByRole('gridcell').nth(1).click();
+    await page.getByRole('button', { name: 'Change on CardNexus' }).click();
+    await dialog.getByRole('button', { name: 'Take off CardNexus' }).click();
+    await sent('none');
+  } finally {
+    await page.request.delete(SETTINGS);
+    await setCardNexusLines(url, []);
+  }
 });

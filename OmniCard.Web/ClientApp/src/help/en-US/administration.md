@@ -535,7 +535,7 @@ This section is part of OmniCard Server. Seeing it needs the **Settings: View** 
 
 It connects OmniCard to your seller account on [CardNexus](https://cardnexus.com).
 
-Orders and their buyers then come into [Sales](help:sales#cardnexus-orders) by themselves. Your CardNexus listings and stock don't follow OmniCard yet: change those on CardNexus.
+Orders and their buyers then come into [Sales](help:sales#cardnexus-orders) by themselves, and you can [list your copies on CardNexus](help:sales#sell-on-cardnexus) from OmniCard.
 
 1. In CardNexus, open **Settings → API keys** and create a key for OmniCard, with the scopes the page in OmniCard lists. CardNexus shows the key only once, so copy it right away.
 2. In OmniCard, go to **Administration ▸ CardNexus** and paste it into **API key**.
@@ -548,19 +548,20 @@ Orders and their buyers then come into [Sales](help:sales#cardnexus-orders) by t
 - **Webhook signing secret** belongs to the webhook endpoint you add in CardNexus ([below](#cardnexus-webhooks)). Leave it empty if you don't use webhooks.
 - **Enable the CardNexus integration** turns it off without losing the key.
 - **Polling interval (minutes)** is how often OmniCard asks CardNexus for new and changed orders. With `0` it only does so for a webhook, or when someone clicks **Sync CardNexus orders**.
+- **Replace the whole CardNexus stock every night** puts right what was changed by hand on CardNexus, between 3:00 and 6:00 on the server's clock. Lines you added on CardNexus yourself go to 0, so leave it off if you also list there by hand.
 - **Save** keeps your changes without a test. An empty key or secret box keeps the saved one.
 - **Remove connection** deletes the saved key and secret from OmniCard. Also revoke the key in CardNexus if you no longer need it.
 
 The key and secret are encrypted, and OmniCard only shows their last characters.
 
-If you have several [sites](#sites), pick **All Sites** at the top of the page to set up the account the whole store uses. If one site has a CardNexus account of its own, pick that site first and save its key there. Its orders then go to that site.
+If you have several [sites](#sites), pick **All Sites** at the top of the page to set up the account the whole store uses. If one site has a CardNexus account of its own, pick that site first and save its key there. Its orders then go to that site, and copies kept there are listed on that account.
 
 ### CardNexus webhooks
 
 OmniCard finds new orders at the polling interval. With a webhook, CardNexus tells it about them right away. That only works if the internet can reach your OmniCard server over `https://`.
 
 1. Under **Webhooks**, copy the **Webhook endpoint URL**.
-2. In CardNexus, open **Settings → API → Webhooks** and add an endpoint with that address. Choose the events `order.created`, `order.status.changed` and `order.ship_by.changed`.
+2. In CardNexus, open **Settings → API → Webhooks** and add an endpoint with that address. Choose the events `order.created`, `order.status.changed`, `order.ship_by.changed`, `inventory.quantity.changed` and `inventory.import.completed`.
 3. Copy the signing secret CardNexus shows, paste it into **Webhook signing secret** and click **Save**.
 
 **Last webhook** shows when CardNexus last reached OmniCard. If it stays empty after an order, check the address and the secret, and that the server's clock is right. Keep polling on: it catches what a webhook missed.

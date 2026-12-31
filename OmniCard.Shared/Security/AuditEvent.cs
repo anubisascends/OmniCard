@@ -86,10 +86,13 @@ public static class AuditKinds
     /// <summary>Stock dispatched to another site, received, received with a discrepancy, or called back.</summary>
     public const string StockTransfer = "StockTransfer";
 
+    /// <summary>A CardNexus price set by hand, or the account's whole stock replaced.</summary>
+    public const string CardNexus = "CardNexus";
+
     public static readonly IReadOnlyList<string> All =
     [
         PriceOverride, Discount, Void, Refund, StoreCreditAdjust, GiftCardAdjust, RegisterClose, CashMovement, Reprice,
         PinLockout, PinCleared, RegisterEnrolled, RegisterRevoked, WriteOff, WriteOffVoid, PointsAdjust, RewardLevel,
-        KioskPin, KioskAddress, KioskSignUp, Event, LocationMovementEdit, StockTransfer,
+        KioskPin, KioskAddress, KioskSignUp, Event, LocationMovementEdit, StockTransfer, CardNexus,
     ];
 }

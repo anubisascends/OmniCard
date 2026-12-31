@@ -108,7 +108,12 @@ public static class CardNexusSaleStatus
 /// <c>oc-inv-{lotId}</c> for a sealed or retail product. Both name an inventory lot.</summary>
 public static class CardNexusCustomId
 {
+    /// <summary>What every one of them starts with.</summary>
+    public const string Prefix = "oc-";
     private static readonly string[] Prefixes = ["oc-card-", "oc-inv-"];
+
+    public static string For(int lotId, bool isSingle) =>
+        (isSingle ? "oc-card-" : "oc-inv-") + lotId.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public static int? LotId(string? customId)
     {

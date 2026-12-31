@@ -17,7 +17,7 @@ namespace OmniCard.Web.Api.Controllers;
 [ServerEditionOnly]
 [Route("api/webhooks/cardnexus")]
 public sealed class CardNexusWebhooksController(
-    CardNexusSettingsService settings, CardNexusOrderSync sync, CardNexusOrderPollingService worker, TimeProvider clock,
+    CardNexusSettingsService settings, CardNexusOrderSync sync, CardNexusOrderPollingService worker, CardNexusStockSignal stock, TimeProvider clock,
     ILogger<CardNexusWebhooksController> logger) : ControllerBase
 {
     /// <summary>An order with hundreds of items fits.</summary>
@@ -53,6 +53,8 @@ public sealed class CardNexusWebhooksController(
         {
             using var payload = JsonDocument.Parse(body);
             if (sync.Accept(account, payload.RootElement)) worker.Wake();
+            // A reconciliation is over: the stock sync asks how it went.
+            else if (CardNexusOrderSync.IsImportCompleted(payload.RootElement)) stock.Wake();
         }
         catch (JsonException)
         {

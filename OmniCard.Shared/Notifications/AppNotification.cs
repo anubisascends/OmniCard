@@ -51,6 +51,10 @@ public static class NotificationKinds
     public const string CardNexusRefund = "cardnexus.refund";
     /// <summary>An order sold copies OmniCard couldn't find.</summary>
     public const string CardNexusUnlinked = "cardnexus.unlinked";
+    /// <summary>Copies sold on CardNexus are still for sale on eBay, which didn't take the change.</summary>
+    public const string CardNexusEbayNotEnded = "cardnexus.ebayNotEnded";
+    /// <summary>A nightly reconciliation failed, or CardNexus refused some of its lines.</summary>
+    public const string CardNexusReconcileFailed = "cardnexus.reconcileFailed";
     /// <summary>A player didn't pay for their seat in time.</summary>
     public const string EventReservationExpired = "event.reservationExpired";
     /// <summary>A player moved up from the waitlist: tell them.</summary>

@@ -690,16 +690,20 @@ grant ([`tools/ebay-broker`](../tools/ebay-broker/README.md)); servers with thei
 
 OmniCard Server only. **Settings → CardNexus** saves the store's CardNexus API key (`cnk_live_…`) and Svix webhook signing
 secret and tests the key with `GET /account/me`. Once connected and enabled, sales come into **Sales → Orders** and their
-buyers into **Customers** (issue #345). Stock, shipping and payouts aren't synced yet.
+buyers into **Customers** (issue #345), and copies listed there follow OmniCard's stock and prices (issue #346). Shipping
+and payouts aren't synced yet.
 
 - **Polling** needs no inbound access, so it works on a LAN-only server. The interval is on the settings page (0 = off);
   **Sync CardNexus orders** on the Orders board reads them at once.
 - **Webhooks** (optional) need this server reachable from the internet over https. In CardNexus add the endpoint
-  `https://<your host>/api/webhooks/cardnexus` with the events `order.created`, `order.status.changed` and
-  `order.ship_by.changed`, and save its signing secret (`whsec_…`) in OmniCard. The endpoint is reachable without signing in;
+  `https://<your host>/api/webhooks/cardnexus` with the events `order.created`, `order.status.changed`,
+  `order.ship_by.changed`, `inventory.quantity.changed` and `inventory.import.completed`, and save its signing secret (`whsec_…`) in OmniCard. The endpoint is reachable without signing in;
   it answers 404 until a secret is saved and 400 to a delivery whose signature is wrong or more than 5 minutes off, so
   the server's clock has to be right.
-- The API key needs `sales:read`, and `sales:write` to write OmniCard's order number onto the sale.
+- The API key needs `sales:read`, `sales:write` to write OmniCard's order number onto the sale, and the inventory and
+  listing scopes the settings page names to list copies.
+- **Stock** is sent in the background a few seconds after a change. **Replace the whole CardNexus stock every night** (off by
+  default) sends everything as one file between 3:00 and 6:00 server time; lines that didn't come from OmniCard go to 0.
 
 - Both secrets are in the store's `CardNexusSettings` table, encrypted with the DataProtection keys in
   `<DataDirectory>/dataprotection-keys`. Restoring the database without that folder means entering them again. The API only
@@ -707,7 +711,8 @@ buyers into **Customers** (issue #345). Stock, shipping and payouts aren't synce
 - One row without a site is the whole store's; a site with its own CardNexus account has its own row.
 - The server needs outbound HTTPS to `public-api.cardnexus.com`. CardNexus allows 60 requests a minute per account.
 - Endpoints: `/api/cardnexus/settings` (`GET`, `PUT`, `DELETE`) and `POST /api/cardnexus/test-connection`, each with an
-  optional `?siteId=`; `/api/cardnexus/orders` (`GET status`, `POST sync`, `GET {orderId}`, `POST {orderId}/refresh`).
+  optional `?siteId=`; `/api/cardnexus/orders` (`GET status`, `POST sync`, `GET {orderId}`, `POST {orderId}/refresh`);
+  `/api/cardnexus/listings` (`GET`, `POST`, `PUT`, and `accounts`, `preview`, `delist`, `sync`, `link`, `reconcile`, `jobs`).
 
 ## Deck URL import (Moxfield / Archidekt)
 
