@@ -165,10 +165,11 @@
         "orderReceived": "New CardNexus order {{orderNumber}} from {{buyer}}: {{items}} item(s), {{total}}. Ship by {{shipBy}}.",
         "orderCancelled": "CardNexus order {{orderNumber}} was cancelled before it shipped. Its copies are free again.",
         "orderCancelledAfterShip": "CardNexus order {{orderNumber}} was cancelled after it shipped. Check whether the buyer is returning it.",
-        "cancellationRequested": "The buyer of CardNexus order {{orderNumber}} asks to cancel it. Answer on CardNexus before you ship it.",
+        "cancellationRequested": "The buyer of CardNexus order {{orderNumber}} asks to cancel it. Don't ship it: open the order to accept.",
         "disputeOpened": "The buyer of CardNexus order {{orderNumber}} opened a dispute. Answer it on CardNexus.",
         "refund": "CardNexus refunded {{amount}} on order {{orderNumber}}.",
         "unlinked": "CardNexus order {{orderNumber}} has {{count}} item(s) OmniCard couldn't link to a copy. Add them to the order by hand.",
+        "shipFailed": "CardNexus order {{orderNumber}} shipped here, but not on CardNexus: {{error}}",
         "ebayNotEnded": "{{name}} sold on CardNexus, but eBay still offers it. End or lower the eBay listing by hand if this doesn't clear up. OmniCard keeps trying.",
         "reconcileFailed": "Last night's CardNexus stock replacement had problems: {{failed}} line(s) refused. {{error}}"
       },

@@ -4,18 +4,21 @@ import SyncIcon from '@mui/icons-material/Sync';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { api } from '../../api/client';
+import type { OrderDto } from '../../api/types';
 import { useFormatters } from '../../i18n/format';
+import { CardNexusShipping } from './CardNexusShipping';
 
 /**
  * The CardNexus side of an order in the order drawer: its status and deadlines there, what was sold (with the copies
- * OmniCard couldn't link), the money in the account's currency, and where it ships.
+ * OmniCard couldn't link), shipping it, the money in the account's currency, and where it ships.
  */
-export function CardNexusOrderSection({ orderId }: { orderId: number }) {
+export function CardNexusOrderSection({ order }: { order: OrderDto }) {
+  const orderId = order.id;
   const { t } = useTranslation();
   const fmt = useFormatters();
   const qc = useQueryClient();
   const queryKey = ['cardnexus-order', orderId];
-  const query = useQuery({ queryKey, queryFn: () => api.cardNexusOrder(orderId), retry: false });
+  const query = useQuery({ queryKey, queryFn: () => api.cardNexusOrder(orderId), retry: false, refetchInterval: (q) => (q.state.data?.shipping ? 4000 : false) });
   const refresh = useMutation({
     mutationFn: () => api.cardNexusOrderRefresh(orderId),
     onSuccess: (data) => {
@@ -70,9 +73,7 @@ export function CardNexusOrderSection({ orderId }: { orderId: number }) {
           <Chip size="small" variant="outlined" label={t(`sales.cardNexusOrder.service.${o.shippingService}`, { defaultValue: o.shippingService })} />
         )}
       </Stack>
-      {o.cancelAutoAcceptAt && o.status === 'cancellation_requested' && (
-        <Alert severity="warning">{t('sales.cardNexusOrder.cancelDeadline', { at: fmt.dateTime(o.cancelAutoAcceptAt) })}</Alert>
-      )}
+      <CardNexusShipping order={order} cardNexus={o} />
       {unlinked > 0 && !cancelled && <Alert severity="warning">{t('sales.cardNexusOrder.unlinkedHelp', { count: unlinked })}</Alert>}
       <Table size="small" aria-label={t('sales.cardNexusOrder.items')}>
         <TableHead>

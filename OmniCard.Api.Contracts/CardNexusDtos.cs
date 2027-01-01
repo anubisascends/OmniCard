@@ -65,6 +65,23 @@ public sealed record CardNexusOrderDto
     public string? ShippingService { get; init; }
     public DateTime? UntrackedCloseAt { get; init; }
 
+    public DateTime? ShippedAt { get; init; }
+    public string? TrackingNumber { get; init; }
+    public string? Carrier { get; init; }
+    public string? TrackingUrl { get; init; }
+    /// <summary>The carrier's own word for where the parcel is.</summary>
+    public string? TrackingStatus { get; init; }
+    /// <summary>"none" or "created" when CardNexus manages the shipping.</summary>
+    public string? LabelState { get; init; }
+    public string? LabelService { get; init; }
+    /// <summary>"label", "qr" or "external"; null when the label was made on CardNexus itself.</summary>
+    public string? LabelDocumentKind { get; init; }
+    public bool? LabelHasCustoms { get; init; }
+    /// <summary>CardNexus is marking it shipped right now.</summary>
+    public bool Shipping { get; init; }
+    /// <summary>Why CardNexus wasn't told that it shipped.</summary>
+    public string? ShipError { get; init; }
+
     public string BuyerUsername { get; init; } = "";
     public string? BuyerContactEmail { get; init; }
     public string? ShipToName { get; init; }
@@ -95,6 +112,42 @@ public sealed record CardNexusOrderDto
 /// <summary><paramref name="UnlinkedQuantity"/>: copies OmniCard found no copy of its own for.</summary>
 public sealed record CardNexusOrderLineDto(string ProductName, string? Condition, string? Language, string? Finish, int Quantity,
     decimal UnitPrice, string? CustomId, int? LotId, int UnlinkedQuantity);
+
+/// <summary>What the Orders board shows of an order's CardNexus side.</summary>
+public sealed record CardNexusOrderSummaryDto(string Status, DateTime? ShipBy, DateOnly? ShipsOn, bool ShippingManagedByCardNexus, bool HasLabel,
+    string? ShippingService, DateTime? CancelAutoAcceptAt, bool Shipping, string? ShipError);
+
+/// <summary>The carrier services an order can get a label with. They cost the seller nothing, so there is no price.</summary>
+public sealed record CardNexusShippingOptionsDto(int WeightGrams, bool CustomsRequired, IReadOnlyList<CardNexusShippingOptionDto> Options);
+
+/// <param name="DeliveryType">"home_delivery", "service_point" or "locker".</param>
+public sealed record CardNexusShippingOptionDto(string MethodId, string Carrier, string Service, string? DeliveryType, bool Labelless, bool DropOff,
+    bool SignatureOnDelivery);
+
+public sealed record CreateCardNexusLabelRequest(string MethodId);
+
+/// <param name="Carrier">Kept on the OmniCard order; CardNexus finds the carrier from the number.</param>
+public sealed record MarkCardNexusShippedRequest(string? TrackingNumber = null, string? Carrier = null, string? TrackingUrl = null, bool SignatureConfirmed = false);
+
+public sealed record CardNexusBatchItem(int OrderId, string? TrackingNumber = null, bool SignatureConfirmed = false);
+public sealed record CardNexusShipBatchRequest(IReadOnlyList<CardNexusBatchItem> Orders);
+
+/// <param name="State">"waiting" (CardNexus is on it), "shipped" or "failed".</param>
+public sealed record CardNexusShipResultDto(int OrderId, string State, string? Error);
+
+/// <param name="Reason">"typo", "wrong_tracking_number", "new_label_issued", "combined_shipment" or "other" (needs details).</param>
+public sealed record CorrectCardNexusTrackingRequest(string TrackingNumber, string Reason, string? ReasonDetails = null);
+
+/// <param name="Restock">Puts copies that left the stock already back into it.</param>
+public sealed record AcceptCardNexusCancellationRequest(bool Restock = true);
+
+/// <param name="Warning">What is left to do by hand.</param>
+public sealed record CardNexusCancellationResultDto(CardNexusOrderDto Order, string? Warning);
+
+public sealed record PostponeCardNexusOrdersRequest(IReadOnlyList<int> OrderIds, DateOnly ShipsOn, string? Reason = null);
+
+/// <param name="Outcome">"postponed", "not_found", "not_preorder", "invalid_status", "date_not_after_current" or "conflict".</param>
+public sealed record CardNexusPostponeResultDto(int OrderId, string Outcome, DateOnly? ShipsOn);
 
 /// <summary>What a set of copies would cost on CardNexus, before they are listed.</summary>
 public sealed record CardNexusLotsRequest(IReadOnlyList<int> LotIds);

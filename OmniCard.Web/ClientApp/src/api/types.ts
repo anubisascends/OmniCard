@@ -336,6 +336,55 @@ export interface CardNexusSyncResultDto {
   errors: string[];
 }
 
+/** What the Orders board shows of an order's CardNexus side. */
+export interface CardNexusOrderSummaryDto {
+  status: string;
+  shipBy?: string | null;
+  shipsOn?: string | null;
+  shippingManagedByCardNexus: boolean;
+  hasLabel: boolean;
+  shippingService?: string | null;
+  cancelAutoAcceptAt?: string | null;
+  shipping: boolean;
+  shipError?: string | null;
+}
+
+/** The carrier services an order can get a label with. They cost the seller nothing, so there is no price. */
+export interface CardNexusShippingOptionsDto {
+  weightGrams: number;
+  customsRequired: boolean;
+  options: {
+    methodId: string;
+    carrier: string;
+    service: string;
+    /** "home_delivery", "service_point" or "locker". */
+    deliveryType?: string | null;
+    labelless: boolean;
+    dropOff: boolean;
+    signatureOnDelivery: boolean;
+  }[];
+}
+
+export interface MarkCardNexusShippedRequest {
+  trackingNumber: string | null;
+  carrier: string | null;
+  trackingUrl: string | null;
+  signatureConfirmed: boolean;
+}
+
+export interface CardNexusShipResultDto {
+  orderId: number;
+  state: 'waiting' | 'shipped' | 'failed';
+  error?: string | null;
+}
+
+export interface CardNexusPostponeResultDto {
+  orderId: number;
+  /** "postponed", or why not. */
+  outcome: string;
+  shipsOn?: string | null;
+}
+
 /** What CardNexus says about an order; amounts are in `currency`. */
 export interface CardNexusOrderDto {
   orderNumber: string;
@@ -350,6 +399,22 @@ export interface CardNexusOrderDto {
   /** "tracked" or "untracked". */
   shippingService?: string | null;
   untrackedCloseAt?: string | null;
+  shippedAt?: string | null;
+  trackingNumber?: string | null;
+  carrier?: string | null;
+  trackingUrl?: string | null;
+  /** The carrier's own word for where the parcel is. */
+  trackingStatus?: string | null;
+  /** "none" or "created" when CardNexus manages the shipping. */
+  labelState?: string | null;
+  labelService?: string | null;
+  /** "label", "qr" or "external"; null when the label was made on CardNexus itself. */
+  labelDocumentKind?: string | null;
+  labelHasCustoms?: boolean | null;
+  /** CardNexus is marking it shipped right now. */
+  shipping: boolean;
+  /** Why CardNexus wasn't told that it shipped. */
+  shipError?: string | null;
   buyerUsername: string;
   buyerContactEmail?: string | null;
   shipToName?: string | null;
@@ -1426,6 +1491,8 @@ export interface OrderDto {
   pricesIncludeTax?: boolean;
   cashierName?: string | null;
   completedAt?: string | null;
+  /** On the board, for an order from CardNexus. */
+  cardNexus?: CardNexusOrderSummaryDto | null;
 }
 
 /** Result of scanning a shipping label on the Ship page (see `ShipScanResultDto` on the server). */

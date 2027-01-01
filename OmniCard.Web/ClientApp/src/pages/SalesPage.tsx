@@ -57,6 +57,7 @@ import { ListingsTab } from '../components/sales/ListingsTab';
 import { HoldsQueue } from '../components/customerHolds/HoldsQueue';
 import { CustomerBuyListsSection } from '../components/customerHolds/CustomerBuyListsSection';
 import { CustomerBuyListDialog } from '../components/customerHolds/CustomerBuyListDialog';
+import { CardNexusBulkButtons, CardNexusCardChips } from '../components/cardnexus/CardNexusBoard';
 import { CardNexusSection } from '../components/cardnexus/CardNexusSection';
 import { CardNexusSyncButton } from '../components/cardnexus/CardNexusSyncButton';
 import { EbayPayoutsSection } from '../components/ebay/EbayPayoutsSection';
@@ -198,6 +199,7 @@ function OrdersBoard() {
           {t('sales.orders.importCsv')}
         </Button>
         <CardNexusSyncButton siteId={siteId} />
+        <CardNexusBulkButtons orders={orders} />
       </Stack>
       {/* On a phone each lane is most of the screen wide and the board snaps to it as you swipe. */}
       <Box
@@ -270,6 +272,7 @@ function OrdersBoard() {
                         )}
                       </Typography>
                     </Stack>
+                    {o.cardNexus && <CardNexusCardChips order={o.cardNexus} />}
                   </CardContent>
                 </Card>
               ))}

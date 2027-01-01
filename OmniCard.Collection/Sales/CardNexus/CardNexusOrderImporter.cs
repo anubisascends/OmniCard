@@ -68,7 +68,7 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
             row.Lines.AddRange(s.Items.Select(LineOf)); // what was sold never changes
             ctx.CardNexusOrders.Add(row);
         }
-        var before = (row.Status, Shipping: ShippingIncome(row), Note: ShipByNote(row));
+        var before = (row.Status, Shipping: ShippingIncome(row), Note: ShipByNote(row), row.TrackingNumber, row.Carrier);
         CopyFields(row, s, now);
         row.AccountSiteId = accountSiteId;
         ctx.SaveChanges();
@@ -88,6 +88,7 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
         else if (row.OrderId is int orderId && ctx.Orders.FirstOrDefault(o => o.Id == orderId) is { } order)
         {
             if (UpdateOrder(ctx, row, order, before.Shipping, before.Note, now)) result = result with { Cancelled = 1 };
+            FollowTracking(row, order, before.TrackingNumber, before.Carrier);
             NotifyStatus(ctx, row, order, before.Status, now);
         }
         if (!isNew && result.Created == 0) result = result with { Updated = 1 };
@@ -142,8 +143,16 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
         row.PayoutEligibleAt = s.Payout?.EligibleAt;
         row.PaidOutAt = s.Payout?.PaidOutAt;
         row.Refunded = s.Refunded?.Amount ?? 0m;
-        // It becomes a link: nothing but a web page.
-        row.WebUrl = s.WebUrl is { Length: <= 500 } url && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null;
+        row.WebUrl = Link(s.WebUrl, 500);
+        row.LabelState = Cut(s.LabelState, 20);
+        // Left out of the list, like the cancellation.
+        if (s.Shipping is { } p)
+        {
+            row.TrackingNumber = Cut(Blank(p.TrackingNumber), 100);
+            row.Carrier = Cut(Blank(p.Carrier), 100);
+            row.TrackingUrl = Link(p.TrackingUrl, 2048);
+            row.TrackingStatus = Cut(Blank(p.Status), 100);
+        }
         // The list leaves the cancellation out: that doesn't mean there is none.
         if (s.Cancellation is { } c)
         {
@@ -153,6 +162,30 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
         if (s.Status != CardNexusSaleStatus.CancellationRequested) row.CancelAutoAcceptAt = null;
         row.MissingSince = null;
         row.LastSyncedAt = now;
+    }
+
+    /// <summary>It becomes a link: nothing but a web page.</summary>
+    private static string? Link(string? url, int max) =>
+        url?.Length <= max && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? url : null;
+
+    private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();
+
+    /// <summary>The order's tracking number and carrier follow CardNexus's, unless someone typed their own.</summary>
+    public static void FollowTracking(CardNexusOrder row, Order order, string? previousNumber, string? previousCarrier)
+    {
+        if (row.TrackingNumber is not null && (string.IsNullOrWhiteSpace(order.TrackingNumber) || order.TrackingNumber == previousNumber))
+            order.TrackingNumber = row.TrackingNumber;
+        if (row.Carrier is not null && (string.IsNullOrWhiteSpace(order.Carrier) || order.Carrier == previousCarrier))
+            order.Carrier = row.Carrier;
+    }
+
+    /// <summary>A pre-order's new dates, as CardNexus answered them; the deadline in the order's notes follows.</summary>
+    public static void MoveShipDate(CardNexusOrder row, Order? order, DateOnly? shipsOn, DateTime? shipBy)
+    {
+        var note = ShipByNote(row);
+        row.ShipsOn = shipsOn ?? row.ShipsOn;
+        row.ShipBy = shipBy ?? row.ShipBy;
+        if (order is not null && note is not null && order.Notes == note) order.Notes = ShipByNote(row);
     }
 
     private static string AddressText(CardNexusAddress a)
@@ -194,6 +227,8 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
             ShippingChargedToBuyer = ShippingIncome(row),
             MarketplaceFees = row.SellerFee,
             Notes = ShipByNote(row),
+            TrackingNumber = row.TrackingNumber,
+            Carrier = row.Carrier,
             CreatedAt = now,
         };
         ctx.Orders.Add(order);

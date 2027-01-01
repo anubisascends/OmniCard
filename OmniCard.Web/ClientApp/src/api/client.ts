@@ -343,6 +343,10 @@ import type {
   CardNexusSyncStatusDto,
   CardNexusSyncResultDto,
   CardNexusOrderDto,
+  CardNexusPostponeResultDto,
+  CardNexusShippingOptionsDto,
+  CardNexusShipResultDto,
+  MarkCardNexusShippedRequest,
   CardNexusListingAccountDto,
   CardNexusListingPageDto,
   CardNexusPreviewItemDto,
@@ -555,6 +559,32 @@ function postDownload(path: string, body: unknown, fallbackName: string): Promis
 /** Fetch `path` (GET unless `init` says otherwise) and save the response as a file (name from
  * Content-Disposition, else `fallbackName`). Server errors surface as an ApiError, not a broken file. */
 async function download(path: string, fallbackName: string, init?: RequestInit): Promise<void> {
+  const res = await fetchFile(path, init);
+  saveBlob(await res.blob(), nameOf(res) ?? fallbackName);
+}
+
+/** Fetch `path` and show it in a new tab, or save it when the server sends it as an attachment. The tab opens before the
+ * wait: a browser blocks one that opens later. */
+async function openDocument(path: string, fallbackName: string): Promise<void> {
+  const tab = window.open('', '_blank');
+  try {
+    const res = await fetchFile(path);
+    const blob = await res.blob();
+    if (!tab || (res.headers.get('Content-Disposition') ?? '').startsWith('attachment')) {
+      tab?.close();
+      saveBlob(blob, nameOf(res) ?? fallbackName);
+      return;
+    }
+    const url = URL.createObjectURL(blob);
+    tab.location.href = url;
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+  } catch (e) {
+    tab?.close();
+    throw e;
+  }
+}
+
+async function fetchFile(path: string, init?: RequestInit): Promise<Response> {
   const res = await fetch(path, { ...init, credentials: 'same-origin' });
   if (!res.ok) {
     let message = res.statusText || `HTTP ${res.status}`;
@@ -567,13 +597,19 @@ async function download(path: string, fallbackName: string, init?: RequestInit):
     }
     throw new ApiError(res.status, message, b);
   }
-  const blob = await res.blob();
-  const disposition = res.headers.get('Content-Disposition') ?? '';
-  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
+  return res;
+}
+
+function nameOf(res: Response): string | null {
+  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get('Content-Disposition') ?? '');
+  return match && decodeURIComponent(match[1]);
+}
+
+function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = match ? decodeURIComponent(match[1]) : fallbackName;
+  a.download = name;
   document.body.appendChild(a);
   a.click();
   a.remove();
@@ -1153,6 +1189,30 @@ export const api = {
   cardNexusOrder: (orderId: number) => request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}`),
   cardNexusOrderRefresh: (orderId: number) =>
     request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}/refresh`, { method: 'POST' }),
+
+  // Shipping them.
+  cardNexusShippingOptions: (orderId: number) => request<CardNexusShippingOptionsDto>(`/api/cardnexus/orders/${orderId}/shipping-options`),
+  cardNexusCreateLabel: (orderId: number, methodId: string) =>
+    request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}/label`, { method: 'POST', body: JSON.stringify({ methodId }) }),
+  /** Opens a document of the order's label, or its packing slip (`kind` null), in a new tab. */
+  cardNexusDocument: (orderId: number, kind: 'label' | 'qr' | 'customs' | null) =>
+    openDocument(`/api/cardnexus/orders/${orderId}/${kind ? `label/${kind}` : 'packing-slip'}`, `cardnexus-${kind ?? 'packing-slip'}-${orderId}`),
+  cardNexusMarkShipped: (orderId: number, body: MarkCardNexusShippedRequest) =>
+    request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}/mark-shipped`, { method: 'POST', body: JSON.stringify(body) }),
+  /** Marks several orders shipped; CardNexus works through them in the background (`cardNexusShipBatchStatus`). */
+  cardNexusShipBatch: (orders: { orderId: number; trackingNumber: string | null }[]) =>
+    request<CardNexusShipResultDto[]>('/api/cardnexus/orders/ship-batch', { method: 'POST', body: JSON.stringify({ orders }) }),
+  cardNexusShipBatchStatus: (orderIds: number[]) =>
+    request<CardNexusShipResultDto[]>(`/api/cardnexus/orders/ship-batch?${orderIds.map((id) => `orderIds=${id}`).join('&')}`),
+  cardNexusCorrectTracking: (orderId: number, body: { trackingNumber: string; reason: string; reasonDetails: string | null }) =>
+    request<CardNexusOrderDto>(`/api/cardnexus/orders/${orderId}/tracking`, { method: 'POST', body: JSON.stringify(body) }),
+  cardNexusAcceptCancellation: (orderId: number, restock: boolean) =>
+    request<{ order: CardNexusOrderDto; warning?: string | null }>(`/api/cardnexus/orders/${orderId}/accept-cancellation`, {
+      method: 'POST',
+      body: JSON.stringify({ restock }),
+    }),
+  cardNexusPostpone: (orderIds: number[], shipsOn: string, reason: string | null) =>
+    request<CardNexusPostponeResultDto[]>('/api/cardnexus/orders/postpone', { method: 'POST', body: JSON.stringify({ orderIds, shipsOn, reason }) }),
 
   // What is for sale on CardNexus. Changes are sent there in the background.
   cardNexusAccounts: (siteId?: number) => request<CardNexusListingAccountDto[]>(`/api/cardnexus/listings/accounts${cardNexusSite(siteId)}`),

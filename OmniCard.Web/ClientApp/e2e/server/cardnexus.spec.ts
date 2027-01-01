@@ -6,7 +6,7 @@ import { pokemon } from '../catalog';
 import { expect, test } from '../fixtures';
 import { createLocation, openLoaded, unique } from '../helpers';
 import { suppliesIn } from '../locationFlows';
-import { cardNexusKey, cardNexusLimitedKey, cardNexusLines, sellOnCardNexus, setCardNexusLines } from '../stubs/cardnexus';
+import { cardNexusKey, cardNexusLimitedKey, cardNexusLines, cardNexusSale, sellOnCardNexus, setCardNexusLines } from '../stubs/cardnexus';
 
 const SETTINGS = '/api/cardnexus/settings';
 const open = (page: Page) => openLoaded(page, '/app/settings/cardnexus', SETTINGS);
@@ -251,5 +251,146 @@ test('copies are listed on CardNexus, follow stock and price, and are replaced i
   } finally {
     await page.request.delete(SETTINGS);
     await setCardNexusLines(url, []);
+  }
+});
+
+test('CardNexus orders ship by label, by hand and together; one is cancelled and one postponed', async ({ page }) => {
+  test.slow(); // the batch is followed in the background
+  const url = tcgcsvStub.baseURL;
+  const saved = await page.request.put(SETTINGS, { data: { apiKey: cardNexusKey, isEnabled: true, pollingIntervalMinutes: 0 } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  try {
+    const boxId = await createLocation(page, unique('E2E CardNexus ship'));
+    const item = await suppliesIn(page, boxId, 10);
+    const tag = unique('s').replace(/\W/g, '');
+    const buyer = `buyer_${tag}`;
+    const number = (what: string) => `OR-${tag}-${what}`;
+    const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    const sell = (what: string, more: Record<string, unknown> = { shippingManagedByCardNexus: false, labelState: null }, status?: string) =>
+      sellOnCardNexus(url, { orderNumber: number(what), buyer, name: item.name, customId: `oc-inv-${item.lotId}`, quantity: 1, status, more });
+    await sell('LABEL', {});
+    await sell('HAND');
+    await sell('B1');
+    await sell('B2', { shippingManagedByCardNexus: false, labelState: null, shippingService: 'untracked' });
+    await sell('PRE', { shippingManagedByCardNexus: false, labelState: null, shipsOn: day(5) });
+    await sell('CANCEL');
+    const status = async (what: string) => (await cardNexusSale(url, number(what))).status;
+
+    await openLoaded(page, '/app/sales/orders', '/api/orders');
+    await page.getByRole('button', { name: 'Sync CardNexus orders' }).click();
+    await expect(page.getByText(/CardNexus: 6 new/)).toBeVisible();
+    // The list leaves a cancellation out: a single sale has it, which the drawer's refresh reads.
+    await sell('CANCEL', { shippingManagedByCardNexus: false, labelState: null, cancellation: { reason: 'Bought twice', autoAcceptAt: new Date(Date.now() + 30 * 3_600_000).toISOString() } }, 'cancellation_requested');
+
+    const board = page.getByRole('main');
+    const section = page.getByTestId('cardnexus-order-section');
+    const openOrder = async (what: string) => {
+      await board.getByText(`CardNexus · ${number(what)}`).click();
+      await expect(section).toContainText(number(what));
+    };
+    const close = async () => {
+      await page.keyboard.press('Escape');
+      await expect(section).toHaveCount(0);
+    };
+
+    // A label from CardNexus: pick the service, print it. The order waits for the carrier's scan.
+    await openOrder('LABEL');
+    await section.getByRole('button', { name: 'Get a label' }).click();
+    const labels = page.getByTestId('cardnexus-label-dialog');
+    await expect(labels.getByRole('button', { name: 'Make the label' })).toBeDisabled();
+    await labels.getByRole('radio', { name: /Mondial Relay Point Relais/ }).check();
+    await labels.getByRole('button', { name: 'Make the label' }).click();
+    await expect(labels).toHaveCount(0);
+    await expect(section).toContainText(/Mondial Relay Point Relais MR\d+/);
+    await expect(section.getByRole('button', { name: 'Get a label' })).toHaveCount(0);
+    for (const [button, path] of [['Print label', 'label/label'], ['Packing slip', 'packing-slip']]) {
+      const [response, tab] = await Promise.all([
+        page.waitForResponse((r) => r.url().endsWith(path)),
+        page.waitForEvent('popup'),
+        section.getByRole('button', { name: button }).click(),
+      ]);
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-type']).toBe('application/pdf');
+      expect(response.headers()['cache-control']).toBe('no-store');
+      await tab.close();
+    }
+    await close();
+    expect(await status('LABEL')).toBe('pending_shipment');
+
+    // Shipped by hand with its own tracking number, which is corrected afterwards.
+    await openOrder('HAND');
+    await section.getByRole('button', { name: 'Mark as shipped' }).click();
+    const ship = page.getByTestId('cardnexus-ship-dialog');
+    const confirm = ship.getByRole('button', { name: 'Mark as shipped' });
+    await expect(confirm).toBeDisabled();
+    await ship.getByRole('textbox', { name: 'Tracking', exact: true }).fill('6A1');
+    await expect(ship.getByText('Use 5 to 50 letters, digits, - or _.')).toBeVisible();
+    await ship.getByRole('textbox', { name: 'Tracking', exact: true }).fill('6A12 3456 789');
+    await confirm.click();
+    await expect(ship).toHaveCount(0);
+    await expect(section).toContainText('Colissimo 6A123456789');
+    expect(await status('HAND')).toBe('shipped');
+    await section.getByRole('button', { name: 'Correct tracking number' }).click();
+    const correct = page.getByTestId('cardnexus-correct-dialog');
+    await correct.getByRole('textbox', { name: 'Tracking', exact: true }).fill('6A999999999');
+    await correct.getByRole('button', { name: 'Save' }).click();
+    await expect(correct).toHaveCount(0);
+    await expect(section).toContainText('Colissimo 6A999999999');
+    await close();
+
+    // The buyer asks to cancel: time left, and accepting it frees the copy.
+    await openOrder('CANCEL');
+    await section.getByRole('button', { name: 'Refresh from CardNexus' }).click();
+    await expect(section).toContainText(/Cancel request: 1d 5h left/);
+    await expect(section).toContainText('Reason: Bought twice');
+    await expect(section.getByRole('button', { name: 'Mark as shipped' })).toHaveCount(0);
+    await close();
+    await expect(board.getByText(/Cancel request: 1d 5h left/)).toBeVisible();
+    await openOrder('CANCEL');
+    await section.getByRole('button', { name: 'Accept Cancellation' }).click();
+    const cancel = page.getByTestId('cardnexus-cancel-dialog');
+    await expect(cancel).toContainText('The copies are free to sell again.');
+    await cancel.getByRole('button', { name: 'Accept Cancellation' }).click();
+    await expect(section).toContainText('Cancelled by the buyer');
+    expect(await status('CANCEL')).toBe('cancelled_buyer');
+    await close();
+
+    // Two at once; the untracked one needs no number.
+    await page.getByRole('button', { name: 'Ship CardNexus orders' }).click();
+    const together = page.getByTestId('cardnexus-batch-dialog');
+    const row = (what: string) => together.getByRole('row').filter({ hasText: number(what) });
+    await expect(row('B2').getByRole('checkbox')).toBeChecked();
+    await expect(row('B1').getByRole('checkbox')).toBeDisabled();
+    await expect(row('LABEL')).toHaveCount(0);
+    await together.getByRole('textbox', { name: `Tracking number of ${number('B1')}` }).fill('LX123456789FR');
+    await expect(row('B1').getByRole('checkbox')).toBeChecked();
+    await together.getByRole('button', { name: 'Ship 2 orders' }).click();
+    await expect(row('B1')).toContainText('Shipped', { timeout: 60_000 });
+    await expect(row('B2')).toContainText('Shipped');
+    await together.getByRole('button', { name: 'Close' }).click();
+    expect((await cardNexusSale(url, number('B1'))).shipping).toMatchObject({ trackingNumber: 'LX123456789FR' });
+
+    // The pre-order moves to a later day.
+    await page.getByRole('button', { name: 'Postpone pre-orders' }).click();
+    const postpone = page.getByTestId('cardnexus-postpone-dialog');
+    await postpone.getByLabel('New ship date').fill(day(120));
+    await expect(postpone.getByRole('button', { name: 'Postpone' })).toBeDisabled();
+    await postpone.getByLabel('New ship date').fill(day(30));
+    await postpone.getByRole('textbox', { name: 'Reason (optional)' }).fill('Late from the distributor');
+    await postpone.getByRole('button', { name: 'Postpone' }).click();
+    await expect(postpone).toHaveCount(0);
+    expect((await cardNexusSale(url, number('PRE'))).shipsOn).toBe(day(30));
+
+    // Shipping it any other way in OmniCard tells CardNexus too.
+    const orders = (await (await page.request.get('/api/orders')).json()) as { id: number; orderNumber: string; status: string }[];
+    const pre = orders.find((o) => o.orderNumber === number('PRE'))!;
+    expect(orders.find((o) => o.orderNumber === number('B1'))?.status).toBe('Shipped');
+    const header = await page.request.put(`/api/orders/${pre.id}`, { data: { channel: 'CardNexus', orderNumber: number('PRE'), trackingNumber: 'LX987654321FR', carrier: 'La Poste', shippingChargedToBuyer: 0, shippingCost: 0, marketplaceFees: 0, notes: null } });
+    expect(header.ok(), await header.text()).toBe(true);
+    const moved = await page.request.put(`/api/orders/${pre.id}/status`, { data: { status: 'Shipped' } });
+    expect(moved.ok(), await moved.text()).toBe(true);
+    await expect.poll(() => status('PRE'), { timeout: 30_000 }).toBe('shipped');
+  } finally {
+    await page.request.delete(SETTINGS);
   }
 });

@@ -96,10 +96,30 @@ public sealed class CardNexusOrderSync(
         await _gate.WaitAsync(ct);
         try
         {
-            var account = settings.Active().FirstOrDefault(s => s.SiteId == order.AccountSiteId)
-                ?? throw new CardNexusSettingsException("The CardNexus account this order came from isn't connected any more.");
-            var key = settings.ApiKey(account) ?? throw new CardNexusSettingsException(KeyUnreadable);
-            importer.Apply([await api.GetSaleAsync(key, order.OrderNumber, ct)], account.SiteId, Now);
+            importer.Apply([await api.GetSaleAsync(KeyFor(order), order.OrderNumber, ct)], order.AccountSiteId, Now);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    /// <summary>The API key of the account <paramref name="order"/> came from. Throws <see cref="CardNexusSettingsException"/>
+    /// when it isn't connected and turned on.</summary>
+    public string KeyFor(CardNexusOrder order)
+    {
+        var account = settings.Active().FirstOrDefault(s => s.SiteId == order.AccountSiteId)
+            ?? throw new CardNexusSettingsException("The CardNexus account this order came from isn't connected any more.");
+        return settings.ApiKey(account) ?? throw new CardNexusSettingsException(KeyUnreadable);
+    }
+
+    /// <summary>Takes in a sale CardNexus answered a change with.</summary>
+    public async Task ApplyAsync(CardNexusSale sale, int? accountSiteId, CancellationToken ct = default)
+    {
+        await _gate.WaitAsync(ct);
+        try
+        {
+            importer.Apply([sale], accountSiteId, Now);
         }
         finally
         {

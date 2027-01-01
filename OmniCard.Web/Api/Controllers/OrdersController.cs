@@ -4,6 +4,7 @@ using OmniCard.Api.Contracts;
 using OmniCard.Collection;
 using OmniCard.Data;
 using OmniCard.Shared.Audit;
+using OmniCard.Shared.CardNexus;
 using OmniCard.Shared.Inventory;
 using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Sales;
@@ -12,6 +13,7 @@ using OmniCard.Shared.Sites;
 using OmniCard.Web.Api.Infrastructure;
 using OmniCard.Web.Api.Mapping;
 using OmniCard.Web.Services;
+using OmniCard.Web.Services.CardNexus;
 using OmniCard.Web.Services.Sales;
 
 namespace OmniCard.Web.Api.Controllers;
@@ -33,7 +35,8 @@ public sealed class OrdersController(
     SellableStockService stock,
     OrderPaymentService? payments = null,
     CheckoutService? checkout = null,
-    IEbaySyncTrigger? ebaySync = null) : ApiControllerBase
+    IEbaySyncTrigger? ebaySync = null,
+    CardNexusOrderPollingService? cardNexus = null) : ApiControllerBase
 {
     private OrderPaymentService Payments => payments ?? throw new InvalidOperationException("Order payments aren't registered.");
 
@@ -143,7 +146,22 @@ public sealed class OrdersController(
         // they stay off the board.
         var list = orders.GetOrders(siteAccess.Current.ScopeTo(siteId))
             .Where(o => !CheckoutService.IsOpenCart(o) && !o.IsOpenPreOrder).ToList();
-        return Decorate(list).Select(DtoMapping.ToDto).ToList();
+        var cardNexus = CardNexusSummaries(list);
+        return Decorate(list).Select(o => DtoMapping.ToDto(o) with { CardNexus = cardNexus.GetValueOrDefault(o.Id) }).ToList();
+    }
+
+    private Dictionary<int, CardNexusOrderSummaryDto> CardNexusSummaries(List<Order> list)
+    {
+        if (!list.Any(o => o.Channel == SalesChannel.CardNexus)) return [];
+        static DateTime? Utc(DateTime? d) => d is DateTime v ? DateTime.SpecifyKind(v, DateTimeKind.Utc) : null;
+        using var ctx = dbFactory.CreateDbContext();
+        return ctx.CardNexusOrders.AsNoTracking().Where(r => r.OrderId != null)
+            .Select(r => new
+            {
+                r.OrderId, r.Status, r.ShipBy, r.ShipsOn, r.ShippingManagedByCardNexus, r.LabelState, r.ShippingService, r.CancelAutoAcceptAt, r.ShipBatchId, r.ShipError,
+            })
+            .AsEnumerable().DistinctBy(r => r.OrderId).ToDictionary(r => r.OrderId!.Value, r => new CardNexusOrderSummaryDto(r.Status, Utc(r.ShipBy), r.ShipsOn,
+                r.ShippingManagedByCardNexus, r.LabelState == CardNexusSaleStatus.LabelCreated, r.ShippingService, Utc(r.CancelAutoAcceptAt), r.ShipBatchId != null, r.ShipError));
     }
 
     /// <summary>Hydrates the display-only customer name + line count/total for card/result display.</summary>
@@ -184,16 +202,19 @@ public sealed class OrdersController(
                 return Conflict(new { error = "This ticket was voided before it was sold. Ring it up again at the counter." });
         }
         await orders.SetStatusAsync(id, status, req.StageKey);
-        NudgeEbayTracking(id, status);
+        NudgeMarketplace(id, status);
         return NoContent();
     }
 
-    /// <summary>An eBay order that just shipped here: send its tracking to eBay now rather than at the next poll.</summary>
-    private void NudgeEbayTracking(int orderId, OrderStatus status)
+    /// <summary>An eBay or CardNexus order that just shipped here: tell them now rather than at the next poll.</summary>
+    private void NudgeMarketplace(int orderId, OrderStatus status)
     {
-        if (ebaySync is null || status is not (OrderStatus.Shipped or OrderStatus.Completed)) return;
-        if (orders.GetOrder(orderId) is { Channel: SalesChannel.Ebay })
-            ebaySync.Nudge(EbaySyncParts.Tracking);
+        if (status is not (OrderStatus.Shipped or OrderStatus.Completed)) return;
+        switch (orders.GetOrder(orderId)?.Channel)
+        {
+            case SalesChannel.Ebay: ebaySync?.Nudge(EbaySyncParts.Tracking); break;
+            case SalesChannel.CardNexus: cardNexus?.Wake(); break;
+        }
     }
 
     // --- Ship by scanning the label ---
@@ -261,7 +282,7 @@ public sealed class OrdersController(
     private async Task ShipAndNudgeAsync(int orderId, string? laneKey)
     {
         await orders.SetStatusAsync(orderId, OrderStatus.Shipped, laneKey);
-        NudgeEbayTracking(orderId, OrderStatus.Shipped);
+        NudgeMarketplace(orderId, OrderStatus.Shipped);
     }
 
     // --- CRUD ---

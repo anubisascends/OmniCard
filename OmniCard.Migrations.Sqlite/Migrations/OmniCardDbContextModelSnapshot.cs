@@ -468,6 +468,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<string>("Carrier")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("TEXT");
 
@@ -493,6 +498,37 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .UseCollation("NOCASE");
 
                     b.Property<string>("ImportVatScheme")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("LabelDocumentKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<bool?>("LabelHasCustoms")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LabelRequestKey")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("LabelRequestMethodId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime?>("LabelRequestedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LabelService")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("LabelState")
                         .HasMaxLength(20)
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
@@ -544,7 +580,28 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasPrecision(9, 4)
                         .HasColumnType("REAL");
 
+                    b.Property<int>("ShipAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("ShipBatchId")
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<DateTime?>("ShipBy")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ShipError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime?>("ShipHandledAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ShipNextAttemptAt")
                         .HasColumnType("TEXT");
 
                     b.Property<string>("ShipToAddress")
@@ -595,6 +652,21 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<double>("Subtotal")
                         .HasPrecision(18, 2)
                         .HasColumnType("REAL");
+
+                    b.Property<string>("TrackingNumber")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("TrackingStatus")
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("TrackingUrl")
+                        .HasMaxLength(2048)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime?>("UntrackedCloseAt")
                         .HasColumnType("TEXT");

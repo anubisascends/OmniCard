@@ -992,6 +992,8 @@ public sealed record OrderDto
     public bool PricesIncludeTax { get; init; }
     public string? CashierName { get; init; }
     public string? CompletedAt { get; init; }
+    /// <summary>On the board, for an order from CardNexus.</summary>
+    public CardNexusOrderSummaryDto? CardNexus { get; init; }
 }
 
 public sealed record SetOrderStatusRequest
