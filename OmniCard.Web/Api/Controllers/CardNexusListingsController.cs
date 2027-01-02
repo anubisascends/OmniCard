@@ -23,7 +23,7 @@ namespace OmniCard.Web.Api.Controllers;
 [ServerEditionOnly]
 public sealed class CardNexusListingsController(
     CardNexusStockSync sync, CardNexusStockSignal signal, CardNexusSettingsService settings, SellableStockService stock,
-    CounterSettingsService counter, IDbContextFactory<OmniCardDbContext> factory, RequestSiteAccess siteAccess,
+    CounterSettingsService counter, CardNexusExchange exchange, IDbContextFactory<OmniCardDbContext> factory, RequestSiteAccess siteAccess,
     TimeProvider clock) : ApiControllerBase
 {
     private const int MaxLots = 5000;
@@ -119,10 +119,12 @@ public sealed class CardNexusListingsController(
     [HttpPost("preview")]
     [RequirePermission(Permissions.SalesListingsView)]
     [RequireSiteAccess(SiteAccessLevel.Read, Lots = "LotIds")]
-    public ActionResult<IReadOnlyList<CardNexusPreviewItemDto>> Preview([FromBody] CardNexusLotsRequest request)
+    public async Task<ActionResult<IReadOnlyList<CardNexusPreviewItemDto>>> Preview([FromBody] CardNexusLotsRequest request, CancellationToken ct)
     {
         if (TooMany(request.LotIds.Count) is { } refusal) return refusal;
         var active = settings.Active();
+        var rates = new Dictionary<string, decimal?>();
+        foreach (var currency in active.Select(a => a.SellerCurrency).OfType<string>().Distinct()) rates[currency] = await exchange.TodayAsync(currency, ct);
         var percent = counter.Get();
         var found = request.LotIds.Distinct().Chunk(500).SelectMany(ids => stock.FindMany(ids, percent.ConditionPercent)).ToDictionary();
         using var ctx = factory.CreateDbContext();
@@ -133,10 +135,13 @@ public sealed class CardNexusListingsController(
             var copy = found[id];
             var row = listed.GetValueOrDefault(id);
             var account = CardNexusStockSync.AccountOf(active, copy.SiteId);
+            decimal? price = copy.Price > 0m ? copy.Price : null;
+            var rate = account?.SellerCurrency is { } currency ? rates[currency] : 1m;
             return new CardNexusPreviewItemDto(id, copy.Name, copy.SetCode, copy.CollectorNumber, copy.Condition, copy.IsFoil, copy.Language)
             {
                 Free = copy.Available,
-                OmniCardPrice = copy.Price > 0m ? copy.Price : null,
+                StorePrice = price,
+                OmniCardPrice = price is decimal p && rate is decimal r ? CardNexusExchange.FromStore(p, r) : null,
                 Price = row?.Price,
                 IsListed = row is { IsListed: true },
                 Connected = account is not null,

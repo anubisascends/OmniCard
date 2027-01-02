@@ -175,6 +175,85 @@ public sealed class CardNexusApiClient(
     private sealed record BatchResults(IReadOnlyList<CardNexusShipOutcome> Data, SalesPagination Pagination);
     private sealed record PostponeResult(IReadOnlyList<CardNexusPostponed> Data);
 
+    // ── Money ──
+
+    /// <summary>What the account has with CardNexus; null when it has no balance yet. Needs <c>financial:read</c>.</summary>
+    public async Task<CardNexusAccountBalance?> GetBalanceAsync(string apiKey, CancellationToken ct = default)
+    {
+        try
+        {
+            return await SendAsync<CardNexusAccountBalance>(apiKey, HttpMethod.Get, "account/balance", ct: ct);
+        }
+        catch (CardNexusApiException ex) when (ex.Status == System.Net.HttpStatusCode.NotFound)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>The sales under way. Needs <c>sales:read</c>; a 409 <c>NOT_A_SELLER</c> for an account that can't sell.</summary>
+    public Task<CardNexusSalesStats> GetSalesStatsAsync(string apiKey, CancellationToken ct = default) =>
+        SendAsync<CardNexusSalesStats>(apiKey, HttpMethod.Get, "sales/stats", ct: ct);
+
+    /// <summary>Totals of a period: one of CardNexus's own ("last_30_days"), or "custom" with both dates. Needs
+    /// <c>sales:read</c>.</summary>
+    public Task<CardNexusSalesReport> GetSalesReportAsync(string apiKey, string period, DateOnly? from = null, DateOnly? to = null, CancellationToken ct = default)
+    {
+        var path = $"sales/report?period={Uri.EscapeDataString(period)}&interval=none";
+        if (from is DateOnly f) path += $"&from={f:yyyy-MM-dd}";
+        if (to is DateOnly t) path += $"&to={t:yyyy-MM-dd}";
+        return SendAsync<CardNexusSalesReport>(apiKey, HttpMethod.Get, path, ct: ct);
+    }
+
+    /// <summary>Every monthly statement. Needs <c>financial:read</c>.</summary>
+    public async Task<IReadOnlyList<CardNexusStatement>> GetStatementsAsync(string apiKey, CancellationToken ct = default) =>
+        (await SendAsync<StatementList>(apiKey, HttpMethod.Get, "financial/monthly-reports", ct: ct)).Data;
+
+    /// <summary>A fresh link to a statement's "invoice" or "csv", like <see cref="GetLabelDocumentUrlAsync"/>; a 409
+    /// <c>REPORT_NOT_READY</c> while CardNexus is making it.</summary>
+    public async Task<string> GetStatementUrlAsync(string apiKey, string reportId, string format, CancellationToken ct = default) =>
+        (await SendAsync<DocumentLink>(apiKey, HttpMethod.Get,
+            $"financial/monthly-reports/{Uri.EscapeDataString(reportId)}/download?format={Uri.EscapeDataString(format)}", ct: ct)).Url;
+
+    private sealed record StatementList(IReadOnlyList<CardNexusStatement> Data);
+
+    // ── Offers ──
+
+    /// <summary>The offers made to the seller in these states, newest first. Needs <c>offers:read</c>.</summary>
+    public async Task<IReadOnlyList<CardNexusOfferInfo>> GetOffersAsync(string apiKey, IReadOnlyCollection<string>? statuses = null,
+        DateTime? createdFrom = null, CancellationToken ct = default)
+    {
+        var query = "offers?role=seller&limit=100" + string.Concat((statuses ?? []).Select(s => "&status=" + Uri.EscapeDataString(s)));
+        if (createdFrom is DateTime from)
+            query += "&createdFrom=" + Uri.EscapeDataString(from.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", CultureInfo.InvariantCulture));
+        var offers = new List<CardNexusOfferInfo>();
+        string? cursor = null;
+        for (var page = 0; page < MaxOfferPages; page++)
+        {
+            var result = await SendAsync<OffersPage>(apiKey, HttpMethod.Get,
+                cursor is null ? query : $"{query}&cursor={Uri.EscapeDataString(cursor)}", ct: ct);
+            offers.AddRange(result.Data);
+            cursor = result.Pagination.NextCursor;
+            if (string.IsNullOrEmpty(cursor)) return offers;
+        }
+        logger.LogWarning("CardNexus has more than {Count} offers; the oldest weren't read", offers.Count);
+        return offers;
+    }
+
+    private const int MaxOfferPages = 10;
+
+    /// <summary>One offer with its items and proposals.</summary>
+    public Task<CardNexusOfferInfo> GetOfferAsync(string apiKey, string offerId, CancellationToken ct = default) =>
+        SendAsync<CardNexusOfferInfo>(apiKey, HttpMethod.Get, $"offers/{Uri.EscapeDataString(offerId)}", ct: ct);
+
+    /// <summary>Answers an offer. "accept" and "decline" name the proposal they answer, "counter" also the new total, "cancel"
+    /// nothing. Needs <c>offers:write</c>; a 409 when the proposal isn't the one on the table any more.</summary>
+    public Task<CardNexusOfferInfo> AnswerOfferAsync(string apiKey, string offerId, string action, string? proposalId, CardNexusMoney? total,
+        CancellationToken ct = default) =>
+        SendAsync<CardNexusOfferInfo>(apiKey, HttpMethod.Post, $"offers/{Uri.EscapeDataString(offerId)}/{action}",
+            action == "cancel" ? new { } : (object)new { proposalId, total }, honoursKey: true, ct: ct);
+
+    private sealed record OffersPage(IReadOnlyList<CardNexusOfferInfo> Data, SalesPagination Pagination);
+
     // ── Stock ──
 
     /// <summary>The catalogue products carrying these TCGplayer ids (200 at most). Ids CardNexus doesn't know are left out.</summary>

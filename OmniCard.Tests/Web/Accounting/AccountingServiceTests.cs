@@ -8,6 +8,7 @@ using OmniCard.Audit.Exporters;
 using OmniCard.Collection.Sales;
 using OmniCard.Data;
 using OmniCard.Shared.Accounting;
+using OmniCard.Shared.CardNexus;
 using OmniCard.Shared.Cards;
 using OmniCard.Shared.Ebay;
 using OmniCard.Shared.Intake;
@@ -263,6 +264,31 @@ public class AccountingServiceTests : IDisposable
         Assert.Equal((0m, 0m), (tax.Store.Gross, tax.Store.NetTax));
         var ebay = Assert.Single(tax.Marketplaces);
         Assert.Equal(("Ebay", 1, 40m, 5m, (decimal?)3.60m), (ebay.Channel, ebay.Orders, ebay.Sales, ebay.Shipping, ebay.TaxRemitted));
+    }
+
+    [Fact]
+    public void ARefundCardNexusGave_ComesOffTheSale_ThroughTheClearingAccount()
+    {
+        var product = SeedProduct("Card", ProductCategory.Single);
+        var at = DateTime.UtcNow;
+        using (var ctx = Db())
+        {
+            var order = new Order
+            {
+                CustomerId = SeedCustomer(), Channel = SalesChannel.CardNexus, Status = OrderStatus.Shipped, ShippedAt = at, OrderDate = at,
+                ShippingChargedToBuyer = 5m, MarketplaceFees = 2m,
+            };
+            ctx.Orders.Add(order);
+            ctx.SaveChanges();
+            ctx.OrderLines.Add(new OrderLine { OrderId = order.Id, ProductId = product, NameSnapshot = "Card", Quantity = 1, UnitSalePrice = 40m, UnitCostSnapshot = 20m, StockRecordedAt = at });
+            var sale = new CardNexusOrder { OrderNumber = "OR-1", OrderId = order.Id, Refunded = 15m };
+            ctx.CardNexusOrders.Add(sale);
+            ctx.SaveChanges();
+            ctx.CardNexusRefundEntries.Add(new CardNexusRefundEntry { CardNexusOrderId = sale.Id, OrderId = order.Id, Goods = 10m, Shipping = 5m, CreatedAt = at });
+            ctx.SaveChanges();
+        }
+        AssertPosted(Totals(),
+            (MarketplaceClearing, 28m), (SinglesSales, -40m), (SalesReturns, 10m), (MarketplaceFees, 2m), (CostOfGoodsSold, 20m), (InventoryAsset, -20m));
     }
 
     [Fact]

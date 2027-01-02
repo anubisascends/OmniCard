@@ -71,6 +71,8 @@ import BookmarkAddedIcon from '@mui/icons-material/BookmarkAdded';
 import ContactPageIcon from '@mui/icons-material/ContactPage';
 import AccountBalanceIcon from '@mui/icons-material/AccountBalance';
 import CelebrationIcon from '@mui/icons-material/Celebration';
+import LocalOfferOutlinedIcon from '@mui/icons-material/LocalOfferOutlined';
+import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import type { ReactNode } from 'react';
 import type { NavGroup, NavItem, NavSection, NavTree } from './navModel';
@@ -97,6 +99,8 @@ export const SALES_SECTIONS: Section[] = [
   { key: 'orders', labelKey: 'sales.tabs.orders', icon: <ViewKanbanIcon />, perm: ['sales.orders.view'] },
   { key: 'listings', labelKey: 'sales.tabs.listings', icon: <SellIcon />, perm: ['sales.listings.view'] },
   { key: 'cardnexus', labelKey: 'sales.tabs.cardNexus', navLabelKey: 'nav.items.cardNexusListings', keywordsKey: 'nav.keywords.cardNexusListings', icon: <HubIcon />, perm: ['sales.listings.view'], requiresStoreEdition: true },
+  { key: 'cardnexus-offers', labelKey: 'sales.tabs.cardNexusOffers', keywordsKey: 'nav.keywords.cardNexusOffers', icon: <LocalOfferOutlinedIcon />, perm: ['sales.listings.view'], requiresStoreEdition: true },
+  { key: 'cardnexus-financials', labelKey: 'sales.tabs.cardNexusFinancials', keywordsKey: 'nav.keywords.cardNexusFinancials', icon: <PaymentsOutlinedIcon />, perm: ['reports.financials'], requiresStoreEdition: true },
   { key: 'customers', labelKey: 'sales.tabs.customers', keywordsKey: 'nav.keywords.customers', icon: <PeopleAltIcon />, perm: ['sales.customers.view'] },
   {
     key: 'kiosk',

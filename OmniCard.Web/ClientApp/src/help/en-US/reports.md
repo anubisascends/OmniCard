@@ -119,7 +119,7 @@ Copies are removed with **Remove from inventory**. See [Open product and remove 
 
 ## Daily journal
 
-**Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved. Copies removed from inventory show as **Write-off** rows, or **Shrinkage** rows when they were stolen, lost or damaged, on the day it happened (voided ones are left out): the reason, product and note under **Reference**, who got them under **Customer**, and what they cost and were worth at market under **Cost** and **Market value**.
+**Daily journal (CSV)** downloads one row for each sale, return, payment and refund in the dates, oldest first, for your accountant, and one for each refund CardNexus gave (**CardNexus refund**) and each cash payout, drop and cash paid in at a register. Sales and returns show net sales, tax, shipping and the total. Payments and refunds show how the money moved. Copies removed from inventory show as **Write-off** rows, or **Shrinkage** rows when they were stolen, lost or damaged, on the day it happened (voided ones are left out): the reason, product and note under **Reference**, who got them under **Customer**, and what they cost and were worth at market under **Cost** and **Market value**.
 
 ## Sales tax
 
@@ -166,7 +166,7 @@ In QuickBooks Online, choose **MM/DD/YYYY** as the date format when you import. 
 - **Sales** post before discounts and tax, to the account of their [department](help:administration#accounting). Discounts, returns, sales tax and shipping each have an account.
 - **Payments** post to the drawer, the card processor or another clearing account on the day they were taken.
 - **Store credit** and **gift cards** are money you owe until they're spent.
-- **eBay, TCGplayer and CardNexus** sales, fees and labels bought on eBay go through one clearing account. Tax the marketplace collected isn't posted.
+- **eBay, TCGplayer and CardNexus** sales, fees and labels bought on eBay go through one clearing account. A refund CardNexus gave a buyer is posted as a return on the day OmniCard books it. Tax the marketplace collected isn't posted.
 - **Inventory** goes up at cost for purchase orders received and cards bought at Intake, and down for sales and write-offs. A return puts its cost back only when the copy went back into stock.
 - **Register counts** that are over or short, and cash moved between the drawer and the safe, are posted too.
 

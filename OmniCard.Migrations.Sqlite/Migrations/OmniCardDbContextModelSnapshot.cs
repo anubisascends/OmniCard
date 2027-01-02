@@ -271,6 +271,65 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.ToTable("BuyListEntries");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusBalance", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double?>("Available")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("AwaitingShipmentCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("AwaitingShipmentValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("Currency")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<double?>("Pending")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("PendingFunds")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("SettingsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ShippedCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("ShippedValue")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<DateTime?>("StatsAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("StatsCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SettingsId")
+                        .IsUnique();
+
+                    b.ToTable("CardNexusBalances");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusBulkJob", b =>
                 {
                     b.Property<int>("Id")
@@ -418,6 +477,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<DateTime?>("SettleUntil")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("TargetCurrency")
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<double?>("TargetPrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("REAL");
@@ -430,6 +494,221 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.HasIndex("SettingsId");
 
                     b.ToTable("CardNexusListings");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusMonthlyReport", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<bool>("HasCsv")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("HasInvoice")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Month")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("OrderCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PurchaseCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ReportId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<double>("SellerFees")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("SettingsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime>("SyncedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Year")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SettingsId", "ReportId")
+                        .IsUnique();
+
+                    b.ToTable("CardNexusMonthlyReports");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusOffer", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Actions")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("AwaitingResponseFrom")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("BuyerProposalCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BuyerUsername")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ItemCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LinesProposalId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("Notified")
+                        .HasMaxLength(220)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("OfferId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<double>("OfferedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("OriginalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ProposalBy")
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("ProposalId")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("SettingsId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime>("SyncedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("TotalQuantity")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("VoidReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SettingsId", "OfferId")
+                        .IsUnique();
+
+                    b.ToTable("CardNexusOffers");
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusOfferLine", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CardNexusOfferId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<string>("ListingId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<double?>("OfferedUnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("OriginalUnitPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("ProductName")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardNexusOfferId");
+
+                    b.ToTable("CardNexusOfferLines");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusOrder", b =>
@@ -484,6 +763,10 @@ namespace OmniCard.Migrations.Sqlite.Migrations
 
                     b.Property<DateTime?>("DeliveredAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<double?>("ExchangeRate")
+                        .HasPrecision(18, 8)
+                        .HasColumnType("REAL");
 
                     b.Property<double>("FeesApplied")
                         .HasPrecision(18, 2)
@@ -789,6 +1072,40 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.ToTable("CardNexusPushes");
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusRefundEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("CardNexusOrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("Goods")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<double>("Shipping")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("REAL");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardNexusOrderId");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("OrderId");
+
+                    b.ToTable("CardNexusRefundEntries");
+                });
+
             modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusSettings", b =>
                 {
                     b.Property<int>("Id")
@@ -803,6 +1120,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasColumnType("TEXT")
                         .UseCollation("NOCASE");
 
+                    b.Property<string>("FinanceMissingScopes")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<string>("GrantedScopes")
                         .HasMaxLength(2000)
                         .HasColumnType("TEXT")
@@ -811,8 +1133,24 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                     b.Property<bool>("IsEnabled")
                         .HasColumnType("INTEGER");
 
+                    b.Property<DateTime?>("LastFinanceSyncAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastFinanceSyncError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
                     b.Property<DateTime?>("LastNightlyReconcileAt")
                         .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("LastOfferSyncAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("LastOfferSyncError")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
 
                     b.Property<DateTime?>("LastOrderSyncAt")
                         .HasColumnType("TEXT");
@@ -849,6 +1187,14 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(false);
+
+                    b.Property<string>("OfferMissingScopes")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .UseCollation("NOCASE");
+
+                    b.Property<DateTime?>("OfferSyncRequestedAt")
+                        .HasColumnType("TEXT");
 
                     b.Property<DateTime?>("OrdersPlacedThrough")
                         .HasColumnType("TEXT");
@@ -6838,10 +7184,28 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusOfferLine", b =>
+                {
+                    b.HasOne("OmniCard.Shared.CardNexus.CardNexusOffer", null)
+                        .WithMany("Lines")
+                        .HasForeignKey("CardNexusOfferId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusOrderLine", b =>
                 {
                     b.HasOne("OmniCard.Shared.CardNexus.CardNexusOrder", null)
                         .WithMany("Lines")
+                        .HasForeignKey("CardNexusOrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusRefundEntry", b =>
+                {
+                    b.HasOne("OmniCard.Shared.CardNexus.CardNexusOrder", null)
+                        .WithMany()
                         .HasForeignKey("CardNexusOrderId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -7346,6 +7710,11 @@ namespace OmniCard.Migrations.Sqlite.Migrations
                         .HasForeignKey("SavedViewId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusOffer", b =>
+                {
+                    b.Navigation("Lines");
                 });
 
             modelBuilder.Entity("OmniCard.Shared.CardNexus.CardNexusOrder", b =>

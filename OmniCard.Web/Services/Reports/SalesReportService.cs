@@ -310,6 +310,12 @@ public sealed class SalesReportService(
         var returnOrders = ctx.Orders.AsNoTracking().Where(o => returnOrderIds.Contains(o.Id)).ToList()
             .Where(o => InScope(o.SiteId)).ToDictionary(o => o.Id);
         returns = returns.Where(r => orders.ContainsKey(r.OrderId) || returnOrders.ContainsKey(r.OrderId)).ToList();
+        // What CardNexus gave back without a return here (a store-only amount, like write-offs).
+        var refunds = !_writeOffs ? [] : ctx.CardNexusRefundEntries.AsNoTracking()
+            .Where(r => r.CreatedAt >= fromUtc && r.CreatedAt < toUtc).ToList();
+        var refundOrderIds = refunds.Select(r => r.OrderId).Where(id => !orders.ContainsKey(id) && !returnOrders.ContainsKey(id)).Distinct().ToList();
+        foreach (var o in ctx.Orders.AsNoTracking().Where(o => refundOrderIds.Contains(o.Id)).ToList().Where(o => InScope(o.SiteId)))
+            returnOrders[o.Id] = o;
 
         var allOrderIds = orders.Keys.Concat(returnOrders.Keys).ToList();
         var lines = ctx.OrderLines.AsNoTracking().Where(l => allOrderIds.Contains(l.OrderId)).ToList();
@@ -415,6 +421,27 @@ public sealed class SalesReportService(
                     -copiesBack * UnitCost(line), 0m, rl.Refund, department)
                     { TaxRate = rate, Untaxed = untaxed });
             }
+        }
+
+        // A CardNexus refund names no copies: it is spread over what the order sold.
+        foreach (var refund in refunds)
+        {
+            if ((orders.GetValueOrDefault(refund.OrderId) ?? returnOrders.GetValueOrDefault(refund.OrderId)) is not { } order) continue;
+            void Add(decimal goods, decimal shipping, string? game = null, string? category = null, int? department = null) =>
+                facts.Add(new Fact(refund.CreatedAt, false, order.Id, null, order.SiteId, order.Channel.ToString(), game, category, order.CashierName,
+                    0, 0m, 0m, goods, 0m, shipping, 0m, 0m, 0m, 0m, goods - shipping, department) { Untaxed = UntaxedReasons.NotCalculated });
+
+            var sold = (linesByOrder.GetValueOrDefault(order.Id) ?? []).Where(l => l.NetTotal > 0m).ToList();
+            var (left, value) = (refund.Goods, sold.Sum(l => l.NetTotal));
+            foreach (var line in sold)
+            {
+                var share = CheckoutMath.Round(left * line.NetTotal / value);
+                var (game, category, department) = WhatOf(line);
+                if (share != 0m) Add(share, 0m, game, category, department);
+                left -= share;
+                value -= line.NetTotal;
+            }
+            if (left != 0m || refund.Shipping != 0m) Add(left, -refund.Shipping);
         }
 
         var containerSites = ctx.StorageContainers.AsNoTracking().Select(c => new { c.Id, c.SiteId }).ToList()
@@ -677,6 +704,12 @@ public sealed class SalesReportService(
             var first = g.First();
             rows.Add((first.At, first.OrderId ?? 0, Cells(first.At, "Return", first.OrderId, first.SiteId, first.Channel, first.Cashier,
                 g.Sum(f => f.Items), -g.Sum(f => f.Returns), g.Sum(f => f.Tax), 0m, -g.Sum(f => f.Refund), "", null, null)));
+        }
+        foreach (var g in facts.Where(f => !f.Sale && f.ReturnId is null).GroupBy(f => (f.OrderId, f.At)))
+        {
+            var first = g.First();
+            rows.Add((first.At, first.OrderId ?? 0, Cells(first.At, "CardNexus refund", first.OrderId, first.SiteId, first.Channel, null,
+                0, -g.Sum(f => f.Returns), 0m, g.Sum(f => f.Shipping), -g.Sum(f => f.Refund), "", null, null)));
         }
         foreach (var p in payments)
         {

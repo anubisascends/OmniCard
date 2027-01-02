@@ -128,6 +128,8 @@ public static class Permissions
     public const string SalesListingsEdit = "sales.listings.edit";
     public const string SalesListingsDelete = "sales.listings.delete";
     public const string SalesListingsPick = "sales.listings.pick";
+    /// <summary>Accept, decline, counter or cancel buyers' offers on CardNexus: it commits the store to a price.</summary>
+    public const string SalesListingsOffers = "sales.listings.offers";
 
     // Sales · Pricing
     /// <summary>Edit pricing rules and the automatic reprice, and run a reprice (apply rule prices to listings and
@@ -323,6 +325,7 @@ public static class Permissions
             new(SalesListingsEdit, "edit", "Edit"),
             new(SalesListingsDelete, "delete", "Delete"),
             new(SalesListingsPick, "pick", "Pick / mark picked"),
+            new(SalesListingsOffers, "offers", "Answer CardNexus offers"),
         ]),
         new("sales.pricing", "Sales · Pricing",
         [

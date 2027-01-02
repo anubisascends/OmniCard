@@ -6,7 +6,7 @@ import { pokemon } from '../catalog';
 import { expect, test } from '../fixtures';
 import { createLocation, openLoaded, unique } from '../helpers';
 import { suppliesIn } from '../locationFlows';
-import { cardNexusKey, cardNexusLimitedKey, cardNexusLines, cardNexusSale, sellOnCardNexus, setCardNexusLines } from '../stubs/cardnexus';
+import { cardNexusKey, cardNexusLimitedKey, cardNexusLines, cardNexusOffer, cardNexusSale, offerOnCardNexus, sellOnCardNexus, setCardNexusLines } from '../stubs/cardnexus';
 
 const SETTINGS = '/api/cardnexus/settings';
 const open = (page: Page) => openLoaded(page, '/app/settings/cardnexus', SETTINGS);
@@ -76,8 +76,8 @@ test('the CardNexus connection is saved, tested, changed and removed', async ({ 
 const SECRET = 'e2eSecretSecretA4321';
 
 /** Delivers a webhook the way CardNexus does (Svix's signature). */
-function webhook(page: Page, orderNumber: string, type: string, key = SECRET) {
-  const body = JSON.stringify({ type, eventId: randomUUID(), timestamp: new Date().toISOString(), recipientRole: 'seller', data: { orderNumber } });
+function webhook(page: Page, type: string, data: object, key = SECRET) {
+  const body = JSON.stringify({ type, eventId: randomUUID(), timestamp: new Date().toISOString(), recipientRole: 'seller', data });
   const [id, timestamp] = [`msg_${randomUUID()}`, String(Math.floor(Date.now() / 1000))];
   const signature = createHmac('sha256', Buffer.from(key, 'base64')).update(`${id}.${timestamp}.${body}`).digest('base64');
   return page.request.post('/api/webhooks/cardnexus', {
@@ -101,8 +101,8 @@ test('CardNexus orders come in by webhook and by the sync button, and follow a c
 
     // A webhook that isn't signed with the secret is refused; a signed one brings the order in.
     await sellOnCardNexus(tcgcsvStub.baseURL, { orderNumber: first, buyer, name: item.name, customId: `oc-inv-${item.lotId}`, quantity: 2 });
-    expect((await webhook(page, first, 'order.created', 'AAAAAAAAAAAAAAAA')).status()).toBe(400);
-    expect((await webhook(page, first, 'order.created')).status()).toBe(200);
+    expect((await webhook(page, 'order.created', { orderNumber: first }, 'AAAAAAAAAAAAAAAA')).status()).toBe(400);
+    expect((await webhook(page, 'order.created', { orderNumber: first })).status()).toBe(200);
     await expect
       .poll(async () => (await (await page.request.get('/api/orders')).text()).includes(first), { timeout: 30_000 })
       .toBe(true);
@@ -115,6 +115,9 @@ test('CardNexus orders come in by webhook and by the sync button, and follow a c
     await expect(section).toContainText('IOSS number for the customs form: IM0000000000');
     await expect(section).toContainText('€8.55');
     await expect(section.getByText('Unlinked')).toHaveCount(0);
+    // Sold for €4.50 each: the order counts dollars, at the rate of that day.
+    await expect(section).toContainText('1 EUR = 1.1 USD on the day of the sale');
+    await expect(page.getByText('$4.95').first()).toBeVisible();
     await expect(page.getByRole('combobox', { name: 'Channel' })).toBeDisabled();
     await page.keyboard.press('Escape');
     await expect(section).toHaveCount(0);
@@ -180,13 +183,15 @@ test('copies are listed on CardNexus, follow stock and price, and are replaced i
     await search.fill(`loc:"${box}"`);
     await search.press('Enter');
     const row = main.getByRole('row').filter({ hasText: card.name });
+    // Not the unfiltered list, where other tests' copies are stacked with this one.
+    await expect(row).not.toContainText('printings');
     await expect(row).toHaveCount(1);
     await main.getByRole('button', { name: 'Select', exact: true }).click();
     await row.getByRole('checkbox').check();
     await page.getByRole('button', { name: 'List on CardNexus' }).click();
     const dialog = page.getByTestId('cardnexus-list-dialog');
     await expect(dialog).toContainText('3 free copies');
-    await expect(dialog).toContainText('Empty: €0.20');
+    await expect(dialog).toContainText('Empty: €0.18 (from $0.20)');
     const price = dialog.getByRole('textbox', { name: `CardNexus price of ${card.name}` });
     await price.fill('nope');
     await expect(dialog.getByRole('button', { name: 'List on CardNexus' })).toBeDisabled();
@@ -200,7 +205,7 @@ test('copies are listed on CardNexus, follow stock and price, and are replaced i
     expect(gone.ok(), await gone.text()).toBe(true);
     await sent('2 at 7.25');
 
-    // Sales ▸ CardNexus shows it; without a price of its own it takes OmniCard's.
+    // Sales ▸ CardNexus shows it; without a price of its own it takes OmniCard's, in euros.
     await openLoaded(page, '/app/sales/cardnexus', '/api/cardnexus/listings');
     const section = page.getByTestId('cardnexus-section');
     const listed = section.getByRole('row').filter({ hasText: box });
@@ -210,7 +215,7 @@ test('copies are listed on CardNexus, follow stock and price, and are replaced i
     await section.getByRole('button', { name: 'Change price' }).click();
     await price.fill('');
     await dialog.getByRole('button', { name: 'Save' }).click();
-    await sent('2 at 0.2');
+    await sent('2 at 0.18');
 
     // Something CardNexus can't know says why.
     const supplies = await suppliesIn(page, boxId, 1);
@@ -234,7 +239,7 @@ test('copies are listed on CardNexus, follow stock and price, and are replaced i
     const ask = page.getByRole('dialog', { name: 'Replace the whole CardNexus stock?' });
     await expect(ask).toContainText('Every other line on the CardNexus account goes to 0');
     await ask.getByRole('button', { name: 'Replace stock' }).click();
-    await sent('2 at 0.2');
+    await sent('2 at 0.18');
     expect((await cardNexusLines(url)).find((l) => l.customId === 'by-hand')?.quantity).toBe(0);
     await expect(section.getByTestId('cardnexus-jobs').getByRole('row').nth(1)).toContainText('Done', { timeout: 60_000 });
     await expect(section.getByTestId('cardnexus-jobs').getByRole('row').nth(1)).toContainText('1 of 1');
@@ -243,6 +248,8 @@ test('copies are listed on CardNexus, follow stock and price, and are replaced i
     await page.goto('/app/collection');
     await search.fill(`loc:"${box}" bulbasaur`);
     await search.press('Enter');
+    // Not the unfiltered list, where other tests' copies are stacked with this one.
+    await expect(row).not.toContainText('printings');
     await expect(row).toHaveCount(1);
     await row.getByRole('gridcell').nth(1).click();
     await page.getByRole('button', { name: 'Change on CardNexus' }).click();
@@ -289,8 +296,11 @@ test('CardNexus orders ship by label, by hand and together; one is cancelled and
       await expect(section).toContainText(number(what));
     };
     const close = async () => {
-      await page.keyboard.press('Escape');
-      await expect(section).toHaveCount(0);
+      // The drawer takes the focus back a moment after a button in it went away; an Escape before that goes nowhere.
+      await expect(async () => {
+        await page.keyboard.press('Escape');
+        await expect(section).toHaveCount(0, { timeout: 1000 });
+      }).toPass();
     };
 
     // A label from CardNexus: pick the service, print it. The order waits for the carrier's scan.
@@ -392,5 +402,156 @@ test('CardNexus orders ship by label, by hand and together; one is cancelled and
     await expect.poll(() => status('PRE'), { timeout: 30_000 }).toBe('shipped');
   } finally {
     await page.request.delete(SETTINGS);
+  }
+});
+
+test('the CardNexus financials show balance, totals, statements and each order; a key without financial:read says so', async ({ page }) => {
+  const url = tcgcsvStub.baseURL;
+  const connect = async (apiKey: string) => {
+    const saved = await page.request.put(SETTINGS, { data: { apiKey, webhookSecret: `whsec_${SECRET}`, isEnabled: true, pollingIntervalMinutes: 0 } });
+    expect(saved.ok(), await saved.text()).toBe(true);
+    const tested = await page.request.post('/api/cardnexus/test-connection', { data: {} });
+    expect(tested.ok(), await tested.text()).toBe(true);
+  };
+  await connect(cardNexusKey);
+  try {
+    const item = await suppliesIn(page, await createLocation(page, unique('E2E CardNexus money')), 2);
+    const tag = unique('m').replace(/\W/g, '');
+    const number = `OR-${tag}`;
+    await sellOnCardNexus(url, { orderNumber: number, buyer: `buyer_${tag}`, name: item.name, customId: `oc-inv-${item.lotId}`, quantity: 2 });
+    expect((await webhook(page, 'order.created', { orderNumber: number })).status()).toBe(200);
+    await expect
+      .poll(async () => (await (await page.request.get('/api/orders')).text()).includes(number), { timeout: 30_000 })
+      .toBe(true);
+
+    await openLoaded(page, '/app/sales/cardnexus-financials', '/api/cardnexus/financials');
+    const account = page.getByTestId('cardnexus-money-account');
+    await page.getByRole('button', { name: 'Refresh from CardNexus' }).click();
+    await expect(account).toContainText('€140.50');
+    await expect(account).toContainText('€23.75');
+    await expect(account).toContainText('This account sells in EUR.');
+    const period = page.getByTestId('cardnexus-period');
+    for (const amount of ['€220.00', '€11.00', '€199.00']) await expect(period).toContainText(amount);
+
+    const order = page.getByRole('table', { name: 'Net proceeds per order' }).getByRole('row').filter({ hasText: number });
+    await expect(order).toContainText('€0.45');
+    await expect(order).toContainText('€8.55');
+    await expect(order).toContainText('$9.41'); // €8.55 at the rate of the day
+    await expect(order).toContainText('Not yet');
+
+    // The statement comes through OmniCard: CardNexus's own link is never handed out.
+    const statement = page.getByRole('table', { name: 'Monthly statements' }).getByRole('row').filter({ hasText: 'November 2026' });
+    await expect(statement).toContainText('€9.90');
+    const [download] = await Promise.all([page.waitForEvent('download'), statement.getByRole('button', { name: 'Download the invoice of November 2026' }).click()]);
+    expect(download.suggestedFilename()).toMatch(/\.pdf$/);
+
+    // The balance follows its webhook without being asked for.
+    const balance = { available: { amount: 155.25, currency: 'EUR' }, pending: { amount: 1, currency: 'EUR' }, updatedAt: new Date().toISOString() };
+    expect((await webhook(page, 'balance.updated', balance)).status()).toBe(200);
+    await openLoaded(page, '/app/sales/cardnexus-financials', '/api/cardnexus/financials');
+    await expect(account).toContainText('€155.25');
+
+    // A key that may not read the money: the rest of the page still works.
+    await connect(cardNexusLimitedKey);
+    await openLoaded(page, '/app/sales/cardnexus-financials', '/api/cardnexus/financials');
+    await page.getByRole('button', { name: 'Refresh from CardNexus' }).click();
+    await expect(account.getByText(/The CardNexus API key lacks financial:read/)).toBeVisible();
+    await expect(account).not.toContainText('€155.25');
+    await expect(period).toContainText('€199.00');
+    await open(page);
+    await expect(page.getByTestId('cardnexus-account').getByRole('alert')).toContainText('financial:read');
+  } finally {
+    await page.request.delete(SETTINGS);
+  }
+});
+
+test('offers from CardNexus are countered, accepted and declined, and one that changed is never answered blindly', async ({ page }) => {
+  test.slow(); // listing the card works in the background
+  const url = tcgcsvStub.baseURL;
+  await setCardNexusLines(url, []);
+  const saved = await page.request.put(SETTINGS, { data: { apiKey: cardNexusKey, webhookSecret: `whsec_${SECRET}`, isEnabled: true, pollingIntervalMinutes: 0 } });
+  expect(saved.ok(), await saved.text()).toBe(true);
+  const tested = await page.request.post('/api/cardnexus/test-connection', { data: {} });
+  expect(tested.ok(), await tested.text()).toBe(true);
+  try {
+    // A card that is for sale on CardNexus.
+    const card = pokemon.bulbasaur;
+    const box = unique('E2E Offers');
+    await addCardToNewBox(page, box, card, 'Bulbasaur', 3);
+    const lots = (await (await page.request.get(`/api/collection?q=${encodeURIComponent(`loc:"${box}"`)}`)).json()) as { items: { id: number }[] };
+    const lotId = lots.items[0].id;
+    const listing = await page.request.post('/api/cardnexus/listings', { data: { items: [{ lotId, price: 10 }] } });
+    expect(listing.ok(), await listing.text()).toBe(true);
+    const line = async () => (await cardNexusLines(url)).find((l) => l.customId === `oc-card-${lotId}`);
+    await expect.poll(async () => !!(await line()), { timeout: 60_000 }).toBe(true);
+    const listingId = (await line())!.id;
+
+    const tag = unique('o').replace(/\W/g, '');
+    const offer = (who: string, total: number, proposal: string, listing = listingId) =>
+      offerOnCardNexus(url, { id: `${who}-${tag}`, buyer: `${who}_${tag}`, name: card.name, listingId: listing, quantity: 2, unitPrice: 10, total, proposal });
+    await offer('ann', 14, `a1-${tag}`);
+    await offer('bob', 15, `b1-${tag}`);
+    await offer('cat', 12, `c1-${tag}`, 'by-hand');
+    expect((await webhook(page, 'offer.created', { id: `ann-${tag}` })).status()).toBe(200);
+    await expect
+      .poll(async () => (await (await page.request.get('/api/cardnexus/offers')).text()).includes(`cat_${tag}`), { timeout: 30_000 })
+      .toBe(true);
+
+    await openLoaded(page, '/app/sales/cardnexus-offers', '/api/cardnexus/offers');
+    await page.getByRole('button', { name: /^Notifications/ }).click();
+    await expect(
+      page.getByRole('list', { name: 'Notifications' }).getByText(`ann_${tag} offers €14.00 on CardNexus for 2 item(s) listed at €20.00.`),
+    ).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    const of = (who: string) => page.getByTestId('cardnexus-offer').filter({ hasText: `Offer from ${who}_${tag}` });
+    const ask = page.getByTestId('cardnexus-answer-dialog');
+    await expect(of('ann')).toContainText('€14.00 30% below');
+    await expect(of('ann')).toContainText('3 free copies');
+    await expect(of('ann')).toContainText('Your cost');
+    await expect(of('ann')).toContainText('$0.40'); // the market value of both
+    await expect(of('cat')).toContainText('Not linked to a copy in OmniCard');
+
+    // A counter-offer stays within CardNexus's limits.
+    await of('ann').getByRole('button', { name: 'Counter' }).click();
+    const price = ask.getByRole('textbox', { name: 'Your price (EUR)' });
+    await price.fill('11.99');
+    await expect(ask.getByRole('button', { name: 'Counter' })).toBeDisabled();
+    await price.fill('17.50');
+    await ask.getByRole('button', { name: 'Counter' }).click();
+    await expect(ask).toHaveCount(0);
+    await expect(of('ann')).toContainText('Waiting for the buyer');
+    await expect(of('ann')).toContainText('€17.50');
+    expect((await cardNexusOffer(url, `ann-${tag}`)).currentProposal).toMatchObject({ authorRole: 'seller', total: { amount: 17.5 } });
+    await of('ann').getByRole('button', { name: 'Cancel offer' }).click();
+    await ask.getByRole('button', { name: 'Cancel offer' }).click();
+    await expect(of('ann')).toHaveCount(0);
+
+    // Bob lowers his offer while it is being accepted: nothing is accepted, and the new amount shows.
+    await of('bob').getByRole('button', { name: 'Accept' }).click();
+    await expect(ask).toContainText('€15.00');
+    await offer('bob', 12.5, `b2-${tag}`);
+    await ask.getByRole('button', { name: 'Accept' }).click();
+    await expect(ask.getByRole('alert')).toContainText('The offer changed in the meantime');
+    await expect(ask.getByRole('button', { name: 'Accept' })).toHaveCount(0);
+    expect((await cardNexusOffer(url, `bob-${tag}`)).status).toBe('pending');
+    await ask.getByRole('button', { name: 'Close' }).click();
+    await expect(of('bob')).toContainText('€12.50');
+    await of('bob').getByRole('button', { name: 'Accept' }).click();
+    await ask.getByRole('button', { name: 'Accept' }).click();
+    await expect(ask).toHaveCount(0);
+    expect((await cardNexusOffer(url, `bob-${tag}`)).status).toBe('accepted');
+
+    await of('cat').getByRole('button', { name: 'Decline' }).click();
+    await ask.getByRole('button', { name: 'Decline' }).click();
+    await expect(of('cat')).toHaveCount(0);
+
+    await page.getByRole('combobox', { name: 'Show' }).click();
+    await page.getByRole('option', { name: 'Closed offers' }).click();
+    await expect(of('bob')).toContainText('The buyer can buy at this price until');
+    await expect(of('cat')).toContainText('Declined');
+  } finally {
+    await page.request.delete(SETTINGS);
+    await setCardNexusLines(url, []);
   }
 });

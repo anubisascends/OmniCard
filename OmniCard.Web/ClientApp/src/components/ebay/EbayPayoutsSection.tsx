@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Chip, CircularProgress, Link, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow, Typography } from '@mui/material';
+import { Alert, Button, Chip, CircularProgress, Link, Paper, Stack, Table, TableBody, TableCell, TableHead, TableRow } from '@mui/material';
 import SyncIcon from '@mui/icons-material/Sync';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { Link as RouterLink } from 'react-router-dom';
 import { api } from '../../api/client';
 import { useFormatters } from '../../i18n/format';
 import { usePermissions } from '../../context/usePermissions';
+import { Figure } from '../Figure';
 import { payoutColor } from './ebayModel';
 
 /**
@@ -90,23 +91,5 @@ export function EbayPayoutsSection() {
         </Paper>
       )}
     </Stack>
-  );
-}
-
-function Figure({ label, value, hint }: { label: string; value: string; hint?: string }) {
-  return (
-    <Paper variant="outlined" sx={{ px: 2, py: 1.5, minWidth: 160 }}>
-      <Typography variant="caption" color="text.secondary">
-        {label}
-      </Typography>
-      <Typography variant="h6">{value}</Typography>
-      {hint && (
-        <Box>
-          <Typography variant="caption" color="text.secondary">
-            {hint}
-          </Typography>
-        </Box>
-      )}
-    </Paper>
   );
 }

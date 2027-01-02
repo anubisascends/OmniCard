@@ -38,7 +38,7 @@ public class EditionGatingTests
         Permissions.SalesHoldsView, Permissions.SalesHoldsManage, Permissions.InventoryWriteOff,
         Permissions.EventsView, Permissions.EventsCheckIn, Permissions.EventsManage,
         Permissions.TransfersView, Permissions.TransfersManage, Permissions.TransfersReceive, Permissions.TransfersCancel,
-        Permissions.ReportsFinancials,
+        Permissions.ReportsFinancials, Permissions.SalesListingsOffers,
     ];
 
     [Theory]
@@ -73,6 +73,8 @@ public class EditionGatingTests
     [InlineData(typeof(CardNexusOrdersController))]
     [InlineData(typeof(CardNexusListingsController))]
     [InlineData(typeof(CardNexusWebhooksController))]
+    [InlineData(typeof(CardNexusFinanceController))]
+    [InlineData(typeof(CardNexusOffersController))]
     public void StoreControllers_AreServerEditionOnly(Type controller) =>
         Assert.NotNull(controller.GetCustomAttribute<ServerEditionOnlyAttribute>());
 

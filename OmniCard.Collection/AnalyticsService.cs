@@ -228,8 +228,19 @@ public class AnalyticsService : IAnalyticsService
         var totalShrinkage = shrinkage.Sum(w => Inventory.ShrinkageMath.Loss(w.Quantity, w.UnitCost));
         var shrinkageUnits = shrinkage.Sum(w => w.Quantity);
 
+        // What CardNexus gave back by itself. Only for orders whose copies went out of stock: the others' value isn't in the
+        // proceeds either. A store-only amount, like shrinkage.
+        var refunded = (from e in ctx.CardNexusRefundEntries.AsNoTracking()
+                        where _countShrinkage && (!since.HasValue || e.CreatedAt >= since.Value)
+                        join o in ctx.Orders.AsNoTracking() on e.OrderId equals o.Id
+                        select new { e.Goods, e.Shipping, o.SiteId, StockOut = ctx.OrderLines.Any(l => l.OrderId == o.Id && l.StockRecordedAt != null) })
+            .ToList()
+            .Where(r => siteIds is null || siteIds.Contains(r.SiteId))
+            .ToList();
+        totalShipCharged -= refunded.Sum(r => r.Shipping);
+
         return new RealizedSummary(totalSold, totalProceeds, totalCost, byGame,
-            totalFees, totalShipCost, totalShipCharged, bySite, totalShrinkage, shrinkageUnits);
+            totalFees, totalShipCost, totalShipCharged, bySite, totalShrinkage, shrinkageUnits, refunded.Where(r => r.StockOut).Sum(r => r.Goods));
     }
 
     public IReadOnlyList<MovementView> GetMovements(MovementFilter filter)

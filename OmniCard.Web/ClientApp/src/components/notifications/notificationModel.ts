@@ -12,7 +12,7 @@ interface Formatters {
 }
 
 /** Args holding money (shown with the args' `currency`) and dates, formatted for the message. */
-const MONEY_ARGS = ['total', 'amount', 'price', 'market'];
+const MONEY_ARGS = ['total', 'amount', 'original', 'price', 'market'];
 const DATE_ARGS = ['shipBy', 'date'];
 
 /** Where the user has read up to: the server's mark, or this browser's when that is further on (a site without

@@ -98,6 +98,10 @@ public sealed record CardNexusOrderDto
     public decimal Refunded { get; init; }
     /// <summary>Null until CardNexus has worked it out.</summary>
     public decimal? PayoutAmount { get; init; }
+    /// <summary>What the order in OmniCard is counted at, in <see cref="StoreCurrency"/>; null when it is the same currency,
+    /// or the rate isn't known yet.</summary>
+    public decimal? ExchangeRate { get; init; }
+    public string StoreCurrency { get; init; } = "";
     public DateTime? PayoutEligibleAt { get; init; }
     public DateTime? PaidOutAt { get; init; }
 
@@ -157,7 +161,9 @@ public sealed record CardNexusPreviewItemDto(int LotId, string Name, string? Set
 {
     /// <summary>Copies free to sell: all of them are offered, held and reserved ones are not.</summary>
     public int Free { get; init; }
-    /// <summary>OmniCard's price; null when it has none.</summary>
+    /// <summary>OmniCard's price in its own currency; null when it has none.</summary>
+    public decimal? StorePrice { get; init; }
+    /// <summary>The same in <see cref="Currency"/>, at today's rate; also null when that rate can't be looked up now.</summary>
     public decimal? OmniCardPrice { get; init; }
     /// <summary>The CardNexus price set for it already; null = OmniCard's.</summary>
     public decimal? Price { get; init; }
@@ -239,3 +245,107 @@ public sealed record CardNexusJobDto
 }
 
 public sealed record CardNexusJobErrorDto(int? LotId, string? Name, string Code, string? Message);
+
+/// <summary>Sales ▸ CardNexus money: one account with CardNexus.</summary>
+public sealed record CardNexusFinanceAccountDto(int SettingsId, int? SiteId, string? SiteName, string? Seller)
+{
+    /// <summary>ISO 4217 of every amount here.</summary>
+    public string? Currency { get; init; }
+    /// <summary>Null until CardNexus has told the balance.</summary>
+    public decimal? Available { get; init; }
+    public decimal? Pending { get; init; }
+    public DateTime? BalanceAt { get; init; }
+
+    /// <summary>The sales under way (null until read): their counts and values, and the payout not sent yet.</summary>
+    public CardNexusUnderWayDto? UnderWay { get; init; }
+
+    public DateTime? LastSyncAt { get; init; }
+    public string? LastError { get; init; }
+    /// <summary>What the API key may not do that this page needs ("financial:read").</summary>
+    public IReadOnlyList<string> MissingScopes { get; init; } = [];
+    /// <summary>Newest first.</summary>
+    public IReadOnlyList<CardNexusStatementDto> Statements { get; init; } = [];
+}
+
+public sealed record CardNexusUnderWayDto(int AwaitingShipment, decimal AwaitingShipmentValue, int Shipped, decimal ShippedValue, decimal PendingFunds);
+
+/// <param name="Status">"pending", "generating", "completed" or "failed".</param>
+/// <param name="OmniCardFees">The fees of the orders OmniCard knows were paid out that month, to compare; null when it knows none.</param>
+public sealed record CardNexusStatementDto(int Id, int Year, int Month, string Status, decimal SellerFees, string Currency, int OrderCount,
+    bool HasInvoice, bool HasCsv, decimal? OmniCardFees);
+
+/// <summary>An account's totals for a period, as CardNexus adds them up.</summary>
+/// <param name="From">yyyy-MM-dd, like <paramref name="To"/>.</param>
+/// <param name="OtherCurrencyOrders">Orders left out because they were in another currency.</param>
+public sealed record CardNexusReportDto(string Currency, string From, string To, int Orders, int Cards, decimal Revenue, decimal ItemSales,
+    decimal Shipping, decimal Refunded, decimal SellerFees, decimal Net, int CancelledOrders, int OtherCurrencyOrders);
+
+public sealed record CardNexusOrderMoneyPageDto(int Total, int Skip, int Take, IReadOnlyList<CardNexusOrderMoneyDto> Items);
+
+/// <summary>What one order brought in. <paramref name="Net"/> is CardNexus's payout once it has worked it out
+/// (<paramref name="NetIsFinal"/>), else items + the seller's shipping − fee − refunds.</summary>
+/// <param name="OrderId">The OmniCard order; null when it is gone.</param>
+/// <param name="Cost">What OmniCard's copies on it cost; null when no cost is known.</param>
+/// <param name="NetInStore"><paramref name="Net"/> in OmniCard's own currency, at the rate of the day of the sale; null when it
+/// is in that already, or the rate isn't known yet.</param>
+public sealed record CardNexusOrderMoneyDto(int? OrderId, string OrderNumber, DateTime PlacedAt, string Status, string Currency, decimal Items,
+    decimal Shipping, decimal Fee, decimal Refunded, decimal Net, bool NetIsFinal, DateTime? PaidOutAt, decimal? Cost, decimal? NetInStore);
+
+/// <summary>Sales ▸ CardNexus offers.</summary>
+/// <param name="ToAnswer">Offers waiting for the store's answer, whatever the filter.</param>
+public sealed record CardNexusOfferPageDto(int Total, int Skip, int Take, IReadOnlyList<CardNexusOfferDto> Items,
+    int ToAnswer, IReadOnlyList<CardNexusOfferAccountDto> Accounts);
+
+public sealed record CardNexusOfferAccountDto(int SettingsId, string? SiteName, DateTime? LastSyncAt, string? LastError, IReadOnlyList<string> MissingScopes);
+
+public sealed record CardNexusOfferDto
+{
+    public int Id { get; init; }
+    public string? SiteName { get; init; }
+    public string BuyerUsername { get; init; } = "";
+    /// <summary>"pending", "countered", "accepted", "declined", "cancelled" or "voided".</summary>
+    public string Status { get; init; } = "";
+    public string? VoidReason { get; init; }
+    /// <summary>The proposal on the table; an answer sends it back.</summary>
+    public string? ProposalId { get; init; }
+    /// <summary>"buyer" or "seller".</summary>
+    public string? ProposalBy { get; init; }
+    public decimal OfferedAmount { get; init; }
+    public decimal OriginalAmount { get; init; }
+    public string Currency { get; init; } = "";
+    public int TotalQuantity { get; init; }
+    /// <summary>"buyer", "seller" or null.</summary>
+    public string? AwaitingResponseFrom { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public DateTime UpdatedAt { get; init; }
+    /// <summary>Once agreed: until when the buyer can buy at that price.</summary>
+    public DateTime? ExpiresAt { get; init; }
+    /// <summary>What the user can do now: "accept", "decline", "counter", "cancel".</summary>
+    public IReadOnlyList<string> Actions { get; init; } = [];
+    /// <summary>The lowest counter-offer CardNexus takes.</summary>
+    public decimal MinCounter { get; init; }
+    /// <summary>Market value and (only for who may see finances) cost of all the items; null unless every one is known.</summary>
+    public decimal? MarketTotal { get; init; }
+    public decimal? CostTotal { get; init; }
+    /// <summary>Empty until read from CardNexus.</summary>
+    public IReadOnlyList<CardNexusOfferLineDto> Lines { get; init; } = [];
+}
+
+/// <summary>An item of an offer. What comes from OmniCard's own copy is null when it isn't linked to one.</summary>
+public sealed record CardNexusOfferLineDto(string ProductName, string? ImageUrl, int Quantity, decimal OriginalUnitPrice, decimal? OfferedUnitPrice)
+{
+    public int? LotId { get; init; }
+    public string? SetCode { get; init; }
+    public string? CollectorNumber { get; init; }
+    public string? Condition { get; init; }
+    public bool IsFoil { get; init; }
+    public string? Language { get; init; }
+    /// <summary>Copies free to sell.</summary>
+    public int? Free { get; init; }
+    public decimal? MarketPrice { get; init; }
+    public decimal? UnitCost { get; init; }
+}
+
+/// <param name="Action">"accept", "decline", "counter" (with <paramref name="Total"/>) or "cancel".</param>
+/// <param name="ProposalId">The proposal the user saw.</param>
+public sealed record AnswerCardNexusOfferRequest(string Action, string? ProposalId, decimal? Total = null);

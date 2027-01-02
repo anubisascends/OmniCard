@@ -23,7 +23,8 @@ public sealed class CardNexusOrderSync(
     CardNexusOrderImporter importer,
     IDbContextFactory<OmniCardDbContext> factory,
     TimeProvider clock,
-    ILogger<CardNexusOrderSync> logger)
+    ILogger<CardNexusOrderSync> logger,
+    CardNexusExchange? exchange = null)
 {
     /// <summary>Each poll reads this much again before the newest order it saw (clocks, slow writes).</summary>
     public static readonly TimeSpan Overlap = TimeSpan.FromHours(1);
@@ -54,6 +55,7 @@ public sealed class CardNexusOrderSync(
             await ProcessEventsAsync(accounts, ct);
             foreach (var account in accounts.Where(IsDue))
                 await SyncAsync(account, ct);
+            if (exchange is not null) await exchange.RunAsync(ct);
         }
         finally
         {
@@ -82,6 +84,7 @@ public sealed class CardNexusOrderSync(
                 result += orders;
                 if (error is not null) errors.Add(error);
             }
+            if (exchange is not null) await exchange.RunAsync(ct);
             return new CardNexusSyncReport(result, errors);
         }
         finally

@@ -89,6 +89,13 @@ public class CardNexusOrder
     public DateTime? PayoutEligibleAt { get; set; }
     public DateTime? PaidOutAt { get; set; }
     public decimal Refunded { get; set; }
+    /// <summary>What one unit of <see cref="Currency"/> was worth in <see cref="StoreCurrency"/> on the day of the sale. Null
+    /// when it is the same currency, or the rate isn't known yet: amounts then count as they are.</summary>
+    public decimal? ExchangeRate { get; set; }
+    /// <summary>The one currency OmniCard keeps its own amounts in.</summary>
+    public const string StoreCurrency = "USD";
+    /// <summary>An amount of this sale as OmniCard's order, profit and reports count it.</summary>
+    public decimal ToStore(decimal amount) => ExchangeRate is decimal rate ? Math.Round(amount * rate, 2, MidpointRounding.AwayFromZero) : amount;
 
     public string? WebUrl { get; set; }
     public string? CancelReason { get; set; }

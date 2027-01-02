@@ -136,6 +136,11 @@ public class OmniCardDbContext : DbContext
     public DbSet<CardNexusListing> CardNexusListings => Set<CardNexusListing>();
     public DbSet<CardNexusPush> CardNexusPushes => Set<CardNexusPush>();
     public DbSet<CardNexusBulkJob> CardNexusBulkJobs => Set<CardNexusBulkJob>();
+    public DbSet<CardNexusBalance> CardNexusBalances => Set<CardNexusBalance>();
+    public DbSet<CardNexusMonthlyReport> CardNexusMonthlyReports => Set<CardNexusMonthlyReport>();
+    public DbSet<CardNexusRefundEntry> CardNexusRefundEntries => Set<CardNexusRefundEntry>();
+    public DbSet<CardNexusOffer> CardNexusOffers => Set<CardNexusOffer>();
+    public DbSet<CardNexusOfferLine> CardNexusOfferLines => Set<CardNexusOfferLine>();
     public DbSet<StoreEvent> StoreEvents => Set<StoreEvent>();
     public DbSet<EventRegistration> EventRegistrations => Set<EventRegistration>();
 
@@ -300,6 +305,10 @@ public class OmniCardDbContext : DbContext
             e.Property(s => s.LastTestError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
             e.Property(s => s.LastOrderSyncError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
             e.Property(s => s.LastStockSyncError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            e.Property(s => s.LastFinanceSyncError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            e.Property(s => s.LastOfferSyncError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+            e.Property(s => s.FinanceMissingScopes).HasMaxLength(200);
+            e.Property(s => s.OfferMissingScopes).HasMaxLength(200);
             e.Property(s => s.NightlyReconcile).HasDefaultValue(false);
             // Unfiltered, so on SQL Server there is one row without a site too.
             e.HasIndex(s => s.SiteId).IsUnique().HasFilter(null);
@@ -326,6 +335,7 @@ public class OmniCardDbContext : DbContext
             e.Property(o => o.ImportVatScheme).HasMaxLength(20);
             e.Property(o => o.ImportVatNumber).HasMaxLength(64);
             e.Property(o => o.Currency).IsRequired().HasMaxLength(3);
+            e.Property(o => o.ExchangeRate).HasPrecision(18, 8);
             e.Property(o => o.WebUrl).HasMaxLength(500);
             e.Property(o => o.CancelReason).HasMaxLength(500);
             e.Property(o => o.StampError).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
@@ -388,6 +398,7 @@ public class OmniCardDbContext : DbContext
             e.Property(l => l.Language).HasMaxLength(20);
             e.Property(l => l.Price).HasPrecision(18, 2);
             e.Property(l => l.TargetPrice).HasPrecision(18, 2);
+            e.Property(l => l.TargetCurrency).HasMaxLength(3);
             e.Property(l => l.ListedPrice).HasPrecision(18, 2);
             e.Property(l => l.ListedCurrency).HasMaxLength(3);
             e.Property(l => l.ErrorCode).HasMaxLength(64);
@@ -413,6 +424,75 @@ public class OmniCardDbContext : DbContext
             e.Property(j => j.Status).HasConversion<string>().HasMaxLength(20);
             e.Property(j => j.StartedBy).HasMaxLength(256);
             e.Property(j => j.Error).HasMaxLength(OmniCard.Shared.CardNexus.CardNexusSettings.MaxErrorLength);
+        });
+
+        // CardNexus's money and offers. They belong to an account (no FK) and go with it, but the refunds belong to the orders.
+        modelBuilder.Entity<CardNexusBalance>(e =>
+        {
+            e.HasKey(b => b.Id);
+            e.Property(b => b.Id).ValueGeneratedOnAdd();
+            e.HasIndex(b => b.SettingsId).IsUnique();
+            e.Property(b => b.Currency).HasMaxLength(3);
+            e.Property(b => b.StatsCurrency).HasMaxLength(3);
+            foreach (var money in new[] { nameof(CardNexusBalance.Available), nameof(CardNexusBalance.Pending), nameof(CardNexusBalance.AwaitingShipmentValue),
+                         nameof(CardNexusBalance.ShippedValue), nameof(CardNexusBalance.PendingFunds) })
+                e.Property(money).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<CardNexusMonthlyReport>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.Property(r => r.ReportId).IsRequired().HasMaxLength(200);
+            e.HasIndex(r => new { r.SettingsId, r.ReportId }).IsUnique();
+            e.Property(r => r.Status).IsRequired().HasMaxLength(20);
+            e.Property(r => r.Currency).IsRequired().HasMaxLength(3);
+            e.Property(r => r.SellerFees).HasPrecision(18, 2);
+        });
+
+        modelBuilder.Entity<CardNexusRefundEntry>(e =>
+        {
+            e.HasKey(r => r.Id);
+            e.Property(r => r.Id).ValueGeneratedOnAdd();
+            e.HasIndex(r => r.OrderId);
+            e.HasIndex(r => r.CreatedAt);
+            e.Property(r => r.Goods).HasPrecision(18, 2);
+            e.Property(r => r.Shipping).HasPrecision(18, 2);
+            e.HasOne<CardNexusOrder>().WithMany().HasForeignKey(r => r.CardNexusOrderId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CardNexusOffer>(e =>
+        {
+            e.HasKey(o => o.Id);
+            e.Property(o => o.Id).ValueGeneratedOnAdd();
+            e.Property(o => o.OfferId).IsRequired().HasMaxLength(CardNexusOffer.MaxIdLength);
+            e.HasIndex(o => new { o.SettingsId, o.OfferId }).IsUnique();
+            e.HasIndex(o => o.Status);
+            e.Property(o => o.Status).IsRequired().HasMaxLength(20);
+            e.Property(o => o.BuyerUsername).IsRequired().HasMaxLength(200);
+            e.Property(o => o.ProposalId).HasMaxLength(CardNexusOffer.MaxIdLength);
+            e.Property(o => o.LinesProposalId).HasMaxLength(CardNexusOffer.MaxIdLength);
+            e.Property(o => o.Notified).HasMaxLength(CardNexusOffer.MaxIdLength + 20);
+            e.Property(o => o.ProposalBy).HasMaxLength(10);
+            e.Property(o => o.AwaitingResponseFrom).HasMaxLength(10);
+            e.Property(o => o.VoidReason).HasMaxLength(40);
+            e.Property(o => o.Currency).IsRequired().HasMaxLength(3);
+            e.Property(o => o.Actions).IsRequired().HasMaxLength(200);
+            e.Property(o => o.OfferedAmount).HasPrecision(18, 2);
+            e.Property(o => o.OriginalAmount).HasPrecision(18, 2);
+            e.Ignore(o => o.ActionList);
+            e.HasMany(o => o.Lines).WithOne().HasForeignKey(l => l.CardNexusOfferId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<CardNexusOfferLine>(e =>
+        {
+            e.HasKey(l => l.Id);
+            e.Property(l => l.Id).ValueGeneratedOnAdd();
+            e.Property(l => l.ListingId).IsRequired().HasMaxLength(200);
+            e.Property(l => l.ProductName).IsRequired().HasMaxLength(300);
+            e.Property(l => l.ImageUrl).HasMaxLength(1000);
+            e.Property(l => l.OriginalUnitPrice).HasPrecision(18, 2);
+            e.Property(l => l.OfferedUnitPrice).HasPrecision(18, 2);
         });
 
         modelBuilder.Entity<InventoryMovement>(e =>

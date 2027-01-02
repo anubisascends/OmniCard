@@ -76,10 +76,15 @@ test.describe('inventory', () => {
     await newProduct.getByRole('textbox', { name: 'SKU (optional)' }).fill(sku);
     await newProduct.getByRole('button', { name: 'Save' }).click();
     await expect(newProduct).toHaveCount(0);
-    await page.keyboard.press('Escape');
+    // The product's drawer takes the focus back a moment after the dialog closed; an Escape before that goes nowhere.
+    const search = main.getByRole('textbox', { name: 'Search' });
+    await expect(async () => {
+      await page.keyboard.press('Escape');
+      await expect(search).toBeVisible({ timeout: 1000 });
+    }).toPass();
 
     // By SKU, in its category and among products of no game.
-    await main.getByRole('textbox', { name: 'Search' }).fill(sku);
+    await search.fill(sku);
     const row = main.getByRole('row').filter({ hasText: name });
     await expect(row).toBeVisible();
     await expect(row).toContainText('Supplies & accessories');

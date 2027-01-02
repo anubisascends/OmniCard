@@ -81,6 +81,7 @@
       "shippingCharged": "Shipping Charged",
       "bulkUnits": "Bulk Cards",
       "bulkValue": "Bulk Value",
+      "marketplaceRefunds": "CardNexus Refunds",
       "shrinkageLoss": "Shrinkage Loss",
       "shrinkageUnits": "Copies Lost (Shrinkage)"
     },
@@ -174,6 +175,7 @@
         "proceeds": "Sales proceeds",
         "cost": "Cost of sold items",
         "fees": "Marketplace fees",
+        "marketplaceRefunds": "Refunds by CardNexus",
         "shrinkage": "Shrinkage (stolen, lost, damaged)",
         "netProfit": "Net realized profit"
       }

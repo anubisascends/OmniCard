@@ -25,7 +25,7 @@ The row of tiles at the top sums up everything you own.
 | **Cost** | What you paid, based on the purchase price recorded for each card or item |
 | **Market** | What everything is worth at today's market prices, with bulk cards at the [bulk rate](help:pricing-rules#bulk-pricing) |
 | **Unrealized** | **Market** minus **Cost**: the gain or loss you'd have if you sold everything today |
-| **Realized Profit** | Profit from items you've actually sold: what buyers paid, minus what those items cost you, minus marketplace fees, minus [shrinkage](help:shrinkage) (what stolen, lost and damaged copies cost) |
+| **Realized Profit** | Profit from items you've actually sold: what buyers paid, minus what those items cost you, minus marketplace fees, minus [refunds CardNexus gave](help:sales#cardnexus-financials), minus [shrinkage](help:shrinkage) (what stolen, lost and damaged copies cost) |
 
 **Unrealized** and **Realized Profit** are green when they're positive and red when they're negative.
 
@@ -36,7 +36,7 @@ Below the totals, two tables split the same numbers into groups. Each row shows 
 - **By Game** has one row per game you own cards or product for.
 - **By Category** splits your holdings by kind of product: single cards, and sealed product such as cases, boxes, packs, decks and bundles.
 
-Under them, **Realized P&L** lists how **Realized Profit** adds up: **Sales proceeds**, then **Cost of sold items**, **Marketplace fees** and **Shrinkage (stolen, lost, damaged)** as negative amounts, and **Net realized profit** at the bottom. See [Shrinkage in your profit](help:shrinkage#shrinkage-in-your-profit).
+Under them, **Realized P&L** lists how **Realized Profit** adds up: **Sales proceeds**, then **Cost of sold items**, **Marketplace fees**, **Refunds by CardNexus** and **Shrinkage (stolen, lost, damaged)** as negative amounts, and **Net realized profit** at the bottom. See [Shrinkage in your profit](help:shrinkage#shrinkage-in-your-profit).
 
 ## Customize your dashboard
 
@@ -64,7 +64,7 @@ To go back to the dashboard everyone else sees, click **Customize**, then **Use 
 
 | Widget | What it shows |
 |---|---|
-| **Total** | One number. Pick it from **Holdings** (**Total Units**, **Cost**, **Market**, **Unrealized**) or **Sales** (**Realized Profit**, **Sales Proceeds**, **Cost of Sold Items**, **Marketplace Fees**, **Items Sold**, **Shipping Cost**, **Shipping Charged**, **Shrinkage Loss**, **Copies Lost (Shrinkage)**). |
+| **Total** | One number. Pick it from **Holdings** (**Total Units**, **Cost**, **Market**, **Unrealized**) or **Sales** (**Realized Profit**, **Sales Proceeds**, **Cost of Sold Items**, **Marketplace Fees**, **Items Sold**, **Shipping Cost**, **Shipping Charged**, **CardNexus Refunds**, **Shrinkage Loss**, **Copies Lost (Shrinkage)**). |
 | **Breakdown table** / **Breakdown chart** | **Holdings by game**, **Holdings by category**, **Sales by game** or **Realized P&L**. With more than one site you can also pick **Holdings by site** or **Sales by site**. |
 | **Search totals** | How many of your cards match a search, and what they cost and are worth. |
 | **Most valuable cards** | The top cards matching a search. |

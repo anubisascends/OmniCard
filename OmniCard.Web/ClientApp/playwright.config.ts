@@ -64,6 +64,8 @@ function omniCard(s: E2EServer, extraArgs: string[], env: Record<string, string>
       CatalogSources__GoogleToken: tcgcsvStub.baseURL,
       // And CardNexus's API, never public-api.cardnexus.com.
       CardNexus__BaseUrl: `${tcgcsvStub.baseURL}${cardNexusBasePath}`,
+      // Exchange rates, never api.frankfurter.dev.
+      ExchangeRates__BaseUrl: `${tcgcsvStub.baseURL}/exchange`,
       ...env,
     },
     name: `OmniCard ${s.edition} (${configuration})`,

@@ -2,7 +2,8 @@
  * A stand-in for CardNexus's API (`CardNexus:BaseUrl`), answered by the TCGCSV stub's server. The API key decides the
  * answer: the seller's account, one whose key lacks scopes, or a refusal for any other key.
  * Its sales are the ones a spec puts there (`sellOnCardNexus`), and it ships, cancels and postpones those. Its inventory is what OmniCard sends, plus the lines a
- * spec adds as if by hand; it knows every TCGplayer id as a product.
+ * spec adds as if by hand; it knows every TCGplayer id as a product. Its offers are a spec's too (`offerOnCardNexus`);
+ * its balance, totals and one statement never change.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
@@ -72,6 +73,99 @@ export async function sellOnCardNexus(
 /** The sale as the stub has it now. */
 export async function cardNexusSale(stubUrl: string, orderNumber: string): Promise<StubSale> {
   return (await (await fetch(`${stubUrl}${testSalesPath}?number=${orderNumber}`)).json()) as StubSale;
+}
+
+/** Where a spec makes or changes an offer. */
+const testOffersPath = '/cardnexus/test/offers';
+const eur = (amount: number) => ({ amount, currency: 'EUR' });
+
+export interface StubOffer {
+  id: string;
+  status: string;
+  awaitingResponseFrom: string | null;
+  currentProposal: { id: string; authorRole: string; total: { amount: number; currency: string } };
+  originalTotal: { amount: number; currency: string };
+  [field: string]: unknown;
+}
+const offers = new Map<string, StubOffer>();
+
+/** A buyer offers `total` euros for copies of one line (`listingId`), or changes their offer with the same id. */
+export async function offerOnCardNexus(
+  stubUrl: string,
+  offer: { id: string; buyer: string; name: string; listingId: string; quantity: number; unitPrice: number; total: number; proposal: string },
+) {
+  const now = new Date().toISOString();
+  const proposal = {
+    id: offer.proposal, authorRole: 'buyer', total: eur(offer.total), createdAt: now,
+    items: [{ listingId: offer.listingId, offeredUnitPrice: eur(offer.total / offer.quantity) }],
+  };
+  const body = {
+    id: offer.id, status: 'pending', role: 'seller', buyer: { id: offer.buyer, username: offer.buyer }, itemCount: 1, totalQuantity: offer.quantity,
+    originalTotal: eur(offer.unitPrice * offer.quantity), currentProposal: proposal, awaitingResponseFrom: 'seller', buyerProposalCount: 1,
+    voidReason: null, createdAt: now, updatedAt: now, expiresAt: null, actions: ['accept', 'decline', 'counter'].map((id) => ({ id })),
+    items: [{ listingId: offer.listingId, productName: offer.name, imageUrl: null, quantity: offer.quantity, originalUnitPrice: eur(offer.unitPrice) }],
+    proposals: [proposal],
+  };
+  const res = await fetch(stubUrl + testOffersPath, { method: 'POST', body: JSON.stringify(body) });
+  if (!res.ok) throw new Error(`CardNexus stub: ${res.status}`);
+}
+
+/** The offer as the stub has it now. */
+export async function cardNexusOffer(stubUrl: string, id: string): Promise<StubOffer> {
+  return (await (await fetch(`${stubUrl}${testOffersPath}?id=${id}`)).json()) as StubOffer;
+}
+
+/** The calls about money and offers; null for any other. `all` is false for the key that lacks scopes. */
+async function answerMoney(req: IncomingMessage, path: string, all: boolean): Promise<[number, unknown] | null> {
+  const query = new URL(req.url ?? '/', 'http://stub').searchParams;
+  const now = new Date();
+  const day = (days: number) => new Date(now.getTime() - days * 86_400_000).toISOString().slice(0, 10);
+  if (path === '/sales/stats')
+    return [200, { currency: 'EUR', awaitingShipment: { count: 2, value: eur(31.5) }, shipped: { count: 1, value: eur(12) }, pendingFunds: eur(7.25) }];
+  if (path === '/sales/report')
+    return [200, {
+      currency: 'EUR', period: { from: query.get('from') ?? day(30), to: query.get('to') ?? day(0), timeZone: 'Europe/Paris' },
+      totals: {
+        orders: 5, cards: 9, revenue: eur(220), refunded: eur(10), sellerFees: eur(11), net: eur(199), itemSales: eur(200), shipping: eur(20), cancelledOrders: 1,
+      },
+      excluded: { otherCurrencyOrders: 0 },
+    }];
+  const scope = path.startsWith('/offers') ? 'offers:read' : path === '/account/balance' || path.startsWith('/financial/') ? 'financial:read' : null;
+  if (!scope) return null;
+  if (!all) return [403, { code: 'FORBIDDEN', status: 403, message: 'Missing scope', data: { required: [scope] } }];
+  if (path === '/account/balance') return [200, { available: eur(140.5), pending: eur(23.75), updatedAt: '2026-01-01T00:00:00.000Z' }];
+  if (path === '/financial/monthly-reports')
+    return [200, {
+      data: [{
+        id: 'rep_nov', period: { year: 2026, month: 11 }, status: 'completed', sellerFees: eur(9.9), orderCount: 4, purchaseCount: 0,
+        hasInvoice: true, hasCsv: true, createdAt: '2026-12-01T04:00:00.000Z',
+      }],
+    }];
+  if (path === '/financial/monthly-reports/rep_nov/download')
+    return [200, { url: `http://${req.headers.host}${filesPath}${query.get('format')}?signature=${nextLine++}`, expiresAt: new Date(now.getTime() + 900_000).toISOString() }];
+  if (path === '/offers') {
+    const statuses = query.getAll('status');
+    // The list leaves the items out.
+    const data = [...offers.values()].filter((o) => statuses.length === 0 || statuses.includes(o.status)).map((o) => ({ ...o, items: undefined, proposals: undefined }));
+    return [200, { data, pagination: { nextCursor: null } }];
+  }
+  const [, id, action] = /^\/offers\/([^/]+)(?:\/(.+))?$/.exec(path) ?? [];
+  const offer = offers.get(id ?? '');
+  if (!offer) return [404, { code: 'NOT_FOUND', status: 404, message: 'No such offer', data: {} }];
+  if (!action) return [200, offer];
+  const sent = (await readJson(req)) as { proposalId?: string; total?: { amount: number; currency: string } };
+  if (action !== 'cancel' && sent.proposalId !== offer.currentProposal.id)
+    return [409, { code: 'CONFLICT', status: 409, message: 'The proposal is outdated', data: {} }];
+  const next: Partial<StubOffer> = { updatedAt: now.toISOString(), awaitingResponseFrom: null, actions: [] };
+  if (action === 'accept') Object.assign(next, { status: 'accepted', expiresAt: new Date(now.getTime() + 48 * 3_600_000).toISOString() });
+  else if (action === 'decline') next.status = 'declined';
+  else if (action === 'cancel') next.status = 'cancelled';
+  else {
+    const proposal = { id: `prop${nextLine++}`, authorRole: 'seller', total: sent.total!, createdAt: now.toISOString(), items: [] };
+    Object.assign(next, { status: 'countered', awaitingResponseFrom: 'buyer', actions: [{ id: 'cancel' }], currentProposal: proposal, proposals: [proposal] });
+  }
+  Object.assign(offer, next);
+  return [200, offer];
 }
 
 const pdf = '%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 288 432]>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF';
@@ -244,6 +338,15 @@ export async function answerCardNexus(req: IncomingMessage, res: ServerResponse,
     res.writeHead(200, { 'Content-Type': 'application/pdf' }).end(pdf);
     return true;
   }
+  if (pathname === testOffersPath) {
+    if (req.method === 'POST') {
+      const offer = (await readJson(req)) as unknown as StubOffer;
+      offers.set(offer.id, offer);
+    }
+    const id = new URL(req.url ?? '/', 'http://stub').searchParams.get('id') ?? '';
+    res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(offers.get(id) ?? null));
+    return true;
+  }
   if (pathname === testSalesPath && req.method === 'GET') {
     const number = new URL(req.url ?? '/', 'http://stub').searchParams.get('number') ?? '';
     res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(sales.get(number) ?? null));
@@ -261,9 +364,11 @@ export async function answerCardNexus(req: IncomingMessage, res: ServerResponse,
     return true;
   }
   if (!pathname.startsWith(`${cardNexusBasePath}/`)) return false;
-  if (req.headers.authorization === `Bearer ${cardNexusKey}`) {
+  const all = req.headers.authorization === `Bearer ${cardNexusKey}`;
+  if (all || req.headers.authorization === `Bearer ${cardNexusLimitedKey}`) {
     const path = pathname.slice(cardNexusBasePath.length);
-    const answer = path.startsWith('/sales/') ? await answerShipping(req, path) : await answerStock(req, path);
+    let answer = await answerMoney(req, path, all);
+    if (!answer && all) answer = path.startsWith('/sales/') ? await answerShipping(req, path) : await answerStock(req, path);
     if (answer) {
       res.writeHead(answer[0], { 'Content-Type': 'application/json; charset=utf-8' }).end(JSON.stringify(answer[1]));
       return true;

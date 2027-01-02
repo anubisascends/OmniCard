@@ -107,7 +107,7 @@ OmniCard comes with three built-in roles. You can change their permissions, but 
 |---|---|
 | **Administrator** | Every permission |
 | **Viewer** | Looking at every section, without changing anything. New users get this role by default |
-| **Staff** | Everyday work: viewing everything, scanning, editing cards, creating locations, lists, trades, imports, orders and listings. No deleting and no settings |
+| **Staff** | Everyday work: viewing everything, scanning, editing cards, creating locations, lists, trades, imports, orders and listings. No deleting, no settings and no answering of CardNexus offers |
 
 ### Add or edit a role
 
@@ -140,7 +140,7 @@ Permissions are grouped by section. Most sections have **View**, plus actions su
 | Export | Run export |
 | Sales · Orders | View, Create, Edit, Delete, Import orders, Ship (scan labels) |
 | Sales · Customers | View, Create, Edit, Delete, Adjust store credit and reward points |
-| Sales · Listings | View, Create, Edit, Delete, Pick / mark picked |
+| Sales · Listings | View, Create, Edit, Delete, Pick / mark picked, Answer CardNexus offers ([CardNexus offers](help:sales#answer-cardnexus-offers)) |
 | Sales · Pricing | Pricing rules and reprice ([Pricing rules](help:pricing-rules)) |
 | Sales · Kiosk | View pick-list queue, Fulfill pick lists |
 | Sales · Counter | Ring up sales, Give discounts, Change prices, Void sales and refund counter returns, Open and close the register, Give discounts over the limit ([Counter](help:counter)) |
@@ -543,7 +543,7 @@ Orders and their buyers then come into [Sales](help:sales#cardnexus-orders) by t
 
 ![The CardNexus section showing a Connected status, the saved key's last characters and the seller account](administration-cardnexus.png)
 
-**Connected** means CardNexus accepts the key. **CardNexus account** then shows the seller, the currency, whether CardNexus manages shipping, and what the key may do. If the key lacks a scope, a warning names it. **Error** comes with the reason and what to do. **Disconnected** means no key is saved, or it hasn't been tested yet.
+**Connected** means CardNexus accepts the key. **CardNexus account** then shows the seller, the currency, whether CardNexus manages shipping, and what the key may do. If the key lacks a scope, a warning names it, and only what needs that scope stays empty. **Error** comes with the reason and what to do. **Disconnected** means no key is saved, or it hasn't been tested yet.
 
 - **Webhook signing secret** belongs to the webhook endpoint you add in CardNexus ([below](#cardnexus-webhooks)). Leave it empty if you don't use webhooks.
 - **Enable the CardNexus integration** turns it off without losing the key.
@@ -558,10 +558,10 @@ If you have several [sites](#sites), pick **All Sites** at the top of the page t
 
 ### CardNexus webhooks
 
-OmniCard finds new orders at the polling interval. With a webhook, CardNexus tells it about them right away. That only works if the internet can reach your OmniCard server over `https://`.
+OmniCard finds new orders at the polling interval. With a webhook, CardNexus tells it right away, also about offers and your balance. That only works if the internet can reach your OmniCard server over `https://`.
 
 1. Under **Webhooks**, copy the **Webhook endpoint URL**.
-2. In CardNexus, open **Settings → API → Webhooks** and add an endpoint with that address. Choose the events `order.created`, `order.status.changed`, `order.ship_by.changed`, `inventory.quantity.changed` and `inventory.import.completed`.
+2. In CardNexus, open **Settings → API → Webhooks** and add an endpoint with that address. Choose the events `order.created`, `order.status.changed`, `order.ship_by.changed`, `inventory.quantity.changed`, `inventory.import.completed`, `offer.created`, `offer.updated` and `balance.updated`.
 3. Copy the signing secret CardNexus shows, paste it into **Webhook signing secret** and click **Save**.
 
 **Last webhook** shows when CardNexus last reached OmniCard. If it stays empty after an order, check the address and the secret, and that the server's clock is right. Keep polling on: it catches what a webhook missed.

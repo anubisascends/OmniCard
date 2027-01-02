@@ -1,10 +1,11 @@
 namespace OmniCard.Web.Services.CardNexus;
 
 /// <summary>Runs <see cref="CardNexusOrderSync"/> when an account is due and as soon as a webhook comes in, then
-/// <see cref="CardNexusFulfillment.RunAsync"/>. OmniCard Server only.</summary>
+/// <see cref="CardNexusFulfillment.RunAsync"/>, the offers and the money (<see cref="CardNexusOffers"/>,
+/// <see cref="CardNexusFinance"/>). OmniCard Server only.</summary>
 public sealed class CardNexusOrderPollingService(
     CardNexusOrderSync sync, OmniCard.Web.Data.AppEdition edition, ILogger<CardNexusOrderPollingService> logger,
-    CardNexusFulfillment? fulfillment = null) : BackgroundService
+    CardNexusFulfillment? fulfillment = null, CardNexusOffers? offers = null, CardNexusFinance? finance = null) : BackgroundService
 {
     private static readonly TimeSpan Tick = TimeSpan.FromSeconds(15);
     /// <summary>While somebody watches a ship batch.</summary>
@@ -41,6 +42,15 @@ public sealed class CardNexusOrderPollingService(
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logger.LogError(ex, "Telling CardNexus what shipped failed");
+                }
+                try
+                {
+                    if (offers is not null) await offers.RunDueAsync(stoppingToken);
+                    if (finance is not null) await finance.RunDueAsync(stoppingToken);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    logger.LogError(ex, "Reading CardNexus's offers and money failed");
                 }
             }
         }

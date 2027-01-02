@@ -15,7 +15,7 @@ OmniCard Personal has the same collection, scanning, locations, binders, deck bo
 - **Customer buy lists and holds.** Your own [Buy List](help:buy-list) is still there.
 - **Shrinkage, and write-offs and gifts.** To take a card or box out of your collection, delete it. Your realized profit counts sales only.
 - **The accounting export and the sales tax report.** Journals for QuickBooks or Xero and a tax summary to file are for stores. The other [reports](help:reports) are all there.
-- **CardNexus.** Its connection, its orders, shipping them and listing copies on it are part of OmniCard Server. [eBay](help:ebay) works in both.
+- **CardNexus.** Its connection, its orders, shipping them, listing copies on it, its offers and its financials are part of OmniCard Server. [eBay](help:ebay) works in both.
 - **Correcting location movements.** You can see [what moved where](help:locations#location-movements), but not change the record.
 - **SQL dashboard widgets.** The other [Dashboard](help:dashboard) widgets all work.
 

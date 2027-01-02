@@ -90,6 +90,8 @@ public sealed class CardNexusSettingsService(
                 row.LastOrderSyncError = null;
                 row.LastStockSyncAt = null;
                 row.LastStockSyncError = null;
+                row.LastFinanceSyncAt = row.LastOfferSyncAt = row.OfferSyncRequestedAt = null;
+                row.LastFinanceSyncError = row.LastOfferSyncError = row.FinanceMissingScopes = row.OfferMissingScopes = null;
                 if (row.Id != 0) CardNexusListingState.AccountChanged(ctx, row.Id);
             }
             ctx.SaveChanges();
@@ -144,6 +146,9 @@ public sealed class CardNexusSettingsService(
             row.SellerCurrency = account.Seller?.Currency;
             row.ShippingManagedByCardNexus = account.Seller?.ShippingManagedByCardNexus ?? false;
             row.GrantedScopes = string.Join(' ', account.Scopes);
+            // What was refused for want of a scope is tried again at once: the key may have it now.
+            if (row.FinanceMissingScopes is not null) (row.FinanceMissingScopes, row.LastFinanceSyncAt) = (null, null);
+            if (row.OfferMissingScopes is not null) (row.OfferMissingScopes, row.LastOfferSyncAt) = (null, null);
         }
         await ctx.SaveChangesAsync(ct);
         return row;

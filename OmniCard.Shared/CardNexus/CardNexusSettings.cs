@@ -61,6 +61,17 @@ public class CardNexusSettings
     public DateTime? LastStockSyncAt { get; set; }
     /// <summary>Why the account's stock can't be sent now (a refused key, say); null when it can.</summary>
     public string? LastStockSyncError { get; set; }
+
+    // Money (balance, statements) and offers. What the key may not read stops only that part.
+    public DateTime? LastFinanceSyncAt { get; set; }
+    public string? LastFinanceSyncError { get; set; }
+    /// <summary>The scopes CardNexus refused the money for, separated by spaces; null when it refused none.</summary>
+    public string? FinanceMissingScopes { get; set; }
+    public DateTime? LastOfferSyncAt { get; set; }
+    public string? LastOfferSyncError { get; set; }
+    public string? OfferMissingScopes { get; set; }
+    /// <summary>A webhook said an offer changed; null once the offers were read since.</summary>
+    public DateTime? OfferSyncRequestedAt { get; set; }
 }
 
 /// <summary>How a connection test went.</summary>

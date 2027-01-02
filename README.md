@@ -143,7 +143,8 @@ container as environment variables (`__` = section separator):
 (`sudo chown -R 1654:1654 scans-inbox`), since picked-up files are moved to `_processed`. Then configure
 per-game folders such as `/scans/Mtg` in *Administration ▸ Scan*.
 
-**Updating** — `git pull && docker compose up -d --build`. Pending migrations are applied on start.
+**Updating** — `git pull && docker compose up -d --build`. Pending migrations are applied on start. If you publish from
+VS Code (below), run that task again instead.
 
 **Logs** — `docker compose logs -f omnicard-web`, or the files in `/data/logs`
 (`docker compose exec omnicard-web ls /data/logs`).
@@ -163,6 +164,33 @@ docker run --rm --network omnicard_default -v "$PWD":/src -v /path/to/legacy-dat
 Stored perceptual hashes stay valid. The Linux build reproduces the Windows (GDI+) hashes exactly for most
 images and within a few bits otherwise (see *Known limitations*). Running **Recompute hashes** once after the
 move aligns the catalogs exactly.
+
+### Publish from VS Code
+
+The VS Code task **Publish to Docker Server** (`Ctrl+Shift+P` ▸ *Tasks: Run Task*) builds the image on your PC and
+installs or updates OmniCard on a Linux server over SSH. The server needs no copy of the source code. The task runs
+[`.vscode/deploy-docker.ps1`](.vscode/deploy-docker.ps1).
+
+- **On your PC:** Docker Desktop (the task starts it if needed) and Windows' OpenSSH client, which is installed by default.
+- **On the server:** the requirements above, internet access for the SQL Server image, and an SSH server that accepts
+  passwords. The user must be in the `docker` group or allowed to use `sudo`.
+
+It asks for the server's IP address (`192.168.1.50`, or `192.168.1.50:2222` for another SSH port), the user name and
+the password every time, and **stores none of them**. For the same reason it shows the server's key each time and asks
+whether it is your server before it asks for the password. Compare it once with
+`ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub` on the server. (It doesn't ask for a server that your own
+`~/.ssh/known_hosts` already knows.)
+
+On the server everything is in `~/omnicard`:
+
+- `.env` is created on the first run, with a random SQL Server password. Later runs only change `OMNICARD_VERSION`
+  in it. Edit it there for the port, time zone or eBay keys, then run `docker compose up -d` in that folder.
+  Keep a copy: without that password the database can't be opened.
+- `docker-compose.yml` is replaced on every run. Put your own changes, such as a `/scans` mount, in a
+  `docker-compose.override.yml` next to it.
+- If the server already runs OmniCard from another folder, copy that folder's `.env` to `~/omnicard/.env` first. The
+  task stops without changing anything until you do.
+- Images of older versions stay on the server. `docker image ls omnicard-web` lists them and `docker image rm` removes one.
 
 ### Backups
 

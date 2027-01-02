@@ -46,13 +46,13 @@ public sealed partial class DashboardLayoutService(IDbContextFactory<OmniCardDbC
     [
         "totalUnits", "totalCost", "totalMarket", "unrealized", "bulkUnits", "bulkValue",
         "realizedProfit", "realizedProceeds", "realizedCost", "realizedFees", "totalSold",
-        "shippingCost", "shippingCharged", "shrinkageLoss", "shrinkageUnits",
+        "shippingCost", "shippingCharged", "marketplaceRefunds", "shrinkageLoss", "shrinkageUnits",
     ];
 
     /// <summary>Widget types and totals of store-only features (low stock, shrinkage), which OmniCard Personal leaves out
     /// of every layout. A new widget of a store-only feature goes here.</summary>
     public static readonly IReadOnlyList<string> StoreOnlyTypes = ["lowStock"];
-    public static readonly IReadOnlyList<string> StoreOnlyMetrics = ["shrinkageLoss", "shrinkageUnits"];
+    public static readonly IReadOnlyList<string> StoreOnlyMetrics = ["marketplaceRefunds", "shrinkageLoss", "shrinkageUnits"];
 
     public static readonly IReadOnlyList<string> Breakdowns = ["game", "category", "site", "salesGame", "salesSite", "pnl"];
     public static readonly IReadOnlyList<string> SearchOutputs = ["summary", "cards", "groups"];

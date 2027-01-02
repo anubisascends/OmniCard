@@ -90,7 +90,9 @@ public sealed class CardNexusController(CardNexusSettingsService settings) : Api
             SellerCurrency = s.SellerCurrency,
             ShippingManagedByCardNexus = s.ShippingManagedByCardNexus,
             GrantedScopes = scopes,
-            MissingScopes = s.GrantedScopes is null ? [] : CardNexusScopes.Missing(scopes),
+            // Also what CardNexus refused since, for a key that was never tested.
+            MissingScopes = (s.GrantedScopes is null ? [] : CardNexusScopes.Missing(scopes))
+                .Union($"{s.FinanceMissingScopes} {s.OfferMissingScopes}".Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToList(),
             LastTestedAt = Utc(s.LastTestedAt),
             LastTestStatus = s.LastTestStatus is { } status ? JsonNamingPolicy.CamelCase.ConvertName(status.ToString()) : null,
             LastTestError = s.LastTestError,

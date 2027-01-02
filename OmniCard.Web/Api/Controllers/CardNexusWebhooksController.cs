@@ -9,15 +9,16 @@ namespace OmniCard.Web.Api.Controllers;
 
 /// <summary>
 /// CardNexus's webhooks. Anonymous: CardNexus can't sign in, so every delivery must carry a fresh signature made with a
-/// connection's signing secret. A payload is trusted for nothing but the order's number, which the sync then reads from
-/// CardNexus itself. Answers 404 while no signing secret is saved.
+/// connection's signing secret. A payload is trusted for little: an order's number, or that an offer changed, which
+/// is then read from CardNexus itself, and the balance (<see cref="CardNexusFinance.Accept"/>). Answers 404 while no signing secret is saved.
 /// </summary>
 [ApiController]
 [AllowAnonymous]
 [ServerEditionOnly]
 [Route("api/webhooks/cardnexus")]
 public sealed class CardNexusWebhooksController(
-    CardNexusSettingsService settings, CardNexusOrderSync sync, CardNexusOrderPollingService worker, CardNexusStockSignal stock, TimeProvider clock,
+    CardNexusSettingsService settings, CardNexusOrderSync sync, CardNexusOrderPollingService worker, CardNexusStockSignal stock, CardNexusOffers offers,
+    CardNexusFinance finance, TimeProvider clock,
     ILogger<CardNexusWebhooksController> logger) : ControllerBase
 {
     /// <summary>An order with hundreds of items fits.</summary>
@@ -52,7 +53,8 @@ public sealed class CardNexusWebhooksController(
         try
         {
             using var payload = JsonDocument.Parse(body);
-            if (sync.Accept(account, payload.RootElement)) worker.Wake();
+            if (sync.Accept(account, payload.RootElement) || offers.Accept(account, payload.RootElement)) worker.Wake();
+            else if (finance.Accept(account, payload.RootElement)) return Ok();
             // A reconciliation is over: the stock sync asks how it went.
             else if (CardNexusOrderSync.IsImportCompleted(payload.RootElement)) stock.Wake();
         }

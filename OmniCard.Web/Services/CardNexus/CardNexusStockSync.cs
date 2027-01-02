@@ -38,6 +38,7 @@ public sealed class CardNexusStockSync(
     CounterSettingsService counter,
     IEnumerable<ICardGameService> games,
     CardNexusStockSignal signal,
+    CardNexusExchange exchange,
     IDbContextFactory<OmniCardDbContext> factory,
     TimeProvider clock,
     ILogger<CardNexusStockSync> logger)
@@ -140,7 +141,7 @@ public sealed class CardNexusStockSync(
                 else
                 {
                     more = !settled | await MapAsync(account, accounts, key, forFile: false, ct);
-                    RefreshPrices(account);
+                    await RefreshPricesAsync(account, ct);
                     more |= await PlanAsync(account, accounts, ct);
                     await FlushAsync(account, key, ct);
                 }
@@ -385,23 +386,36 @@ public sealed class CardNexusStockSync(
 
     // ── Prices ──
 
-    /// <summary>Works out what the listed copies cost: now and then all of them (market prices move), new ones at once.</summary>
-    private void RefreshPrices(CardNexusSettings account)
+    /// <summary>Works out what the listed copies cost: now and then all of them (market prices and exchange rates move), new
+    /// ones at once. OmniCard's prices are converted at today's rate; one typed for CardNexus is in its currency already. False
+    /// when a copy has no price only because there is no rate.</summary>
+    private async Task<bool> RefreshPricesAsync(CardNexusSettings account, CancellationToken ct)
     {
+        var currency = account.SellerCurrency!;
+        var rate = await exchange.TodayAsync(currency, ct);
         var all = !_pricedAt.TryGetValue(account.Id, out var last) || Now - last >= PriceInterval;
         using var ctx = factory.CreateDbContext();
-        var rows = ctx.CardNexusListings.Where(l => l.SettingsId == account.Id && l.IsListed && (all || l.TargetPrice == null)).ToList();
+        var rows = ctx.CardNexusListings.Where(l => l.SettingsId == account.Id && l.IsListed && (all || l.TargetPrice == null || l.TargetCurrency != currency)).ToList();
         var percent = counter.Get();
-        foreach (var chunk in rows.Where(r => r.Price is null).Chunk(500))
+        foreach (var row in rows.Where(r => r.TargetCurrency != currency)) (row.TargetPrice, row.TargetCurrency) = (null, currency);
+        // Without a rate the last price stays too.
+        foreach (var chunk in rate is null ? [] : rows.Where(r => r.Price is null).Chunk(500))
         {
             var found = stock.FindMany(chunk.Select(r => r.LotId).ToList(), percent.ConditionPercent);
             foreach (var row in chunk)
                 // Without a price now (a catalog being refreshed) the last one stays.
-                if (found.GetValueOrDefault(row.LotId) is { Price: > 0m } copy) row.TargetPrice = Math.Round(copy.Price, 2, MidpointRounding.AwayFromZero);
+                if (found.GetValueOrDefault(row.LotId) is { Price: > 0m } copy) row.TargetPrice = CardNexusExchange.FromStore(copy.Price, rate!.Value);
         }
         foreach (var row in rows.Where(r => r.Price is not null)) row.TargetPrice = row.Price;
+        // A line that is there goes on following stock, at the price it has.
+        if (rate is null)
+            foreach (var row in rows.Where(r => r.TargetPrice is null && !HasLine(r) && !(r.NextAttemptAt > Now)))
+                Fail(row, CardNexusListingError.NoRate, $"OmniCard can't look up the exchange rate for {currency} now. It tries again.", TimeSpan.FromMinutes(5));
+        else
+            foreach (var row in rows.Where(r => r.ErrorCode == CardNexusListingError.NoRate)) ClearError(row);
         ctx.SaveChanges();
-        if (all) _pricedAt[account.Id] = Now;
+        if (all && rate is not null) _pricedAt[account.Id] = Now;
+        return rate is not null || rows.All(r => r.TargetPrice is not null);
     }
 
     // ── What to send ──
@@ -768,7 +782,12 @@ public sealed class CardNexusStockSync(
         if (!settled) return true;
         while (await MapAsync(account, accounts, key, forFile: true, ct)) { }
         _pricedAt.Remove(account.Id);
-        RefreshPrices(account);
+        if (!await RefreshPricesAsync(account, ct))
+        {
+            // Copies without a price would go to 0.
+            EndJob(job, CardNexusBulkJobStatus.Failed, $"The exchange rate for {account.SellerCurrency} can't be looked up now. Try again later.");
+            return true;
+        }
 
         string? failure = null;
         var blocked = await orders.SyncThenAsync(account, async () =>

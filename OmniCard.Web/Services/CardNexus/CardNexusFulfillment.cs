@@ -401,6 +401,8 @@ public sealed partial class CardNexusFulfillment(
         await FollowBatchesAsync(ct);
         await PushShippedAsync(ct);
         await FollowShippedAsync(ct);
+        using var ctx = factory.CreateDbContext();
+        CardNexusRefundLedger.Settle(ctx, Now);
     }
 
     private async Task FollowBatchesAsync(CancellationToken ct)

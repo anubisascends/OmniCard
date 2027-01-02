@@ -194,8 +194,23 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
         return string.Join("\n", new[] { a.Line1, a.Line2, city, a.CountryCode }.Where(p => !string.IsNullOrWhiteSpace(p)));
     }
 
-    /// <summary>What the seller gets for shipping: nothing when the buyer paid CardNexus for it.</summary>
-    private static decimal ShippingIncome(CardNexusOrder row) => row.ShippingManagedByCardNexus ? 0m : row.ShippingAmount;
+    /// <summary>What the seller gets for shipping, as the order counts it: nothing when the buyer paid CardNexus for it.</summary>
+    private static decimal ShippingIncome(CardNexusOrder row) => row.ShippingManagedByCardNexus ? 0m : row.ToStore(row.ShippingAmount);
+
+    /// <summary>Gives a sale its exchange rate and turns the amounts of its order into the store's currency. Ones somebody
+    /// typed stay: those are in it already.</summary>
+    public static void Convert(CardNexusOrder row, Order? order, IReadOnlyCollection<OrderLine> lines, decimal rate)
+    {
+        var shipping = ShippingIncome(row);
+        row.ExchangeRate = rate;
+        if (order is null) return;
+        if (order.ShippingChargedToBuyer == shipping) order.ShippingChargedToBuyer = ShippingIncome(row);
+        if (order.MarketplaceFees == row.FeesApplied) order.MarketplaceFees = row.FeesApplied = row.ToStore(row.SellerFee);
+        if (order.ImportedProductValue == row.Subtotal) order.ImportedProductValue = row.ToStore(row.Subtotal);
+        foreach (var sold in row.Lines)
+            if (lines.FirstOrDefault(l => l.Id == sold.OrderLineId) is { } line && line.UnitSalePrice == sold.UnitPrice)
+                line.UnitSalePrice = row.ToStore(sold.UnitPrice);
+    }
 
     private static string? ShipByNote(CardNexusOrder row) => row.ShipBy is DateTime shipBy
         ? $"CardNexus: ship by {shipBy.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}"
@@ -225,7 +240,7 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
             Status = OrderStatus.Created,
             SiteId = siteId,
             ShippingChargedToBuyer = ShippingIncome(row),
-            MarketplaceFees = row.SellerFee,
+            MarketplaceFees = row.ToStore(row.SellerFee),
             Notes = ShipByNote(row),
             TrackingNumber = row.TrackingNumber,
             Carrier = row.Carrier,
@@ -333,7 +348,7 @@ public sealed class CardNexusOrderImporter(IDbContextFactory<OmniCardDbContext> 
 
         // These follow CardNexus, unless someone typed their own.
         if (order.ShippingChargedToBuyer == previousShipping) order.ShippingChargedToBuyer = ShippingIncome(row);
-        if (order.MarketplaceFees == row.FeesApplied) order.MarketplaceFees = row.FeesApplied = row.SellerFee;
+        if (order.MarketplaceFees == row.FeesApplied) order.MarketplaceFees = row.FeesApplied = row.ToStore(row.SellerFee);
         // The deadline goes once the order ships; the note then stays as it was.
         if (previousNote is not null && order.Notes == previousNote && ShipByNote(row) is { } note) order.Notes = note;
         return cancelled;

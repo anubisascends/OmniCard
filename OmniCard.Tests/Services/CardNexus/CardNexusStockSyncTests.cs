@@ -2,6 +2,7 @@ using System.Net;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Moq;
 using OmniCard.CardNexus;
@@ -32,6 +33,7 @@ public sealed class CardNexusStockSyncTests : IDisposable
     private readonly CardNexusOrderSync _orders;
     private readonly CardNexusStockSync _sync;
     private readonly SellableStockService _stock;
+    private readonly PretendRates _rates = new() { Rate = 1m };
     private readonly string _dir = Directory.CreateTempSubdirectory("omnicard-cn").FullName;
 
     private sealed class Clock : TimeProvider
@@ -51,7 +53,7 @@ public sealed class CardNexusStockSyncTests : IDisposable
         var paths = new Mock<IDataPathService>();
         paths.Setup(p => p.DataDirectory).Returns(_dir);
         _sync = new CardNexusStockSync(_f.Api, _f.Settings, _orders, _stock, new CounterSettingsService(paths.Object), [], new CardNexusStockSignal(),
-            _f.Factory, _clock, NullLogger<CardNexusStockSync>.Instance);
+            new CardNexusExchange(_rates, new ConfigurationBuilder().Build(), _f.Factory, _clock, NullLogger<CardNexusExchange>.Instance), _f.Factory, _clock, NullLogger<CardNexusStockSync>.Instance);
         _f.Settings.Save(null, Key, null, true, 5);
     }
 
@@ -357,6 +359,54 @@ public sealed class CardNexusStockSyncTests : IDisposable
         await Run();
         Assert.Equal((1, "GBP"), (_nexus[id]!.Quantity, Row(lot).ListedCurrency));
         Assert.Null(Row(lot).ErrorCode);
+    }
+
+    [Fact]
+    public async Task OmniCardsPrice_IsConverted_AndFollowsTheRate_ATypedOneStays()
+    {
+        _rates.Rate = 1.1m;
+        var (follows, typed) = (Lot(1), Lot(1));
+        var (id, typedId) = (List(follows), List(typed, price: 20m));
+        await Run();
+        Assert.Equal((18.18m, 20m), (_nexus[id]!.Price, _nexus[typedId]!.Price));
+
+        _rates.Rate = 1.25m;
+        Later(TimeSpan.FromHours(13));
+        await Run();
+        Assert.Equal((16m, 20m), (_nexus[id]!.Price, _nexus[typedId]!.Price));
+    }
+
+    [Fact]
+    public async Task WithoutARate_NothingIsOfferedAtTheWrongPrice_AndStockStillFollows()
+    {
+        var old = Lot(3);
+        var oldId = List(old);
+        await Run();
+        // No rate any more, and none known from before (a restart, or another currency).
+        _rates.Status = HttpStatusCode.ServiceUnavailable;
+        Later(TimeSpan.FromDays(9));
+        using (var ctx = _f.Db()) ctx.CardNexusListings.ExecuteUpdate(s => s.SetProperty(l => l.TargetCurrency, (string?)null));
+        SetQuantity(old, 2);
+        var (added, typed) = (Lot(1), Lot(1));
+        var (addedId, typedId) = (List(added), List(typed, price: 5m));
+        await Run();
+        Assert.Equal((2, 20m), (_nexus[oldId]!.Quantity, _nexus[oldId]!.Price));
+        Assert.Null(_nexus[addedId]);
+        Assert.Equal(CardNexusListingError.NoRate, Row(added).ErrorCode);
+        Assert.Equal(5m, _nexus[typedId]!.Price);
+
+        // A full replacement would send the copy without a price to 0.
+        _sync.RequestReconcile(_f.Settings.Active().Single(), "me");
+        await Run();
+        Assert.Null(_nexus.Import);
+        using (var ctx = _f.Db()) Assert.Contains("exchange rate", ctx.CardNexusBulkJobs.Single().Error);
+
+        _rates.Status = HttpStatusCode.OK;
+        _rates.Rate = 2m;
+        Later(TimeSpan.FromMinutes(16));
+        await Run();
+        Assert.Equal((10m, 10m), (_nexus[oldId]!.Price, _nexus[addedId]!.Price));
+        Assert.Null(Row(added).ErrorCode);
     }
 
     [Fact]

@@ -110,9 +110,16 @@ function Form({ items, onClose, onDone }: { items: CardNexusPreviewItemDto[]; on
                 onChange={(e) => setPrices((p) => ({ ...p, [i.lotId]: e.target.value }))}
                 placeholder={i.omniCardPrice == null ? undefined : String(i.omniCardPrice)}
                 helperText={
-                  i.omniCardPrice == null
+                  i.storePrice == null
                     ? t('sales.cardNexus.dialog.noPrice')
-                    : t('sales.cardNexus.dialog.omniCardPrice', { price: fmt.money(i.omniCardPrice, i.currency ?? undefined) })
+                    : i.omniCardPrice == null
+                      ? t('sales.cardNexus.dialog.noRate', { price: fmt.money(i.storePrice) })
+                      : i.omniCardPrice === i.storePrice
+                        ? t('sales.cardNexus.dialog.omniCardPrice', { price: fmt.money(i.omniCardPrice, i.currency ?? undefined) })
+                        : t('sales.cardNexus.dialog.converted', {
+                            price: fmt.money(i.omniCardPrice, i.currency ?? undefined),
+                            storePrice: fmt.money(i.storePrice),
+                          })
                 }
                 slotProps={{
                   inputLabel: { shrink: true },

@@ -9,7 +9,9 @@
       "holds": "Customer holds",
       "customerBuyLists": "Customer buy lists",
       "ebay": "eBay payouts",
-      "cardNexus": "CardNexus"
+      "cardNexus": "CardNexus",
+      "cardNexusOffers": "CardNexus offers",
+      "cardNexusFinancials": "CardNexus financials"
     },
     "orders": {
       "newOrder": "New order",
@@ -845,7 +847,9 @@
       "untrackedClose": "Closes by itself on {{date}}, as it ships without tracking",
       "stampFailed": "OmniCard's order number couldn't be saved on CardNexus: {{error}}",
       "refresh": "Refresh from CardNexus",
-      "synced": "Last read from CardNexus {{at}}"
+      "synced": "Last read from CardNexus {{at}}",
+      "exchangeRate": "1 {{from}} = {{rate}} {{to}} on the day of the sale. The order, profit and reports count it in {{to}}.",
+      "noExchangeRate": "The exchange rate isn't known yet, so these numbers count as {{to}} for now. OmniCard keeps trying."
     },
     "cardNexusShip": {
       "getLabel": "Get a label",
@@ -1026,6 +1030,7 @@
         "NO_FINISH": "CardNexus doesn't have this card in this finish.",
         "GRADE": "CardNexus doesn't take slabs from this grading company, or the grade is missing.",
         "NO_PRICE": "There is no price. Set one with Change price.",
+        "NO_RATE": "OmniCard can't look up the exchange rate right now, so it can't convert the price. It tries again by itself.",
         "UNRELEASED_SEALED_PRO_ONLY": "This product isn't released yet. Only CardNexus Pro sellers can list sealed products before their release."
       },
       "storeAccount": "Whole store",
@@ -1074,9 +1079,160 @@
         "price": "CardNexus price",
         "priceOf": "CardNexus price of {{name}}",
         "omniCardPrice": "Empty: {{price}}",
+        "converted": "Empty: {{price}} (from {{storePrice}})",
+        "noRate": "Empty: {{price}}, converted once the exchange rate is known",
         "noPrice": "OmniCard has no price: type one",
         "more_one": "And {{count}} more, at OmniCard's price or the CardNexus price it has.",
         "more_other": "And {{count}} more, at OmniCard's price or the CardNexus price they have."
+      }
+    },
+    "cardNexusMoney": {
+      "refresh": "Refresh from CardNexus",
+      "readAt": "Last read from CardNexus {{at}}",
+      "neverRead": "Not read from CardNexus yet.",
+      "readFailed": "CardNexus couldn't be read: {{error}}",
+      "missingScopes": "The CardNexus API key lacks {{scopes}}, so part of this page stays empty. Make a key with it on CardNexus and save it in Administration ▸ CardNexus. Orders, stock and shipping keep working.",
+      "otherCurrency": "This account sells in {{currency}}. Amounts here are in {{currency}}. On orders, the Dashboard and Reports, each sale counts in {{own}}, at the exchange rate of the day it was made.",
+      "available": "Available balance",
+      "pending": "Pending balance",
+      "balanceAt": "As of {{at}}",
+      "pendingFunds": "Payout to come",
+      "pendingFundsHint": "From completed orders",
+      "toShip": "To ship",
+      "onTheWay": "On the way",
+      "orders_zero": "No orders",
+      "orders_one": "{{count}} order",
+      "orders_other": "{{count}} orders",
+      "period": "Period",
+      "from": "From",
+      "to": "To",
+      "periodOf": "{{from}} to {{to}}",
+      "periods": {
+        "last_7_days": "Last 7 days",
+        "last_30_days": "Last 30 days",
+        "last_90_days": "Last 90 days",
+        "this_month": "This month",
+        "last_month": "Last month",
+        "this_year": "This year",
+        "last_year": "Last year",
+        "custom": "Pick dates"
+      },
+      "totalSales": "Total sales",
+      "totalSalesHint": "Items {{items}}, shipping {{shipping}}",
+      "fees": "Seller fees",
+      "refunded": "Refunded",
+      "net": "Net proceeds",
+      "leftOut_one": "{{count}} order in another currency is left out.",
+      "leftOut_other": "{{count}} orders in another currency are left out.",
+      "statements": "Monthly statements",
+      "statementsHelp": "CardNexus puts an order in the month it was paid out, so a statement can differ from the totals above.",
+      "noStatements": "No monthly statements yet.",
+      "month": "Month",
+      "status": "Status",
+      "ordersColumn": "Orders",
+      "feesHere": "Fees of orders in OmniCard",
+      "statementStatus": {
+        "pending": "Waiting",
+        "generating": "Being made",
+        "completed": "Ready",
+        "failed": "Failed"
+      },
+      "download": {
+        "invoice": "Invoice",
+        "csv": "CSV",
+        "invoiceOf": "Download the invoice of {{month}}",
+        "csvOf": "Download the CSV of {{month}}"
+      },
+      "perOrder": "Net proceeds per order",
+      "unpaidOnly": "Only orders not paid out yet",
+      "noOrders": "No CardNexus orders here.",
+      "order": "Order",
+      "date": "Placed",
+      "items": "Items",
+      "shipping": "Shipping",
+      "fee": "Fee",
+      "expected": "Expected",
+      "cost": "Cost",
+      "paidOut": "Paid out",
+      "notYet": "Not yet"
+    },
+    "cardNexusOffers": {
+      "refresh": "Refresh from CardNexus",
+      "show": "Show",
+      "filters": {
+        "toAnswer": "Waiting for your answer",
+        "open": "Open offers",
+        "closed": "Closed offers",
+        "all": "All offers"
+      },
+      "toAnswer_zero": "No offer waits for your answer.",
+      "toAnswer_one": "{{count}} offer waits for your answer.",
+      "toAnswer_other": "{{count}} offers wait for your answer.",
+      "missingScopes": "{{account}}: the CardNexus API key lacks {{scopes}}. Make a key with it on CardNexus and save it in Administration ▸ CardNexus.",
+      "readFailed": "{{account}}: offers couldn't be read: {{error}}",
+      "empty": "No offers here.",
+      "from": "Offer from {{buyer}}",
+      "state": {
+        "toAnswer": "Your answer",
+        "waiting": "Waiting for the buyer",
+        "accepted": "Accepted",
+        "declined": "Declined",
+        "cancelled": "Cancelled",
+        "voided": "No longer valid"
+      },
+      "offered": "Offered",
+      "yourOffer": "Your counter-offer",
+      "below": "{{percent}} below",
+      "listed": "Listed price",
+      "market": "Market value",
+      "cost": "Your cost",
+      "buyBefore": "The buyer can buy at this price until {{at}}. Nothing is reserved until then; the order comes in by itself.",
+      "voidReasons": {
+        "basket_changed": "The buyer changed their basket.",
+        "listing_changed": "A listing in it changed or sold.",
+        "seller_unavailable": "Your shop wasn't available.",
+        "seller_paused": "Your shop was paused.",
+        "offers_disabled": "Offers were turned off.",
+        "expired": "The buyer didn't buy in time."
+      },
+      "itemsOf": "Items of the offer from {{buyer}}",
+      "item": "Item",
+      "condition": "Condition",
+      "quantity": "Qty",
+      "listedEach": "Listed each",
+      "offeredEach": "Offered each",
+      "marketEach": "Market each",
+      "costEach": "Cost each",
+      "free_zero": "no free copies",
+      "free_one": "{{count}} free copy",
+      "free_other": "{{count}} free copies",
+      "notLinked": "Not linked to a copy in OmniCard",
+      "foil": "Foil",
+      "answers": {
+        "accept": "Accept",
+        "decline": "Decline",
+        "counter": "Counter",
+        "cancel": "Cancel offer"
+      },
+      "ask": {
+        "amount": "Your price ({{currency}})",
+        "range": "Between {{min}} and {{max}}, for everything together.",
+        "accept": {
+          "title": "Accept this offer?",
+          "text": "{{buyer}} gets 48 hours to buy for {{amount}} (listed at {{listed}}). No copies are reserved: if they sell elsewhere first, the offer ends."
+        },
+        "decline": {
+          "title": "Decline this offer?",
+          "text": "{{buyer}} is told that you decline {{amount}}."
+        },
+        "counter": {
+          "title": "Make a counter-offer",
+          "text": "{{buyer}} offers {{amount}} for items listed at {{listed}}."
+        },
+        "cancel": {
+          "title": "Cancel this offer?",
+          "text": "This ends the talks with {{buyer}} about {{amount}}."
+        }
       }
     }
   }
