@@ -492,7 +492,9 @@ public sealed class CardNexusOrderSyncTests : IDisposable
         http.Request.Headers[CardNexusWebhookVerifier.SignatureHeader] =
             "v1,AAAA " + CardNexusWebhookVerifier.Sign(CardNexusWebhookVerifier.KeyOf(secret)!, "msg_1", timestamp, Encoding.UTF8.GetBytes(body));
         var worker = new CardNexusOrderPollingService(_sync, new AppEdition(Edition.Server), NullLogger<CardNexusOrderPollingService>.Instance);
-        return await new CardNexusWebhooksController(_f.Settings, _sync, worker, new CardNexusStockSignal(), _clock, NullLogger<CardNexusWebhooksController>.Instance)
+        return await new CardNexusWebhooksController(_f.Settings, _sync, worker, new CardNexusStockSignal(),
+            new CardNexusOffers(_f.Api, _f.Settings, _f.Factory, _clock, NullLogger<CardNexusOffers>.Instance),
+            new CardNexusFinance(_f.Api, _f.Settings, _f.Factory, _clock, NullLogger<CardNexusFinance>.Instance), _clock, NullLogger<CardNexusWebhooksController>.Instance)
         {
             ControllerContext = new ControllerContext { HttpContext = http },
         }.Receive(default);

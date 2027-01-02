@@ -13,11 +13,13 @@ import { useTranslation } from 'react-i18next';
  */
 
 const DEFAULT_LOCALE = 'en-US';
+/** What every amount without a currency of its own is in. */
+export const DEFAULT_CURRENCY = 'USD';
 
 export function formatMoney(
   value: number | null | undefined,
   locale: string = DEFAULT_LOCALE,
-  currency = 'USD',
+  currency = DEFAULT_CURRENCY,
   options?: Intl.NumberFormatOptions,
 ): string {
   if (value == null || Number.isNaN(value)) return '';

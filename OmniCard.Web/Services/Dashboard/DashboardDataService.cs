@@ -137,6 +137,7 @@ public sealed class DashboardDataService(
             "totalSold" => (Realized(r => r.TotalSold), "number"),
             "shippingCost" => (Realized(r => r.TotalShippingCost), "money"),
             "shippingCharged" => (Realized(r => r.TotalShippingCharged), "money"),
+            "marketplaceRefunds" => (Realized(r => r.TotalMarketplaceRefunds), "money"),
             "shrinkageLoss" => (Realized(r => r.TotalShrinkage), "money"),
             "shrinkageUnits" => (Realized(r => r.ShrinkageUnits), "number"),
             _ => throw new DashboardException(DashboardErrorKind.BadRequest, $"Unknown total '{metric}'."),
@@ -148,7 +149,7 @@ public sealed class DashboardDataService(
     {
         if (groupBy == "pnl")
         {
-            // The realized P&L as lines: sales − cost of goods − fees − shrinkage = net. Line keys are stable names the
+            // The realized P&L as lines: sales − cost of goods − fees − CardNexus refunds (when there are any) − shrinkage = net. Line keys are stable names the
             // page translates; costs are negative so the column adds up. OmniCard Personal has no shrinkage line
             // (its realized profit doesn't count any).
             var r = GetRealized(siteIds);
@@ -158,6 +159,7 @@ public sealed class DashboardDataService(
                 ["cost", -r.TotalCost],
                 ["fees", -r.TotalFees],
             ];
+            if (edition?.IsPersonal != true && r.TotalMarketplaceRefunds != 0m) rows.Add(["marketplaceRefunds", -r.TotalMarketplaceRefunds]);
             if (edition?.IsPersonal != true) rows.Add(["shrinkage", -r.TotalShrinkage]);
             rows.Add(["netProfit", r.NetProfit]);
             return new DashboardDataDto { Columns = [new("line", "text"), new("amount", "money")], Rows = rows };

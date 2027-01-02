@@ -99,7 +99,9 @@
       "ebayPayouts": "payout, bank, funds, money, transactions, fees, finances",
       "locationMovements": "moved, transfer, history, who moved, audit, log",
       "locationTypes": "binder, box, shelf, display case, departments, rules",
-      "cardNexusListings": "marketplace, listings, reconcile, sync stock"
+      "cardNexusListings": "marketplace, listings, reconcile, sync stock",
+      "cardNexusOffers": "negotiate, counter-offer, buyer, haggle, marketplace",
+      "cardNexusFinancials": "balance, payout, fees, statements, invoice, net proceeds, marketplace"
     }
   }
 }

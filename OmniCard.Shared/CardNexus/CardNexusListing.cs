@@ -26,10 +26,12 @@ public class CardNexusListing
     public string? Finish { get; set; }
     public string? Language { get; set; }
 
-    /// <summary>The store's own CardNexus price; null = OmniCard's price for the copy.</summary>
+    /// <summary>The store's own CardNexus price, in the seller's currency; null = OmniCard's price for the copy, converted.</summary>
     public decimal? Price { get; set; }
     /// <summary>What it should cost there: <see cref="Price"/>, or OmniCard's when last worked out (null = work it out).</summary>
     public decimal? TargetPrice { get; set; }
+    /// <summary>The currency <see cref="TargetPrice"/> was worked out in. Another one than the account's = work it out again.</summary>
+    public string? TargetCurrency { get; set; }
     /// <summary>What it costs there.</summary>
     public decimal? ListedPrice { get; set; }
     public string? ListedCurrency { get; set; }
@@ -65,6 +67,8 @@ public static class CardNexusListingError
     /// <summary>CardNexus doesn't take slabs of that grading company, or the grade is missing.</summary>
     public const string Grade = "GRADE";
     public const string NoPrice = "NO_PRICE";
+    /// <summary>OmniCard's price can't be turned into the seller's currency now.</summary>
+    public const string NoRate = "NO_RATE";
 }
 
 /// <summary>

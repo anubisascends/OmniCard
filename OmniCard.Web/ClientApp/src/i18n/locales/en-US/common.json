@@ -171,7 +171,9 @@
         "unlinked": "CardNexus order {{orderNumber}} has {{count}} item(s) OmniCard couldn't link to a copy. Add them to the order by hand.",
         "shipFailed": "CardNexus order {{orderNumber}} shipped here, but not on CardNexus: {{error}}",
         "ebayNotEnded": "{{name}} sold on CardNexus, but eBay still offers it. End or lower the eBay listing by hand if this doesn't clear up. OmniCard keeps trying.",
-        "reconcileFailed": "Last night's CardNexus stock replacement had problems: {{failed}} line(s) refused. {{error}}"
+        "reconcileFailed": "Last night's CardNexus stock replacement had problems: {{failed}} line(s) refused. {{error}}",
+        "offerReceived": "{{buyer}} offers {{amount}} on CardNexus for {{items}} item(s) listed at {{original}}.",
+        "offerAccepted": "{{buyer}} accepted your CardNexus offer of {{amount}}. The order comes in once they buy."
       },
       "event": {
         "reservationExpired": "{{customer}} didn't pay for {{title}} in time. The seat is free again.",

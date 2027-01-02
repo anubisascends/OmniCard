@@ -351,6 +351,11 @@ import type {
   CardNexusListingPageDto,
   CardNexusPreviewItemDto,
   CardNexusJobDto,
+  CardNexusFinanceAccountDto,
+  CardNexusOfferDto,
+  CardNexusOfferPageDto,
+  CardNexusOrderMoneyPageDto,
+  CardNexusReportDto,
   CardNexusJobErrorDto,
   SlabTestResultDto,
   VerifySlabResultDto,
@@ -1237,6 +1242,33 @@ export const api = {
     request<CardNexusJobDto>('/api/cardnexus/listings/reconcile', { method: 'POST', body: JSON.stringify({ settingsId }) }),
   cardNexusJobs: (siteId?: number) => request<CardNexusJobDto[]>(`/api/cardnexus/listings/jobs${cardNexusSite(siteId)}`),
   cardNexusJobErrors: (id: number) => request<CardNexusJobErrorDto[]>(`/api/cardnexus/listings/jobs/${id}/errors`),
+
+  // Money on CardNexus.
+  cardNexusFinancials: (siteId?: number) => request<CardNexusFinanceAccountDto[]>(`/api/cardnexus/financials${cardNexusSite(siteId)}`),
+  cardNexusFinancialsSync: (siteId?: number) =>
+    request<CardNexusFinanceAccountDto[]>(`/api/cardnexus/financials/sync${cardNexusSite(siteId)}`, { method: 'POST' }),
+  /** An account's totals; `days` (yyyy-MM-dd) only with the period "custom". */
+  cardNexusReport: (settingsId: number, period: string, days: { from: string; to: string } | null) =>
+    request<CardNexusReportDto>(`/api/cardnexus/financials/${settingsId}/report?${new URLSearchParams({ period, ...days })}`),
+  /** Saves a statement as a file. */
+  cardNexusStatement: (id: number, format: 'invoice' | 'csv') =>
+    download(`/api/cardnexus/financials/statements/${id}/${format}`, `cardnexus-statement-${id}`),
+  cardNexusOrderMoney: (p: { siteId?: number; unpaidOnly: boolean; skip: number; take: number }) => {
+    const query = new URLSearchParams({ unpaidOnly: String(p.unpaidOnly), skip: String(p.skip), take: String(p.take) });
+    if (p.siteId != null) query.set('siteId', String(p.siteId));
+    return request<CardNexusOrderMoneyPageDto>(`/api/cardnexus/financials/orders?${query}`);
+  },
+
+  // Buyers' offers.
+  cardNexusOffers: (p: { siteId?: number; status: string; skip: number; take: number }) => {
+    const query = new URLSearchParams({ status: p.status, skip: String(p.skip), take: String(p.take) });
+    if (p.siteId != null) query.set('siteId', String(p.siteId));
+    return request<CardNexusOfferPageDto>(`/api/cardnexus/offers?${query}`);
+  },
+  cardNexusOffersSync: (siteId?: number) => request<void>(`/api/cardnexus/offers/sync${cardNexusSite(siteId)}`, { method: 'POST' }),
+  /** Answers the proposal the user saw. A 409 `offerChanged` carries the offer as it is now; nothing was answered. */
+  cardNexusOfferAnswer: (id: number, body: { action: string; proposalId: string | null; total: number | null }) =>
+    request<CardNexusOfferDto>(`/api/cardnexus/offers/${id}/answer`, { method: 'POST', body: JSON.stringify(body) }),
 
   // Graded cards (slabs)
   slabSettings: () => request<SlabSettingsDto>('/api/slabs/settings'),

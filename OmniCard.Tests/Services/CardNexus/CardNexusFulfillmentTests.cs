@@ -38,6 +38,7 @@ public sealed class CardNexusFulfillmentTests : IDisposable
     private readonly CardNexusFulfillment _ship;
     private readonly OrderService _orders;
     private readonly AnalyticsService _analytics;
+    private readonly ReturnService _returns;
     private readonly int _shelf;
 
     // The pretend CardNexus.
@@ -65,9 +66,9 @@ public sealed class CardNexusFulfillmentTests : IDisposable
         _sync = new CardNexusOrderSync(_f.Api, _f.Settings, new CardNexusOrderImporter(_f.Factory, NullLogger<CardNexusOrderImporter>.Instance),
             _f.Factory, _clock, NullLogger<CardNexusOrderSync>.Instance);
         _orders = new OrderService(_f.Factory, new ListingService(_f.Factory, lanes.Object), new FakeEbayListingService(), NullLogger<OrderService>.Instance);
-        var returns = new ReturnService(_f.Factory, new StoreCreditService(_f.Factory), new GiftCardService(_f.Factory),
+        _returns = new ReturnService(_f.Factory, new StoreCreditService(_f.Factory), new GiftCardService(_f.Factory),
             new CounterSettingsService(data), new IntakeSettingsService(data));
-        _ship = new CardNexusFulfillment(_f.Api, _sync, _f.Factory, _orders, lanes.Object, returns, _clock, NullLogger<CardNexusFulfillment>.Instance);
+        _ship = new CardNexusFulfillment(_f.Api, _sync, _f.Factory, _orders, lanes.Object, _returns, _clock, NullLogger<CardNexusFulfillment>.Instance);
         _analytics = new AnalyticsService(_f.Factory, Array.Empty<ICardGameService>());
         _f.Http.Respond = Answer;
         _f.Settings.Save(null, Key, WebhookSecret, true, 5);
@@ -378,6 +379,67 @@ public sealed class CardNexusFulfillmentTests : IDisposable
         _loseAnswer = p => p.EndsWith("mark-shipped") ? (HttpStatusCode.BadGateway, "") : null;
         await _ship.MarkShippedAsync(id, new MarkCardNexusShippedRequest(Tracking), Clerk);
         Assert.Equal((OrderStatus.Shipped, "shipped"), (Here(id).Status, Row().Status));
+    }
+
+    // ── Refunds ──
+
+    private async Task Refund(string number, decimal amount)
+    {
+        _sales[number]["refunded"] = new JsonObject { ["amount"] = amount, ["currency"] = "EUR" };
+        _sales[number]["updatedAt"] = _clock.Now;
+        await Import();
+        await _ship.RunAsync();
+    }
+
+    private (decimal Profit, decimal Refunds, decimal Returns) Money()
+    {
+        var (realized, sales) = (_analytics.GetRealized(), new OmniCard.Web.Services.Reports.SalesReportService(_f.Factory, [], _clock).Sales(
+            new(new DateOnly(2026, 12, 1), new DateOnly(2027, 1, 31), null, "channel", null), null));
+        Assert.Equal(realized.NetProfit + realized.TotalShippingCharged, sales.Totals.Profit); // only that one counts shipping
+        return (realized.NetProfit, realized.TotalMarketplaceRefunds, sales.Totals.Returns);
+    }
+
+    [Fact]
+    public async Task ACardNexusRefund_ComesOffTheProfitOnce_AlsoWhenTheCopiesAreTakenBackLater()
+    {
+        var id = await Order(SeedLot(2), quantity: 2);
+        await Refund("OR-1", 1m);
+        Assert.Empty(_f.Db().CardNexusRefundEntries); // nothing is sold before it ships
+
+        await _ship.MarkShippedAsync(id, new MarkCardNexusShippedRequest(Tracking), Clerk);
+        var before = Money();
+        Assert.Equal(0m, before.Refunds);
+        await _ship.RunAsync();
+        await _ship.RunAsync();
+        Assert.Equal((before.Profit - 1m, 1m, 1m), Money());
+
+        await Refund("OR-1", 5m);
+        Assert.Equal((before.Profit - 5m, 5m, 5m), Money());
+
+        // The copies come back after all: the same money, now with the return.
+        var line = _f.Db().OrderLines.Single(l => l.OrderId == id).Id;
+        _returns.Return(id, new ReturnRequest
+            {
+                Lines = [new ReturnLineRequest { OrderLineId = line, Quantity = 1, Restock = true, LocationId = _shelf }],
+                Refunds = [new CounterPaymentRequest { Tender = "Other", Amount = 5m }],
+            }, SiteAccess.Unrestricted, new Returner(null, "clerk", true));
+        await _ship.RunAsync();
+        Assert.Equal((before.Profit - 5m + 2m, 0m, 5m), Money()); // its cost is stock again
+        Assert.Equal([1m, 4m, -5m], _f.Db().CardNexusRefundEntries.OrderBy(e => e.Id).Select(e => e.Goods).ToList());
+    }
+
+    [Theory]
+    [InlineData(false, 2)]
+    [InlineData(true, 0)] // the buyer paid CardNexus for shipping
+    public async Task AFullRefund_TakesTheShippingBackToo_WhenItWasTheStores(bool managed, int shipping)
+    {
+        var id = await Order(managed: managed);
+        if (managed) await _ship.BuyLabelAsync(id, "m1", Clerk);
+        await _orders.SetStatusAsync(id, OrderStatus.Shipped);
+        await Refund("OR-1", 7m);
+        var entry = Assert.Single(_f.Db().CardNexusRefundEntries);
+        Assert.Equal((5m, (decimal)shipping), (entry.Goods, entry.Shipping));
+        Assert.Equal(0m, _analytics.GetRealized().TotalShippingCharged);
     }
 
     // ── Batches ──

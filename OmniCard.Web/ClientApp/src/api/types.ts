@@ -247,6 +247,8 @@ export interface CardNexusPreviewItemDto {
   isFoil: boolean;
   language?: string | null;
   free: number;
+  /** OmniCard's price: in its own currency, and in `currency` at today's rate (null when the rate isn't known). */
+  storePrice?: number | null;
   omniCardPrice?: number | null;
   /** The CardNexus price set for it already. */
   price?: number | null;
@@ -318,6 +320,139 @@ export interface CardNexusJobErrorDto {
   name?: string | null;
   code: string;
   message?: string | null;
+}
+
+/** One account's money with CardNexus, in `currency`. */
+export interface CardNexusFinanceAccountDto {
+  settingsId: number;
+  siteId?: number | null;
+  siteName?: string | null;
+  seller?: string | null;
+  currency?: string | null;
+  /** Null until CardNexus has told the balance. */
+  available?: number | null;
+  pending?: number | null;
+  balanceAt?: string | null;
+  underWay?: { awaitingShipment: number; awaitingShipmentValue: number; shipped: number; shippedValue: number; pendingFunds: number } | null;
+  lastSyncAt?: string | null;
+  lastError?: string | null;
+  missingScopes: string[];
+  statements: CardNexusStatementDto[];
+}
+
+export interface CardNexusStatementDto {
+  id: number;
+  year: number;
+  month: number;
+  /** pending, generating, completed or failed. */
+  status: string;
+  sellerFees: number;
+  currency: string;
+  orderCount: number;
+  hasInvoice: boolean;
+  hasCsv: boolean;
+  /** The fees of the orders OmniCard knows were paid out that month. */
+  omniCardFees?: number | null;
+}
+
+/** An account's totals for a period; the days are yyyy-MM-dd. */
+export interface CardNexusReportDto {
+  currency: string;
+  from: string;
+  to: string;
+  orders: number;
+  cards: number;
+  revenue: number;
+  itemSales: number;
+  shipping: number;
+  refunded: number;
+  sellerFees: number;
+  net: number;
+  cancelledOrders: number;
+  otherCurrencyOrders: number;
+}
+
+export interface CardNexusOrderMoneyPageDto {
+  total: number;
+  skip: number;
+  take: number;
+  items: CardNexusOrderMoneyDto[];
+}
+
+/** What one order brought in. `cost` is in OmniCard's own currency. */
+export interface CardNexusOrderMoneyDto {
+  orderId?: number | null;
+  orderNumber: string;
+  placedAt: string;
+  status: string;
+  currency: string;
+  items: number;
+  shipping: number;
+  fee: number;
+  refunded: number;
+  net: number;
+  /** CardNexus's own payout; otherwise worked out from the rest. */
+  netIsFinal: boolean;
+  paidOutAt?: string | null;
+  cost?: number | null;
+  /** `net` in OmniCard's own currency; null when it is in that already, or there is no rate yet. */
+  netInStore?: number | null;
+}
+
+export interface CardNexusOfferPageDto {
+  total: number;
+  skip: number;
+  take: number;
+  items: CardNexusOfferDto[];
+  /** Offers waiting for the store's answer, whatever the filter. */
+  toAnswer: number;
+  accounts: { settingsId: number; siteName?: string | null; lastSyncAt?: string | null; lastError?: string | null; missingScopes: string[] }[];
+}
+
+/** A buyer's offer. Market and cost are in OmniCard's own currency, the rest in `currency`. */
+export interface CardNexusOfferDto {
+  id: number;
+  siteName?: string | null;
+  buyerUsername: string;
+  /** pending, countered, accepted, declined, cancelled or voided. */
+  status: string;
+  voidReason?: string | null;
+  /** The proposal on the table; an answer sends it back. */
+  proposalId?: string | null;
+  proposalBy?: 'buyer' | 'seller' | null;
+  offeredAmount: number;
+  originalAmount: number;
+  currency: string;
+  totalQuantity: number;
+  awaitingResponseFrom?: 'buyer' | 'seller' | null;
+  createdAt: string;
+  updatedAt: string;
+  /** Once agreed: until when the buyer can buy. */
+  expiresAt?: string | null;
+  /** accept, decline, counter, cancel: what the user can do now. */
+  actions: string[];
+  minCounter: number;
+  marketTotal?: number | null;
+  costTotal?: number | null;
+  lines: CardNexusOfferLineDto[];
+}
+
+/** An item of an offer; `lotId` is null when it isn't linked to one of OmniCard's copies. */
+export interface CardNexusOfferLineDto {
+  productName: string;
+  imageUrl?: string | null;
+  quantity: number;
+  originalUnitPrice: number;
+  offeredUnitPrice?: number | null;
+  lotId?: number | null;
+  setCode?: string | null;
+  collectorNumber?: string | null;
+  condition?: string | null;
+  isFoil: boolean;
+  language?: string | null;
+  free?: number | null;
+  marketPrice?: number | null;
+  unitCost?: number | null;
 }
 
 /** The CardNexus order sync of the account(s) used at a site; not connected = none set up and turned on. */
@@ -429,6 +564,9 @@ export interface CardNexusOrderDto {
   sellerFee: number;
   refunded: number;
   payoutAmount?: number | null;
+  /** What the order is counted at, in `storeCurrency`; null when it is the same currency, or there is no rate yet. */
+  exchangeRate?: number | null;
+  storeCurrency: string;
   payoutEligibleAt?: string | null;
   paidOutAt?: string | null;
   cancelReason?: string | null;

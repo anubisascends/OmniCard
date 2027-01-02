@@ -57,6 +57,10 @@ public static class NotificationKinds
     public const string CardNexusShipFailed = "cardnexus.shipFailed";
     /// <summary>A nightly reconciliation failed, or CardNexus refused some of its lines.</summary>
     public const string CardNexusReconcileFailed = "cardnexus.reconcileFailed";
+    /// <summary>A buyer's offer waits for the store's answer.</summary>
+    public const string CardNexusOfferReceived = "cardnexus.offerReceived";
+    /// <summary>The buyer agreed to the store's counter-offer.</summary>
+    public const string CardNexusOfferAccepted = "cardnexus.offerAccepted";
     /// <summary>A player didn't pay for their seat in time.</summary>
     public const string EventReservationExpired = "event.reservationExpired";
     /// <summary>A player moved up from the waitlist: tell them.</summary>

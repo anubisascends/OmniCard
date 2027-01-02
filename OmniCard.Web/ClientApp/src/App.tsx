@@ -83,7 +83,7 @@ export function App() {
         <Route path="/preorders/:section?" element={<RequirePermission anyOf={['sales.preorders.view', 'sales.preorders.manage']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><PreOrdersPage /></Suspense></RequirePermission>} />
         <Route path="/events" element={<RequirePermission anyOf={['events.view']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><EventsPage /></Suspense></RequirePermission>} />
         <Route path="/events/:id" element={<RequirePermission anyOf={['events.view']} requiresStoreEdition><Suspense fallback={<LinearProgress />}><EventPage /></Suspense></RequirePermission>} />
-        <Route path="/sales/:section?" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view']}><SalesPage /></RequirePermission>} />
+        <Route path="/sales/:section?" element={<RequirePermission anyOf={['sales.orders.view', 'sales.customers.view', 'sales.listings.view', 'sales.kiosk.view', 'reports.financials']}><SalesPage /></RequirePermission>} />
         {/* Administration is always reachable: Appearance and Components are everyone's. Each section gates
             itself (SETTINGS_SECTIONS). */}
         <Route path="/settings/:section?" element={<SettingsPage />} />

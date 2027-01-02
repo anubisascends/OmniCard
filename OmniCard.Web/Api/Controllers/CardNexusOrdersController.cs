@@ -255,6 +255,8 @@ public sealed class CardNexusOrdersController(
         SellerFee = o.SellerFee,
         Refunded = o.Refunded,
         PayoutAmount = o.PayoutAmount,
+        ExchangeRate = o.ExchangeRate,
+        StoreCurrency = CardNexusOrder.StoreCurrency,
         PayoutEligibleAt = Utc(o.PayoutEligibleAt),
         PaidOutAt = Utc(o.PaidOutAt),
         CancelReason = o.CancelReason,

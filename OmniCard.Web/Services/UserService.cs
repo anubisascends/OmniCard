@@ -86,6 +86,8 @@ public sealed class UserService(IDbContextFactory<OmniCardDbContext> factory)
         (StaffRole, Permissions.TransfersManage),
         (StaffRole, Permissions.TransfersReceive),
         (ViewerRole, Permissions.TransfersView),
+        // Not Staff: who may agree to a price is for an administrator to say.
+        (AdministratorRole, Permissions.SalesListingsOffers),
     ];
 
     internal static string LaterPermissionKey(string role, string permission) => $"RolePermission:{role}:{permission}";

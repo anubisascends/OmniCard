@@ -113,6 +113,17 @@ export function CardNexusOrderSection({ order }: { order: OrderDto }) {
           ))}
         </TableBody>
       </Table>
+      {o.currency !== o.storeCurrency && (
+        <Typography variant="caption" color="text.secondary">
+          {o.exchangeRate
+            ? t('sales.cardNexusOrder.exchangeRate', {
+                from: o.currency,
+                to: o.storeCurrency,
+                rate: fmt.number(o.exchangeRate, { maximumSignificantDigits: 5 }),
+              })
+            : t('sales.cardNexusOrder.noExchangeRate', { from: o.currency, to: o.storeCurrency })}
+        </Typography>
+      )}
       {payout && (
         <Typography variant="caption" color="text.secondary">
           {payout}

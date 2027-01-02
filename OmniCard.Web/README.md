@@ -187,6 +187,7 @@ loaded automatically if present). Key settings:
 | `CustomReports:MaxRows` / `CustomReports:TimeoutSeconds` | Custom SQL reports' row cap (default 5000, at most 50000) and timeout (default 15 s, at most 300). |
 | `eBay` section | eBay app credentials — see [eBay](#ebay-setup). |
 | `CardNexus:BaseUrl` | Optional. Where [CardNexus](#cardnexus)'s API is called; default `https://public-api.cardnexus.com/v1`. Set it only for a mock or test server: the API key is sent there. |
+| `ExchangeRates:BaseUrl` | Optional. Where exchange rates are read; default `https://api.frankfurter.dev/v2`. |
 
 DataProtection keys (used to encrypt stored eBay tokens, the PSA API token and the CardNexus secrets) are persisted to
 `<DataDirectory>/dataprotection-keys` so they survive app-pool recycles.
@@ -374,6 +375,9 @@ Deploy the published output to IIS:
 > `win-x64`, so the Web Deploy path produces the same slim, single-RID output as the command above.
 
 ### Publish to a remote server (VS Code task)
+
+This task is for a Windows server. For a Linux server with Docker, use **Publish to Docker Server**
+([README ▸ Publish from VS Code](../README.md#publish-from-vs-code)).
 
 The VS Code task **Publish to Remote Server** (`Ctrl+Shift+P` ▸ *Tasks: Run Task*) runs
 `.vscode/deploy-remote.ps1`. It builds the SPA, publishes to a local staging folder
@@ -692,17 +696,26 @@ OmniCard Server only. **Settings → CardNexus** saves the store's CardNexus API
 secret and tests the key with `GET /account/me`. Once connected and enabled, sales come into **Sales → Orders** and their
 buyers into **Customers** (issue #345), and copies listed there follow OmniCard's stock and prices (issue #346).
 Orders ship from OmniCard: CardNexus labels, tracking numbers, cancellations and postponed pre-orders (issue #347).
-Payouts aren't synced yet.
+**Sales → CardNexus financials** shows the balance, totals, fees, statements and net proceeds per order, and **Sales → CardNexus
+offers** answers buyers' offers (issue #348).
 
 - **Polling** needs no inbound access, so it works on a LAN-only server. The interval is on the settings page (0 = off);
   **Sync CardNexus orders** on the Orders board reads them at once.
 - **Webhooks** (optional) need this server reachable from the internet over https. In CardNexus add the endpoint
   `https://<your host>/api/webhooks/cardnexus` with the events `order.created`, `order.status.changed`,
-  `order.ship_by.changed`, `inventory.quantity.changed` and `inventory.import.completed`, and save its signing secret (`whsec_…`) in OmniCard. The endpoint is reachable without signing in;
+  `order.ship_by.changed`, `inventory.quantity.changed`, `inventory.import.completed`, `offer.created`, `offer.updated` and `balance.updated`, and save its signing secret (`whsec_…`) in OmniCard. The endpoint is reachable without signing in;
   it answers 404 until a secret is saved and 400 to a delivery whose signature is wrong or more than 5 minutes off, so
   the server's clock has to be right.
 - The API key needs `sales:read`, `sales:write` to ship and cancel orders and write OmniCard's order number onto them, and the inventory and
-  listing scopes the settings page names to list copies.
+  listing scopes the settings page names to list copies. `financial:read` is for the balance and statements, `offers:read` and
+  `offers:write` for offers; without them only those pages stay empty.
+- **Money** is read every 6 hours while polling is on. Refunds CardNexus gave come off the realized profit, the reports and the
+  accounting export.
+- **Other currencies:** a sale not in USD counts at the exchange rate of the day it was made, read from
+  [Frankfurter](https://frankfurter.dev) (free, no key; only the currency and the day are sent). That needs outbound HTTPS to
+  `api.frankfurter.dev`; without it sales still come in, unconverted until a rate can be read. OmniCard's prices are
+  converted at today's rate (read once a day) before they go to CardNexus; a price typed for CardNexus is in the account's currency.
+- Answering offers takes `sales.listings.offers`; only the Administrator role gets it by itself.
 - **Stock** is sent in the background a few seconds after a change. **Replace the whole CardNexus stock every night** (off by
   default) sends everything as one file between 3:00 and 6:00 server time; lines that didn't come from OmniCard go to 0.
 
@@ -715,7 +728,9 @@ Payouts aren't synced yet.
   optional `?siteId=`; `/api/cardnexus/orders` (`GET status`, `POST sync`, `GET {orderId}`, `POST {orderId}/refresh`,
   `GET {orderId}/shipping-options`, `POST {orderId}/label`, `GET {orderId}/label/{label|qr|customs}`, `GET {orderId}/packing-slip`,
   `POST {orderId}/mark-shipped`, `POST {orderId}/tracking`, `POST {orderId}/accept-cancellation`, `POST`/`GET ship-batch`, `POST postpone`);
-  `/api/cardnexus/listings` (`GET`, `POST`, `PUT`, and `accounts`, `preview`, `delist`, `sync`, `link`, `reconcile`, `jobs`).
+  `/api/cardnexus/listings` (`GET`, `POST`, `PUT`, and `accounts`, `preview`, `delist`, `sync`, `link`, `reconcile`, `jobs`);
+  `/api/cardnexus/financials` (`GET`, `POST sync`, `GET orders`, `GET {settingsId}/report`, `GET statements/{id}/{invoice|csv}`);
+  `/api/cardnexus/offers` (`GET`, `POST sync`, `POST {id}/answer`).
 
 ## Deck URL import (Moxfield / Archidekt)
 

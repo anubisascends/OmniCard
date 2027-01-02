@@ -65,6 +65,8 @@ test.describe('OmniCard Personal', () => {
     ['/settings/accounting', /\/app\/settings\/sales$/],
     ['/settings/cardnexus', /\/app\/settings\/sales$/],
     ['/sales/cardnexus', /\/app\/sales\/orders$/],
+    ['/sales/cardnexus-offers', /\/app\/sales\/orders$/],
+    ['/sales/cardnexus-financials', /\/app\/sales\/orders$/],
     ['/sales/customer-buy-lists', /\/app\/sales\/orders$/],
     ['/sales/holds', /\/app\/sales\/orders$/],
     ['/inventory/transfers', /\/app\/inventory\/products$/],

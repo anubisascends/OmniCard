@@ -282,8 +282,12 @@ builder.Services.AddSingleton<IEbayListingService, OmniCard.eBay.EbayListingServ
 builder.Services.AddCardNexus(builder.Configuration);
 // Its orders (issue #345): webhooks (CardNexusWebhooksController) and polling both end in CardNexusOrderSync.
 builder.Services.AddSingleton<OmniCard.Collection.Sales.CardNexus.CardNexusOrderImporter>();
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusExchange>();
 builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusOrderSync>();
 builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusFulfillment>();
+// Its money and buyers' offers (issue #348) run in the same worker, after the orders.
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusFinance>();
+builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusOffers>();
 builder.Services.AddSingleton<OmniCard.Web.Services.CardNexus.CardNexusOrderPollingService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<OmniCard.Web.Services.CardNexus.CardNexusOrderPollingService>());
 // Its listings (issue #346): the stock sync makes the lines there equal to the copies free to sell.

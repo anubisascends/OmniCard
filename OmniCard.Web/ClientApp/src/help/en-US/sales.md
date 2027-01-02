@@ -239,7 +239,7 @@ Open an order to see its **CardNexus order** section: what CardNexus says about 
 ![The CardNexus part of an order: status, ship-by date, tracking number, buttons for the label and packing slip, the fee and payout, and the address](sales-cardnexus-order.png)
 
 > [!NOTE]
-> OmniCard doesn't convert currencies. If your CardNexus account is in another currency than your store, the same numbers appear on the board and in your reports as if they were in the store's currency. The **CardNexus order** section shows the real one.
+> If your CardNexus account isn't in US dollars, OmniCard converts each sale at the exchange rate of the day it was made. The order, your profit and your reports count dollars; the **CardNexus order** section shows the original amounts and the rate. A refund uses the rate of its sale. If the rate can't be looked up, the numbers count unconverted until OmniCard gets it. Prices you [list on CardNexus](help:sales#sell-on-cardnexus) are converted too.
 
 Answer disputes on CardNexus.
 
@@ -281,7 +281,7 @@ This is part of OmniCard Server, and needs a [connected CardNexus account](help:
 To list copies:
 
 1. In **Collection** or a location, click **Select**, pick the cards and click **List on CardNexus**. You can also use the button in a card's own panel, or on a lot in **Inventory** for sealed products.
-2. Leave the price empty to use OmniCard's price, which is then kept up to date on CardNexus. Or type a CardNexus price that stays as it is.
+2. Leave the price empty to use OmniCard's price, which is then kept up to date on CardNexus. Or type a CardNexus price that stays as it is, in your CardNexus account's currency.
 3. Click **List on CardNexus**.
 
 All free copies are offered. When you sell one at the register or on eBay, hold it for a customer or write it off, CardNexus follows a few seconds later. When one sells on CardNexus, OmniCard reserves it and lowers or ends its eBay listing. If the order is cancelled, the copy goes back on CardNexus, but not on eBay: list it there again yourself.
@@ -297,6 +297,36 @@ All free copies are offered. When you sell one at the register or on eBay, hold 
 > A full replacement sets every other line on your CardNexus account to 0, also the ones you added there yourself.
 
 If copies disappear from CardNexus without an order, a buyer may not have paid yet. OmniCard doesn't offer them again for a day, unless you click **Try again now**.
+
+### Answer CardNexus offers
+
+**Sales ▸ CardNexus offers** shows what buyers offer for your copies, and the bell tells you about each new offer. You see the price offered, your listed price, the market value and how many copies are free. People who may see financial reports also see what the copies cost you.
+
+1. Look at the offer. An item marked **Not linked to a copy in OmniCard** was listed on CardNexus by hand, so OmniCard knows no cost for it.
+2. Click **Accept**, **Counter** or **Decline**, and confirm. This needs the **Answer CardNexus offers** permission, which only administrators have until someone [gives it to others](help:administration#the-permissions). A counter-offer is one amount for everything together, at least 60% of the listed price.
+3. To take back a counter-offer the buyer hasn't answered, click **Cancel offer**.
+
+![An offer with its items, the offered, listed and market prices, and the buttons to answer it](sales-cardnexus-offers.png)
+
+After you accept, the buyer has 48 hours to buy. Nothing is reserved until they do; the order then comes in like any other.
+
+> [!NOTE]
+> If the buyer changed the offer while you were looking at it, OmniCard doesn't send your answer. It shows you the new amount first.
+
+### CardNexus financials
+
+**Sales ▸ CardNexus financials** is for people who may see financial reports. It shows:
+
+- **Available balance** and **Pending balance**, and the orders still to ship or on their way.
+- **Total sales**, **Seller fees**, **Refunded** and **Net proceeds** for the **Period** you pick.
+- **Monthly statements**, with the invoice and a CSV to download. **Fees of orders in OmniCard** is what OmniCard counted for orders paid out that month, to compare.
+- **Net proceeds per order**. **Expected** means CardNexus hasn't paid it out yet.
+
+![The CardNexus financials with the balance, the totals of a period and the net proceeds per order](sales-cardnexus-financials.png)
+
+OmniCard reads this every few hours. Click **Refresh from CardNexus** to do it now. If your API key lacks a scope, a message says which one.
+
+When CardNexus refunds a buyer, the money comes off your profit by itself after the order has shipped. If copies come back, still take them back with [Returns and refunds](#returns-and-refunds): the refund isn't counted twice.
 
 ### Edit a shipped or completed order
 

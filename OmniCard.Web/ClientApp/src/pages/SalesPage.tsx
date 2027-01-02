@@ -59,6 +59,8 @@ import { CustomerBuyListsSection } from '../components/customerHolds/CustomerBuy
 import { CustomerBuyListDialog } from '../components/customerHolds/CustomerBuyListDialog';
 import { CardNexusBulkButtons, CardNexusCardChips } from '../components/cardnexus/CardNexusBoard';
 import { CardNexusSection } from '../components/cardnexus/CardNexusSection';
+import { CardNexusOffersSection } from '../components/cardnexus/CardNexusOffersSection';
+import { CardNexusFinancialsSection } from '../components/cardnexus/CardNexusFinancialsSection';
 import { CardNexusSyncButton } from '../components/cardnexus/CardNexusSyncButton';
 import { EbayPayoutsSection } from '../components/ebay/EbayPayoutsSection';
 
@@ -621,6 +623,8 @@ export function SalesPage() {
       {section.key === 'orders' && <OrdersBoard />}
       {section.key === 'listings' && <ListingsTab />}
       {section.key === 'cardnexus' && <CardNexusSection />}
+      {section.key === 'cardnexus-offers' && <CardNexusOffersSection />}
+      {section.key === 'cardnexus-financials' && <CardNexusFinancialsSection />}
       {section.key === 'customers' && <CustomersTable />}
       {section.key === 'kiosk' && <KioskQueue />}
       {section.key === 'holds' && <HoldsQueue />}

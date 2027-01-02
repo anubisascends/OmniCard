@@ -83,6 +83,11 @@ public class UserServiceTests : IDisposable
 
         _users.EnsureSeeded();
         Assert.Contains(OmniCard.Shared.Security.Permissions.ReportsSql, AdministratorPermissions());
+        // Answering offers is the Administrator role's; the others get it only when somebody gives it to them.
+        Assert.Contains(OmniCard.Shared.Security.Permissions.SalesListingsOffers, AdministratorPermissions());
+        using (var db = _factory.CreateDbContext())
+            Assert.DoesNotContain(db.Roles.Where(r => r.Name != UserService.AdministratorRole).ToList(),
+                r => r.Permissions.Contains(OmniCard.Shared.Security.Permissions.SalesListingsOffers));
 
         // An admin takes it away again: the next startup leaves it away.
         using (var db = _factory.CreateDbContext())
