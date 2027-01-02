@@ -7,6 +7,11 @@
 #
 # On the server everything lives in ~/omnicard (docker-compose.yml + .env, created on the first run).
 # The server half is deploy-docker.sh. See README.md > Docker / Linux > Publish from VS Code.
+#
+# -Fresh (the "Publish to Docker Server (fresh install)" task, through deploy-docker-fresh.ps1) first
+# deletes the OmniCard on the server, with its databases and data. It shows what goes and asks.
+
+param([switch]$Fresh)
 
 $ErrorActionPreference = 'Stop'
 
@@ -149,8 +154,24 @@ try {
         }
     }
     $script = "${sudo}sh $dir/upload/deploy-docker.sh"
-    $r = Invoke-Remote $Ssh "-F ssh_config $target `"$script check $dir`"" $stdin -Capture
+    $freshArg = if ($Fresh) { ' fresh' } else { '' }
+    $r = Invoke-Remote $Ssh "-F ssh_config $target `"$script check $dir$freshArg`"" $stdin -Capture
     if ($r.Code -ne 0) { throw $r.Out }
+
+    if ($Fresh) {
+        $r = Invoke-Remote $Ssh "-F ssh_config $target `"$script list`"" $stdin -Capture
+        if ($r.Code -ne 0) { throw "Couldn't list what is installed on the server: $($r.Out)" }
+        if ($r.StdOut) {
+            Write-Host "`nA fresh install DELETES this OmniCard on ${server}:" -ForegroundColor Yellow
+            Write-Host $r.StdOut
+            Write-Host 'Every card, order, user, scan and catalog in it is gone for good. No backup is made.' -ForegroundColor Yellow
+            Write-Host "The settings in $dir/.env are kept.`n"
+            # The address rather than y/n: it makes you look at which server this is.
+            if ((Read-Host "Type the server's address ($server) to delete it").Trim() -ne $server) { throw 'Cancelled. Nothing was deleted.' }
+        } else {
+            Write-Host 'There is no OmniCard on this server yet, so there is nothing to delete.'
+        }
+    }
 
     # ---- 4. Build the image here ----
     if (-not (Test-Docker)) {
@@ -183,7 +204,7 @@ try {
 
     # ---- 6. Load and start it there ----
     Write-Host 'Installing on the server' -ForegroundColor Cyan
-    $r = Invoke-Remote $Ssh "-F ssh_config $target `"$script install $dir $version`"" $stdin
+    $r = Invoke-Remote $Ssh "-F ssh_config $target `"$script install $dir $version$freshArg`"" $stdin
     if ($r.Code -ne 0) { throw "The install on the server FAILED (exit $($r.Code)) - see its output above." }
     $r = Invoke-Remote $Ssh "-F ssh_config $target `"$script port $dir`"" $stdin -Capture
     $port = if ($r.StdOut -match '(\d+)$') { $Matches[1] } else { '8080' }

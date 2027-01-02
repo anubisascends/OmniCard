@@ -192,6 +192,23 @@ On the server everything is in `~/omnicard`:
   task stops without changing anything until you do.
 - Images of older versions stay on the server. `docker image ls omnicard-web` lists them and `docker image rm` removes one.
 
+#### Fresh install for testing
+
+The task **Publish to Docker Server (fresh install)**
+([`.vscode/deploy-docker-fresh.ps1`](.vscode/deploy-docker-fresh.ps1)) does the same, but first deletes the OmniCard
+on that server, so the new one starts empty, with the `Admin` / `admin` account.
+
+> [!WARNING]
+> It deletes the databases and the data volume for good: cards, orders, users, scans and catalogs. It makes no backup.
+
+- It lists what it will delete and goes on only when you type the server's address.
+- The old install keeps running until the new image is on the server. If the build or the copy fails, nothing is deleted.
+- It deletes the containers, volumes and network of the compose project `omnicard`, whichever folder they were installed
+  from, and the older `omnicard-web` images.
+- It keeps `~/omnicard/.env` (port, time zone, eBay keys, database password), `docker-compose.override.yml`, folders
+  mounted from the server such as `/scans`, and the SQL Server image. To start with default settings too, delete
+  `~/omnicard/.env` before you run the task.
+
 ### Backups
 
 Everything worth keeping lives in the two volumes. **Back up the catalog databases too**: besides the
